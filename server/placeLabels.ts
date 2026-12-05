@@ -22,6 +22,8 @@ const findText = (question: string, value: string) => {
 
 function canonicalAlias(alias: string): string {
   if (/^[a-z0-9]{2,4}$/.test(alias)) return alias.toUpperCase();
+  // Short codes with a number, such as "dip 2", read as "DIP 2".
+  if (/^[a-z]{2,4} \d+$/.test(alias)) return alias.toUpperCase();
   return alias.replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 

@@ -1,4 +1,5 @@
 import { DLD_PARQUET_PATH } from "../server/dataMode";
+import { addMonths } from "../server/plan";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 
 const EXPECTED_COLUMNS = [
@@ -10,7 +11,7 @@ async function main() {
   if (process.env.DATA_MODE !== "dld") throw new Error("Run validation with DATA_MODE=dld.");
   const file = DLD_PARQUET_PATH;
   const source = `read_parquet(${sqlString(file)})`;
-  const candidates = await withDuckDb(async (db) => {
+  const data = await withDuckDb(async (db) => {
     const schema = await rows(db, `DESCRIBE SELECT * FROM ${source}`);
     const columns = schema.map((column) => String(column.column_name));
     if (JSON.stringify(columns) !== JSON.stringify(EXPECTED_COLUMNS)) throw new Error(`Unexpected schema: ${columns.join(", ")}`);
@@ -26,8 +27,17 @@ async function main() {
     if (Number(checks?.duplicates) || Number(checks?.missing) || Number(checks?.impossible)) throw new Error("Parquet integrity checks failed.");
     const combos = await rows(db, `SELECT area_name_en, property_type, rooms, count(*) AS count
       FROM ${source} GROUP BY 1,2,3 HAVING count(*) >= 10 ORDER BY count(*) DESC LIMIT 5`);
-    return combos;
+    return { combos, earliest: String(checks!.earliest).slice(0, 7), latest: String(checks!.latest).slice(0, 7) };
   });
+  const { combos: candidates, earliest, latest } = data;
+
+  // Date windows follow the data, so a monthly refresh never needs this file edited.
+  // `between(from, to)` covers whole months, from the 1st of `from` to the end of `to`.
+  const between = (from: string, to: string) => `instance_date >= '${from}-01' AND instance_date < '${addMonths(to, 1)}-01'`;
+  const year = latest.slice(0, 4);
+  const thisYear = between(`${year}-01` > earliest ? `${year}-01` : earliest, latest);
+  const wholeRange = between(earliest, latest);
+  const lastSix = between(addMonths(latest, -5), latest);
 
   await import("../server/db");
   const { ask } = await import("../server/ask");
@@ -37,13 +47,13 @@ async function main() {
     const propertyType = String(candidate.property_type);
     const rooms = String(candidate.rooms);
     const roomText = rooms === "studio" ? "studio" : rooms === "5+" ? "5 bedroom" : `${rooms} bedroom`;
-    const question = `What was the median price for ${roomText} ${propertyType}s in ${area} in 2026?`;
+    const question = `What was the median price for ${roomText} ${propertyType}s in ${area} in ${year}?`;
     const result = await ask(question);
     const expected = await withDuckDb(async (db) => {
       const [direct] = await rows(db, `SELECT count(*) AS count, median(price_aed) AS median_price, median(price_per_sqft) AS median_psf
         FROM read_parquet(${sqlString(file)})
         WHERE area_name_en=${sqlString(area)} AND property_type=${sqlString(propertyType)} AND rooms=${sqlString(rooms)}
-          AND instance_date BETWEEN '2026-01-01' AND '2026-10-31'`);
+          AND ${thisYear}`);
       return direct;
     });
     const actual = result.summary;
@@ -90,7 +100,7 @@ async function main() {
   const trendQuestion = "JVC 1-bed price per sq ft month by month";
   const trendResult = await ask(trendQuestion);
   const directTrend = await withDuckDb((db) => rows(db, `SELECT substr(instance_date, 1, 7) AS month, count(*) AS count
-    FROM ${source} WHERE area_name_en='Al Barsha South Fourth' AND rooms='1' AND instance_date BETWEEN '2025-11-01' AND '2026-10-31'
+    FROM ${source} WHERE area_name_en='Al Barsha South Fourth' AND rooms='1' AND ${wholeRange}
     GROUP BY 1 ORDER BY 1`));
   const appTrendCounts = trendResult.series.map((point, index) => ({ month: point.month, count: trendResult.seriesCounts[index]?.value ?? 0 }));
   const trendOk = JSON.stringify(appTrendCounts) === JSON.stringify(directTrend.map((row) => ({ month: String(row.month), count: Number(row.count) })));
@@ -100,7 +110,7 @@ async function main() {
   const lastSixQuestion = "What did 2 bedroom flats go for lately?";
   const lastSixResult = await ask(lastSixQuestion);
   const [directLastSix] = await withDuckDb((db) => rows(db, `SELECT count(*) AS count, median(price_aed) AS median_price FROM ${source}
-    WHERE property_type='apartment' AND rooms='2' AND instance_date BETWEEN '2026-05-01' AND '2026-10-31'`));
+    WHERE property_type='apartment' AND rooms='2' AND ${lastSix}`));
   const lastSixOk = lastSixResult.summary?.count === Number(directLastSix?.count) && lastSixResult.summary?.medianPrice === Math.round(Number(directLastSix?.median_price));
   comparisons.push({ question: lastSixQuestion, expected_count: directLastSix?.count, app_count: lastSixResult.summary?.count, ok: lastSixOk });
   if (!lastSixOk) throw new Error(`Last-six-month validation failed: ${lastSixQuestion}`);
@@ -119,7 +129,7 @@ async function main() {
   const allAreasQuestion = "Median apartment price in all areas this year";
   const allAreasResult = await ask(allAreasQuestion);
   const [directAllAreas] = await withDuckDb((db) => rows(db, `SELECT count(*) AS count, median(price_aed) AS median_price FROM ${source}
-    WHERE property_type='apartment' AND instance_date BETWEEN '2026-01-01' AND '2026-10-31'`));
+    WHERE property_type='apartment' AND ${thisYear}`));
   const allAreasCount = Number(directAllAreas?.count);
   const allAreasOk = allAreasCount > 20_000 && allAreasResult.summary?.count === allAreasCount && allAreasResult.summary?.medianPrice === Math.round(Number(directAllAreas?.median_price));
   comparisons.push({ question: allAreasQuestion, expected_count: allAreasCount, app_count: allAreasResult.summary?.count, ok: allAreasOk });

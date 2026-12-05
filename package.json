@@ -26,7 +26,8 @@
     "cf:dev": "wrangler dev",
     "cf:deploy": "npm run cf:build && wrangler deploy",
     "d1:export": "tsx data/d1Export.ts",
-    "d1:load:local": "tsx data/d1Load.ts --local"
+    "d1:load:local": "tsx data/d1Load.ts --local",
+    "d1:diff": "tsx data/d1Diff.ts data/processed/sales.previous.parquet data/processed/sales.parquet"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",

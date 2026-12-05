@@ -139,6 +139,21 @@ npm run cf:deploy
 
 Set `TURNSTILE_SITE_KEY` under `vars` in `wrangler.jsonc`. To try the Worker locally, run `npm run d1:load:local` and `npm run cf:dev`, with Cloudflare's [Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) in `.dev.vars`.
 
+### Monthly data refresh
+
+data.dubai publishes a new export about once a month. A refresh loads only what changed: the month that leaves the 12-month window is deleted, and the new month and any corrections are added. That is usually 25,000–40,000 rows written, well within one day on the free plan.
+
+```bash
+cp data/processed/sales.parquet data/processed/sales.previous.parquet   # keep the data that's live now
+# put the new export's CSV files in data/raw/
+npm run data:update                          # imports the newest export, validates it, runs the tests
+npm run d1:diff                              # writes data/d1/update.sql and reports the writes
+npx tsx data/d1Load.ts --remote update.sql   # loads the changes into the live database
+npm run cf:deploy                            # rebuilds the home-page snapshot and deploys
+```
+
+`data:validate` takes its date windows from the data, so it needs no edits after a refresh.
+
 ## Data licence and attribution
 
 Source: Dubai Land Department, via [data.dubai](https://data.dubai/en/l/470061) (Open Data License).

@@ -8,29 +8,11 @@
 
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { DLD_PARQUET_PATH } from "../server/dataMode";
+import { SCHEMA } from "./d1Schema";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 
 const ROWS_PER_FILE = 90_000;
 const ROWS_PER_INSERT = 150;
-
-// Stored sorted by area and date (WITHOUT ROWID with that primary key), so a
-// question about one area reads only that area's rows. This needs no extra
-// index, and on D1's free plan every index adds one more write per row.
-export const SCHEMA = `CREATE TABLE IF NOT EXISTS sales (
-  transaction_id TEXT NOT NULL,
-  instance_date  TEXT NOT NULL,
-  area_name_en   TEXT NOT NULL,
-  master_project TEXT NOT NULL,
-  project_name   TEXT NOT NULL,
-  property_type  TEXT NOT NULL,
-  rooms          TEXT NOT NULL,
-  registration   TEXT NOT NULL,
-  size_sqft      REAL NOT NULL,
-  price_aed      INTEGER NOT NULL,
-  price_per_sqft REAL NOT NULL,
-  PRIMARY KEY (area_name_en, instance_date, transaction_id)
-) WITHOUT ROWID;
-`;
 
 const COLUMNS = ["transaction_id", "instance_date", "area_name_en", "master_project", "project_name", "property_type", "rooms", "registration", "size_sqft", "price_aed", "price_per_sqft"] as const;
 
