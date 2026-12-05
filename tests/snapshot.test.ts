@@ -205,4 +205,36 @@ describe("snapshot", () => {
     const smaller = { ...community, sales: 40 };
     expect(choosePlaceRows([area, smaller, other], partial, inside, 5).map((row) => row.name)).toEqual(["Jabal Ali First", "Business Bay"]);
   });
+
+describe("like-for-like price change across projects", () => {
+  // One area, two projects with flat prices. Sales shift towards the pricier
+  // project, which used to make the whole area look 70% more expensive.
+  const sales = (unit: string, psf: number, n: number): MixSale[] =>
+    Array.from({ length: n }, (_, i) => ({ registration: "off-plan", propertyType: "apartment", rooms: "2", pricePerSqft: psf + (i % 3), unit }));
+  const prior = [...sales("Wasl Gate", 1650, 60), ...sales("Sobha Central", 2950, 25)];
+  const recent = [...sales("Wasl Gate", 1600, 25), ...sales("Sobha Central", 2850, 45)];
+
+  it("compares each project with itself and weights the changes by sales", () => {
+    const like = likeForLikeChange(recent, prior);
+    expect(like).not.toBeNull();
+    // Mixed together, the median would jump from about 1,650 to about 2,850.
+    // Each project fell about 3%, so the combined change is about -3%.
+    expect(like!.changePct).toBeLessThan(0);
+    expect(like!.changePct).toBeGreaterThan(-5);
+    expect(like!.segmentLabel).toBe("off-plan 2-bed apartments, 2 projects compared");
+    expect(like!.community).toBeNull();
+  });
+
+  it("names the one project when only one is compared", () => {
+    const like = likeForLikeChange(sales("Binghatti Skyflame 1", 1400, 40), sales("Binghatti Skyflame 1", 1350, 40), ["Majan"]);
+    expect(like!.community).toBe("Binghatti Skyflame 1");
+    expect(like!.segmentLabel).toBe("off-plan 2-bed apartments in Binghatti Skyflame 1");
+  });
+
+  it("does not repeat the place name", () => {
+    const like = likeForLikeChange(sales("Liwan1", 1400, 40), sales("Liwan1", 1350, 40), ["Liwan", "Wadi Al Safa 2"]);
+    expect(like!.community).toBeNull();
+    expect(like!.segmentLabel).toBe("off-plan 2-bed apartments");
+  });
+});
 });

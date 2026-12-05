@@ -9,7 +9,7 @@ import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
 import { displayName } from "./displayName";
 import { addMonths, monthLongLabel } from "./plan";
-import { projectSubtitle, dominantProject } from "./projectLabel";
+import { projectSubtitle, dominantProject, isBlankPlaceName, salePlaceName } from "./projectLabel";
 import type { SaleRecord } from "./sampleData";
 
 export const MIN_CHANGE_SALES = 30;
@@ -89,6 +89,12 @@ export interface MixSale {
   propertyType: string;
   rooms: string;
   pricePerSqft: number;
+  /**
+   * The project (or, when the project is blank, the community) the sale
+   * belongs to. Each one is compared only with itself: otherwise a shift
+   * towards pricier or cheaper projects looks like a price change.
+   */
+  unit?: string;
 }
 
 export interface LikeForLike {
@@ -103,6 +109,10 @@ export interface LikeForLike {
   propertyType: string;
   rooms: string;
   segmentLabel: string;
+  /** The kind of home without the community, for questions. */
+  homes: string;
+  /** The one project or community the figure is for, when only one was compared. */
+  community: string | null;
 }
 
 export interface PlaceRow {
@@ -173,6 +183,7 @@ export interface SegmentStat {
   registration: string;
   propertyType: string;
   rooms: string;
+  unit: string;
   recentSales: number;
   priorSales: number;
   changePct: number;
@@ -200,6 +211,7 @@ interface SegmentBucket {
   registration: string;
   propertyType: string;
   rooms: string;
+  unit: string;
   recent: number[];
   prior: number[];
 }
@@ -208,9 +220,10 @@ interface SegmentBucket {
 export function classifySegments(recent: MixSale[], prior: MixSale[]): { price: SegmentStat[]; launches: SegmentStat[] } {
   const groups = new Map<string, SegmentBucket>();
   const add = (sale: MixSale, period: "recent" | "prior") => {
-    const key = `${sale.registration}\0${sale.propertyType}\0${sale.rooms}`;
+    const unit = sale.unit ?? "";
+    const key = `${sale.registration}\0${sale.propertyType}\0${sale.rooms}\0${unit}`;
     let group = groups.get(key);
-    if (!group) groups.set(key, group = { registration: sale.registration, propertyType: sale.propertyType, rooms: sale.rooms, recent: [], prior: [] });
+    if (!group) groups.set(key, group = { registration: sale.registration, propertyType: sale.propertyType, rooms: sale.rooms, unit, recent: [], prior: [] });
     group[period].push(sale.pricePerSqft);
   };
   recent.forEach((sale) => add(sale, "recent"));
@@ -226,6 +239,7 @@ export function classifySegments(recent: MixSale[], prior: MixSale[]): { price: 
       registration: group.registration,
       propertyType: group.propertyType,
       rooms: group.rooms,
+      unit: group.unit,
       recentSales: group.recent.length,
       priorSales: group.prior.length,
       changePct,
@@ -244,13 +258,15 @@ export function classifySegments(recent: MixSale[], prior: MixSale[]): { price: 
 }
 
 /**
- * The price change for one place, holding registration, property type and
- * bedroom count fixed. A segment whose sales grew 3x or more is left out.
- * The headline is the biggest remaining segment. The place needs 30 sales
- * in each period, and the kept segments must cover at least 60% of sales
- * in each period.
+ * The price change for one place, comparing the same kind of home in the same
+ * project in both periods. Segments are off-plan/ready × property type ×
+ * bedrooms × project; one needs 10 sales in each period, and one whose sales
+ * grew 3x or more is a new launch and is left out. The headline is the kind of
+ * home with the most sales: its projects' changes, weighted by their sales.
+ * The place needs 30 sales in each period, and the kept segments must cover at
+ * least 60% of its sales in each period.
  */
-export function likeForLikeChange(recent: MixSale[], prior: MixSale[]): LikeForLike | null {
+export function likeForLikeChange(recent: MixSale[], prior: MixSale[], placeNames: string[] = []): LikeForLike | null {
   const recentKnown = recent.filter((sale) => sale.rooms !== "unknown");
   const priorKnown = prior.filter((sale) => sale.rooms !== "unknown");
   if (recentKnown.length < MIN_CHANGE_SALES || priorKnown.length < MIN_CHANGE_SALES) return null;
@@ -261,22 +277,43 @@ export function likeForLikeChange(recent: MixSale[], prior: MixSale[]): LikeForL
   const recentCoverage = keptRecent / recentKnown.length;
   const priorCoverage = keptPrior / priorKnown.length;
   if (recentCoverage < MIN_COVERAGE || priorCoverage < MIN_COVERAGE) return null;
-  const biggest = [...price].sort((a, b) =>
-    (b.recentSales + b.priorSales) - (a.recentSales + a.priorSales)
-    || b.recentSales - a.recentSales
-    || segmentHomes(a.registration, a.propertyType, a.rooms).localeCompare(segmentHomes(b.registration, b.propertyType, b.rooms)))[0]!;
+
+  // The kind of home with the most sales across its projects.
+  const byHome = new Map<string, SegmentStat[]>();
+  for (const segment of price) {
+    const key = `${segment.registration}\0${segment.propertyType}\0${segment.rooms}`;
+    byHome.set(key, [...(byHome.get(key) ?? []), segment]);
+  }
+  const weight = (segment: SegmentStat) => segment.recentSales + segment.priorSales;
+  const [segments] = [...byHome.values()].sort((a, b) =>
+    b.reduce((sum, x) => sum + weight(x), 0) - a.reduce((sum, x) => sum + weight(x), 0)
+    || b.reduce((sum, x) => sum + x.recentSales, 0) - a.reduce((sum, x) => sum + x.recentSales, 0)
+    || segmentHomes(a[0]!.registration, a[0]!.propertyType, a[0]!.rooms).localeCompare(segmentHomes(b[0]!.registration, b[0]!.propertyType, b[0]!.rooms)));
+  const first = segments![0]!;
+  const total = segments!.reduce((sum, x) => sum + weight(x), 0);
+  const weighted = (value: (x: SegmentStat) => number) => segments!.reduce((sum, x) => sum + value(x) * weight(x), 0) / total;
+
+  const homes = segmentHomes(first.registration, first.propertyType, first.rooms);
+  const sameAsPlace = (unit: string) => placeNames.some((name) => {
+    const a = unit.toLowerCase(); const b = name.toLowerCase();
+    return a === b || a.startsWith(b) || b.startsWith(a);
+  });
+  const single = segments!.length === 1 && first.unit && !sameAsPlace(first.unit) ? first.unit : null;
+  const label = segments!.length > 1 ? `${homes}, ${segments!.length} projects compared` : single ? `${homes} in ${single}` : homes;
   return {
-    changePct: biggest.changePct,
+    changePct: Math.round(weighted((x) => x.changePct) * 10) / 10,
     segmentsUsed: price.length,
     coveragePct: Math.round(Math.min(recentCoverage, priorCoverage) * 1000) / 10,
-    recentMedianPsf: biggest.recentMedianPsf,
-    priorMedianPsf: biggest.priorMedianPsf,
+    recentMedianPsf: Math.round(weighted((x) => x.recentMedianPsf)),
+    priorMedianPsf: Math.round(weighted((x) => x.priorMedianPsf)),
     recentSales: recentKnown.length,
     priorSales: priorKnown.length,
-    registration: biggest.registration,
-    propertyType: biggest.propertyType,
-    rooms: biggest.rooms,
-    segmentLabel: segmentHomes(biggest.registration, biggest.propertyType, biggest.rooms),
+    registration: first.registration,
+    propertyType: first.propertyType,
+    rooms: first.rooms,
+    segmentLabel: label,
+    homes,
+    community: single,
   };
 }
 
@@ -356,12 +393,23 @@ function questionName(kind: PlaceSpec["kind"], officialName: string, label: stri
   return taken ? officialName : label;
 }
 
+/**
+ * The project a sale belongs to, or its community when the project is blank.
+ * The synthetic sample data has made-up project names that don't affect its
+ * prices, so it is compared without them.
+ */
+function saleUnit(point: Point): string {
+  if (DATA_INFO.sampleData) return "";
+  return isBlankPlaceName(point.project) ? (salePlaceName(point.master, point.project) ?? "") : point.project.trim();
+}
+
 function toMix(points: Point[]): MixSale[] {
   return points.map((point) => ({
     registration: point.registration,
     propertyType: point.propertyType,
     rooms: point.rooms,
     pricePerSqft: point.psf,
+    unit: saleUnit(point),
   }));
 }
 
@@ -516,7 +564,7 @@ export async function buildSnapshot(): Promise<Snapshot> {
   const changeRows = places.flatMap((place) => {
     const recentPoints = place.points.filter(isRecent);
     const priorPoints = place.points.filter(isPrior);
-    const like = likeForLikeChange(toMix(recentPoints), toMix(priorPoints));
+    const like = likeForLikeChange(toMix(recentPoints), toMix(priorPoints), [place.name, place.officialName]);
     if (!like) return [];
     const asked = questionName(place.kind, place.officialName, place.name);
     const projects = place.kind === "area" ? placeSubtitle(place.officialName, place.points, isEither) : null;
@@ -535,7 +583,8 @@ export async function buildSnapshot(): Promise<Snapshot> {
       propertyType: like.propertyType,
       rooms: like.rooms,
       registration: like.registration,
-      question: segmentQuestion(asked, like.segmentLabel, "price"),
+      // Ask about the measured community when the reader knows it, so the answer matches the row.
+      question: segmentQuestion(like.community && COMMUNITIES.some((community) => community.name === like.community) ? like.community : asked, like.homes, "price"),
       sales: like.recentSales + like.priorSales,
     };
     return [row];
@@ -569,7 +618,8 @@ function collectLaunches(areas: PlaceSpec[], isRecent: (point: Point) => boolean
   for (const place of areas) {
     const { launches } = classifySegments(toMix(place.points.filter(isRecent)), toMix(place.points.filter(isPrior)));
     for (const launch of launches) {
-      const recent = place.points.filter((point) => isRecent(point) && point.registration === launch.registration && point.propertyType === launch.propertyType && point.rooms === launch.rooms);
+      const recent = place.points.filter((point) => isRecent(point) && point.registration === launch.registration && point.propertyType === launch.propertyType && point.rooms === launch.rooms
+        && saleUnit(point) === launch.unit);
       const project = dominantProject(recent.map((point) => ({ master: point.master, project: point.project })));
       const known = project ? COMMUNITIES.some((community) => community.name === project) : false;
       const asked = known && project ? project : questionName(place.kind, place.officialName, place.name);

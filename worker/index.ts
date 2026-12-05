@@ -92,7 +92,8 @@ export default {
     if (request.method === "GET" && pathname === "/api/meta") {
       return withHeaders(json({ ...meta, turnstileSiteKey: humanCheckOn(env) ? env.TURNSTILE_SITE_KEY : null }, 300));
     }
-    if (request.method === "GET" && pathname === "/api/snapshot") return withHeaders(json(snapshot, 3600));
+    // Short browser cache, so a redeploy shows up within minutes.
+    if (request.method === "GET" && pathname === "/api/snapshot") return withHeaders(json(snapshot, 300));
     if (pathname === "/api/human" || pathname === "/api/ask") {
       if (humanCheckBroken(env)) {
         console.error("TURNSTILE_SECRET_KEY is missing or empty, so questions are refused until it is set.");
