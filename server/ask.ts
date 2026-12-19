@@ -7,7 +7,7 @@ import { AREAS } from "./areas";
 import { claudePlan, CLAUDE_MODEL, estimateCostUsd, PlannerError } from "./claudePlanner";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
-import { comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason } from "./demoPlanner";
+import { comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, unusedPhrases } from "./demoPlanner";
 import { addMonths, describePlan, validatePlan, type QueryPlan } from "./plan";
 import { DATA_INFO } from "./dataMode";
 import type { SaleRecord } from "./sampleData";
@@ -117,6 +117,11 @@ export async function ask(question: string): Promise<AskResult> {
   if (DATA_INFO.mode === "dld" && plan.status === "ok" && plan.propertyType === "townhouse") {
     plan.propertyType = "villa";
     warnings.push("DLD records townhouses as villas, so this includes both.");
+  }
+  // The built-in reader says which words it left out. Claude reads the whole question.
+  if (planner.mode === "demo" && plan.status === "ok") {
+    const unused = unusedPhrases(question);
+    if (unused.length > 0) warnings.push(`I didn't understand ${unused.map((phrase) => `"${phrase}"`).join(" or ")}, so this answer doesn't take it into account.`);
   }
   const resolvedPlaces = resolvedPlacesForQuestion(question, plan);
   const placeLabels = resolvedPlaces.map((place) => place.label);

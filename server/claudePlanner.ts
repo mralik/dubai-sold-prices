@@ -43,6 +43,7 @@ Rules:
 - If two or more property types are named, use status "unsupported". Name the types in the order asked: "I can answer one property type at a time. Ask about <first type> and <second type> separately, or leave the type out to include both." For example, apartments and villas must say "Ask about apartments and villas separately".
 - If two or more bedroom counts are named, use status "unsupported". Name the counts in the order asked: "I can answer one bedroom count at a time. Ask about <first count> and <second count> separately, or leave the bedrooms out to include all." Use labels such as "studios", "1-beds", "2-beds" and "3-beds".
 - Bedroom ranges written with "-", "–", "to" or "through" name more than one bedroom count and use the same unsupported rule.
+- Price limits ("under 2 million"), size limits, rankings ("cheapest", "top 5") and home types other than apartment, villa or townhouse (such as penthouses) can't be represented. Use status "unsupported" and say which words can't be used. Never drop them silently.
 - If both off-plan and ready are named, use registration "any" with status "ok" and no message.
 - Do not treat words or numbers inside place names as filters. For example, Town Square is not a townhouse and Arabian Ranches 3 is not 3 bedrooms.
 ${DATA_INFO.mode === "dld" ? "- In DLD mode, interpret a townhouse question as propertyType \"townhouse\"; the app maps it to DLD's villa records and explains that mapping." : "- Keep townhouse questions as propertyType \"townhouse\"."}

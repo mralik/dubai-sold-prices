@@ -85,11 +85,38 @@ function mentionedRegistrations(q: string): QueryPlan["registration"][] {
   return found;
 }
 
+const MONEY = String.raw`(?:(?:aed|dhs?)\s*\d[\d,.]*(?:\s*(?:k|mn?|mil|millions?|thousand)\b)?|\d[\d,.]*\s*(?:k|mn?|mil|millions?|thousand|aed|dhs?|dirhams?)\b|\d{1,3}(?:,\d{3})+\b|\d{5,}\b)`;
+const LIMIT_WORD = String.raw`(?:under|below|less than|cheaper than|up to|max(?:imum)?(?: of)?|within|over|above|more than|at least|min(?:imum)?(?: of)?|from|between|around|about)`;
+
+/** Things a question can ask for that the query plan has no field for. Checked in order. */
+const UNSUPPORTED_FILTERS: [RegExp, (phrase: string) => string][] = [
+  [new RegExp(String.raw`\b(?:${LIMIT_WORD}\s+)?\d[\d,.]*\s*(?:sq\.?\s*(?:ft|feet|m|metres?|meters?)|sqft|sqm|square\s+(?:foot|feet|metres?|meters?))\b`),
+    (phrase) => `I can't filter by size yet, so I can't use "${phrase}". Leave it out, or use a bedroom count instead.`],
+  [new RegExp(String.raw`\b(?:${LIMIT_WORD}\s+)?(?:\d[\d,.]*\s*(?:and|to|-|–)\s*)?${MONEY}`),
+    (phrase) => `I can't filter by price yet, so I can't use "${phrase}". Leave it out to see the median and the range most sales fall in.`],
+  [/\b(?:(?:most|least) expensive|most popular|cheapest|priciest|highest|lowest|biggest|largest|smallest|busiest|maximum|minimum|best|top(?:\s+\d+)?)\b/,
+    (phrase) => `I can't rank sales or places yet, so I can't use "${phrase}". Leave it out to see the median and the range most sales fall in.`],
+  [/\b(?:offices?|shops?|retail|warehouses?|commercial|land|plots?)\b/,
+    (phrase) => `This data only covers homes, so I can't answer about "${phrase}".`],
+  [/\b(?:penthouses?|duplex(?:es)?|triplex(?:es)?|lofts?|mansions?|bungalows?|(?:hotel|serviced)\s+(?:apartments?|flats?|units?))\b/,
+    (phrase) => `I can only tell apartments and villas apart, so I can't use "${phrase}". Ask about apartments or villas instead.`],
+];
+
+function unsupportedFilterReason(maskedQuestion: string): string | null {
+  for (const [pattern, reason] of UNSUPPORTED_FILTERS) {
+    const match = pattern.exec(maskedQuestion);
+    if (match) return reason(match[0].trim());
+  }
+  return null;
+}
+
 /** Detect filter intent that a query plan cannot represent without dropping it. */
 export function filterIntentUnsupportedReason(question: string, plan?: QueryPlan): string | null {
   const q = maskPlaceNames(question.toLowerCase().replace(/\s+/g, " ").trim());
   const types = mentionedPropertyTypes(q);
   const rooms = mentionedRooms(q);
+  const filterReason = unsupportedFilterReason(q);
+  if (filterReason) return filterReason;
   if (types.length > 1) return propertyTypeMessage(types);
   if (rooms.length > 1) return bedroomMessage(rooms);
   if (plan?.status === "ok" && types.length === 1 && plan.propertyType !== types[0]) return propertyTypeMessage(types);
@@ -125,15 +152,65 @@ export function comparisonUnsupportedReason(question: string): string | null {
   return null;
 }
 
-function unknownPlace(question: string): string | null {
-  const match = /\b(?:in|at|for)\s+([a-z][a-z0-9' -]*)/i.exec(question);
-  if (!match) return null;
-  const candidate = match[1]!
-    .split(/\b(?:sell|sold|sale|prices?|during|last|past|this|since|over|month|year|off-plan|ready|with)\b/i)[0]!
-    .trim().replace(/[?.!,]+$/, "");
-  const globalOrTime = /^(?:dubai|all of dubai|all areas|anywhere|lately|recently|recent|now|today|this year|last year|(?:the )?(?:last|past|previous)\s+\d+\s+months?|(?:january|february|march|april|may|june|july|august|september|october|november|december)(?:\s+20\d{2})?)$/i;
-  if (!candidate || globalOrTime.test(candidate) || /^(?:apartments?|flats?|units?|villas?|townhouses?|properties|homes|sales?|studios?)$/i.test(candidate)) return null;
-  return candidate;
+/** Words that only phrase a question. Leaving them out doesn't change the answer. */
+const FILLER = new Set(`
+  a an the of in at for on to from by with and or is are was were be been do does did has have had can could would will
+  it its that these those there their i i'd i'm me my we us you your what what's whats which when where how how's much many
+  show tell give find get see list know want need like please check look looking
+  compare compared comparison vs versus between than against cheaper expensive higher lower
+  price prices priced pricing cost costs value values worth rate rates paid pay bought
+  sell sells selling sold sale sales go goes went going deal deals transaction transactions registered recorded happened
+  home homes property properties residential place places area areas community communities district overall total all any every anywhere
+  median average avg mean typical typically usual usually normal actual actually real
+  data record records figure figures number numbers stats statistics evidence market history past
+  latest current currently now today right recent recently lately dubai uae aed dirham dirhams so far just only also
+`.trim().split(/\s+/));
+
+const ROOM_WORDS = /\b(?:(?:one|two|three|four|five|\d)\s*(?:and|or|to|through|&|\/|,|-|–)\s*)?(?:one|two|three|four|five|\d)\s*[- ]?\s*(?:\+\s*)?(?:beds?|bedrooms?|br|b\/r|bhk|bd)\b|\bstudios?\b/g;
+const TYPE_WORDS = /\b(?:villas?|town\s?houses?|apartments?|flats?|units?|condos?)\b/g;
+const REGISTRATION_WORDS = /\b(?:off[\s-]?plan|ready|secondary|resale)\b/g;
+
+/**
+ * The parts of a question this reader didn't use, in the visitor's own words.
+ * It removes everything that went into the plan, then the filler words.
+ * Whatever is left might matter, so it is never dropped silently.
+ */
+export function unusedPhrases(question: string): string[] {
+  const original = question.replace(/\s+/g, " ").trim();
+  const q = original.toLowerCase();
+  const blank = (text: string) => " ".repeat(text.length);
+  let left = maskPlaceNames(q).slice(2, -2); // each of the two place searches pads the text with a space on both sides
+  const dates = matchDates(left)?.text;
+  if (dates) left = left.replace(dates, blank(dates));
+  for (const used of [ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, PSF_WORDS, COUNT_WORDS, TREND_WORDS]) {
+    left = left.replace(new RegExp(used.source, "g"), blank);
+  }
+  // Lower-casing can change the length of a few non-English letters.
+  const source = q.length === original.length ? original : q;
+  const phrases: { text: string; end: number }[] = [];
+  for (const match of left.matchAll(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’-]*/gu)) {
+    const word = match[0].replace(/’/g, "'");
+    if (FILLER.has(word)) continue;
+    const end = match.index + match[0].length;
+    const previous = phrases.at(-1);
+    if (previous && source.slice(previous.end, match.index) === " ") {
+      previous.text += ` ${source.slice(match.index, end)}`;
+      previous.end = end;
+    } else {
+      phrases.push({ text: source.slice(match.index, end), end });
+    }
+  }
+  return phrases.map(({ text }) => text);
+}
+
+function unknownWordsReason(unused: string[]): string {
+  // Letters outside the Latin alphabet, such as Arabic.
+  if (unused.some((phrase) => /[^\p{Script=Latin}\p{N}\p{M}\s'’-]/u.test(phrase))) {
+    return "I can only read questions in English for now, for example \"1-bed apartments in JVC\".";
+  }
+  const longest = unused.reduce((best, phrase) => (phrase.length > best.length ? phrase : best));
+  const suggestions = placeSuggestions();
+  return `I don't recognise '${longest}' yet.${suggestions.length ? ` Try one of: ${suggestions.join(", ")}.` : ""}`;
 }
 
 function placeSuggestions(): string[] {
@@ -160,41 +237,54 @@ function findRegistration(q: string): QueryPlan["registration"] {
   return registrations.length === 1 ? registrations[0]! : "any";
 }
 
-function findDates(q: string): { dateFrom: string; dateTo: string } {
-  const lastN = q.match(/\b(?:last|past|previous)\s+(\d{1,2})\s+months?\b/);
-  if (lastN) return { dateFrom: addMonths(DATA_END, -(Number(lastN[1]) - 1)), dateTo: DATA_END };
-  if (/\b(?:last|past|previous)\s+(month)\b/.test(q)) return { dateFrom: DATA_END, dateTo: DATA_END };
-  if (/\b(?:last|past|previous)\s+(?:quarter|3 months)\b/.test(q)) return { dateFrom: addMonths(DATA_END, -2), dateTo: DATA_END };
-  if (/\b(?:last|past|previous)\s+(?:6 months|half year)\b/.test(q)) return { dateFrom: addMonths(DATA_END, -5), dateTo: DATA_END };
-  const endYear = Number(DATA_END.slice(0, 4));
-  if (/\bthis year\b|\bytd\b|\byear to date\b/.test(q)) return { dateFrom: `${endYear}-01`, dateTo: DATA_END };
-  if (/\blast year\b/.test(q)) return { dateFrom: `${endYear - 1}-01`, dateTo: `${endYear - 1}-12` };
-  const since = q.match(/\bsince\s+(20\d{2})\b/);
-  if (since) return { dateFrom: `${since[1]}-01`, dateTo: DATA_END };
-  const range = q.match(/\b(20\d{2})\s*(?:-|to|until|and)\s*(20\d{2})\b/);
-  if (range) return { dateFrom: `${range[1]}-01`, dateTo: `${range[2]}-12` };
-  const namedMonth = q.match(/\b(january|february|march|april|may|june|july|august|september|october|november|december)\s+(20\d{2})\b/);
-  if (namedMonth) {
-    const index = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"].indexOf(namedMonth[1]!);
-    const ym = `${namedMonth[2]}-${String(index + 1).padStart(2, "0")}`;
-    return { dateFrom: ym, dateTo: ym };
+type DateRange = { dateFrom: string; dateTo: string };
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const END_YEAR = Number(DATA_END.slice(0, 4));
+const lastMonths = (n: number): DateRange => ({ dateFrom: addMonths(DATA_END, -(n - 1)), dateTo: DATA_END });
+
+/** Checked in order. The first match sets the period. */
+const DATE_RULES: [RegExp, (match: RegExpExecArray) => DateRange][] = [
+  [/\b(?:last|past|previous)\s+(\d{1,2})\s+months?\b/, (m) => lastMonths(Number(m[1]))],
+  [/\b(?:last|past|previous)\s+month\b/, () => lastMonths(1)],
+  [/\b(?:last|past|previous)\s+quarter\b/, () => lastMonths(3)],
+  [/\b(?:last|past|previous)\s+half year\b/, () => lastMonths(6)],
+  [/\bthis year\b|\bytd\b|\byear to date\b/, () => ({ dateFrom: `${END_YEAR}-01`, dateTo: DATA_END })],
+  [/\blast year\b/, () => ({ dateFrom: `${END_YEAR - 1}-01`, dateTo: `${END_YEAR - 1}-12` })],
+  [/\bsince\s+(20\d{2})\b/, (m) => ({ dateFrom: `${m[1]}-01`, dateTo: DATA_END })],
+  [/\b(20\d{2})\s*(?:-|to|until|and)\s*(20\d{2})\b/, (m) => ({ dateFrom: `${m[1]}-01`, dateTo: `${m[2]}-12` })],
+  [new RegExp(`\\bsince\\s+(${MONTHS.join("|")})\\s+(20\\d{2})\\b`), (m) => ({ dateFrom: `${m[2]}-${String(MONTHS.indexOf(m[1]!) + 1).padStart(2, "0")}`, dateTo: DATA_END })],
+  [new RegExp(`\\b(${MONTHS.join("|")})\\s+(20\\d{2})\\b`), (m) => {
+    const month = `${m[2]}-${String(MONTHS.indexOf(m[1]!) + 1).padStart(2, "0")}`;
+    return { dateFrom: month, dateTo: month };
+  }],
+  [/\b(20\d{2})\b/, (m) => ({ dateFrom: `${m[1]}-01`, dateTo: `${m[1]}-12` })],
+  [/\b(?:lately|recently|recent)\b/, () => lastMonths(6)],
+];
+
+function matchDates(q: string): { range: DateRange; text: string } | null {
+  for (const [pattern, range] of DATE_RULES) {
+    const match = pattern.exec(q);
+    if (match) return { range: range(match), text: match[0] };
   }
-  const year = q.match(/\b(20\d{2})\b/);
-  if (year) return { dateFrom: `${year[1]}-01`, dateTo: `${year[1]}-12` };
-  if (/\b(lately|recently|recent)\b/.test(q)) return { dateFrom: addMonths(DATA_END, -5), dateTo: DATA_END };
-  return defaultDateRange();
+  return null;
 }
 
+const findDates = (q: string): DateRange => matchDates(q)?.range ?? defaultDateRange();
+
+const PSF_WORDS = /\b(?:per\s*(?:sq\.?\s*ft|square\s*f(?:oo|ee)t|sqft)|psf|price per foot|per sq)\b/;
+const COUNT_WORDS = /\b(?:how many|number of|count|volume|transactions? count)\b/;
+const TREND_WORDS = /\b(?:trends?|month by month|monthly|over time|each month|per month|changes?|changed)\b/;
+
 function findMetric(q: string): QueryPlan["metric"] {
-  if (/\b(per\s*(sq\.?\s*ft|square\s*f(oo|ee)t|sqft)|psf|price per foot|per sq)\b/.test(q)) return "median_price_per_sqft";
-  if (/\b(how many|number of|count|volume|transactions? count)\b/.test(q)) return "count";
+  if (PSF_WORDS.test(q)) return "median_price_per_sqft";
+  if (COUNT_WORDS.test(q)) return "count";
   return "median_price";
 }
 
 function findGroupBy(q: string, areas: string[]): QueryPlan["groupBy"] {
   // Keep the requested trend plan even for one-month datasets; validatePlan
   // adds the coverage warning so the user's intent remains visible.
-  if (/\b(trend|month by month|monthly|over time|each month|per month|change|changed)\b/.test(q)) return "month";
+  if (TREND_WORDS.test(q)) return "month";
   if (areas.length === 2) return "area";
   return "none";
 }
@@ -228,16 +318,12 @@ export function demoPlan(question: string): QueryPlan {
   const areaMatch = findPlaces(communityMatch.masked, AREA_PATTERNS);
   const communities = communityMatch.names;
   const areas = areaMatch.names;
-  if (areas.length === 0 && communities.length === 0) {
-    const unknown = unknownPlace(question);
-    if (unknown) {
-      const suggestions = placeSuggestions();
-      return {
-        status: "unsupported",
-        unsupportedReason: `I don't recognise '${unknown}' yet.${suggestions.length ? ` Try one of: ${suggestions.join(", ")}.` : ""}`,
-        ...base,
-      };
-    }
+  // With no place, or only one side of a comparison, an unread word is probably
+  // a place name. Answering without it would answer a different question.
+  const places = areas.length + communities.length;
+  const unused = unusedPhrases(question);
+  if (unused.length > 0 && (places === 0 || (places === 1 && COMPARISON.test(q)))) {
+    return { status: "unsupported", unsupportedReason: unknownWordsReason(unused), ...base };
   }
   return {
     status: "ok",

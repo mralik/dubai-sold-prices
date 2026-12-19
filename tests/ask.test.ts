@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ask } from "../server/ask";
-import { filterIntentUnsupportedReason } from "../server/demoPlanner";
+import { filterIntentUnsupportedReason, unusedPhrases } from "../server/demoPlanner";
 import { query } from "../server/db";
 import { placeLabelsForQuestion } from "../server/placeLabels";
 import type { QueryPlan } from "../server/plan";
@@ -113,6 +113,68 @@ describe("ask (demo reader, sample data)", () => {
     const result = await ask(question);
     expect(result.unsupported).toBe(message);
     expect(result.summary).toBeNull();
+  });
+
+  it.each([
+    ["2 bed in Dubai Marina under 2 million", "filter by price", "under 2 million"],
+    ["apartments in JVC between 1 and 1.5m", "filter by price", "between 1 and 1.5m"],
+    ["JVC flats below AED 900,000", "filter by price", "below aed 900,000"],
+    ["JLT apartments over 1,000 sq ft", "filter by size", "over 1,000 sq ft"],
+    ["most expensive villa sold in Palm Jumeirah", "rank sales or places", "most expensive"],
+    ["top 5 areas by sales", "rank sales or places", "top 5"],
+    ["penthouse in Business Bay", "apartments and villas apart", "penthouse"],
+    ["offices in Business Bay", "only covers homes", "offices"],
+  ])("refuses a filter it can't apply in %s", async (question, reason, phrase) => {
+    const result = await ask(question);
+    expect(result.unsupported).toContain(reason);
+    expect(result.unsupported).toContain(`"${phrase}"`);
+    expect(result.summary).toBeNull();
+  });
+
+  it.each([
+    ["Narnia Beachfront 1 bed", "Narnia Beachfront"],
+    ["Binghatti Skyflame 1", "Binghatti Skyflame 1"],
+    ["Compare JVC and Narnia", "Narnia"],
+  ])("doesn't answer for somewhere else when it can't read the place in %s", async (question, place) => {
+    const result = await ask(question);
+    expect(result.unsupported).toContain(`I don't recognise '${place}' yet.`);
+    expect(result.summary).toBeNull();
+  });
+
+  it("says it only reads English", async () => {
+    const result = await ask("شقق في دبي مارينا");
+    expect(result.unsupported).toContain("only read questions in English");
+  });
+
+  it("warns about words it didn't use when the place is known", async () => {
+    const result = await ask("furnished 1 bed in JVC with sea view");
+    expect(result.unsupported).toBeNull();
+    expect(result.warnings).toContain(`I didn't understand "furnished" or "sea view", so this answer doesn't take it into account.`);
+  });
+
+  it("reads since a month as running to the latest data", async () => {
+    const result = await ask("JVC since March 2026");
+    expect([result.plan.dateFrom, result.plan.dateTo]).toEqual(["2026-03", "2026-10"]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("reads a month without a place as a date", async () => {
+    const result = await ask("What did homes sell for in October 2026?");
+    expect(result.unsupported).toBeNull();
+    expect([result.plan.dateFrom, result.plan.dateTo]).toEqual(["2026-10", "2026-10"]);
+  });
+
+  it.each([
+    "What did 2-bed apartments in JVC sell for in the last 6 months?",
+    "How much did 3 bedroom villas in Dubai Hills go for this year?",
+    "psf for 1br in JLT last 3 months",
+    "Dubai Marina price trend since 2024",
+    "Compare off-plan sales count in Creek Harbour and Business Bay in 2025",
+    "what did 1 bhk go for in the marina in 2025",
+    "What did two bedroom flats go for lately?",
+  ])("uses every word that matters in %s", (question) => {
+    expect(unusedPhrases(question)).toEqual([]);
+    expect(filterIntentUnsupportedReason(question)).toBeNull();
   });
 
   it("treats off-plan and ready together as no registration filter", async () => {

@@ -32,5 +32,11 @@
   { "q": "Prices in Narnia Heights", "unsupported": true },
   { "q": "villas and townhouses in Arabian Ranches 3", "unsupported": true },
   { "q": "compare studios and 1 beds in JVC", "unsupported": true },
-  { "q": "1 or 2 bed apartments in JVC", "unsupported": true }
+  { "q": "1 or 2 bed apartments in JVC", "unsupported": true },
+  { "q": "2 bed in dubai marina under 2 million", "unsupported": true },
+  { "q": "most expensive villa sold in Palm Jumeirah", "unsupported": true },
+  { "q": "penthouse in Business Bay", "unsupported": true },
+  { "q": "Binghatti Skyflame 1", "unsupported": true },
+  { "q": "top 5 areas by sales", "unsupported": true },
+  { "q": "What did homes sell for in October 2026?", "expect": { "areas": [], "dateFrom": "2026-10", "dateTo": "2026-10", "metric": "median_price" } }
 ]
