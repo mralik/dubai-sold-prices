@@ -130,7 +130,7 @@ export default function App() {
             <h1 className="mt-4 max-w-3xl text-3xl leading-[1.05] font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">
               What did Dubai homes <span className="text-gold-300">actually sell for?</span>
             </h1>
-            <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">Start from a place below, or ask your own question.</p>
+            <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">Ask your own question, or start from a place below.</p>
           </div>
         </section>
       )}
@@ -161,14 +161,14 @@ export default function App() {
       <main className="relative mx-auto max-w-5xl px-4 pb-20 sm:px-6">
         <div ref={resultsRef} aria-live="polite" aria-busy={loading} className="mt-6 flex scroll-mt-24 flex-col gap-5">
           {!loading && !result && !error && (
-            <div className="order-2 md:order-1">
+            <div className="order-2">
               <Suspense fallback={<SnapshotSkeleton />}>
                 <HomeSnapshot onAsk={(q) => void submit(q)} />
               </Suspense>
             </div>
           )}
           {!compactHero && (
-            <section className="order-1 md:order-2" aria-labelledby="ask-heading">
+            <section className="order-1" aria-labelledby="ask-heading">
               <h2 id="ask-heading" className="text-sm font-semibold text-ink-100">Ask about a place</h2>
               <div className="mt-3">
                 <SearchBox value={question} onChange={onQuestionChange} onSubmit={(value) => void submit(value)} loading={loading} />

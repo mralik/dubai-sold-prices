@@ -2,14 +2,16 @@
 
 Ask what Dubai homes actually sold for, in plain English. Every answer comes from Dubai Land Department sales records: the median price, the middle range, the number of sales, a monthly chart and the sales behind it.
 
-![Home page with the latest month's busiest places and like-for-like price changes](docs/screenshots/home-snapshot.jpg)
+**[Try the live app](https://dubai.thealik.com)** · [Read the case study](https://thealik.com/work/dubai-sold-prices/)
+
+![Home page with the search box, the latest month's busiest places and like-for-like price changes](docs/screenshots/home-snapshot.jpg)
 
 ## Features
 
 - **Plain-English questions.** "What did 1-bed apartments in JVC sell for?", "Compare JLT and JVC", "Villas in Arabian Ranches 3 last year". Nicknames like JVC, JLT and Downtown map to the official DLD area or community.
 - **Evidence, not guesses.** The headline, median, middle half and sale count are calculated in code from matching sales, and each sale is listed below the answer.
 - **Off-plan and ready shown separately,** so one median doesn't mix two different markets.
-- **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same property types and bedroom counts in both periods. Sudden jumps from new project launches are listed apart from real price changes.
+- **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
 - **Built for agents.** A share card (square or story) for WhatsApp and Instagram, a printable client report, and a link that reopens the same answer.
 - **Honest limits.** Sales only: it refuses rent, forecast and investment questions, warns when there are fewer than 10 sales, and says when it doesn't recognise a place instead of guessing.
 
@@ -125,7 +127,7 @@ The public demo runs as one Cloudflare Worker: the web app as static assets, the
 - **Database writes** (100,000 rows a day): the data is split into files of at most 90,000 rows, loaded one a day.
 - **Bots:** a [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) check is required before the first question. A passed check is remembered for 12 hours in a signed cookie.
 
-Local `npm run dev` has none of these limits.
+Local `npm run dev` has none of these limits. The public demo uses the built-in reader, not Claude.
 
 ```bash
 npx wrangler login
@@ -138,6 +140,8 @@ npm run cf:deploy
 ```
 
 Set `TURNSTILE_SITE_KEY` under `vars` in `wrangler.jsonc`. To try the Worker locally, run `npm run d1:load:local` and `npm run cf:dev`, with Cloudflare's [Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) in `.dev.vars`.
+
+`npm run cf:typecheck` needs the files in `worker/generated/`, which aren't in Git. Import the real data and run `npm run cf:prepare` first.
 
 ### Monthly data refresh
 
@@ -165,6 +169,7 @@ The application code is licensed under the [MIT License](LICENSE). The DLD data 
 ## Known limits
 
 - The built-in reader handles common wording only. Its 100% test score comes from questions written alongside it, so treat it as a regression check, not proof of accuracy on new questions.
+- It can't filter by price or size, rank sales, or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
 - It compares up to two places at a time, and can't compare property types or bedroom counts in one question yet.
 - The public demo answers one area or community at a time, to stay within Cloudflare's free plan.
 - Sales counts for the most recent months may rise as late registrations are added.
