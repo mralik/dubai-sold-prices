@@ -1,5 +1,8 @@
-// Runs the question test set in evals/questions.json and scores the query plans.
-//   npm run eval                          -> uses the built-in reader
+// Runs a question test set and scores the query plans.
+//   questions.json  regression set, written alongside the built-in reader. Must score 90% or more.
+//   holdout.json    fresh wording the reader was not tuned on. Reported, never a pass mark.
+//   npm run eval                          -> regression set, built-in reader
+//   npm run eval:holdout                  -> held-out set, built-in reader
 //   ANTHROPIC_API_KEY=... npm run eval    -> uses Claude (billed; one call per question)
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -9,7 +12,8 @@ import { validatePlan, type QueryPlan } from "../server/plan";
 
 interface Case { q: string; expect?: Partial<QueryPlan>; unsupported?: boolean }
 
-const cases: Case[] = JSON.parse(readFileSync(new URL("./questions.json", import.meta.url), "utf8"));
+const holdout = process.argv.includes("--holdout");
+const cases: Case[] = JSON.parse(readFileSync(new URL(holdout ? "./holdout.json" : "./questions.json", import.meta.url), "utf8"));
 const useClaude = Boolean(process.env.ANTHROPIC_API_KEY);
 
 const lines: string[] = [];
@@ -42,6 +46,7 @@ const report = [
   `# Evaluation report`,
   ``,
   `- Date: ${new Date().toISOString().slice(0, 10)}`,
+  `- Questions: ${holdout ? "held-out set" : "regression set"}`,
   `- Reader: ${useClaude ? "Claude" : "built-in reader"}`,
   `- Score: **${passed}/${cases.length} (${score}%)**`,
   ``,
@@ -51,8 +56,8 @@ const report = [
 ].join("\n");
 
 mkdirSync(new URL("./reports/", import.meta.url), { recursive: true });
-const file = new URL(`./reports/${new Date().toISOString().slice(0, 10)}-${useClaude ? "claude" : "demo"}.md`, import.meta.url);
+const file = new URL(`./reports/${new Date().toISOString().slice(0, 10)}-${useClaude ? "claude" : "demo"}${holdout ? "-holdout" : ""}.md`, import.meta.url);
 writeFileSync(file, report);
 console.log(lines.join("\n"));
 console.log(`\nScore: ${passed}/${cases.length} (${score}%). Report saved to ${file.pathname}`);
-process.exitCode = score >= 90 ? 0 : 1;
+process.exitCode = holdout || score >= 90 ? 0 : 1;

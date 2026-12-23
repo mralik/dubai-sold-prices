@@ -4,7 +4,7 @@
 
 import { AREAS, AREA_PATTERNS } from "./areas";
 import { COMMUNITIES, COMMUNITY_PATTERNS } from "./communities";
-import { addMonths, defaultDateRange, type QueryPlan } from "./plan";
+import { addMonths, defaultDateRange, monthLongLabel, type QueryPlan } from "./plan";
 import { DATA_INFO } from "./dataMode";
 import { displayName } from "./displayName";
 
@@ -17,7 +17,15 @@ const UNSUPPORTED: [RegExp, string][] = [
   [/\b(predict|prediction|forecast|will .*\b(rise|fall|go up|go down|increase|drop)|next year|in the future)\b/, "I can only report past sales, not predict future prices."],
   [/\b(mortgage|mortgages|loan|gift)\b/, "This data only covers sales transactions."],
   [/\b(buy|invest|good investment|should i)\b/, "I can show past sale prices, but I can't give investment advice."],
+  [/\b(service charges?|maintenance (?:charges?|fees?)|fees?|yields?)\b/, "This data only covers sale prices, not fees, charges or returns."],
+  [/\bwho\s+(?:bought|buys|sold|sells|owns?|is (?:buying|selling))\b/, "The sales records don't identify buyers, sellers or owners."],
 ];
+
+/** A year after the data ends can't be answered from past sales. */
+function futureYearReason(q: string): string | null {
+  const year = [...q.matchAll(/\b20\d{2}\b/g)].map((match) => Number(match[0])).find((value) => value > END_YEAR);
+  return year ? `The data ends in ${monthLongLabel(DATA_END)}, so I can't answer about ${year}.` : null;
+}
 
 function findPlaces(q: string, patterns: { pattern: string; name: string }[]): { names: string[]; matches: { name: string; index: number }[]; masked: string } {
   const found = new Map<string, number>(); // area -> position in the question
@@ -78,10 +86,17 @@ function mentionedRooms(q: string): QueryPlan["rooms"][] {
   return matches.reduce<QueryPlan["rooms"][]>((values, match) => values.includes(match.value) ? values : [...values, match.value], []);
 }
 
+const NEGATION = String.raw`(?:not|non|no|without|except|excluding|exclude)`;
+const NOT_OFF_PLAN = new RegExp(String.raw`\b${NEGATION}[\s-]+off[\s-]?plan\b`);
+const NOT_READY = new RegExp(String.raw`\b${NEGATION}[\s-]+ready\b`);
+
 function mentionedRegistrations(q: string): QueryPlan["registration"][] {
+  // "not off-plan" means ready, and the other way round.
+  if (NOT_OFF_PLAN.test(q)) return ["ready"];
+  if (NOT_READY.test(q)) return ["off-plan"];
   const found: QueryPlan["registration"][] = [];
   if (/\boff[\s-]?plan\b/.test(q)) found.push("off-plan");
-  if (/\b(ready|secondary|resale)\b/.test(q)) found.push("ready");
+  if (/\b(ready|secondary|resale|completed(?! (?:sales?|deals?|transactions?)))\b/.test(q)) found.push("ready");
   return found;
 }
 
@@ -154,7 +169,7 @@ export function comparisonUnsupportedReason(question: string): string | null {
 
 /** Words that only phrase a question. Leaving them out doesn't change the answer. */
 const FILLER = new Set(`
-  a an the of in at for on to from by with and or is are was were be been do does did has have had can could would will
+  a an the of in at for on to from by with over during and or is are was were be been do does did has have had can could would will
   it its that these those there their i i'd i'm me my we us you your what what's whats which when where how how's much many
   show tell give find get see list know want need like please check look looking
   compare compared comparison vs versus between than against cheaper expensive higher lower
@@ -168,7 +183,7 @@ const FILLER = new Set(`
 
 const ROOM_WORDS = /\b(?:(?:one|two|three|four|five|\d)\s*(?:and|or|to|through|&|\/|,|-|–)\s*)?(?:one|two|three|four|five|\d)\s*[- ]?\s*(?:\+\s*)?(?:beds?|bedrooms?|br|b\/r|bhk|bd)\b|\bstudios?\b/g;
 const TYPE_WORDS = /\b(?:villas?|town\s?houses?|apartments?|flats?|units?|condos?)\b/g;
-const REGISTRATION_WORDS = /\b(?:off[\s-]?plan|ready|secondary|resale)\b/g;
+const REGISTRATION_WORDS = /\b(?:(?:not|non|no|without|except|excluding|exclude)[\s-]+)?(?:off[\s-]?plan|ready|secondary|resale|completed)\b/g;
 
 /**
  * The parts of a question this reader didn't use, in the visitor's own words.
@@ -242,9 +257,33 @@ const MONTHS = ["january", "february", "march", "april", "may", "june", "july", 
 const END_YEAR = Number(DATA_END.slice(0, 4));
 const lastMonths = (n: number): DateRange => ({ dateFrom: addMonths(DATA_END, -(n - 1)), dateTo: DATA_END });
 
+const MONTH_NAME = `(${MONTHS.join("|")})`;
+const monthOf = (year: number, name: string) => `${year}-${String(MONTHS.indexOf(name) + 1).padStart(2, "0")}`;
+/** Part of a year: part 2 of 4 is April to June, part 1 of 2 is January to June. */
+const yearPart = (year: string, part: number, parts: 2 | 4): DateRange => {
+  const months = 12 / parts;
+  const dateFrom = addMonths(`${year}-01`, (part - 1) * months);
+  return { dateFrom, dateTo: addMonths(dateFrom, months - 1) };
+};
+const ORDINALS = ["first", "second", "third", "fourth"];
+const COUNT_WORD_VALUES = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+
 /** Checked in order. The first match sets the period. */
 const DATE_RULES: [RegExp, (match: RegExpExecArray) => DateRange][] = [
+  // "between March and June 2025", "November 2025 to February 2026"
+  [new RegExp(`\\b(?:(?:between|from)\\s+)?${MONTH_NAME}(?:\\s+(20\\d{2}))?\\s*(?:-|–|to|until|through|and)\\s*${MONTH_NAME}\\s+(20\\d{2})\\b`), (m) => {
+    const dateTo = monthOf(Number(m[4]), m[3]!);
+    const sameYear = monthOf(Number(m[2] ?? m[4]), m[1]!);
+    // "November to February 2026" starts the year before.
+    return { dateFrom: !m[2] && sameYear > dateTo ? addMonths(sameYear, -12) : sameYear, dateTo };
+  }],
+  [/\bq([1-4])\s*(?:of\s+)?(20\d{2})\b/, (m) => yearPart(m[2]!, Number(m[1]), 4)],
+  [/\b(first|second|third|fourth)\s+quarter\s+(?:of\s+)?(20\d{2})\b/, (m) => yearPart(m[2]!, ORDINALS.indexOf(m[1]!) + 1, 4)],
+  [/\bh([12])\s*(?:of\s+)?(20\d{2})\b/, (m) => yearPart(m[2]!, Number(m[1]), 2)],
+  [/\b(first|second)\s+half\s+(?:of\s+)?(20\d{2})\b/, (m) => yearPart(m[2]!, ORDINALS.indexOf(m[1]!) + 1, 2)],
   [/\b(?:last|past|previous)\s+(\d{1,2})\s+months?\b/, (m) => lastMonths(Number(m[1]))],
+  [new RegExp(`\\b(?:last|past|previous)\\s+(${COUNT_WORD_VALUES.join("|")})\\s+months?\\b`), (m) => lastMonths(COUNT_WORD_VALUES.indexOf(m[1]!) + 1)],
+  [/\bpast year\b/, () => lastMonths(12)],
   [/\b(?:last|past|previous)\s+month\b/, () => lastMonths(1)],
   [/\b(?:last|past|previous)\s+quarter\b/, () => lastMonths(3)],
   [/\b(?:last|past|previous)\s+half year\b/, () => lastMonths(6)],
@@ -271,9 +310,9 @@ function matchDates(q: string): { range: DateRange; text: string } | null {
 
 const findDates = (q: string): DateRange => matchDates(q)?.range ?? defaultDateRange();
 
-const PSF_WORDS = /\b(?:per\s*(?:sq\.?\s*ft|square\s*f(?:oo|ee)t|sqft)|psf|price per foot|per sq)\b/;
-const COUNT_WORDS = /\b(?:how many|number of|count|volume|transactions? count)\b/;
-const TREND_WORDS = /\b(?:trends?|month by month|monthly|over time|each month|per month|changes?|changed)\b/;
+const PSF_WORDS = /\b(?:per\s*(?:sq\.?\s*ft|square\s*f(?:oo|ee)t|sqft|foot)|psf|per sq)\b|\/\s*(?:sq\.?\s*ft|sqft)\b/;
+const COUNT_WORDS = /\b(?:how many|number of|count|volume|transactions? count|sales (?:per|each|by) month|monthly sales(?! prices?))\b/;
+const TREND_WORDS = /\b(?:trends?|month by month|monthly|over time|each month|per month|by month|changes?|changed|going (?:up|down)|rising|falling|risen|fallen|chart)\b/;
 
 function findMetric(q: string): QueryPlan["metric"] {
   if (PSF_WORDS.test(q)) return "median_price_per_sqft";
@@ -288,6 +327,12 @@ function findGroupBy(q: string, areas: string[]): QueryPlan["groupBy"] {
   if (areas.length === 2) return "area";
   return "none";
 }
+
+/** Any sign that a question is about home sales: money, selling, a kind of home, or a sales measure. */
+const SALES_SIGNAL = new RegExp([
+  /\b(?:pric\w*|costs?|values?|worth|expensive|cheap\w*|paid|pay|fetch|bought|s[eo]ll\w*|sold|sales?|deals?|transactions?|homes?|propert\w*|median|average)\b/,
+  ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, PSF_WORDS, COUNT_WORDS, TREND_WORDS,
+].map((pattern) => pattern.source).join("|"));
 
 export function demoPlan(question: string): QueryPlan {
   const q = question.toLowerCase().replace(/\s+/g, " ").trim();
@@ -305,6 +350,8 @@ export function demoPlan(question: string): QueryPlan {
   for (const [re, reason] of UNSUPPORTED) {
     if (re.test(q)) return { status: "unsupported", unsupportedReason: reason, ...base };
   }
+  const futureReason = futureYearReason(q);
+  if (futureReason) return { status: "unsupported", unsupportedReason: futureReason, ...base };
 
   const comparisonReason = comparisonUnsupportedReason(question);
   if (comparisonReason) return { status: "unsupported", unsupportedReason: comparisonReason, ...base };
@@ -324,6 +371,10 @@ export function demoPlan(question: string): QueryPlan {
   const unused = unusedPhrases(question);
   if (unused.length > 0 && (places === 0 || (places === 1 && COMPARISON.test(q)))) {
     return { status: "unsupported", unsupportedReason: unknownWordsReason(unused), ...base };
+  }
+  // A known place isn't enough: "What's the weather in Dubai Marina?" isn't about sales.
+  if (unused.length > 0 && !SALES_SIGNAL.test(maskPlaceNames(q))) {
+    return { status: "unsupported", unsupportedReason: `I didn't understand "${unused[0]}". I can only answer questions about home sales, for example "1-bed apartments in JVC".`, ...base };
   }
   return {
     status: "ok",

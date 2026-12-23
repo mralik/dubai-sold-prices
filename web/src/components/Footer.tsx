@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Meta } from "../api";
 import { monthLong } from "../format";
 import { DLD_SOURCE_URL, NOT_AFFILIATED_LINE } from "../dataSource";
@@ -11,6 +12,19 @@ export function SourceCredit({ linkClassName = "font-medium text-ink-300 underli
       <a href={DLD_SOURCE_URL} target="_blank" rel="noopener" className={linkClassName}>data.dubai</a>{" "}
       (Open Data License). {NOT_AFFILIATED_LINE}
     </>
+  );
+}
+
+function FooterLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener"
+      className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400"
+    >
+      {children}
+    </a>
   );
 }
 
@@ -36,15 +50,9 @@ export function Footer({ meta }: { meta: Meta | null }) {
           )}
           <p>For information only, not a valuation, financial advice or investment advice.</p>
           <p>
-            © {new Date().getFullYear()} Built by Ali Kalantari ·{" "}
-            <a
-              href="https://thealik.com"
-              target="_blank"
-              rel="noopener"
-              className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400"
-            >
-              thealik.com
-            </a>
+            © {new Date().getFullYear()} Built by <FooterLink href="https://thealik.com">Ali Kalantari</FooterLink> ·{" "}
+            <FooterLink href="https://thealik.com/work/dubai-sold-prices/">Case study</FooterLink> ·{" "}
+            <FooterLink href="https://github.com/mralik/dubai-sold-prices">Source code</FooterLink>
           </p>
         </div>
       </div>

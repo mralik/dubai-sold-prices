@@ -8,11 +8,13 @@ export function StatTiles({ result }: { result: AskResult }) {
   const middleHalf = psf
     ? s.psfP25 !== null && s.psfP75 !== null ? `AED ${num(s.psfP25)} – AED ${num(s.psfP75)} / sq ft` : "–"
     : s.priceP25 !== null && s.priceP75 !== null ? `${aed(s.priceP25)} – ${aed(s.priceP75)}` : "–";
+  // Keeps "AED" on the same line as its number when the range wraps.
+  const middleHalfText = middleHalf.replace(/AED /g, "AED\u00a0");
   const tiles = [
     { icon: Coins, label: "Median price", value: aed(s.medianPrice), hint: "Half sold above, half below" },
     { icon: Ruler, label: "Median per sq ft", value: s.medianPricePerSqft ? `AED ${num(s.medianPricePerSqft)}` : "–", hint: "Price ÷ size" },
     { icon: BarChart3, label: "Sales", value: num(s.count), hint: "All matching transactions" },
-    { icon: SlidersHorizontal, label: "Middle half", value: middleHalf, hint: "25th to 75th percentile" },
+    { icon: SlidersHorizontal, label: "Middle half", value: middleHalfText, hint: "25th to 75th percentile" },
   ];
   return (
     <section aria-label="Key figures" className="grid grid-cols-2 gap-3 lg:grid-cols-4">

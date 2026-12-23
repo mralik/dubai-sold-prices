@@ -36,7 +36,8 @@ Without any setup, the app runs on a **synthetic sample** of about 24,000 sales,
 |---|---|
 | `npm run dev` | Starts the web app and API together, reloading on changes |
 | `npm test` | Runs the unit tests (Vitest) |
-| `npm run eval` | Runs the question test set and saves a report in `evals/reports/` |
+| `npm run eval` | Runs the regression questions and saves a report in `evals/reports/` |
+| `npm run eval:holdout` | Scores the held-out questions (see [Accuracy](#accuracy)) |
 | `npm run build` | Type-checks and builds the web app into `dist/` |
 | `npm run data:update` | Imports the newest DLD export, validates it and runs the tests |
 | `npm run data:inspect` | Lists the columns and row counts of the raw DLD CSV files |
@@ -65,6 +66,19 @@ question ──► reader (Claude or built-in) ──► query plan ──► ch
 4. **Calculate.** Medians, percentiles and monthly series are computed in code (`server/aggregate.ts`), over every matching sale.
 5. **Answer.** The sentence is written from those numbers by code (`server/answer.ts`), so it can't contain made-up figures.
 
+## Accuracy
+
+The built-in reader is scored on two question sets, by comparing the query plan it produces with the expected one.
+
+| Question set | Built-in reader | What it tells you |
+|---|---|---|
+| Regression (`evals/questions.json`) | 78/80 (98%) | Known wording still works. The reader was tuned on these, and CI fails below 90%. |
+| Held-out (`evals/holdout.json`) | **24/36 (67%)** | How it copes with new wording. The reader was not tuned on these. |
+
+Measured on 23 December 2026. The first held-out set scored 24/40 (60%) and exposed real mistakes: "not off-plan" was read as off-plan, and "Q2 2026" as the whole year. Those rules were fixed, that set moved into the regression questions, and a second set, written before the fixes, gave the 67%.
+
+Most remaining misses are misspellings, less common wording ("under construction", "total transactions") and out-of-scope questions that mention a home, such as utility bills. When the reader skips a word, the answer says so. The Claude reader has not been scored yet; `ANTHROPIC_API_KEY=... npm run eval:holdout` runs the same questions through it.
+
 ## Project layout
 
 ```text
@@ -88,7 +102,7 @@ data/                  DLD import, inspection, validation and update scripts (Du
 web/src/               React 19, Tailwind CSS 4 and Recharts, light and dark themes
   components/          answer, snapshot, share card, client report and the rest of the UI
 tests/                 unit tests (Vitest)
-evals/                 question test set and runner
+evals/                 regression and held-out questions, and the runner
 ```
 
 ## Design
@@ -168,12 +182,11 @@ The application code is licensed under the [MIT License](LICENSE). The DLD data 
 
 ## Known limits
 
-- The built-in reader handles common wording only. Its 100% test score comes from questions written alongside it, so treat it as a regression check, not proof of accuracy on new questions.
+- The built-in reader handles common wording only, and doesn't correct misspellings. See [Accuracy](#accuracy).
 - It can't filter by price or size, rank sales, or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
 - It compares up to two places at a time, and can't compare property types or bedroom counts in one question yet.
 - The public demo answers one area or community at a time, to stay within Cloudflare's free plan.
 - Sales counts for the most recent months may rise as late registrations are added.
-- The web bundle is about 500 KB, mostly the charting library, which could be code-split later.
 
 ## Author
 

@@ -55,27 +55,50 @@ export default function HomeSnapshot({ onAsk }: { onAsk: (question: string) => v
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="card min-w-0 px-4 py-4 sm:px-5" aria-labelledby="busiest-heading">
-          <h3 id="busiest-heading" className="text-sm font-semibold text-ink-100">Busiest places</h3>
-          <p className="mt-1 text-xs text-ink-500">Most sales in {snapshot.monthLabel}.</p>
-          <ol className="mt-3 divide-y divide-line/10">
-            {snapshot.busiest.map((place, index) => (
-              <li key={`${place.kind}-${place.officialName}`}>
-                <button type="button" onClick={() => onAsk(place.question)} className="focus-ring flex w-full min-w-0 items-center gap-3 rounded-xl py-3 text-left hover:bg-line/[0.03]">
-                  <span className="w-5 shrink-0 font-display text-sm font-bold text-ink-500">{index + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <PlaceName place={place} />
-                    <span className="mt-0.5 block text-xs text-ink-400">{num(place.sales)} sales · median {aed(place.medianPrice)}</span>
-                  </span>
-                  <span className="shrink-0">
-                    <Spark values={place.sparkline} label={`${place.name} sales over 6 months`} />
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-3 text-xs leading-relaxed text-ink-500">Sales counts for recent months may rise as late registrations are added.</p>
-        </section>
+        <div className="grid min-w-0 content-start gap-4">
+          <section className="card min-w-0 px-4 py-4 sm:px-5" aria-labelledby="busiest-heading">
+            <h3 id="busiest-heading" className="text-sm font-semibold text-ink-100">Busiest places</h3>
+            <p className="mt-1 text-xs text-ink-500">Most sales in {snapshot.monthLabel}.</p>
+            <ol className="mt-3 divide-y divide-line/10">
+              {snapshot.busiest.map((place, index) => (
+                <li key={`${place.kind}-${place.officialName}`}>
+                  <button type="button" onClick={() => onAsk(place.question)} className="focus-ring flex w-full min-w-0 items-center gap-3 rounded-xl py-3 text-left hover:bg-line/[0.03]">
+                    <span className="w-5 shrink-0 font-display text-sm font-bold text-ink-500">{index + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <PlaceName place={place} />
+                      <span className="mt-0.5 block text-xs text-ink-400">{num(place.sales)} sales · median {aed(place.medianPrice)}</span>
+                    </span>
+                    <span className="shrink-0">
+                      <Spark values={place.sparkline} label={`${place.name} sales over 6 months`} />
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-3 text-xs leading-relaxed text-ink-500">Sales counts for recent months may rise as late registrations are added.</p>
+          </section>
+
+          <section className="card min-w-0 px-4 py-4 sm:px-5" aria-labelledby="mix-heading">
+            <h3 id="mix-heading" className="text-sm font-semibold text-ink-100">Off-plan and ready</h3>
+            <p className="mt-1 text-xs text-ink-500">Share of sales in {snapshot.monthLabel}.</p>
+            <div className="mt-4 flex h-3 w-full overflow-hidden rounded-full bg-line/10" aria-hidden>
+              {registration.offPlan > 0 && (
+                <span className="h-full bg-gulf-400" style={{ width: registration.ready === 0 ? "100%" : `${registration.offPlanShare}%` }} />
+              )}
+              {registration.ready > 0 && <span className="h-full min-w-0 flex-1 bg-gold-400" />}
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <button type="button" onClick={() => onAsk(registration.offPlanQuestion)} className="focus-ring rounded-xl border border-line/10 px-3 py-3 text-left hover:border-gulf-400/40">
+                <span className="block text-xs text-ink-500">Off-plan</span>
+                <span className="mt-1 block font-semibold text-ink-100">{registration.offPlanShare}% · {num(registration.offPlan)} sales</span>
+              </button>
+              <button type="button" onClick={() => onAsk(registration.readyQuestion)} className="focus-ring rounded-xl border border-line/10 px-3 py-3 text-left hover:border-gold-400/40">
+                <span className="block text-xs text-ink-500">Ready</span>
+                <span className="mt-1 block font-semibold text-ink-100">{registration.readyShare}% · {num(registration.ready)} sales</span>
+              </button>
+            </div>
+          </section>
+        </div>
 
         <section className="card min-w-0 px-4 py-4 sm:px-5" aria-labelledby="change-heading">
           <h3 id="change-heading" className="text-sm font-semibold text-ink-100">Price per sq ft change, like-for-like</h3>
@@ -83,29 +106,12 @@ export default function HomeSnapshot({ onAsk }: { onAsk: (question: string) => v
           <div className="mt-4 grid gap-4">
             <ChangeList title="Up" places={snapshot.rising} onAsk={onAsk} />
             <ChangeList title="Down" places={snapshot.falling} onAsk={onAsk} />
-            <LaunchList launches={snapshot.launches} onAsk={onAsk} />
           </div>
         </section>
 
-        <section className="card min-w-0 px-4 py-4 sm:px-5 lg:col-span-2" aria-labelledby="mix-heading">
-          <h3 id="mix-heading" className="text-sm font-semibold text-ink-100">Off-plan and ready</h3>
-          <p className="mt-1 text-xs text-ink-500">Share of sales in {snapshot.monthLabel}.</p>
-          <div className="mt-4 flex h-3 w-full overflow-hidden rounded-full bg-line/10" aria-hidden>
-            {registration.offPlan > 0 && (
-              <span className="h-full bg-gulf-400" style={{ width: registration.ready === 0 ? "100%" : `${registration.offPlanShare}%` }} />
-            )}
-            {registration.ready > 0 && <span className="h-full min-w-0 flex-1 bg-gold-400" />}
-          </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <button type="button" onClick={() => onAsk(registration.offPlanQuestion)} className="focus-ring rounded-xl border border-line/10 px-3 py-3 text-left hover:border-gulf-400/40">
-              <span className="block text-xs text-ink-500">Off-plan</span>
-              <span className="mt-1 block font-semibold text-ink-100">{registration.offPlanShare}% · {num(registration.offPlan)} sales</span>
-            </button>
-            <button type="button" onClick={() => onAsk(registration.readyQuestion)} className="focus-ring rounded-xl border border-line/10 px-3 py-3 text-left hover:border-gold-400/40">
-              <span className="block text-xs text-ink-500">Ready</span>
-              <span className="mt-1 block font-semibold text-ink-100">{registration.readyShare}% · {num(registration.ready)} sales</span>
-            </button>
-          </div>
+        <section className="card min-w-0 px-4 py-4 sm:px-5 lg:col-span-2" aria-labelledby="surges-heading">
+          <h3 id="surges-heading" className="text-sm font-semibold text-ink-100">Recent sales surges</h3>
+          <LaunchList launches={snapshot.launches} onAsk={onAsk} />
         </section>
       </div>
     </section>
@@ -124,11 +130,10 @@ function PlaceName({ place }: { place: { name: string; subtitle: string | null }
 function LaunchList({ launches, onAsk }: { launches: Snapshot["launches"]; onAsk: (question: string) => void }) {
   return (
     <div>
-      <h4 className="text-xs font-semibold tracking-[0.14em] text-ink-500 uppercase">Recent sales surges</h4>
       {launches.length === 0 ? (
         <p className="mt-2 text-sm text-ink-400">No recent sales surges qualified.</p>
       ) : (
-        <ul className="mt-1 divide-y divide-line/10">
+        <ul className="mt-1 grid lg:grid-cols-2 lg:gap-x-10">
           {launches.map((launch) => (
             <li key={`${launch.name}-${launch.registration}-${launch.propertyType}-${launch.rooms}`}>
               <button type="button" onClick={() => onAsk(launch.question)} className="focus-ring flex w-full min-w-0 rounded-xl py-2.5 text-left hover:bg-line/[0.03]">

@@ -11,7 +11,7 @@ function ThemeToggle() {
       onClick={toggle}
       aria-label={`Switch to ${next} theme`}
       title={`Switch to ${next} theme`}
-      className="focus-ring relative grid size-9 place-items-center overflow-hidden rounded-full border border-line/10 bg-line/[0.03] text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300"
+      className="focus-ring relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-line/10 bg-line/[0.03] text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300"
     >
       <Sun className={`absolute size-4 transition duration-300 ${theme === "dark" ? "scale-100 rotate-0 opacity-100" : "scale-50 -rotate-90 opacity-0"}`} aria-hidden />
       <Moon className={`absolute size-4 transition duration-300 ${theme === "light" ? "scale-100 rotate-0 opacity-100" : "scale-50 rotate-90 opacity-0"}`} aria-hidden />
@@ -42,9 +42,14 @@ export function Header({ meta }: { meta: Meta | null }) {
         </a>
         <div className="flex items-center gap-2 text-xs">
           {meta && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-line/[0.03] px-2 py-1.5 text-ink-300 sm:px-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-line/[0.03] px-3 py-1.5 whitespace-nowrap text-ink-300">
               <Database className="size-3.5 text-ink-500" aria-hidden />
-              {meta.sampleData ? "Sample data" : `DLD data · ${dataPeriod}`}
+              {meta.sampleData ? "Sample data" : (
+                <>
+                  <span className="sm:hidden">To {month(meta.dataTo)}</span>
+                  <span className="hidden sm:inline">DLD data · {dataPeriod}</span>
+                </>
+              )}
             </span>
           )}
           {meta && (

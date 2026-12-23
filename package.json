@@ -15,6 +15,7 @@
     "start": "tsx server/dev.ts",
     "test": "vitest run",
     "eval": "tsx evals/run.ts",
+    "eval:holdout": "tsx evals/run.ts --holdout",
     "typecheck": "tsc --noEmit",
     "data:inspect": "tsx data/inspect.ts 'data/raw/transactions_*.csv'",
     "data:import": "tsx data/import.ts 'data/raw/transactions_*.csv' data/processed/sales.parquet",
