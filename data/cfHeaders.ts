@@ -37,7 +37,7 @@ const headers = `/*
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Content-Security-Policy: ${csp}
 
-/assets/*
+/static/*
   Cache-Control: public, max-age=31536000, immutable
 `;
 

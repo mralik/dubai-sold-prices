@@ -12,7 +12,9 @@
   "preview_urls": false,
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application",
+    // A missing file must be a 404. Falling back to index.html let a half-finished deploy
+    // serve the page in place of a new script, and that copy was cached for a year.
+    "not_found_handling": "none",
     "run_worker_first": ["/api/*"]
   },
   "d1_databases": [
