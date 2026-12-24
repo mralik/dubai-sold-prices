@@ -6,10 +6,12 @@ import { existsSync, readFileSync } from "node:fs";
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import { query as runQuery, useDatabaseLoader } from "./database";
 import { rows, sqlString, withDuckDb } from "../data/duckdb";
-import { BUILDING_SCHEMA, groupByBuilding } from "./buildings";
+import { BUILDING_SCHEMA, canonicalBuilding, groupByBuilding } from "./buildings";
 import { DATA_INFO, DATA_MODE, DLD_PARQUET_PATH } from "./dataMode";
 import { buildHistory, HISTORY_SCHEMA, summarizePlace } from "./history";
-import { generateSales } from "./sampleData";
+import { computeRentFigures, createTable } from "../data/rentFigures";
+import { RENT_SCHEMA, type RentPlace } from "./rents";
+import { generateRents, generateSales } from "./sampleData";
 import type { SaleRecord } from "./sampleData";
 
 let dbPromise: Promise<Database> | null = null;
@@ -59,6 +61,8 @@ async function createDb(): Promise<Database> {
   const { sales: buildingSales, history: buildingHistory } = loadBuildings(sales);
   for (const [building, data] of Object.entries(buildingSales)) db.run("INSERT INTO building_sales VALUES (?, 0, ?)", [building, JSON.stringify(data)]);
   for (const [building, data] of Object.entries(buildingHistory)) db.run("INSERT INTO price_history VALUES (?, ?)", [`building:${building}`, JSON.stringify(data)]);
+  db.run(RENT_SCHEMA);
+  if (DATA_INFO.rents) for (const [place, data] of Object.entries(await loadRents(sales))) db.run("INSERT INTO rent_figures VALUES (?, ?)", [place, JSON.stringify(data)]);
   db.run("COMMIT");
   return db;
 }
@@ -70,6 +74,19 @@ function loadBuildings(sales: SaleRecord[]): { sales: Record<string, unknown>; h
   }
   const { sales: recent, all } = groupByBuilding(sales.map((sale) => ({ ...sale, building_name: sale.project_name })), DATA_INFO.from);
   return { sales: recent, history: Object.fromEntries([...all].map(([key, list]) => [key, summarizePlace(list)])) };
+}
+
+async function loadRents(sales: SaleRecord[]): Promise<Record<string, RentPlace>> {
+  if (DATA_MODE === "dld") return JSON.parse(readFileSync(new URL("../data/processed/rentFigures.json", import.meta.url), "utf8")) as Record<string, RentPlace>;
+  const text = { area: "VARCHAR", master: "VARCHAR", project: "VARCHAR", type: "VARCHAR", rooms: "VARCHAR", size: "DOUBLE" };
+  return withDuckDb(async (duckdb) => {
+    await createTable(duckdb, "contracts", { ...text, start_date: "VARCHAR", kind: "VARCHAR", rent: "DOUBLE" }, generateRents(sales));
+    await createTable(duckdb, "ready_sales", { ...text, date: "VARCHAR", building: "VARCHAR", price: "DOUBLE" }, sales.filter((sale) => sale.registration === "ready").map((sale) => ({
+      date: sale.instance_date, area: sale.area_name_en, master: sale.master_project ?? sale.area_name_en, project: sale.project_name, building: sale.project_name,
+      type: sale.property_type, rooms: sale.rooms, price: sale.price_aed, size: sale.size_sqft,
+    })));
+    return computeRentFigures(duckdb, { from: DATA_INFO.rents!.windowFrom, to: DATA_INFO.rents!.windowTo }, (key) => canonicalBuilding(key) !== null);
+  });
 }
 
 async function loadDldSales(): Promise<SaleRecord[]> {

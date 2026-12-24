@@ -27,7 +27,7 @@ export function splitParts<T>(list: T[], maxBytes = MAX_PART_BYTES): T[][] {
   return parts;
 }
 
-function inserts(into: string, rows: string[]): string[] {
+export function inserts(into: string, rows: string[]): string[] {
   const statements: string[] = [];
   let batch: string[] = [];
   let size = 0;

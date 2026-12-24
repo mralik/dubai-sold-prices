@@ -21,6 +21,7 @@
     "data:import": "tsx data/import.ts 'data/raw/transactions_*.csv' data/processed/sales.parquet",
     "data:update": "tsx data/update.ts && npm run data:validate && npm test",
     "data:history": "tsx data/history.ts",
+    "data:rents": "DATA_MODE=dld tsx data/rents.ts",
     "data:validate": "DATA_MODE=dld tsx data/validate.ts",
     "cf:typecheck": "tsc --noEmit -p worker",
     "cf:prepare": "DATA_MODE=dld tsx data/cfPrepare.ts",

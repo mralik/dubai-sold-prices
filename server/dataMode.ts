@@ -15,6 +15,18 @@ export interface DldMetadata {
   kept: number;
   /** First year of the yearly price history. Missing until data/history.ts has run. */
   historyFrom?: string;
+  /** Rent coverage. Missing until data/rents.ts has run. */
+  rents?: RentCoverage;
+}
+
+export interface RentCoverage {
+  /** First year of the yearly rents. */
+  from: string;
+  /** The 12 months that rents and yields cover by default, YYYY-MM. */
+  windowFrom: string;
+  windowTo: string;
+  /** Areas with rent contracts but no home sales in the monthly data, such as Al Karama. */
+  rentOnlyAreas: string[];
 }
 
 /** The Cloudflare Worker has no file system, so it sets the metadata here first (worker/setup.ts). */
@@ -43,6 +55,7 @@ export const DATA_INFO = DATA_MODE === "dld" && DLD_METADATA ? {
   attribution: DLD_METADATA.attribution,
   sampleData: false,
   historyFrom: DLD_METADATA.historyFrom ?? null,
+  rents: (DLD_METADATA.rents ?? null) as RentCoverage | null,
 } as const : {
   mode: "sample" as const,
   from: "2024-01",
@@ -52,5 +65,6 @@ export const DATA_INFO = DATA_MODE === "dld" && DLD_METADATA ? {
   attribution: "Synthetic data for demonstration only. Not affiliated with Dubai Land Department.",
   sampleData: true,
   historyFrom: "2024",
+  rents: { from: "2024", windowFrom: "2025-11", windowTo: "2026-10", rentOnlyAreas: [] } as RentCoverage | null,
 } as const;
 

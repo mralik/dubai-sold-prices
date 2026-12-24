@@ -27,8 +27,8 @@ export type PlaceHistory = Record<string, Record<string, YearFigures>>;
 
 export type HistorySale = Pick<SaleRecord, "instance_date" | "area_name_en" | "master_project" | "project_name" | "property_type" | "rooms" | "registration" | "price_aed" | "price_per_sqft">;
 
-const ALL_PLACES = "all";
-const placeKey = (place: Pick<ResolvedPlace, "kind" | "name">) => `${place.kind}:${place.name}`;
+export const ALL_PLACES = "all";
+export const placeKey = (place: Pick<ResolvedPlace, "kind" | "name">) => `${place.kind}:${place.name}`;
 
 export function summarizePlace(sales: HistorySale[]): PlaceHistory {
   const groups = new Map<string, Map<string, HistorySale[]>>();
@@ -92,6 +92,8 @@ export interface HistoryLine {
 }
 
 export interface History {
+  /** What the lines show. Rent and yield lines count contracts instead of sales. */
+  measure: "sales" | "rent" | "yield";
   metric: QueryPlan["metric"];
   lines: HistoryLine[];
   /** The last year when it isn't complete, such as { year: "2026", label: "2026 (Jan–Nov)" }. */
@@ -109,7 +111,7 @@ export function partialYear(dataTo: string): History["partial"] {
 
 const HISTORY_SQL = (places: number) => `SELECT place, data\nFROM price_history\nWHERE place IN (${Array.from({ length: places }, () => "?").join(", ")})`;
 
-function yearsBetween(from: string, to: string): string[] {
+export function yearsBetween(from: string, to: string): string[] {
   const years: string[] = [];
   for (let year = Number(from); year <= Number(to); year++) years.push(String(year));
   return years;
@@ -148,7 +150,7 @@ export async function loadHistory(plan: QueryPlan, places: ResolvedPlace[]): Pro
     : split
       ? [line("Ready", keys[0]!, "ready"), line("Off-plan", keys[0]!, "off-plan")]
       : [line(plan.metric === "count" ? "Sales" : plan.registration === "ready" ? "Ready" : "Off-plan", keys[0]!, plan.registration)];
-  return { sql, history: { metric: plan.metric, lines, partial: partialYear(DATA_INFO.to), readyOnly: keys.length === 2 && split } };
+  return { sql, history: { measure: "sales", metric: plan.metric, lines, partial: partialYear(DATA_INFO.to), readyOnly: keys.length === 2 && split } };
 }
 
 /** The headline and details for a year-by-year question. Every number comes from the history lines. */
@@ -190,7 +192,7 @@ export function writeHistoryAnswer(plan: QueryPlan, history: History, placeLabel
   return { headline, details };
 }
 
-function changeText(before: number, after: number): string {
+export function changeText(before: number, after: number): string {
   if (before === 0) return "";
   const pct = Math.round(((after - before) / before) * 100);
   return pct === 0 ? ", about the same" : `, ${pct > 0 ? "up" : "down"} ${formatNumber(Math.abs(pct))}%`;

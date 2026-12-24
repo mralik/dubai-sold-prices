@@ -8,7 +8,7 @@ import { claudePlan, CLAUDE_MODEL, estimateCostUsd, PlannerError } from "./claud
 import { loadBuildingSales, mergeSales } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
-import { buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, unusedPhrases } from "./demoPlanner";
+import { buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, rentQuestion, unusedPhrases } from "./demoPlanner";
 import { loadHistory, writeHistoryAnswer, type History } from "./history";
 import { addMonths, describePlan, monthLabel, validatePlan, type QueryPlan } from "./plan";
 import { DATA_INFO } from "./dataMode";
@@ -16,6 +16,7 @@ import type { SaleRecord } from "./sampleData";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 import { resolvedPlacesForQuestion, type ResolvedPlace } from "./placeLabels";
 import { projectSubtitle } from "./projectLabel";
+import { answerRents, rentsForSales, type RentResult } from "./rents";
 import { isUnusual, unusualNote } from "./unusual";
 
 export type PlannerMode = "claude" | "demo";
@@ -48,6 +49,8 @@ export interface AskResult {
   registrationSplit: RegistrationSplit | null;
   /** Yearly figures for the same places and filters. Null when there are none. */
   history: History | null;
+  /** Rents and gross yields: the answer itself, or extra lines next to a sales answer. */
+  rent?: RentResult | null;
   timingMs: number;
 }
 
@@ -110,8 +113,8 @@ export async function ask(question: string): Promise<AskResult> {
   const comparisonReason = comparisonUnsupportedReason(question);
   if (comparisonReason) {
     rawPlan = { ...demoPlan("apartments in Dubai"), status: "unsupported", unsupportedReason: comparisonReason };
-  } else if (namesBuilding(question)) {
-    // There are thousands of building names, too many to list for Claude, so code reads these questions.
+  } else if (namesBuilding(question) || rentQuestion(question).asked) {
+    // There are thousands of building names, too many to list for Claude, so code reads these questions. It reads rent questions too.
     rawPlan = demoPlan(question);
   } else if (plannerMode() === "claude" && claudeAllowance()) {
     try {
@@ -161,6 +164,16 @@ export async function ask(question: string): Promise<AskResult> {
     return { ...refuse(plan.unsupportedReason || "I can't answer that from sales data."), ...(choices.length ? { suggestions: choices } : {}) };
   }
 
+  if (plan.rentals) {
+    const { monthly, namesPrice } = rentQuestion(question);
+    if (plan.rentals === "rent" && namesPrice) warnings.push("This answer is about rents only. Ask about sale prices separately.");
+    if (MONTH_WORDS.test(question.toLowerCase()) && plan.groupBy === "year" && !monthly) warnings.push("Rents are worked out by year, so this shows yearly figures.");
+    const rents = await answerRents(plan, resolvedPlaces, { monthly });
+    if ("refusal" in rents) return { ...refuse(rents.refusal), ...(rents.suggestions ? { suggestions: rents.suggestions } : {}) };
+    warnings.push(...rents.warnings);
+    return { ...base, unsupported: null, sql: rents.sql, answer: rents.answer, history: rents.history, rent: rents.rent, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started };
+  }
+
   // The yearly figures are extra to a normal answer, so a problem reading them never blocks one.
   const yearly = await loadHistory(plan, resolvedPlaces).catch((err: unknown) => {
     console.error("price history failed:", err);
@@ -208,10 +221,17 @@ export async function ask(question: string): Promise<AskResult> {
 
   const answer = writeAnswer(plan, summary, areas, change, labels);
   if (unusual.length > 0) answer.details.push(unusualNote(unusual.length));
+  // Rents are extra to a sales answer, so a problem reading them never blocks one.
+  const rent = await rentsForSales(plan, resolvedPlaces).catch((err: unknown) => {
+    console.error("rents failed:", err);
+    return null;
+  });
+  if (!rent && rentQuestion(question).asked) warnings.push("I couldn't find enough rent contracts for this, so it only covers sales.");
 
   return {
     ...base,
     history: yearly?.history ?? null,
+    rent,
     placeLabels: labels,
     interpretation: describePlan(plan, labels),
     registrationSplit: buildRegistrationSplit(rows, plan),

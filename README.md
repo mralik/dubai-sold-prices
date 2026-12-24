@@ -13,9 +13,10 @@ Ask what Dubai homes actually sold for, in plain English. Every answer comes fro
 - **Off-plan and ready shown separately,** so one median doesn't mix two different markets.
 - **Building and project answers.** "2-bed apartments in Princess Tower", "Compare Forte and Il Primo". It knows about 5,500 names, finds one from part of its name ("Marina Gate 1"), and asks which you mean when a name is unclear.
 - **Prices by year since 2015.** "How have JVC prices changed since 2020?" Off-plan and ready are separate lines, years with fewer than 10 sales are left out, and every answer about a place shows its yearly history.
+- **Rents and gross yields.** "Rent for a 2-bed in JLT", "Rental yield for 1-beds in Dubai Marina", "Compare rents in JVC and Business Bay", "How have rents changed in JVC since 2020?" New and renewed contracts are shown separately, and sales answers show the rent and yield of similar ready homes beside them.
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
 - **Built for agents.** A share card (square or story) for WhatsApp and Instagram, a printable client report, and a link that reopens the same answer.
-- **Honest limits.** Sales only: it refuses rent, forecast and investment questions, warns when there are fewer than 10 sales, and says when it doesn't recognise a place instead of guessing.
+- **Honest limits.** Past sales and rents only: it refuses forecast, net-yield and investment questions, warns when there are fewer than 10 sales, and says when it doesn't recognise a place instead of guessing.
 
 | Answer | Share card | Client report |
 |---|---|---|
@@ -43,6 +44,7 @@ Without any setup, the app runs on a **synthetic sample** of about 24,000 sales,
 | `npm run build` | Type-checks and builds the web app into `dist/` |
 | `npm run data:update` | Imports the newest DLD export, validates it and runs the tests |
 | `npm run data:history` | Rebuilds only the yearly history and the building files (`data:update` includes this) |
+| `npm run data:rents` | Imports the rent contracts and works out rents and yields (`data:update` includes this) |
 | `npm run data:inspect` | Lists the columns and row counts of the raw DLD CSV files |
 | `npm run data:import` | Imports the latest 12 complete months into `data/processed/sales.parquet` |
 | `npm run data:validate` | Checks the imported data and compares app answers with direct DuckDB queries |
@@ -75,10 +77,10 @@ The built-in reader is scored on two question sets, by comparing the query plan 
 
 | Question set | Built-in reader | What it tells you |
 |---|---|---|
-| Regression (`evals/questions.json`) | 78/80 (98%) | Known wording still works. The reader was tuned on these, and CI fails below 90%. |
+| Regression (`evals/questions.json`) | 89/91 (98%) | Known wording still works. The reader was tuned on these, and CI fails below 90%. |
 | Held-out (`evals/holdout.json`) | **24/36 (67%)** | How it copes with new wording. The reader was not tuned on these. |
 
-Measured on 23 December 2026. The first held-out set scored 24/40 (60%) and exposed real mistakes: "not off-plan" was read as off-plan, and "Q2 2026" as the whole year. Those rules were fixed, that set moved into the regression questions, and a second set, written before the fixes, gave the 67%.
+Measured on 24 December 2026. The first held-out set scored 24/40 (60%) and exposed real mistakes: "not off-plan" was read as off-plan, and "Q2 2026" as the whole year. Those rules were fixed, that set moved into the regression questions, and a second set, written before the fixes, gave the 67%.
 
 Most remaining misses are misspellings, less common wording ("under construction", "total transactions") and out-of-scope questions that mention a home, such as utility bills. When the reader skips a word, the answer says so. The Claude reader has not been scored yet; `ANTHROPIC_API_KEY=... npm run eval:holdout` runs the same questions through it.
 
@@ -97,6 +99,7 @@ server/
   buildings.ts         building and project names, matching and their sales
   unusual.ts           the rule for sales at unusually low prices
   history.ts           yearly medians since 2015: how they're built, read and worded
+  rents.ts             rents and gross yields: the yield rule, answers and yearly lines
   answer.ts            plain-English answer from the numbers
   snapshot.ts          latest-month panel: busiest places, like-for-like changes, sales surges
   areas.ts             areas for the sample data
@@ -142,6 +145,15 @@ Questions about whole years before the 12-month window ("in 2022", "since 2020",
 
 **Buildings** come from the building and project names on each sale since 2015. Each one gets its recent sales and yearly figures in rows of its own, so the `sales` table doesn't change. Names such as "Building A" are joined to their project's name. DLD has no building names for villas, so villas are found by project.
 
+**Rents** come from the [Rent Contracts](https://data.dubai/en/l/468586) export (Ejari), 11 CSV files of about 475 MB each. They're optional: put them in `data/raw/` and run `npm run data:rents`, or `data:update`. Without them the app only answers about sales.
+
+- **What's kept:** residential contracts for one whole flat or villa, lasting about a year (350 to 380 days), since 2013, with a yearly rent of AED 10,000 to 5,000,000. Every row left out is counted by reason, and the import stops if the counts don't add up to the size of the export. Shared spaces ("virtual units"), labour camps and contracts for several homes are left out.
+- **Rent** is the median yearly rent. New contracts lead, because a renewal can stay below the market.
+- **Gross yield** is the median rent on new contracts ÷ the median price of ready sales, for the same place, type, bedrooms and months. It needs at least 10 of each. It isn't shown when the homes rented and sold aren't alike: median sizes more than 25% larger or 20% smaller, or a yield per sq ft more than a quarter away from the yield. There's no yield for the whole city, because homes rent and sell in different places.
+- **Areas without recent sales,** such as Al Karama, answer rent questions only.
+
+The rule is in `server/rents.ts` and the import in `data/rentImporter.ts`. `data:validate` checks rents and a yield against the raw contract files.
+
 Nicknames are in `server/areaAliases.json` and `server/communityAliases.json`. Each one must point to an area or master project that exists in the imported data.
 
 `data/raw/` and `data/processed/` are ignored by Git, so the CSV and Parquet files are never committed.
@@ -152,6 +164,7 @@ The public demo runs as one Cloudflare Worker: the web app as static assets, the
 
 - **Database reads** (5 million rows a day): the `sales` table is stored sorted by area and date, so a question about one area reads only that area. Dubai-wide questions, and answers over 25,000 sales, get a message asking for a narrower question instead. Answers are cached for a day.
 - **Yearly history:** one small row per place in `price_history`, so it adds one or two row reads to a question. Dubai-wide yearly questions work on the demo too.
+- **Rents:** one row per place in `rent_figures`, so they also add one or two row reads.
 - **Computing** (10 ms a request): `/api/meta` and the home-page snapshot are pre-built at deploy time.
 - **Database writes** (100,000 rows a day): the data is split into files of at most 90,000 rows, loaded one a day.
 - **Bots:** a [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) check is required before the first question. A passed check is remembered for 12 hours in a signed cookie.
@@ -164,7 +177,7 @@ npx wrangler d1 create dubai-sold-prices     # put the database_id in wrangler.j
 npm run d1:export                            # writes data/d1/*.sql
 npx tsx data/d1Load.ts --remote 0-schema.sql 1-rows-01.sql   # day 1
 npx tsx data/d1Load.ts --remote 1-rows-02.sql 2-history.sql  # day 2
-npx tsx data/d1Load.ts --remote 3-buildings.sql              # day 3
+npx tsx data/d1Load.ts --remote 3-buildings.sql 4-rents.sql  # day 3
 npx wrangler secret put TURNSTILE_SECRET_KEY # from the Turnstile widget
 npm run cf:deploy
 ```
@@ -182,8 +195,8 @@ cp data/processed/sales.parquet data/processed/sales.previous.parquet   # keep t
 # put the new export's CSV files in data/raw/
 npm run data:update                          # imports the newest export, validates it, runs the tests
 npm run d1:diff                              # writes data/d1/update.sql and reports the writes
-npm run d1:history                           # writes 2-history.sql and 3-buildings.sql
-npx tsx data/d1Load.ts --remote update.sql 2-history.sql 3-buildings.sql   # loads the changes into the live database
+npm run d1:history                           # writes 2-history.sql, 3-buildings.sql and 4-rents.sql
+npx tsx data/d1Load.ts --remote update.sql 2-history.sql 3-buildings.sql 4-rents.sql   # loads the changes into the live database
 npm run cf:deploy                            # rebuilds the home-page snapshot and deploys
 ```
 
@@ -207,7 +220,10 @@ The application code is licensed under the [MIT License](LICENSE). The DLD data 
 - Unusually low prices can only be spotted in buildings with at least 10 similar sales in the period. A few may remain elsewhere.
 - Many one-word building names are ordinary words ("Waterfront"). They count as a building only when no place is named, or when the building is in the area named.
 - With `ANTHROPIC_API_KEY` set, questions that name a building still use the built-in reader, because there are too many names to list for Claude.
-- Client reports and share cards aren't available for yearly answers yet.
+- Rents cover 12 months or whole years, not single months or quarters. The rent export may be refreshed only once a year. When it's older than the sales, rents and yields both use the last 12 months it covers.
+- Rent records name the project, not the building, so a tower inside a larger project may have no rents of its own. They also don't say whether a home is furnished.
+- Yields are gross. The data has no service charges, so a net yield can't be worked out.
+- Client reports and share cards aren't available for yearly, rent and yield answers yet.
 - Sales counts for the most recent months may rise as late registrations are added.
 
 ## Author

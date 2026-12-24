@@ -126,3 +126,32 @@ export function generateSales(seed = 20261031): SaleRecord[] {
 
   return rows;
 }
+
+export interface RentContract {
+  start_date: string;
+  area: string;
+  master: string;
+  project: string;
+  type: PropertyType;
+  rooms: Rooms;
+  kind: "new" | "renewed";
+  /** Yearly rent in AED. */
+  rent: number;
+  size: number;
+}
+
+/** Synthetic rents: each ready sale gets a new and a renewed contract at a made-up share of its price. */
+export function generateRents(sales: SaleRecord[]): RentContract[] {
+  const rand = rng(7);
+  return sales.filter((sale) => sale.registration === "ready").flatMap((sale) => (["new", "renewed"] as const).map((kind) => ({
+    start_date: sale.instance_date,
+    area: sale.area_name_en,
+    master: sale.master_project ?? sale.area_name_en,
+    project: sale.project_name,
+    type: sale.property_type,
+    rooms: sale.rooms,
+    kind,
+    rent: Math.round((sale.price_aed * (sale.property_type === "apartment" ? 0.065 : 0.05) * (kind === "new" ? 1 : 0.92) * (0.9 + rand() * 0.2)) / 500) * 500,
+    size: sale.size_sqft,
+  })));
+}

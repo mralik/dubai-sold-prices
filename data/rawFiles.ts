@@ -19,3 +19,11 @@ export function newestExportGlob(dir: string, fileNames: string[]): string {
   if (!stamp) throw new Error("No transaction CSVs found in data/raw/.");
   return resolve(dir, `transactions_${stamp}_*.csv`);
 }
+
+const RENT_FILE = /^rent_contracts_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})_\d+\.csv$/;
+
+/** Every part of the newest rent-contract export, or null when there is none. */
+export function newestRentGlob(dir: string, fileNames: string[]): string | null {
+  const stamp = fileNames.flatMap((name) => RENT_FILE.exec(name)?.[1] ?? []).sort().at(-1);
+  return stamp ? resolve(dir, `rent_contracts_${stamp}_*.csv`) : null;
+}

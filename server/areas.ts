@@ -39,28 +39,44 @@ export const SAMPLE_AREAS: AreaConfig[] = [
 ];
 
 import aliasFile from "./areaAliases.json";
-import { DATA_MODE, DLD_METADATA } from "./dataMode";
+import { DATA_INFO, DATA_MODE, DLD_METADATA } from "./dataMode";
 
 const dldAliases = aliasFile as Record<string, string[]>;
 export const AREAS: AreaDefinition[] = DATA_MODE === "dld" && DLD_METADATA
   ? DLD_METADATA.areas.map((name) => ({ name, aliases: dldAliases[name] ?? [] }))
   : SAMPLE_AREAS;
 
-export const AREA_NAMES = AREAS.map((a) => a.name) as [string, ...string[]];
+const ORDINALS: Record<string, string> = { first: "1", second: "2", third: "3", fourth: "4", fifth: "5" };
+/** "Al Nahda Second" is also called "Al Nahda 2" and "Nahda 2". */
+function plainNames(name: string): string[] {
+  const lower = name.toLowerCase();
+  const numbered = lower.replace(/\b(first|second|third|fourth|fifth)$/, (word) => ORDINALS[word]!);
+  const short = [lower, numbered].map((text) => text.replace(/^al /, "")).filter((text) => text.length >= 6);
+  return [...new Set([numbered, ...short])].filter((text) => text !== lower);
+}
 
-const byLowerName = new Map(AREAS.map((a) => [a.name.toLowerCase(), a.name]));
+const salesNames = new Set(AREAS.flatMap((area) => [area.name.toLowerCase(), ...area.aliases]));
+/** Areas with rent contracts but no home sales in the data, such as Al Karama. They only answer rent questions. */
+export const RENT_ONLY_AREAS: AreaDefinition[] = (DATA_INFO.rents?.rentOnlyAreas ?? []).map((name) => ({ name, aliases: plainNames(name).filter((alias) => !salesNames.has(alias)) }));
+const rentOnly = new Set(RENT_ONLY_AREAS.map((area) => area.name));
+export const isRentOnlyArea = (name: string): boolean => rentOnly.has(name);
+const ALL_AREAS = [...AREAS, ...RENT_ONLY_AREAS];
+
+export const AREA_NAMES = ALL_AREAS.map((a) => a.name) as [string, ...string[]];
+
+const byLowerName = new Map(ALL_AREAS.map((a) => [a.name.toLowerCase(), a.name]));
 
 /** Returns the official area name for a name or nickname, or null if unknown. */
 export function canonicalArea(input: string): string | null {
   const key = input.trim().toLowerCase();
   if (byLowerName.has(key)) return byLowerName.get(key)!;
-  for (const area of AREAS) {
+  for (const area of ALL_AREAS) {
     if (area.aliases.includes(key)) return area.name;
   }
   return null;
 }
 
 /** Every name and nickname, longest first, for matching inside free text. */
-export const AREA_PATTERNS: { pattern: string; name: string }[] = AREAS.flatMap((a) =>
+export const AREA_PATTERNS: { pattern: string; name: string }[] = ALL_AREAS.flatMap((a) =>
   [a.name, ...a.aliases].map((p) => ({ pattern: p.toLowerCase(), name: a.name })),
 ).sort((x, y) => y.pattern.length - x.pattern.length);

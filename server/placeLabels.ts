@@ -1,7 +1,7 @@
-import { AREAS } from "./areas";
+import { AREAS, isRentOnlyArea } from "./areas";
 import { COMMUNITIES } from "./communities";
 import type { QueryPlan } from "./plan";
-import { buildingLabel, normalizeName } from "./buildings";
+import { buildingLabel, normalizeName, tidyName } from "./buildings";
 import { communityProjects, communityValues } from "./communities";
 import type { SaleRecord } from "./sampleData";
 import { displayName } from "./displayName";
@@ -29,6 +29,7 @@ function canonicalAlias(alias: string): string {
 }
 
 function areaLabel(question: string, officialName: string): { label: string; index: number } {
+  if (isRentOnlyArea(officialName)) return { label: tidyName(officialName), index: Math.max(0, question.toLowerCase().indexOf(officialName.toLowerCase().replace(/^al /, "").split(" ")[0]!)) };
   const official = findText(question, officialName);
   if (official) return { label: officialName, index: official.index };
   const area = AREAS.find((candidate) => candidate.name === officialName);

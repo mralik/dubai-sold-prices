@@ -37,7 +37,7 @@ describe("buildHistory", () => {
 
 describe("writeHistoryAnswer", () => {
   const point = (year: string, count: number, value: number | null) => ({ year, count, value });
-  const history = (extra: Partial<History>): History => ({ metric: "median_price", lines: [], partial: partialYear("2026-11"), readyOnly: false, ...extra });
+  const history = (extra: Partial<History>): History => ({ measure: "sales", metric: "median_price", lines: [], partial: partialYear("2026-11"), readyOnly: false, ...extra });
 
   it("keeps ready and off-plan apart and names the part year", () => {
     const { headline, details } = writeHistoryAnswer(plan(), history({ lines: [
@@ -86,7 +86,7 @@ describe("yearly answers (sample data)", () => {
 
   it("reads yearly wording without taking 'annual rent' for a sales question", () => {
     expect(demoPlan("Business Bay prices over the years").groupBy).toBe("year");
-    expect(demoPlan("annual rent in JVC").status).toBe("unsupported");
+    expect(demoPlan("annual rent in JVC")).toMatchObject({ rentals: "rent", groupBy: "none" });
   });
 });
 

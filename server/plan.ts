@@ -27,6 +27,8 @@ export const QueryPlanSchema = z.object({
   dateTo: z.string().describe("Last month included, format YYYY-MM."),
   metric: z.enum(["median_price", "median_price_per_sqft", "count"]),
   groupBy: z.enum(["none", "month", "year", "area"]),
+  rentals: z.enum(["rent", "yield"]).optional().describe("Set for rent and yield questions. Filled in by code, never by the AI."),
+  contracts: z.enum(["new", "renewed"]).optional().describe("Only new or only renewed rent contracts. Filled in by code, never by the AI."),
 });
 
 export type QueryPlan = z.infer<typeof QueryPlanSchema>;
@@ -75,6 +77,7 @@ export function validatePlan(input: unknown): PlanCheck {
     warnings.push("I couldn't read the dates, so I used the last 12 months.");
   }
   if (plan.dateFrom > plan.dateTo) [plan.dateFrom, plan.dateTo] = [plan.dateTo, plan.dateFrom];
+  if (plan.rentals) return { plan: fitToRents(plan, warnings), warnings };
   // Whole years that start before the monthly data are answered from the yearly history.
   const wholeYears = plan.dateFrom.endsWith("-01") && (plan.dateTo.endsWith("-12") || plan.dateTo >= DATA_END);
   if (HISTORY_START && HISTORY_START < DATA_START && plan.dateFrom < DATA_START && wholeYears) plan.groupBy = "year";
@@ -119,6 +122,35 @@ function fitToHistory(plan: QueryPlan, start: string, warnings: string[]): Query
   return { ...plan, dateFrom: from, dateTo: to > DATA_END ? DATA_END : to };
 }
 
+/** Rents are worked out for the latest 12 months and for whole years, so other periods move to the nearest of those. */
+function fitToRents(plan: QueryPlan, warnings: string[]): QueryPlan {
+  const rents = DATA_INFO.rents;
+  if (!rents) return { ...plan, status: "unsupported", unsupportedReason: "This data only covers sales, not rents." };
+  const recent = { ...plan, dateFrom: rents.windowFrom, dateTo: rents.windowTo, groupBy: plan.groupBy === "area" ? "area" as const : "none" as const };
+  const isDefault = (plan.dateFrom === DATA_START && plan.dateTo === DATA_END) || (plan.dateFrom === rents.windowFrom && plan.dateTo === rents.windowTo);
+  const isTrend = plan.groupBy === "year" || plan.groupBy === "month";
+  // Yields also need sales, which go back less far.
+  const first = plan.rentals === "yield" && DATA_INFO.historyFrom && DATA_INFO.historyFrom > rents.from ? DATA_INFO.historyFrom : rents.from;
+  const last = rents.windowTo.slice(0, 4);
+  if (isDefault && !isTrend) return recent;
+  let from = isDefault ? first : plan.dateFrom.slice(0, 4);
+  let to = isDefault ? last : plan.dateTo.slice(0, 4);
+  const wholeYears = isDefault || (plan.dateFrom.endsWith("-01") && (plan.dateTo.endsWith("-12") || plan.dateTo >= rents.windowTo));
+  if (!wholeYears && !isTrend && plan.dateFrom >= rents.windowFrom) {
+    warnings.push(`Rents are worked out for 12 months or for whole years, so this covers ${periodLabel(rents.windowFrom, rents.windowTo)}.`);
+    return recent;
+  }
+  if (!wholeYears) warnings.push(`Rents are worked out for whole years, so this covers ${from === to ? `all of ${from}` : `${from} to ${to}`}.`);
+  if (to < first || from > last) {
+    warnings.push(`Yearly ${plan.rentals === "yield" ? "yields" : "rents"} start in ${first}, so I used every year available.`);
+    [from, to] = [first, last];
+  } else if (from < first) {
+    warnings.push(`Yearly ${plan.rentals === "yield" ? "yields" : "rents"} start in ${first}.`);
+    from = first;
+  }
+  return { ...plan, groupBy: "year", dateFrom: `${from}-01`, dateTo: to >= last ? rents.windowTo : `${to}-12` };
+}
+
 export function monthLabel(ym: string): string {
   const [y, m] = ym.split("-").map(Number) as [number, number];
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -144,9 +176,11 @@ export function describePlan(plan: QueryPlan, placeLabels: string[] = []): strin
     placeLabels.length ? placeLabels.join(" vs ") : plan.areas.length ? plan.areas.join(" vs ") : plan.communities.length ? plan.communities.join(" vs ") : "All areas",
     plan.propertyType === "any" ? "All property types" : `${plan.propertyType[0]!.toUpperCase()}${plan.propertyType.slice(1)}s`,
     plan.rooms === "any" ? "Any size" : ROOM_LABEL[plan.rooms][0]!.toUpperCase() + ROOM_LABEL[plan.rooms].slice(1),
-    plan.registration === "any" ? "Off-plan and ready" : plan.registration === "off-plan" ? "Off-plan only" : "Ready only",
+    ...(plan.rentals === "yield" ? ["New rents and ready sales"] : plan.rentals ? [plan.contracts === "renewed" ? "Renewed contracts" : plan.contracts === "new" ? "New contracts" : "New and renewed contracts"]
+      : [plan.registration === "any" ? "Off-plan and ready" : plan.registration === "off-plan" ? "Off-plan only" : "Ready only"]),
     periodLabel(plan.dateFrom, plan.dateTo),
-    plan.metric === "median_price" ? "Median price" : plan.metric === "median_price_per_sqft" ? "Median price per sq ft" : "Number of sales",
+    plan.rentals === "yield" ? "Gross rental yield" : plan.rentals ? (plan.metric === "count" ? "Number of rent contracts" : plan.metric === "median_price_per_sqft" ? "Median yearly rent per sq ft" : "Median yearly rent")
+      : plan.metric === "median_price" ? "Median price" : plan.metric === "median_price_per_sqft" ? "Median price per sq ft" : "Number of sales",
   ];
   if (plan.groupBy === "month") parts.push("Month by month");
   if (plan.groupBy === "year") parts.push("Year by year");

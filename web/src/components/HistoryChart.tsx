@@ -24,16 +24,22 @@ export function HistoryChart({ result }: { result: AskResult }) {
   const years = history.lines[0]?.points.map((point) => point.year) ?? [];
   if (lines.length === 0 || years.length < 2) return null;
 
+  const isYield = history.measure === "yield";
+  const isRent = history.measure === "rent";
   const isCount = history.metric === "count";
   const isPsf = history.metric === "median_price_per_sqft";
-  const title = isCount ? "Number of sales by year" : isPsf ? "Median price per sq ft by year" : "Median sale price by year";
-  const format = (value: number) => (isCount ? num(value) : isPsf ? `AED ${num(value)}` : aed(value));
-  const axisFormat = (value: number) => (isCount || isPsf ? num(value) : aed(value).replace("AED ", ""));
+  // Rent and yield lines count contracts.
+  const noun = isRent || isYield ? "contract" : "sale";
+  const counted = (count: number) => `${num(count)} ${count === 1 ? noun : `${noun}s`}`;
+  const title = isYield ? "Gross rental yield by year" : isRent ? (isCount ? "Number of rent contracts by year" : isPsf ? "Median yearly rent per sq ft, by year" : "Median yearly rent, by year") : isCount ? "Number of sales by year" : isPsf ? "Median price per sq ft by year" : "Median sale price by year";
+  const format = (value: number) => (isYield ? `${value.toFixed(1)}%` : isCount ? num(value) : isPsf || isRent ? `AED ${num(value)}` : aed(value));
+  const axisFormat = (value: number) => (isYield ? `${value}%` : isCount || isPsf ? num(value) : aed(value).replace("AED ", ""));
   const yearLabel = (year: string) => (history.partial?.year === year ? history.partial.label : year);
   const data = years.map((year, i) => ({ year, ...Object.fromEntries(lines.flatMap((line, l) => [[`v${l}`, line.points[i]!.value], [`n${l}`, line.points[i]!.count]])) }));
   const notes = [
     history.readyOnly ? "Ready homes only." : "",
-    isCount ? "" : `Years with fewer than ${LOW_SAMPLE_THRESHOLD} sales are left out.`,
+    isYield ? `Years with fewer than ${LOW_SAMPLE_THRESHOLD} new contracts or ready sales are left out, and so are years when the homes rented and sold were too different.`
+      : isCount ? "" : `Years with fewer than ${LOW_SAMPLE_THRESHOLD} ${noun}s are left out.`,
     history.partial && years.includes(history.partial.year) ? `${history.partial.label} is not a full year.` : "",
   ].filter(Boolean).join(" ");
   const axis = { fontSize: 12, fill: c.axis };
@@ -57,14 +63,14 @@ export function HistoryChart({ result }: { result: AskResult }) {
               labelFormatter={(year) => yearLabel(String(year))}
               formatter={(value, name, item) => {
                 const count = Number((item.payload as Record<string, unknown>)[String(item.dataKey).replace("v", "n")] ?? 0);
-                return [typeof value !== "number" ? "Too few sales" : isCount ? `${num(value)} sales` : `${format(value)} · ${num(count)} sales`, name];
+                return [typeof value !== "number" ? `Too few ${noun}s` : isCount ? counted(value) : `${format(value)} · ${counted(count)}`, name];
               }}
               contentStyle={{ background: c.tipBg, borderRadius: 12, border: "1px solid rgba(201,151,60,0.35)", color: c.tipText, fontSize: 13, boxShadow: "0 10px 30px -12px rgba(0,0,0,0.35)" }}
               itemStyle={{ color: c.tipText }}
               labelStyle={{ color: c.tipLabel, fontWeight: 600 }}
               cursor={{ stroke: "rgba(201,151,60,0.45)" }}
             />
-            {(lines.length > 1 || !isCount) && <Legend itemSorter={null} formatter={(value) => <span style={{ color: c.legend }}>{String(value)}</span>} wrapperStyle={{ fontSize: 13 }} />}
+            {(lines.length > 1 || (!isCount && !isYield)) && <Legend itemSorter={null} formatter={(value) => <span style={{ color: c.legend }}>{String(value)}</span>} wrapperStyle={{ fontSize: 13 }} />}
             {lines.map((line, l) => (
               <Line key={line.label} type="linear" name={line.label} dataKey={`v${l}`} stroke={line.color} strokeWidth={2} strokeDasharray={line.dash} dot={{ r: 4, fill: line.color, strokeWidth: 0 }} activeDot={{ r: 6, strokeWidth: 0 }} connectNulls={false} isAnimationActive={false} />
             ))}
@@ -97,7 +103,7 @@ export function HistoryChart({ result }: { result: AskResult }) {
                     const point = line.points[i]!;
                     return (
                       <td key={line.label} className="py-1.5 pr-4">
-                        {isCount ? num(point.count) : <>{point.value === null ? "–" : format(point.value)} <span className="text-xs text-ink-500">· {num(point.count)} {point.count === 1 ? "sale" : "sales"}</span></>}
+                        {isCount ? num(point.count) : <>{point.value === null ? "–" : format(point.value)} <span className="text-xs text-ink-500">· {counted(point.count)}</span></>}
                       </td>
                     );
                   })}

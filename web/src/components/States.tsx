@@ -17,7 +17,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   );
 }
 
-const SUGGESTIONS = ["Median 1-bed price in Dubai Marina last year", "How many villa sales in Palm Jumeirah in 2025?"];
+const SUGGESTIONS = ["Median 1-bed price in Dubai Marina last year", "What's the rental yield for 1-bed apartments in Dubai Marina?"];
 
 export function UnsupportedState({ result, onPick }: { result: AskResult; onPick: (q: string) => void }) {
   return (
@@ -26,7 +26,7 @@ export function UnsupportedState({ result, onPick }: { result: AskResult; onPick
         <MessageCircleQuestion className="mt-0.5 size-5 shrink-0 text-ink-400" aria-hidden />
         {result.unsupported}
       </p>
-      <p className="mt-2 text-sm text-ink-400">{result.suggestions?.length ? "Which one do you mean?" : "I answer questions about past sale prices and sales volumes. Try one of these:"}</p>
+      <p className="mt-2 text-sm text-ink-400">{result.suggestions?.length ? "Which one do you mean?" : "I answer questions about past sale prices, sales volumes and rents. Try one of these:"}</p>
       <ul className="mt-4 flex flex-wrap gap-2">
         {(result.suggestions?.length ? result.suggestions : SUGGESTIONS).map((q) => (
           <li key={q}>

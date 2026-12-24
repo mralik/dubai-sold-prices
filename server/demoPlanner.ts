@@ -2,25 +2,61 @@
 // It understands the common question shapes well enough for a demo and tests.
 // The Claude reader (claudePlanner.ts) handles wording this can't.
 
-import { AREAS, AREA_PATTERNS } from "./areas";
+import { AREAS, AREA_PATTERNS, isRentOnlyArea } from "./areas";
 import { COMMUNITIES, COMMUNITY_PATTERNS } from "./communities";
 import { addMonths, defaultDateRange, monthLongLabel, type QueryPlan } from "./plan";
 import { DATA_INFO } from "./dataMode";
 import { displayName } from "./displayName";
-import { buildingLabel, findExactBuildings, findPartialBuilding, type Building, type Span } from "./buildings";
+import { buildingLabel, findExactBuildings, findPartialBuilding, tidyName, type Building, type Span } from "./buildings";
 
 const DATA_END = DATA_INFO.to;
 
 const NUMBER_WORDS: Record<string, string> = { one: "1", two: "2", three: "3", four: "4", five: "5" };
 
 const UNSUPPORTED: [RegExp, string][] = [
-  [/\b(rent|rents|rental|rentals|lease|leasing|ejari)\b/, "This data only covers sales, not rents."],
-  [/\b(predict|prediction|forecast|will .*\b(rise|fall|go up|go down|increase|drop)|next year|in the future)\b/, "I can only report past sales, not predict future prices."],
+  [/\b(predict|prediction|forecast|will .*\b(rise|fall|go up|go down|increase|drop)|next year|in the future)\b/, "I can only report past sales and rents, not predict the future."],
   [/\b(mortgage|mortgages|loan|gift)\b/, "This data only covers sales transactions."],
   [/\b(buy|invest|good investment|should i)\b/, "I can show past sale prices, but I can't give investment advice."],
-  [/\b(service charges?|maintenance (?:charges?|fees?)|fees?|yields?)\b/, "This data only covers sale prices, not fees, charges or returns."],
+  [/\b(service charges?|maintenance (?:charges?|fees?)|fees?)\b/, "This data only covers sale prices and rents, not fees or charges."],
   [/\bwho\s+(?:bought|buys|sold|sells|owns?|is (?:buying|selling))\b/, "The sales records don't identify buyers, sellers or owners."],
 ];
+
+const RENT_WORD = String.raw`(?:rents?|rentals?|rented|renting|leases?|leased|leasing|ejari|tenanc(?:y|ies)|tenants?)`;
+const RENT_TERMS = new RegExp(String.raw`\b(?:(?:yearly|annual|monthly)\s+)?${RENT_WORD}\b(?:\s+(?:contracts?|agreements?|prices?|rates?|values?|income)\b)?`, "g");
+const YIELD_TERMS = /\b(?:(?:yearly|annual|gross|net|rental)\s+)*(?:yields?|roi|return on investment|rental returns?)\b/g;
+/** Words that only mean something once a question is about rent. */
+const RENT_EXTRAS = /\b(?:(?:a|per)\s+(?:year|annum|month)|(?:new|renewed|renewals?|renewing)(?:\s+(?:contracts?|agreements?))?|contracts?|agreements?|monthly(?!\s+trend)|increas(?:e|ed|es|ing)|decreas(?:e|ed|es|ing)|rose|rise|dropped|gone (?:up|down))\b/g;
+/** Questions with a sale word get a sales answer, which shows the rent and yield beside it. */
+const SALE_WORDS = /\b(?:sales?|sold|sells?|selling|sale prices?)\b|\bprices?\s+(?:and|&|or|vs\.?|versus)\s+(?:the\s+)?rents?\b|\brents?\s+(?:and|&|or|vs\.?|versus)\s+(?:the\s+)?prices?\b/;
+
+const RENT_UNSUPPORTED: [RegExp, string][] = [
+  [/\b(?:short[\s-]?(?:term|let|stay)s?|holiday (?:homes?|lets?|rentals?)|airbnb|daily|nightly|weekly)\b/, "I can only answer about one-year rent contracts, not short stays."],
+  [/\b(?:rera|rent (?:cap|calculator|index)|evict\w*|(?:allowed|legal|maximum|max) (?:rent )?increase|(?:increase|raise) (?:my|the) rent|my (?:rent|landlord))\b/, "I can show what homes rented for, but not how much a rent may go up. Dubai Land Department's rental index answers that."],
+  [/\b(?:bed ?spaces?|partitions?|shar(?:ed|ing)|rooms? (?:for|to) rent|rent (?:for )?a room|labou?r camps?|staff accommodation)\b/, "I can only answer about whole homes, not rooms or shared spaces."],
+  [/\bnet\s+(?:rental\s+)?(?:yields?|returns?|roi)\b/, "I can't work out a net yield, because the data has no service charges. Ask for the gross yield instead."],
+];
+
+/** Whether a question is about rent or yield. Null for sales, including "sale price and rent". */
+function rentTopic(q: string): "rent" | "yield" | null {
+  if (new RegExp(YIELD_TERMS.source).test(q)) return "yield";
+  return mentionsRent(q) && !SALE_WORDS.test(q) ? "rent" : null;
+}
+const mentionsRent = (q: string) => new RegExp(RENT_TERMS.source).test(q);
+const blankRentWords = (q: string) => (mentionsRent(q) || new RegExp(YIELD_TERMS.source).test(q)
+  ? [YIELD_TERMS, RENT_TERMS, RENT_EXTRAS].reduce((text, pattern) => text.replace(pattern, blank), q) : q);
+
+/** The rent facts of a question, with place names taken out first. */
+export function rentQuestion(question: string): { asked: boolean; topic: "rent" | "yield" | null; monthly: boolean; namesPrice: boolean } {
+  const q = maskPlaceNames(tidyQuestion(question));
+  const topic = rentTopic(q);
+  return { asked: topic !== null || mentionsRent(q), topic, monthly: /\b(?:(?:a|per) month|monthly)\b/.test(q) && !/\bmonthly trend\b/.test(q), namesPrice: /\bprices?\b/.test(blankRentWords(q)) };
+}
+
+function rentContracts(q: string): QueryPlan["contracts"] {
+  const renewed = /\brenew(?:ed|als?|ing)\b/.test(q);
+  const fresh = new RegExp(String.raw`\bnew(?:ly)?\s+(?:contracts?|agreements?|${RENT_WORD})\b`).test(q);
+  return renewed === fresh ? undefined : renewed ? "renewed" : "new";
+}
 
 /** A year after the data ends can't be answered from past sales. */
 function futureYearReason(q: string): string | null {
@@ -81,7 +117,7 @@ function findAreasAndCommunities(q: string) {
 }
 
 const isCommonWord = (word: string) => FILLER.has(word) || MONTHS.includes(word)
-  || [ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, TREND_WORDS, COUNT_WORDS, YEAR_WORDS].some((pattern) => new RegExp(`^(?:${pattern.source})$`).test(word))
+  || [ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, TREND_WORDS, COUNT_WORDS, YEAR_WORDS, RENT_TERMS, YIELD_TERMS, RENT_EXTRAS].some((pattern) => new RegExp(`^(?:${pattern.source})$`).test(word))
   || /^(?:beds?|bedrooms?|one|two|three|four|five|month|year|lofts?|penthouses?|land|villas?|luxury)$/.test(word);
 
 /** One building from the matches, or a question back to the visitor. */
@@ -212,9 +248,9 @@ const UNSUPPORTED_FILTERS: [RegExp, (phrase: string) => string][] = [
   [new RegExp(String.raw`\b(?:${LIMIT_WORD}\s+)?\d[\d,.]*\s*(?:sq\.?\s*(?:ft|feet|m|metres?|meters?)|sqft|sqm|square\s+(?:foot|feet|metres?|meters?))\b`),
     (phrase) => `I can't filter by size yet, so I can't use "${phrase}". Leave it out, or use a bedroom count instead.`],
   [new RegExp(String.raw`\b(?:${LIMIT_WORD}\s+)?(?:\d[\d,.]*\s*(?:and|to|-|–)\s*)?${MONEY}`),
-    (phrase) => `I can't filter by price yet, so I can't use "${phrase}". Leave it out to see the median and the range most sales fall in.`],
+    (phrase) => `I can't filter by price yet, so I can't use "${phrase}". Leave it out to see the median and the usual range.`],
   [/\b(?:(?:most|least) expensive|most popular|cheapest|priciest|highest|lowest|biggest|largest|smallest|busiest|maximum|minimum|best|top(?:\s+\d+)?)\b/,
-    (phrase) => `I can't rank sales or places yet, so I can't use "${phrase}". Leave it out to see the median and the range most sales fall in.`],
+    (phrase) => `I can't rank sales or places yet, so I can't use "${phrase}". Leave it out to see the median and the usual range.`],
   [/\b(?:offices?|shops?|retail|warehouses?|commercial|land|plots?)\b/,
     (phrase) => `This data only covers homes, so I can't answer about "${phrase}".`],
   [/\b(?:penthouses?|duplex(?:es)?|triplex(?:es)?|lofts?|mansions?|bungalows?|(?:hotel|serviced)\s+(?:apartments?|flats?|units?))\b/,
@@ -312,7 +348,7 @@ export function unusedPhrases(question: string): string[] {
 
 /** Words left after removing everything that goes into a plan, then the filler. */
 function leftoverWords(text: string, hasBuilding: boolean): Span[] {
-  let left = text;
+  let left = blankRentWords(text);
   const dates = matchDates(left)?.text;
   if (dates) left = left.replace(dates, blank(dates));
   for (const used of [ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, PSF_WORDS, COUNT_WORDS, YEAR_WORDS, TREND_WORDS, ...(hasBuilding ? [BUILDING_WORDS] : [])]) {
@@ -445,13 +481,14 @@ function findGroupBy(q: string, areas: string[]): QueryPlan["groupBy"] {
 /** Any sign that a question is about home sales: money, selling, a kind of home, or a sales measure. */
 const SALES_SIGNAL = new RegExp([
   /\b(?:pric\w*|costs?|values?|worth|expensive|cheap\w*|paid|pay|fetch|bought|s[eo]ll\w*|sold|sales?|deals?|transactions?|homes?|propert\w*|median|average)\b/,
-  ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, PSF_WORDS, COUNT_WORDS, YEAR_WORDS, TREND_WORDS,
+  ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, PSF_WORDS, COUNT_WORDS, YEAR_WORDS, TREND_WORDS, RENT_TERMS, YIELD_TERMS,
 ].map((pattern) => pattern.source).join("|"));
 
 export function demoPlan(question: string): QueryPlan {
   // Building names are blanked out, so "Studio One" isn't read as a studio.
   const located = locate(tidyQuestion(question));
   const q = located.withoutBuildings;
+  const { masked } = located;
   const base = {
     areas: [] as string[],
     communities: [] as string[],
@@ -466,6 +503,12 @@ export function demoPlan(question: string): QueryPlan {
   for (const [re, reason] of UNSUPPORTED) {
     if (re.test(q)) return { status: "unsupported", unsupportedReason: reason, ...base };
   }
+  const topic = rentTopic(masked);
+  if (topic || mentionsRent(masked)) {
+    const reason = RENT_UNSUPPORTED.find(([pattern]) => pattern.test(masked))?.[1]
+      ?? (topic && findRegistration(masked) === "off-plan" ? "Off-plan homes can't be rented until they're finished. Leave out \"off-plan\" to see rents for ready homes." : null);
+    if (reason) return { status: "unsupported", unsupportedReason: reason, ...base };
+  }
   const futureReason = futureYearReason(q);
   if (futureReason) return { status: "unsupported", unsupportedReason: futureReason, ...base };
 
@@ -477,7 +520,7 @@ export function demoPlan(question: string): QueryPlan {
 
   if (located.problem) return { status: "unsupported", unsupportedReason: located.problem, ...base };
 
-  const { areas, communities, buildings, masked } = located;
+  const { areas, communities, buildings } = located;
   // With no place, or only one side of a comparison, an unread word is probably
   // a place name. Answering without it would answer a different question.
   const places = areas.length + communities.length + buildings.length;
@@ -487,19 +530,30 @@ export function demoPlan(question: string): QueryPlan {
   }
   // A known place isn't enough: "What's the weather in Dubai Marina?" isn't about sales.
   if (unused.length > 0 && !SALES_SIGNAL.test(masked)) {
-    return { status: "unsupported", unsupportedReason: `I didn't understand "${unused[0]}". I can only answer questions about home sales, for example "1-bed apartments in JVC".`, ...base };
+    return { status: "unsupported", unsupportedReason: `I didn't understand "${unused[0]}". I can only answer questions about home sales and rents, for example "1-bed apartments in JVC".`, ...base };
   }
+  const rentOnlyArea = topic ? undefined : areas.find(isRentOnlyArea);
+  if (rentOnlyArea) return { status: "unsupported", unsupportedReason: `No home sales are recorded in ${tidyName(rentOnlyArea)} for these months, but there are rents. Try "rent in ${tidyName(rentOnlyArea)}".`, ...base };
+  // "Annual rent" and "a year" say how rent is paid. They don't ask for a yearly chart.
+  const asked = blankRentWords(q);
+  const changed = topic !== null && /\b(?:increas\w*|decreas\w*|rose|rise|dropped|gone (?:up|down))\b/.test(masked);
+  // "Since 2024" asks for each year, even when that is all the data there is.
+  const named = topic ? matchDates(asked)?.range : undefined;
+  const manyYears = named !== undefined && named.dateFrom.endsWith("-01") && named.dateFrom.slice(0, 4) < named.dateTo.slice(0, 4);
+  const contracts = topic === "rent" ? rentContracts(masked) : undefined;
   return {
     status: "ok",
     unsupportedReason: "",
+    ...(topic ? { rentals: topic } : {}),
+    ...(contracts ? { contracts } : {}),
     areas,
     communities,
     ...(buildings.length ? { buildings } : {}),
     propertyType: findType(masked),
     rooms: findRooms(masked),
     registration: findRegistration(masked),
-    ...findDates(q),
-    metric: findMetric(q),
-    groupBy: COMPARISON.test(q) && !YEAR_WORDS.test(q) && places === 2 ? "area" : findGroupBy(q, located.names),
+    ...findDates(asked),
+    metric: topic === "yield" ? "median_price" : findMetric(asked),
+    groupBy: changed || manyYears ? "year" : COMPARISON.test(asked) && !YEAR_WORDS.test(asked) && places === 2 ? "area" : findGroupBy(asked, located.names),
   };
 }

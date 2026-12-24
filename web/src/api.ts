@@ -9,6 +9,8 @@ export interface Meta {
   dataTo: string;
   /** First year of the yearly price history, if there is one. */
   historyFrom?: string | null;
+  /** Months covered by the rent contracts, if there are any. */
+  rents?: { from: string; windowFrom: string; windowTo: string } | null;
   latestTransactionDate: string;
   dataSourceLabel: string;
   dataAttribution: string;

@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { buildHistoryFile } from "./history";
 import { importDldCsv } from "./importer";
+import { buildRentFiles } from "./rents";
 import { newestExportGlob, newestTransactionCsvs } from "./rawFiles";
 
 async function main(): Promise<void> {
@@ -17,6 +18,8 @@ async function main(): Promise<void> {
   const lowMonths = Object.entries(result.keptByMonth).filter(([, count]) => count < average * 0.7);
   if (lowMonths.length) console.warn(`Warning: months below 70% of the average (${Math.round(average)}): ${lowMonths.map(([month, count]) => `${month} (${count})`).join(", ")}`);
   await buildHistoryFile(input);
+  // Yields use the sales too, so they are worked out again after every sales import.
+  await buildRentFiles();
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

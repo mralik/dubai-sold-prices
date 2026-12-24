@@ -7,7 +7,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { claudePlan } from "../server/claudePlanner";
-import { demoPlan } from "../server/demoPlanner";
+import { demoPlan, rentQuestion } from "../server/demoPlanner";
 import { validatePlan, type QueryPlan } from "../server/plan";
 
 interface Case { q: string; expect?: Partial<QueryPlan>; unsupported?: boolean }
@@ -21,7 +21,7 @@ let passed = 0;
 for (const c of cases) {
   let plan: QueryPlan;
   try {
-    const raw = useClaude ? (await claudePlan(c.q)).plan : demoPlan(c.q);
+    const raw = useClaude && !rentQuestion(c.q).asked ? (await claudePlan(c.q)).plan : demoPlan(c.q);
     plan = validatePlan(raw).plan;
   } catch (e) {
     lines.push(`FAIL  ${c.q}\n      error: ${(e as Error).message}`);

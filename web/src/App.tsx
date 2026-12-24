@@ -5,6 +5,7 @@ import { Header } from "./components/Header";
 import { SearchBox } from "./components/SearchBox";
 import { Examples } from "./components/Examples";
 import { AnswerCard } from "./components/AnswerCard";
+import { RentCard } from "./components/RentCard";
 import { StatTiles } from "./components/StatTiles";
 import { Interpretation } from "./components/Interpretation";
 import { RecordsTable } from "./components/RecordsTable";
@@ -198,6 +199,7 @@ export default function App() {
                 <AnswerCard result={result} />
                 <AgentReport result={result} shareHref={shareHref} />
                 {result.summary && result.summary.count > 0 && <StatTiles result={result} />}
+                <RentCard result={result} />
                 <Interpretation result={result} />
                 {result.summary && result.summary.count > 0 && result.series.length >= 2 && (
                   <Suspense fallback={<ChartSkeleton />}><TrendChart result={result} /></Suspense>

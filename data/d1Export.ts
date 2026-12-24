@@ -3,6 +3,7 @@
 //   1-rows-01.sql ...    the rows, in files of at most ROWS_PER_FILE
 //   2-history.sql        the yearly price history
 //   3-buildings.sql      sales and yearly figures per building
+//   4-rents.sql          rents and ready-sale prices per place
 // On D1's free plan each row written counts towards 100,000 rows a day, so load
 // one row file a day.
 //
@@ -13,6 +14,7 @@ import { DLD_PARQUET_PATH } from "../server/dataMode";
 import { SCHEMA } from "./d1Schema";
 import { writeBuildingSql } from "./d1Buildings";
 import { writeHistorySql } from "./d1History";
+import { writeRentSql } from "./d1Rents";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 
 const ROWS_PER_FILE = 90_000;
@@ -48,3 +50,4 @@ for (let start = 0; start < sales.length; start += ROWS_PER_FILE) {
 console.log(`Wrote ${sales.length.toLocaleString("en-US")} sales into ${files} row file(s) in data/d1/.`);
 console.log(`Wrote the yearly history for ${writeHistorySql()} places.`);
 console.log(`Wrote ${writeBuildingSql().toLocaleString("en-US")} building rows.`);
+console.log(`Wrote ${(writeRentSql() ?? 0).toLocaleString("en-US")} rent rows.`);

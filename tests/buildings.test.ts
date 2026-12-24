@@ -108,7 +108,7 @@ describe("reading building names", () => {
   it("asks instead of guessing", async () => {
     expect((await read("Marina Gate")).unsupportedReason).toContain("more than one building");
     expect((await read("Narnia Heights")).unsupportedReason).toContain("I don't recognise 'Narnia Heights'");
-    expect((await read("rent in Princess Tower")).status).toBe("unsupported");
+    expect(await read("rent in Princess Tower")).toMatchObject({ status: "ok", rentals: "rent" });
   });
 });
 

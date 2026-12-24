@@ -4,7 +4,7 @@ import type { Meta } from "../api";
 const STEPS = [
   { icon: ListChecks, title: "Your question becomes a clear plan", text: "The reader picks the area, property type, bedrooms, period and measure from a fixed list. It never writes SQL." },
   { icon: ShieldCheck, title: "Code builds a safe query", text: "The plan is checked, then turned into a read-only query with a placeholder for every value." },
-  { icon: Table2, title: "Numbers come from the records", text: "Every figure is calculated from matching sales, and you can see each sale it used." },
+  { icon: Table2, title: "Numbers come from the records", text: "Every figure is calculated from matching sales and rent contracts, and you can see the sales it used." },
 ];
 
 export function HowItWorks(_props: { meta: Meta | null }) {

@@ -44,7 +44,7 @@ export function Footer({ meta }: { meta: Meta | null }) {
             <p><strong className="font-semibold text-ink-300">Demo with sample data.</strong> All figures are synthetic and for illustration only; the sample runs to {monthLong(meta.dataTo)}.</p>
           ) : (
             <>
-              <p><strong className="font-semibold text-ink-300">{meta?.dataSourceLabel ?? "DLD data"}.</strong> Coverage {meta ? `${monthLong(meta.dataFrom)}–${monthLong(meta.dataTo)}` : ""}{meta?.historyFrom ? `, with yearly figures since ${meta.historyFrom}` : ""}; latest included transaction {meta?.latestTransactionDate ?? "–"}.</p>
+              <p><strong className="font-semibold text-ink-300">{meta?.dataSourceLabel ?? "DLD data"}.</strong> Coverage {meta ? `${monthLong(meta.dataFrom)}–${monthLong(meta.dataTo)}` : ""}{meta?.historyFrom ? `, with yearly figures since ${meta.historyFrom}` : ""}; latest included transaction {meta?.latestTransactionDate ?? "–"}.{meta?.rents ? ` Rents cover ${monthLong(meta.rents.windowFrom)}–${monthLong(meta.rents.windowTo)}, with yearly figures since ${meta.rents.from}.` : ""}</p>
               <p><SourceCredit /></p>
             </>
           )}

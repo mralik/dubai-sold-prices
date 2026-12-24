@@ -18,7 +18,7 @@ describe("ask (demo reader, sample data)", () => {
   });
 
   it("declines questions the data can't answer", async () => {
-    const result = await ask("What is the rent for a studio in JLT?");
+    const result = await ask("What are the service charges for a studio in JLT?");
     expect(result.unsupported).toBeTruthy();
     expect(result.sql).toBeNull();
   });

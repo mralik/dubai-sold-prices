@@ -1,0 +1,105 @@
+import { KeyRound } from "lucide-react";
+import { Fragment } from "react";
+import type { AskResult } from "../api";
+import { RENT_SOURCE_URL, isDldData } from "../dataSource";
+import { aed, num } from "../format";
+
+type RentRow = NonNullable<AskResult["rent"]>["rows"][number];
+
+const GAP_LABEL: Record<NonNullable<RentRow["gap"]>, string> = {
+  few_contracts: "Too few new contracts",
+  few_sales: "Too few ready sales",
+  different_homes: "Homes too different",
+  citywide: "",
+};
+
+const money = (value: number | null) => (value === null ? "–" : `AED\u00a0${num(value)}`);
+
+function Amount({ value, count, noun }: { value: number | null; count: number; noun: string }) {
+  return (
+    <>
+      <span className="block whitespace-nowrap text-ink-100">{money(value)}</span>
+      <span className="block text-xs text-ink-500">{num(count)} {count === 1 ? noun : `${noun}s`}</span>
+    </>
+  );
+}
+
+const yieldText = (row: RentRow) => (row.yield === null ? <span className="text-xs text-ink-500">{GAP_LABEL[row.gap!]}</span> : <span className="font-display text-base font-bold text-gold-200">{row.yield.toFixed(1)}%</span>);
+
+/** Rents and gross yields by home type and bedrooms. */
+export function RentCard({ result }: { result: AskResult }) {
+  const rent = result.rent;
+  if (!rent || rent.rows.length === 0) return null;
+  const places = [...new Set(rent.rows.map((row) => row.place))];
+  const showYield = rent.rows.some((row) => row.gap !== "citywide");
+  const heading = `${showYield ? "Rent and gross yield" : "Rent"}${rent.role === "extra" ? " for similar ready homes" : " by home"}`;
+  const head = "py-2 pr-4 text-left font-medium";
+  return (
+    <section className="card px-5 py-5 sm:px-7" aria-labelledby="rent-heading">
+      <h2 id="rent-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100">
+        <KeyRound className="size-4 text-ink-500" aria-hidden />
+        {heading}
+      </h2>
+      <p className="mt-0.5 text-xs text-ink-500">{rent.period}. Median yearly rents on one-year contracts.</p>
+
+      <table className="mt-4 hidden w-full text-sm tabular-nums sm:table">
+        <thead className="text-xs text-ink-500">
+          <tr>
+            <th scope="col" className={head}>Home</th>
+            <th scope="col" className={head}>New rent a year</th>
+            <th scope="col" className={head}>Renewed rent a year</th>
+            {showYield && <th scope="col" className={head}>Ready sale price</th>}
+            {showYield && <th scope="col" className="py-2 text-right font-medium">Gross yield</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {places.map((place) => (
+            <Fragment key={place}>
+              {places.length > 1 && (
+                <tr className="border-t border-line/[0.06]"><th scope="rowgroup" colSpan={5} className="pt-4 pb-1 text-left text-xs font-semibold text-ink-300">{place}</th></tr>
+              )}
+              {rent.rows.filter((row) => row.place === place).map((row) => (
+                <tr key={row.home} className="border-t border-line/[0.06] align-top">
+                  <th scope="row" className="py-2.5 pr-4 text-left font-medium text-ink-200">{row.home}</th>
+                  <td className="py-2.5 pr-4"><Amount value={row.new.rent} count={row.new.count} noun="contract" /></td>
+                  <td className="py-2.5 pr-4"><Amount value={row.renewed.rent} count={row.renewed.count} noun="contract" /></td>
+                  {showYield && <td className="py-2.5 pr-4"><span className="block whitespace-nowrap text-ink-100">{aed(row.sales.price)}</span><span className="block text-xs text-ink-500">{num(row.sales.count)} {row.sales.count === 1 ? "sale" : "sales"}</span></td>}
+                  {showYield && <td className="py-2.5 text-right">{yieldText(row)}</td>}
+                </tr>
+              ))}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="mt-3 sm:hidden">
+        {places.map((place) => (
+          <div key={place}>
+            {places.length > 1 && <h3 className="mt-3 text-xs font-semibold text-ink-300">{place}</h3>}
+            <ul>
+              {rent.rows.filter((row) => row.place === place).map((row) => (
+                <li key={row.home} className="border-t border-line/[0.06] py-3 text-sm tabular-nums">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="font-medium text-ink-200">{row.home}</span>
+                    {showYield && <span className="text-right">{yieldText(row)}{row.yield !== null && <span className="ml-1 text-xs text-ink-500">yield</span>}</span>}
+                  </div>
+                  <p className="mt-1 text-ink-300">New: <span className="text-ink-100">{money(row.new.rent)}</span> a year <span className="text-xs text-ink-500">· {num(row.new.count)} {row.new.count === 1 ? "contract" : "contracts"}</span></p>
+                  <p className="text-ink-300">Renewed: <span className="text-ink-100">{money(row.renewed.rent)}</span> <span className="text-xs text-ink-500">· {num(row.renewed.count)} {row.renewed.count === 1 ? "contract" : "contracts"}</span></p>
+                  {showYield && row.sales.price !== null && <p className="text-ink-300">Ready sale price: <span className="text-ink-100">{aed(row.sales.price)}</span> <span className="text-xs text-ink-500">· {num(row.sales.count)} {row.sales.count === 1 ? "sale" : "sales"}</span></p>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+
+      <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
+        {showYield && "Gross yield is the median rent on new contracts divided by the median price of ready sales. It's before service charges, empty months, fees and tax, and it isn't a forecast or advice. "}
+        {isDldData(result.dataAttribution) && (
+          <>Rents: Dubai Land Department, via{" "}
+            <a href={RENT_SOURCE_URL} target="_blank" rel="noopener" className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 hover:text-gold-400">data.dubai rent contracts</a> (Open Data License).</>
+        )}
+      </p>
+    </section>
+  );
+}

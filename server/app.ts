@@ -33,7 +33,7 @@ function dldExamples(topAreas: string[]): string[] {
   return [
     `What did 1-bed apartments in ${first} sell for?`,
     "How have JVC 1-bed prices changed since 2020?",
-    `Compare ${first} and ${second} 1-bed apartment prices`,
+    DATA_INFO.rents ? "Rental yield for 1-bed apartments in Dubai Marina" : `Compare ${first} and ${second} 1-bed apartment prices`,
     canonicalBuilding(buildingKey("Princess Tower", "Marsa Dubai")) ? "2-bed apartments in Princess Tower" : `How many off-plan sales were recorded in ${third}?`,
   ];
 }
@@ -65,6 +65,7 @@ app.get("/api/meta", async (c) => {
     dataFrom: DATA_INFO.from,
     dataTo: DATA_INFO.to,
     historyFrom: DATA_INFO.historyFrom,
+    rents: DATA_INFO.rents && { from: DATA_INFO.rents.from, windowFrom: DATA_INFO.rents.windowFrom, windowTo: DATA_INFO.rents.windowTo },
     latestTransactionDate: DATA_INFO.latestTransactionDate,
     dataSourceLabel: DATA_INFO.sourceLabel,
     dataAttribution: DATA_INFO.attribution,

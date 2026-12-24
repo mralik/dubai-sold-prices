@@ -1,7 +1,9 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { DLD_PARQUET_PATH } from "../server/dataMode";
 import { addMonths } from "../server/plan";
 import { rows, sqlString, withDuckDb } from "./duckdb";
+import { newestRentGlob } from "./rawFiles";
 
 const EXPECTED_COLUMNS = [
   "transaction_id", "instance_date", "area_name_en", "master_project", "project_name", "property_type",
@@ -200,8 +202,53 @@ async function main() {
     if (Number(overlap?.monthly) !== Number(overlap?.yearly)) throw new Error("The yearly history and the monthly data don't cover the same sales. Run npm run data:update.");
     historyChecked = `3 yearly histories and 4 buildings, with ${recentUnusual.length} unusually low prices left out`;
   }
+  // Rents: the app's figures against the raw contract files, with the filters written out again here.
+  let rentsChecked = "no rents (run npm run data:rents)";
+  if (DATA_INFO.rents) {
+    const glob = newestRentGlob(resolve("data/raw"), await readdir(resolve("data/raw")));
+    if (!glob) throw new Error("The rent contract files are missing from data/raw/.");
+    const { windowFrom, windowTo } = DATA_INFO.rents;
+    const inWindow = `s BETWEEN DATE '${windowFrom}-01' AND last_day(DATE '${windowTo}-01')`;
+    const flat = "t IN ('Flat', 'Studio')";
+    const cases = [
+      { question: "Rent for 1-bed apartments in JVC", homes: `area = 'Al Barsha South Fourth' AND ${flat} AND beds ILIKE '1bed%'`, period: inWindow },
+      { question: "Rent for 2-bed apartments in JLT", homes: `master = 'DMCC Master Community' AND ${flat} AND beds ILIKE '2 bed%'`, period: inWindow },
+      { question: "Rent for 3-bed villas in Arabian Ranches 3 in 2025", homes: "master = 'Arabian Ranches 3' AND t IN ('Villa', 'Complex Villas') AND beds ILIKE '3 bed%'", period: "year(s) = 2025" },
+      { question: "Rent for studio apartments in Al Karama", homes: `area = 'Al Karama' AND ${flat} AND beds ILIKE 'studio'`, period: inWindow },
+      { question: "Rent for 1-bed apartments in Princess Tower", homes: `project ILIKE 'princess tower' AND area = 'Marsa Dubai' AND ${flat} AND beds ILIKE '1bed%'`, period: inWindow },
+    ];
+    const direct = await withDuckDb(async (db) => {
+      await db.run(`CREATE TEMP TABLE r AS SELECT trim(area_name_en) AS area, trim(master_project_en) AS master, trim(project_name_en) AS project, trim(ejari_property_type_en) AS t, trim(ejari_property_sub_type_en) AS beds,
+          contract_reg_type_en AS kind, contract_start_date::DATE AS s, annual_amount::DOUBLE AS rent
+        FROM read_csv(${sqlString(glob)}, header=true, all_varchar=true, null_padding=true)
+        WHERE property_usage_en = 'Residential' AND ejari_bus_property_type_en <> 'Virtual Unit' AND no_of_prop = '1'
+          AND contract_end_date::DATE - contract_start_date::DATE + 1 BETWEEN 350 AND 380 AND annual_amount::DOUBLE BETWEEN 10000 AND 5000000`);
+      return Promise.all(cases.map(async ({ homes, period }) => Object.fromEntries((await rows(db, `SELECT kind, count(*) AS count, median(rent) AS rent FROM r WHERE ${homes} AND ${period} GROUP BY 1`)).map((row) => [String(row.kind), row]))));
+    });
+    for (const [i, { question }] of cases.entries()) {
+      const row = (await ask(question)).rent?.rows[0];
+      const ok = Boolean(row) && ([["New", row!.new], ["Renew", row!.renewed]] as const).every(([kind, app]) => {
+        const count = Number(direct[i]![kind]?.count ?? 0);
+        return app.count === count && app.rent === (count < 10 ? null : Math.round(Number(direct[i]![kind]!.rent)));
+      });
+      comparisons.push({ question, expected_count: direct[i]!.New?.count, app_count: row?.new.count, ok });
+      if (!ok) throw new Error(`Rent validation failed: ${question}`);
+    }
+    // A yield is the raw rent divided by the ready-sale price over the same months.
+    const yieldQuestion = "Rental yield for 1-bed apartments in JVC";
+    const [ready] = await withDuckDb((db) => rows(db, `SELECT count(*) AS count, median(price_aed) AS price FROM ${counted(historyFile)}
+      WHERE area_name_en='Al Barsha South Fourth' AND property_type='apartment' AND rooms='1' AND registration='ready' AND ${between(windowFrom, windowTo)}`));
+    const yieldRow = (await ask(yieldQuestion)).rent?.rows[0];
+    const expectedYield = Math.round((Number(direct[0]!.New!.rent) / Number(ready?.price)) * 1000) / 10;
+    const yieldOk = yieldRow?.yield === expectedYield && yieldRow.sales.count === Number(ready?.count);
+    comparisons.push({ question: yieldQuestion, expected_count: ready?.count, app_count: yieldRow?.sales.count, ok: yieldOk });
+    if (!yieldOk) throw new Error(`Yield validation failed: expected ${expectedYield}%, the app says ${yieldRow?.yield}%.`);
+    const imported = JSON.parse(await readFile(resolve("data/processed/rents.parquet.meta.json"), "utf8")) as { total: number; kept: number; dropped: Record<string, number> };
+    if (imported.kept + Object.values(imported.dropped).reduce((sum, count) => sum + count, 0) !== imported.total) throw new Error("The rent import doesn't account for every row.");
+    rentsChecked = "5 rents and 1 yield against the raw contract files";
+  }
   console.table(comparisons);
-  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: " + historyChecked + ".");
+  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: " + historyChecked + ", and " + rentsChecked + ".");
 }
 
 main().catch((error: unknown) => {
