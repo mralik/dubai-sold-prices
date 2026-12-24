@@ -1,0 +1,89 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { findUnusualSales } from "../server/unusual";
+
+type Sale = Parameters<typeof findUnusualSales>[0][number];
+const sale = (id: string, extra: Partial<Sale> = {}): Sale => ({
+  transaction_id: id, instance_date: "2026-05-01", area_name_en: "Marsa Dubai", project_name: "A Tower", building_name: "A Tower",
+  property_type: "apartment", rooms: "1", registration: "ready", price_aed: 1_000_000, price_per_sqft: 1000, ...extra,
+});
+const normal = (count: number, extra: Partial<Sale> = {}) => Array.from({ length: count }, (_, i) => sale(`n${i}${JSON.stringify(extra)}`, extra));
+const low = (extra: Partial<Sale> = {}) => sale("low", { price_aed: 90_000, price_per_sqft: 90, ...extra });
+const found = (sales: Sale[]) => [...findUnusualSales(sales, "2025-12")];
+
+describe("the rule for unusually low prices", () => {
+  it("finds a sale far below similar homes in its building", () => {
+    expect(found([...normal(9), low()])).toEqual(["low"]);
+  });
+
+  it("needs ten similar sales", () => {
+    expect(found([...normal(8), low()])).toEqual([]);
+    expect(found([...normal(9, { registration: "off-plan" }), low()])).toEqual([]);
+    expect(found([...normal(9, { building_name: "B Tower" }), low()])).toEqual([]);
+  });
+
+  it("keeps an ordinary discount", () => {
+    expect(found([...normal(9), low({ price_aed: 400_000, price_per_sqft: 400 })])).toEqual([]);
+  });
+
+  it("keeps a large home that sold for a normal price", () => {
+    expect(found([...normal(9), low({ price_aed: 900_000, price_per_sqft: 250 })])).toEqual([]);
+  });
+
+  it("uses the price per sq ft alone when few homes have the same bedrooms", () => {
+    expect(found([...normal(9), low({ rooms: "studio" })])).toEqual(["low"]);
+  });
+
+  it("compares a sale with its own year, not with later prices", () => {
+    const early = { instance_date: "2016-03-01", price_aed: 200_000, price_per_sqft: 200 };
+    expect(found([...normal(20), ...normal(10, early)])).toEqual([]);
+    expect(found([...normal(9, early), sale("low", { ...early, price_aed: 20_000, price_per_sqft: 20 })])).toEqual(["low"]);
+  });
+
+  it("compares a recent sale with the 12-month window only", () => {
+    // Four 1-beds this year and one in December 2025: enough for the bedroom check only over the whole window.
+    const sales = [...normal(3), ...normal(9, { rooms: "2" }), sale("dec", { instance_date: "2025-12-05" }), low({ price_aed: 1_100_000, price_per_sqft: 250 })];
+    expect(found(sales)).toEqual([]);
+  });
+
+  it("skips sales with no building or project name", () => {
+    const none = { building_name: "", project_name: "Unspecified project" };
+    expect(found([...normal(9, none), low(none)])).toEqual([]);
+  });
+});
+
+describe("answers with an unusual sale (sample data)", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+
+  async function askWith(ids: string[], question: string) {
+    vi.resetModules();
+    vi.stubGlobal("__UNUSUAL_SALES__", ids);
+    await import("../server/db");
+    return (await import("../server/ask")).ask(question);
+  }
+
+  it("leave it out of every figure, and list it separately", async () => {
+    const question = "1-bed apartments in Business Bay last 6 months month by month";
+    const before = await askWith([], question);
+    expect(before.unusual).toBeUndefined();
+    const id = before.records[0]!.transaction_id;
+    const after = await askWith([id], question);
+    expect(after.summary!.count).toBe(before.summary!.count - 1);
+    const total = (result: typeof after) => result.seriesCounts.flatMap((month) => Object.values(month)).reduce((sum, n) => sum + n, 0);
+    expect(total(after)).toBe(total(before) - 1);
+    expect(after.records.map((sale) => sale.transaction_id)).not.toContain(id);
+    expect(after.unusual!.count).toBe(1);
+    expect(after.unusual!.records.map((sale) => sale.transaction_id)).toEqual([id]);
+    expect(after.answer!.details.at(-1)).toContain("1 sale at an unusually low price isn't counted");
+  });
+
+  it("do the same for a building and a comparison", async () => {
+    for (const question of ["1-bed apartments in Business Sample Tower 3", "Compare Business Sample Tower 3 with Business Bay"]) {
+      const before = await askWith([], question);
+      const id = (await askWith([], "1-bed apartments in Business Sample Tower 3")).records[0]!.transaction_id;
+      const after = await askWith([id], question);
+      expect(after.summary!.count).toBe(before.summary!.count - 1);
+      expect(after.areas.map((area) => area.count)).toEqual(before.areas.map((area) => area.count - 1));
+      expect(after.unusual!.count).toBe(1);
+    }
+  });
+});

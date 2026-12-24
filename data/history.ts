@@ -1,5 +1,6 @@
 // Builds the yearly price history from the full DLD export:
 //   data/processed/history.json   one entry per place (see server/history.ts)
+//   data/processed/unusual.json   ids of recent sales left out of every figure (see server/unusual.ts)
 // and the building files (see data/buildings.ts).
 // It goes through the same importer as the monthly data, so the cleaning rules match.
 //
@@ -10,6 +11,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { buildHistory } from "../server/history";
 import type { SaleRecord } from "../server/sampleData";
+import { findUnusualSales } from "../server/unusual";
 import { writeBuildingFiles } from "./buildings";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 import { importDldCsv } from "./importer";
@@ -26,13 +28,21 @@ export async function buildHistoryFile(input: string): Promise<void> {
   const imported = await importDldCsv(input, parquet, { from: `${HISTORY_FROM}-01`, to: meta.to }, { buildings: true });
   const sales = await withDuckDb((db) => rows(db, `SELECT * REPLACE (price_aed::DOUBLE AS price_aed, price_per_sqft::DOUBLE AS price_per_sqft, size_sqft::DOUBLE AS size_sqft)
     FROM read_parquet(${sqlString(parquet)}) ORDER BY instance_date DESC, transaction_id DESC`)) as unknown as (SaleRecord & { building_name: string })[];
-  const history = buildHistory(sales);
-  const out = resolve("data/processed/history.json");
-  await writeFile(`${out}.tmp`, JSON.stringify(history), "utf8");
-  await rename(`${out}.tmp`, out);
-  const buildings = await writeBuildingFiles(sales, meta.from);
+  const unusual = findUnusualSales(sales, meta.from);
+  const history = buildHistory(sales.filter((sale) => !unusual.has(sale.transaction_id)));
+  const save = async (name: string, data: unknown) => {
+    const out = resolve("data/processed", name);
+    await writeFile(`${out}.tmp`, JSON.stringify(data), "utf8");
+    await rename(`${out}.tmp`, out);
+  };
+  await save("history.json", history);
+  // Single sales are only shown for the recent months, so only those ids are needed.
+  const recentUnusual = sales.filter((sale) => unusual.has(sale.transaction_id) && sale.instance_date >= `${meta.from}-01`).map((sale) => sale.transaction_id);
+  await save("unusual.json", recentUnusual);
+  const buildings = await writeBuildingFiles(sales, meta.from, unusual);
   await writeFile(metaPath, `${JSON.stringify({ ...meta, historyFrom: HISTORY_FROM }, null, 2)}\n`, "utf8");
   console.log(`Built yearly history from ${imported.kept.toLocaleString("en-US")} sales, ${HISTORY_FROM} to ${meta.to}, for ${Object.keys(history).length} places and ${buildings.toLocaleString("en-US")} buildings and projects.`);
+  console.log(`Left out ${unusual.size.toLocaleString("en-US")} sales at unusually low prices, ${recentUnusual.length} of them since ${meta.from}.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -16,6 +16,7 @@ import type { SaleRecord } from "./sampleData";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 import { resolvedPlacesForQuestion, type ResolvedPlace } from "./placeLabels";
 import { projectSubtitle } from "./projectLabel";
+import { isUnusual, unusualNote } from "./unusual";
 
 export type PlannerMode = "claude" | "demo";
 
@@ -36,6 +37,8 @@ export interface AskResult {
   seriesKeys: string[];
   seriesCounts: Record<string, number>[];
   records: SaleRecord[];
+  /** Matching sales at unusually low prices. They're in no figure above. */
+  unusual?: { count: number; records: SaleRecord[] };
   truncated: boolean;
   warnings: string[];
   dataAsOf: string;
@@ -180,13 +183,17 @@ export async function ask(question: string): Promise<AskResult> {
   }
   if (FREE_PLAN_LIMITS && resolvedPlaces.length === 0) return refuse(NEEDS_A_PLACE);
 
-  const { rows, sql } = await loadSales(plan);
-  if (FREE_PLAN_LIMITS && rows.length > FREE_PLAN_MAX_SALES) return refuse(TOO_MANY_SALES);
+  const { rows: matching, sql } = await loadSales(plan);
+  if (FREE_PLAN_LIMITS && matching.length > FREE_PLAN_MAX_SALES) return refuse(TOO_MANY_SALES);
+  // Everything below uses `rows`. The unusual sales are only listed.
+  const rows = matching.filter((sale) => !isUnusual(sale.transaction_id));
+  const unusual = matching.filter((sale) => isUnusual(sale.transaction_id));
   // The latest sales for the table, from the rows already loaded (newest first).
-  const records = [...rows]
+  const latest = (sales: SaleRecord[]) => [...sales]
     .sort((a, b) => b.instance_date.localeCompare(a.instance_date) || b.transaction_id.localeCompare(a.transaction_id))
     .slice(0, ROW_LIMIT)
     .map(({ building_keys: _found, ...sale }) => sale);
+  const records = latest(rows);
 
   const summary = summarize(rows);
   const labels = resolvedPlaces.map((place) => placeLabel(place, rows));
@@ -199,6 +206,9 @@ export async function ask(question: string): Promise<AskResult> {
     for (const key of keys) change[key] = enoughSales ? trendChange(series, key) : null;
   }
 
+  const answer = writeAnswer(plan, summary, areas, change, labels);
+  if (unusual.length > 0) answer.details.push(unusualNote(unusual.length));
+
   return {
     ...base,
     history: yearly?.history ?? null,
@@ -207,7 +217,7 @@ export async function ask(question: string): Promise<AskResult> {
     registrationSplit: buildRegistrationSplit(rows, plan),
     unsupported: null,
     sql,
-    answer: writeAnswer(plan, summary, areas, change, labels),
+    answer,
     summary,
     lowSample: summary.count > 0 && summary.count < LOW_SAMPLE_THRESHOLD,
     areas,
@@ -215,6 +225,7 @@ export async function ask(question: string): Promise<AskResult> {
     seriesKeys: keys,
     seriesCounts: counts,
     records,
+    ...(unusual.length > 0 ? { unusual: { count: unusual.length, records: latest(unusual) } } : {}),
     truncated: rows.length > ROW_LIMIT,
     timingMs: Date.now() - started,
   };

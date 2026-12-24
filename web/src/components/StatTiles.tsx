@@ -13,7 +13,7 @@ export function StatTiles({ result }: { result: AskResult }) {
   const tiles = [
     { icon: Coins, label: "Median price", value: aed(s.medianPrice), hint: "Half sold above, half below" },
     { icon: Ruler, label: "Median per sq ft", value: s.medianPricePerSqft ? `AED ${num(s.medianPricePerSqft)}` : "–", hint: "Price ÷ size" },
-    { icon: BarChart3, label: "Sales", value: num(s.count), hint: "All matching transactions" },
+    { icon: BarChart3, label: "Sales", value: num(s.count), hint: result.unusual ? "Unusually low prices left out" : "All matching transactions" },
     { icon: SlidersHorizontal, label: "Middle half", value: middleHalfText, hint: "25th to 75th percentile" },
   ];
   return (

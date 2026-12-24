@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { DLD_PARQUET_PATH } from "../server/dataMode";
 import { addMonths } from "../server/plan";
 import { rows, sqlString, withDuckDb } from "./duckdb";
@@ -10,9 +11,9 @@ const EXPECTED_COLUMNS = [
 async function main() {
   if (process.env.DATA_MODE !== "dld") throw new Error("Run validation with DATA_MODE=dld.");
   const file = DLD_PARQUET_PATH;
-  const source = `read_parquet(${sqlString(file)})`;
+  const everySale = `read_parquet(${sqlString(file)})`;
   const data = await withDuckDb(async (db) => {
-    const schema = await rows(db, `DESCRIBE SELECT * FROM ${source}`);
+    const schema = await rows(db, `DESCRIBE SELECT * FROM ${everySale}`);
     const columns = schema.map((column) => String(column.column_name));
     if (JSON.stringify(columns) !== JSON.stringify(EXPECTED_COLUMNS)) throw new Error(`Unexpected schema: ${columns.join(", ")}`);
     const [checks] = await rows(db, `SELECT
@@ -22,14 +23,33 @@ async function main() {
       count(*) FILTER (WHERE size_sqft <= 0 OR price_aed <= 0 OR price_per_sqft NOT BETWEEN 100 AND 20000) AS impossible,
       min(instance_date) AS earliest,
       max(instance_date) AS latest
-      FROM ${source}`);
+      FROM ${everySale}`);
     console.table([checks]);
     if (Number(checks?.duplicates) || Number(checks?.missing) || Number(checks?.impossible)) throw new Error("Parquet integrity checks failed.");
     const combos = await rows(db, `SELECT area_name_en, property_type, rooms, count(*) AS count
-      FROM ${source} GROUP BY 1,2,3 HAVING count(*) >= 10 ORDER BY count(*) DESC LIMIT 5`);
+      FROM ${everySale} GROUP BY 1,2,3 HAVING count(*) >= 10 ORDER BY count(*) DESC LIMIT 5`);
     return { combos, earliest: String(checks!.earliest).slice(0, 7), latest: String(checks!.latest).slice(0, 7) };
   });
   const { combos: candidates, earliest, latest } = data;
+
+  // Sales at unusually low prices are in no figure. The rule in server/unusual.ts is worked out again
+  // here in SQL, so the check doesn't rely on the app's own list.
+  const { MAX_PRICE_SHARE, MAX_PSF_SHARE, MIN_BUILDING_SALES, MIN_ROOMS_SALES, isUnusual } = await import("../server/unusual");
+  const historyFile = file.replace("sales.parquet", "sales.history.parquet");
+  const unusualIn = (period: string, where: string) => `SELECT transaction_id FROM (
+      SELECT *, median(price_per_sqft) OVER building AS building_psf, count(*) OVER building AS building_sales, median(price_aed) OVER same_rooms AS rooms_price, count(*) OVER same_rooms AS rooms_sales
+      FROM (SELECT *, ${period} AS period, lower(trim(CASE WHEN trim(building_name) = '' THEN project_name ELSE building_name END)) AS name FROM read_parquet(${sqlString(historyFile)}) WHERE ${where})
+      WINDOW building AS (PARTITION BY period, area_name_en, name, property_type, registration), same_rooms AS (PARTITION BY period, area_name_en, name, property_type, registration, rooms)
+    ) WHERE name <> '' AND name NOT LIKE 'unspecified%' AND building_sales >= ${MIN_BUILDING_SALES} AND price_per_sqft < ${MAX_PSF_SHARE} * building_psf
+      AND (rooms_sales < ${MIN_ROOMS_SALES} OR price_aed < ${MAX_PRICE_SHARE} * rooms_price)`;
+  const unusual = await withDuckDb(async (db) => (await rows(db, `SELECT DISTINCT transaction_id, instance_date >= '${earliest}-01' AS recent FROM read_parquet(${sqlString(historyFile)})
+    WHERE (instance_date < '${earliest}-01' AND transaction_id IN (${unusualIn("substr(instance_date, 1, 4)", "true")})) OR transaction_id IN ( ${unusualIn("'recent'", `instance_date >= '${earliest}-01'`)})`))
+    .map((row) => ({ id: String(row.transaction_id), recent: Boolean(row.recent) })));
+  const recentUnusual = unusual.filter((sale) => sale.recent);
+  const listed = JSON.parse(await readFile(new URL("./processed/unusual.json", import.meta.url), "utf8")) as string[];
+  if (listed.length !== recentUnusual.length || !recentUnusual.every((sale) => isUnusual(sale.id))) throw new Error(`Unusual sales differ: ${recentUnusual.length} from SQL, ${listed.length} in the app. Run npm run data:history.`);
+  const counted = (parquet: string) => `(SELECT * FROM read_parquet(${sqlString(parquet)})${unusual.length ? ` WHERE transaction_id NOT IN (${unusual.map((sale) => sqlString(sale.id)).join(", ")})` : ""})`;
+  const source = counted(file);
 
   // Date windows follow the data, so a monthly refresh never needs this file edited.
   // `between(from, to)` covers whole months, from the 1st of `from` to the end of `to`.
@@ -51,7 +71,7 @@ async function main() {
     const result = await ask(question);
     const expected = await withDuckDb(async (db) => {
       const [direct] = await rows(db, `SELECT count(*) AS count, median(price_aed) AS median_price, median(price_per_sqft) AS median_psf
-        FROM read_parquet(${sqlString(file)})
+        FROM ${source}
         WHERE area_name_en=${sqlString(area)} AND property_type=${sqlString(propertyType)} AND rooms=${sqlString(rooms)}
           AND ${thisYear}`);
       return direct;
@@ -75,7 +95,7 @@ async function main() {
       if (testCase.propertyType) filters.push(`property_type=${sqlString(testCase.propertyType)}`);
       if (testCase.rooms) filters.push(`rooms=${sqlString(testCase.rooms)}`);
       const [direct] = await rows(db, `SELECT count(*) AS count, median(price_aed) AS median_price, median(price_per_sqft) AS median_psf
-        FROM read_parquet(${sqlString(file)}) WHERE ${filters.join(" AND ")}`);
+        FROM ${source} WHERE ${filters.join(" AND ")}`);
       return direct;
     });
     const actual = result.summary;
@@ -139,7 +159,7 @@ async function main() {
   const { DATA_INFO } = await import("../server/dataMode");
   let historyChecked = "no yearly history (run npm run data:history)";
   if (DATA_INFO.historyFrom) {
-    const historySource = `read_parquet(${sqlString(file.replace("sales.parquet", "sales.history.parquet"))})`;
+    const historySource = counted(historyFile);
     const yearlyCases = [
       { question: "JVC 1-bed ready apartments price year by year", where: "area_name_en='Al Barsha South Fourth' AND rooms='1' AND property_type='apartment' AND registration='ready'" },
       { question: "JLT off-plan prices year by year", where: "master_project='DMCC Master Community' AND registration='off-plan'" },
@@ -162,6 +182,7 @@ async function main() {
     // Buildings: by building name, by project, and a villa project, which has no building names.
     const buildingCases = [
       { question: "2-bed apartments in Princess Tower", where: "lower(building_name)='princess tower' AND area_name_en='Marsa Dubai' AND rooms='2' AND property_type='apartment'" },
+      { question: "Ready studios in Sobha Hartland Greens Phase III 2", where: "lower(building_name)='sobha hartland greens - phase iii - 2' AND rooms='studio' AND registration='ready'" },
       { question: "Azizi Venice 14 studio", where: "lower(project_name)='azizi venice 14' AND rooms='studio'" },
       { question: "DAMAC Islands 2 Cuba villas", where: "project_name ILIKE 'DAMAC ISLANDS 2 - CUBA' AND property_type='villa'" },
     ];
@@ -177,7 +198,7 @@ async function main() {
     // The part of the history that overlaps the monthly data must hold the same sales.
     const [overlap] = await withDuckDb((db) => rows(db, `SELECT (SELECT count(*) FROM ${source}) AS monthly, (SELECT count(*) FROM ${historySource} WHERE ${wholeRange}) AS yearly`));
     if (Number(overlap?.monthly) !== Number(overlap?.yearly)) throw new Error("The yearly history and the monthly data don't cover the same sales. Run npm run data:update.");
-    historyChecked = "3 yearly histories and 3 buildings";
+    historyChecked = `3 yearly histories and 4 buildings, with ${recentUnusual.length} unusually low prices left out`;
   }
   console.table(comparisons);
   console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: " + historyChecked + ".");

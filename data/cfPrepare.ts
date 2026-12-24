@@ -3,6 +3,7 @@
 //   worker/generated/meta.json      the /api/meta response
 //   worker/generated/snapshot.json  the /api/snapshot response
 //   worker/generated/buildings.json  building names and areas
+//   worker/generated/unusual.json  ids of sales left out of the figures
 //   worker/generated/communityAreas.json  the areas each community's sales fall in
 // Pre-building /api/meta and /api/snapshot means they cost no database reads per visit.
 //
@@ -46,6 +47,7 @@ for (const community of COMMUNITIES) {
 writeFileSync(new URL("build.json", outDir), `${JSON.stringify({ id: new Date().toISOString() })}\n`);
 writeFileSync(new URL("communityAreas.json", outDir), `${JSON.stringify(communityAreas, null, 2)}\n`);
 
+writeFileSync(new URL("unusual.json", outDir), readFileSync(new URL("../data/processed/unusual.json", import.meta.url), "utf8"));
 writeFileSync(new URL("buildings.json", outDir), readFileSync(new URL("../data/processed/buildings.index.json", import.meta.url), "utf8"));
 
 const metadata = readFileSync(new URL("../data/processed/sales.parquet.meta.json", import.meta.url), "utf8");

@@ -1,22 +1,22 @@
-import { Receipt } from "lucide-react";
+import { Receipt, TriangleAlert } from "lucide-react";
 import type { AskResult } from "../api";
 import { aed, dateShort, num, roomsLabel } from "../format";
 
-export function RecordsTable({ result }: { result: AskResult }) {
-  const total = result.summary?.count ?? 0;
-  return (
-    <section className="card overflow-hidden" aria-labelledby="records-heading">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 sm:px-7">
-        <h2 id="records-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100">
-          <Receipt className="size-4 text-ink-500" aria-hidden />
-          Sales behind this answer
-        </h2>
-        <p className="text-xs text-ink-400">Latest {result.records.length} of {num(total)}</p>
-      </div>
+type Sale = AskResult["records"][number];
 
+function Tag({ children, warn = false }: { children: string; warn?: boolean }) {
+  return (
+    <span className={`rounded-md border px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${warn ? "border-gold-400/40 bg-gold-400/10 text-gold-200" : "border-line/10 bg-line/[0.03] text-ink-400"}`}>{children}</span>
+  );
+}
+
+/** Sales as cards on phones and as a table on larger screens. */
+function Sales({ sales, notCounted = false }: { sales: Sale[]; notCounted?: boolean }) {
+  return (
+    <>
       {/* Phones: one compact card per sale */}
       <ul className="mt-4 divide-y divide-line/[0.05] border-t border-line/[0.06] sm:hidden">
-        {result.records.map((r) => (
+        {sales.map((r) => (
           <li key={r.transaction_id} className="flex items-start justify-between gap-3 px-5 py-3">
             <div className="min-w-0">
               <p className="truncate font-medium text-ink-100">{r.area_name_en}</p>
@@ -25,9 +25,8 @@ export function RecordsTable({ result }: { result: AskResult }) {
               </p>
               <p className="mt-0.5 flex items-center gap-2 text-xs text-ink-500">
                 {dateShort(r.instance_date)}
-                {r.registration === "off-plan" && (
-                  <span className="rounded border border-line/10 bg-line/[0.03] px-1 text-[10px] font-medium text-ink-400">Off-plan</span>
-                )}
+                {r.registration === "off-plan" && <Tag>Off-plan</Tag>}
+                {notCounted && <Tag warn>Not counted</Tag>}
               </p>
             </div>
             <div className="shrink-0 text-right">
@@ -52,7 +51,7 @@ export function RecordsTable({ result }: { result: AskResult }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-line/[0.05]">
-            {result.records.map((r) => (
+            {sales.map((r) => (
               <tr key={r.transaction_id}>
                 <td className="px-5 py-3 whitespace-nowrap text-ink-400 tabular-nums sm:px-7">{dateShort(r.instance_date)}</td>
                 <td className="px-3 py-3">
@@ -61,9 +60,8 @@ export function RecordsTable({ result }: { result: AskResult }) {
                 </td>
                 <td className="px-3 py-3 whitespace-nowrap text-ink-300">
                   <span className="capitalize">{r.property_type}</span> · {roomsLabel(r.rooms)}
-                  {r.registration === "off-plan" && (
-                    <span className="ml-2 rounded-md border border-line/10 bg-line/[0.03] px-1.5 py-0.5 text-[11px] font-medium text-ink-400">Off-plan</span>
-                  )}
+                  {r.registration === "off-plan" && <span className="ml-2"><Tag>Off-plan</Tag></span>}
+                  {notCounted && <span className="ml-2"><Tag warn>Not counted</Tag></span>}
                 </td>
                 <td className="px-3 py-3 text-right text-ink-300 tabular-nums">{num(r.size_sqft)}</td>
                 <td className="px-3 py-3 text-right font-semibold text-gold-200 tabular-nums">{aed(r.price_aed)}</td>
@@ -73,6 +71,39 @@ export function RecordsTable({ result }: { result: AskResult }) {
           </tbody>
         </table>
       </div>
+    </>
+  );
+}
+
+export function RecordsTable({ result }: { result: AskResult }) {
+  const total = result.summary?.count ?? 0;
+  const { records, unusual } = result;
+  return (
+    <section className="card overflow-hidden" aria-label="Sales behind this answer">
+      {records.length > 0 && <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 sm:px-7">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-100">
+          <Receipt className="size-4 text-ink-500" aria-hidden />
+          Sales behind this answer
+        </h2>
+        <p className="text-xs text-ink-400">Latest {records.length} of {num(total)}</p>
+      </div>}
+      {records.length > 0 && <Sales sales={records} />}
+
+      {unusual && (
+        <div className={records.length > 0 ? "border-t border-line/[0.06]" : ""}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 sm:px-7">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-100">
+              <TriangleAlert className="size-4 text-gold-300" aria-hidden />
+              Unusually low prices, not counted
+            </h3>
+            <p className="text-xs text-ink-400">Latest {unusual.records.length} of {num(unusual.count)}</p>
+          </div>
+          <p className="px-5 pt-2 text-xs leading-relaxed text-ink-400 sm:px-7">
+            Registered far below similar homes in the same building. The data doesn't say why, so they're left out of every figure above.
+          </p>
+          <Sales sales={unusual.records} notCounted />
+        </div>
+      )}
     </section>
   );
 }

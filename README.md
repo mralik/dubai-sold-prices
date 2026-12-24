@@ -95,6 +95,7 @@ server/
   db.ts                SQLite in memory (sql.js), loaded from the sample or the DLD Parquet file
   aggregate.ts         medians, percentiles, monthly series
   buildings.ts         building and project names, matching and their sales
+  unusual.ts           the rule for sales at unusually low prices
   history.ts           yearly medians since 2015: how they're built, read and worded
   answer.ts            plain-English answer from the numbers
   snapshot.ts          latest-month panel: busiest places, like-for-like changes, sales surges
@@ -134,6 +135,8 @@ The data isn't included in this repository. To use it:
 The importer keeps the latest 12 complete months of residential sales and leaves out the current, incomplete month. It converts sizes from square metres to square feet, removes duplicate transactions and reports every row it drops, with the reason. Only the fields the app needs are kept, and none of them identify a person. The import stops if the CSV columns don't match `data/dldMapping.ts`.
 
 The same export also gives the **yearly history**. `data/history.ts` runs every sale since 2015 through the same importer, then works out the yearly count and medians for each place, property type, bedroom count and registration. Medians can't be added together, so they're worked out in advance and stored as one row per place.
+
+**Unusually low prices** are left out of every figure and listed separately with a label. A sale counts as unusual when its price per sq ft is below 30% of the median for the same building, property type and registration (at least 10 sales, over the 12-month window or, for older sales, the calendar year), and its price is below half the median for the same number of bedrooms (checked when there are at least 5 such sales). The second test keeps large homes, which often cost less per sq ft. This is about 1 sale in 1,200. The data doesn't say why they're so low. The rule is in `server/unusual.ts`, and `data:validate` works it out again in SQL.
 
 Questions about whole years before the 12-month window ("in 2022", "since 2020", "last 5 years") use the yearly history. Single months and quarters that far back aren't available.
 
@@ -201,6 +204,7 @@ The application code is licensed under the [MIT License](LICENSE). The DLD data 
 - It compares up to two places at a time, and can't compare property types or bedroom counts in one question yet.
 - The public demo answers one area or community at a time, to stay within Cloudflare's free plan.
 - Yearly medians cover whatever sold that year, so part of a change can come from different buildings selling. They aren't a like-for-like price index.
+- Unusually low prices can only be spotted in buildings with at least 10 similar sales in the period. A few may remain elsewhere.
 - Many one-word building names are ordinary words ("Waterfront"). They count as a building only when no place is named, or when the building is in the area named.
 - With `ANTHROPIC_API_KEY` set, questions that name a building still use the built-in reader, because there are too many names to list for Claude.
 - Client reports and share cards aren't available for yearly answers yet.

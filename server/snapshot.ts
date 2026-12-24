@@ -11,6 +11,7 @@ import { displayName } from "./displayName";
 import { addMonths, monthLongLabel } from "./plan";
 import { projectSubtitle, dominantProject, isBlankPlaceName, salePlaceName } from "./projectLabel";
 import type { SaleRecord } from "./sampleData";
+import { isUnusual } from "./unusual";
 
 export const MIN_CHANGE_SALES = 30;
 export const MIN_SEGMENT_SALES = 10;
@@ -464,6 +465,7 @@ export async function buildSnapshot(): Promise<Snapshot> {
   };
   const monthLabel = monthLongLabel(month);
   const rows = await query<{
+    transaction_id: string;
     month: string;
     area_name_en: string;
     master_project: string;
@@ -474,7 +476,7 @@ export async function buildSnapshot(): Promise<Snapshot> {
     property_type: string;
     rooms: string;
   }>(
-    `SELECT substr(instance_date, 1, 7) AS month, area_name_en, master_project, project_name, price_aed, price_per_sqft, registration, property_type, rooms
+    `SELECT transaction_id, substr(instance_date, 1, 7) AS month, area_name_en, master_project, project_name, price_aed, price_per_sqft, registration, property_type, rooms
      FROM sales
      WHERE instance_date >= ? AND instance_date < ?`,
     [`${sparklineMonths[0]}-01`, `${addMonths(month, 1)}-01`],
@@ -488,7 +490,7 @@ export async function buildSnapshot(): Promise<Snapshot> {
   let ready = 0;
   for (const row of rows) {
     const index = monthIndex.get(String(row.month));
-    if (index === undefined) continue;
+    if (index === undefined || isUnusual(row.transaction_id)) continue;
     const point: Point = {
       price: Number(row.price_aed),
       psf: Number(row.price_per_sqft),

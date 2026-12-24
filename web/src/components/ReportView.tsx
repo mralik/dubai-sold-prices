@@ -114,7 +114,7 @@ export default function ReportView({ result, agent, onClose }: Props) {
 
         <section className="mt-7">
           <h2 className="text-lg font-bold">Comparable sales</h2>
-          <p className="mt-1 text-sm text-slate-500">The ten most recent matching records available to this report.</p>
+          <p className="mt-1 text-sm text-slate-500">The ten most recent matching records available to this report.{result.unusual ? ` ${num(result.unusual.count)} matching ${result.unusual.count === 1 ? "sale" : "sales"} registered at an unusually low price ${result.unusual.count === 1 ? "isn't" : "aren't"} counted in this report.` : ""}</p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-xs">
               <thead className="border-y border-slate-200 bg-slate-50 text-slate-500">
