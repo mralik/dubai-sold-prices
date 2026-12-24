@@ -1,0 +1,44 @@
+// The page's language: English, or Arabic from right to left.
+//
+// Text is written in English in the components, as t("..."), and arabic.ts holds
+// the Arabic. The language lives on <html>, set before the page paints (index.html).
+
+import { useSyncExternalStore } from "react";
+import { ARABIC, ARABIC_NAME } from "./arabic";
+
+export type Language = "en" | "ar";
+
+const listeners = new Set<() => void>();
+let current: Language = typeof document !== "undefined" && document.documentElement.lang === "ar" ? "ar" : "en";
+
+export const getLanguage = (): Language => current;
+export const isArabic = (): boolean => current === "ar";
+export const hasArabic = (text: string): boolean => /[\u0621-\u064A]/.test(text);
+
+export function setLanguage(next: Language): void {
+  if (next === current) return;
+  current = next;
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = next;
+    document.documentElement.dir = next === "ar" ? "rtl" : "ltr";
+    document.title = next === "ar" ? `${ARABIC_NAME} · اسأل بالعربية` : "Dubai Sold Prices · Ask in plain English";
+    try { localStorage.setItem("language", next); } catch { /* storage blocked */ }
+  }
+  for (const listener of listeners) listener();
+}
+
+/** Redraws the component, and everything inside it, when the language changes. */
+export const useLanguage = (): Language => useSyncExternalStore(
+  (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+  getLanguage,
+  () => "en",
+);
+
+/** The text in the page's language. {name} is replaced with a value. */
+export function t(text: string, values: Record<string, string | number> = {}): string {
+  const wording = current === "ar" ? ARABIC[text] ?? text : text;
+  return wording.replace(/\{(\w+)\}/g, (whole, name: string) => String(values[name] ?? whole));
+}
+
+/** Keeps Arabic in the right order inside a chart, which is always drawn left to right, and on one line. */
+export const chartText = (text: string): string => (current === "ar" ? `\u2067${text.replace(/ /g, "\u00a0")}\u2069` : text);

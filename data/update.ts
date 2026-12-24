@@ -1,6 +1,7 @@
 import { readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { buildArabicNames } from "./arabicNames";
 import { buildHistoryFile } from "./history";
 import { importDldCsv } from "./importer";
 import { buildRentFiles } from "./rents";
@@ -18,6 +19,7 @@ async function main(): Promise<void> {
   const lowMonths = Object.entries(result.keptByMonth).filter(([, count]) => count < average * 0.7);
   if (lowMonths.length) console.warn(`Warning: months below 70% of the average (${Math.round(average)}): ${lowMonths.map(([month, count]) => `${month} (${count})`).join(", ")}`);
   await buildHistoryFile(input);
+  await buildArabicNames();
   // Yields use the sales too, so they are worked out again after every sales import.
   await buildRentFiles();
 }

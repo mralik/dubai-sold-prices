@@ -9,6 +9,7 @@ import { hasHumanPass, verifyHuman } from "./human";
 import build from "./generated/build.json";
 import meta from "./generated/meta.json";
 import snapshot from "./generated/snapshot.json";
+import arabicSnapshot from "./generated/snapshot.ar.json";
 
 interface Env {
   DB: D1Database;
@@ -57,21 +58,24 @@ function json(body: unknown, maxAge: number): Response {
 }
 
 /**
- * Answers are cached for a day, keyed by the exact question and the build,
+ * Answers are cached for a day, keyed by the exact question, the language and the build,
  * so a repeated question costs no database reads.
  */
 async function cachedAsk(request: Request, env: Env, ctx: Context): Promise<Response> {
   const body = await request.text();
   let question = "";
+  let language = "en";
   try {
-    question = String((JSON.parse(body) as { question?: unknown }).question ?? "").trim().replace(/\s+/g, " ");
+    const sent = JSON.parse(body) as { question?: unknown; language?: unknown };
+    if (sent.language === "ar") language = "ar";
+    question = String(sent.question ?? "").trim().replace(/\s+/g, " ");
   } catch {
     // Invalid JSON: the app returns the error.
   }
   const forward = () => app.fetch(new Request(request.url, { method: "POST", headers: request.headers, body }), env, ctx as unknown as HonoContext);
   if (question.length < 3 || question.length > 300) return forward();
 
-  const key = new Request(`https://cache.dubai-sold-prices/ask?v=${encodeURIComponent(build.id)}&q=${encodeURIComponent(question)}`);
+  const key = new Request(`https://cache.dubai-sold-prices/ask?v=${encodeURIComponent(build.id)}&lang=${language}&q=${encodeURIComponent(question)}`);
   const hit = await caches.default.match(key);
   if (hit) return withHeaders(hit, { "x-answer-cache": "hit" });
 
@@ -81,19 +85,19 @@ async function cachedAsk(request: Request, env: Env, ctx: Context): Promise<Resp
     copy.headers.set("cache-control", `public, max-age=${DAY}`);
     ctx.waitUntil(caches.default.put(key, copy));
   }
-  console.log(JSON.stringify({ question, rowsRead }));
+  console.log(JSON.stringify({ question, language, rowsRead }));
   return withHeaders(response, { "x-answer-cache": "miss" });
 }
 
 export default {
   async fetch(request: Request, env: Env, ctx: Context): Promise<Response> {
     useDatabase(d1Backend(env.DB));
-    const { pathname } = new URL(request.url);
+    const { pathname, searchParams } = new URL(request.url);
     if (request.method === "GET" && pathname === "/api/meta") {
       return withHeaders(json({ ...meta, turnstileSiteKey: humanCheckOn(env) ? env.TURNSTILE_SITE_KEY : null }, 300));
     }
     // Short browser cache, so a redeploy shows up within minutes.
-    if (request.method === "GET" && pathname === "/api/snapshot") return withHeaders(json(snapshot, 300));
+    if (request.method === "GET" && pathname === "/api/snapshot") return withHeaders(json(searchParams.get("lang") === "ar" ? arabicSnapshot : snapshot, 300));
     if (pathname === "/api/human" || pathname === "/api/ask") {
       if (humanCheckBroken(env)) {
         console.error("TURNSTILE_SECRET_KEY is missing or empty, so questions are refused until it is set.");

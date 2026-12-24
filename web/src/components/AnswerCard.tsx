@@ -1,12 +1,13 @@
 import { AlertTriangle, FileCheck2, Info } from "lucide-react";
 import type { AskResult } from "../api";
 import { LOW_SAMPLE_WARNING, VERY_LOW_SAMPLE_WARNING } from "../../../server/thresholds";
-import { aed, num } from "../format";
+import { aed, perSqft, salesCount } from "../format";
+import { isArabic, t } from "../language";
 
 function primaryMetric(result: AskResult): string | null {
   if (!result.summary || result.summary.count === 0 || result.areas.length === 2) return null;
-  if (result.plan.metric === "count") return `${num(result.summary.count)} sales`;
-  if (result.plan.metric === "median_price_per_sqft") return result.summary.medianPricePerSqft === null ? null : `AED ${num(result.summary.medianPricePerSqft)} / sq ft`;
+  if (result.plan.metric === "count") return salesCount(result.summary.count);
+  if (result.plan.metric === "median_price_per_sqft") return result.summary.medianPricePerSqft === null ? null : perSqft(result.summary.medianPricePerSqft);
   return aed(result.summary.medianPrice);
 }
 
@@ -21,9 +22,9 @@ export function AnswerCard({ result }: { result: AskResult }) {
         <p className="flex flex-wrap items-center gap-2 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-line/[0.03] px-2.5 py-1 font-semibold text-ink-300">
             {empty ? <Info className="size-3.5" aria-hidden /> : <FileCheck2 className="size-3.5" aria-hidden />}
-            <span id="answer-heading">Market evidence</span>
+            <span id="answer-heading">{t("Market evidence")}</span>
           </span>
-          <span className="truncate text-ink-400">“{result.question}”</span>
+          <span className="truncate text-ink-400">{isArabic() ? "«" : "“"}<bdi>{result.question}</bdi>{isArabic() ? "»" : "”"}</span>
         </p>
         {phoneMetric && <p className="mt-4 font-display text-4xl leading-none font-extrabold tracking-tight text-gold-200 sm:hidden">{phoneMetric}</p>}
         <p className={`leading-relaxed text-pretty text-ink-100 ${phoneMetric ? "mt-3 text-base sm:mt-4 sm:font-display sm:text-3xl sm:leading-snug sm:font-semibold sm:tracking-tight" : "mt-4 font-display text-xl leading-snug font-semibold tracking-tight sm:text-3xl"}`}>{answer.headline}</p>
@@ -45,8 +46,8 @@ export function AnswerCard({ result }: { result: AskResult }) {
         )}
         {result.lowSample && (
           <div className="mt-5 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] px-3 py-3 text-sm text-ink-300" role="note">
-            <p className="flex items-start gap-2 font-medium"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />{LOW_SAMPLE_WARNING}</p>
-            {(summary?.count ?? 0) < 5 && <p className="mt-1 pl-6">{VERY_LOW_SAMPLE_WARNING}</p>}
+            <p className="flex items-start gap-2 font-medium"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />{t(LOW_SAMPLE_WARNING)}</p>
+            {(summary?.count ?? 0) < 5 && <p className="mt-1 ps-6">{t(VERY_LOW_SAMPLE_WARNING)}</p>}
           </div>
         )}
         {(warnings.length > 0 || planner.note) && (

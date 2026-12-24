@@ -1,6 +1,8 @@
 // The full pipeline: question -> plan -> SQL -> statistics -> answer.
 
 import Anthropic from "@anthropic-ai/sdk";
+import { readArabic } from "./arabic/read";
+import { arabicResult } from "./arabic/write";
 import { byPlace, monthlySeries, summarize, trendChange, type AreaSummary, type SeriesPoint, type Summary } from "./aggregate";
 import { registrationSplit as buildRegistrationSplit, writeAnswer, type Answer, type RegistrationSplit } from "./answer";
 import { AREAS } from "./areas";
@@ -105,7 +107,16 @@ async function loadSales(plan: QueryPlan): Promise<{ rows: SaleRecord[]; sql: st
   return buildings ? { rows: mergeSales([...rows, ...buildings.sales]), sql: `${buildings.sql}\n\n${sql}` } : { rows, sql };
 }
 
-export async function ask(question: string): Promise<AskResult> {
+export type Language = "en" | "ar";
+
+/** Answers a question in English or Arabic. A question in Arabic is read either way. */
+export async function ask(question: string, language: Language = "en"): Promise<AskResult> {
+  const reading = readArabic(question);
+  const result = { ...await answerQuestion(reading?.english ?? question), question };
+  return language === "ar" ? arabicResult(result, reading) : result;
+}
+
+async function answerQuestion(question: string): Promise<AskResult> {
   const started = Date.now();
   let rawPlan: QueryPlan;
   let planner: AskResult["planner"] = { mode: "demo", model: null, costUsd: null, note: null };

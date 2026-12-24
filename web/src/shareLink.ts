@@ -1,16 +1,19 @@
 import { monthLong } from "./format";
+import { hasArabic, t, type Language } from "./language";
 
 const DATA_VERSION = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-export function answerSearch(question: string, dataVersion: string): string {
+export function answerSearch(question: string, dataVersion: string, language: Language = "en"): string {
   const params = new URLSearchParams();
   params.set("q", question);
   params.set("data", dataVersion);
+  // An Arabic question opens in Arabic, unless its link says otherwise.
+  if (language === "ar" || hasArabic(question)) params.set("lang", language);
   return `?${params.toString()}`;
 }
 
-export function answerUrl(origin: string, question: string, dataVersion: string): string {
-  return `${origin.replace(/\/$/, "")}/${answerSearch(question, dataVersion)}`;
+export function answerUrl(origin: string, question: string, dataVersion: string, language: Language = "en"): string {
+  return `${origin.replace(/\/$/, "")}/${answerSearch(question, dataVersion, language)}`;
 }
 
 export function readAnswerSearch(search: string): { question: string; data: string | null } {
@@ -25,5 +28,5 @@ export function dataVersionsDiffer(linkData: string | null, loadedData: string):
 }
 
 export function staleDataMessage(dataVersion: string): string {
-  return `This answer used data up to ${monthLong(dataVersion)}`;
+  return t("This answer used data up to {month}", { month: monthLong(dataVersion) });
 }

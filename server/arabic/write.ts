@@ -1,0 +1,308 @@
+// Writes answers in Arabic.
+//
+// The English answer is finished first. Each of its sentences is then matched to
+// a pattern here and written again in Arabic, with the same figures copied across.
+// Nothing is calculated here, so the two languages can't disagree. A sentence with
+// no pattern stays in English; tests/arabic.test.ts fails if that ever happens.
+
+import type { AskResult } from "../ask";
+import type { Snapshot } from "../snapshot";
+import { ARABIC_MONTHS, arabicCount, arabicMoney, hasArabic, type NOUNS } from "./letters";
+import { arabicHomes, TYPES } from "./homes";
+import { arabicPlace, askablePlace } from "./names";
+import type { ArabicReading } from "./read";
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthName = (name: string) => ARABIC_MONTHS[MONTHS.findIndex((month) => month.startsWith(name))] ?? name;
+
+// Parts of the English sentences.
+const MONEY = String.raw`AED [\d,.]+[MK]?`;
+const N = String.raw`[\d,]+`;
+const PCT = String.raw`[\d.,]+%`;
+const YEAR = String.raw`\d{4}(?: \(Jan(?:–\w+)?\))?`;
+const YEARS = String.raw`(?:\d{4}–\d{4}|${YEAR})`;
+const MONTH = String.raw`[A-Z][a-z]+ \d{4}`;
+const WHEN = String.raw`(?:between ${MONTH} and ${MONTH}|in ${MONTH}|in ${YEAR})`;
+const CHANGE = String.raw`(?:, (?:up|down) ${PCT}|, about the same)?`;
+const FIGURE = String.raw`(?:no sales|${N} sales|${MONEY}(?: per sq ft)?)`;
+
+/** Months, years and ranges: "December 2025 – November 2026", "2026 (Jan–Nov)". */
+export function arabicPeriod(text: string): string {
+  return text.replace(/\b([A-Z][a-z]+)\b(?= \d{4}| –|\)|–)/g, (word) => monthName(word)).replace(/–([A-Z][a-z]+)\)/, (_, word: string) => `–${monthName(word)})`);
+}
+
+function when(text: string): string {
+  const range = /^between (.+) and (.+)$/.exec(text);
+  return range ? `بين ${arabicPeriod(range[1]!)} و${arabicPeriod(range[2]!)}` : `في ${arabicPeriod(text.replace(/^in /, ""))}`;
+}
+
+const count = (text: string, noun: keyof typeof NOUNS, subject = false) => arabicCount(Number(text.replace(/,/g, "")), noun, subject);
+const contracts = (kind: string, text: string, subject = false) => count(text, kind === "new" ? "newContract" : "renewedContract", subject);
+const kindOf = (kind: string) => (kind === "new" ? "الجديدة" : "المجددة");
+const change = (text: string | undefined) => {
+  const match = /(up|down) ([\d.,]+%)/.exec(text ?? "");
+  return match ? `، ${match[1] === "up" ? "بارتفاع" : "بانخفاض"} قدره ${match[2]}` : text ? "، أي دون تغير يُذكر" : "";
+};
+const figure = (text: string): string => {
+  const sales = /^([\d,]+) sales$/.exec(text);
+  if (sales) return count(sales[1]!, "sale", true);
+  if (text === "no sales") return "لا توجد صفقات";
+  return text.endsWith(" per sq ft") ? `${arabicMoney(text.replace(" per sq ft", ""))} للقدم المربعة` : /^AED/.test(text) ? arabicMoney(text) : text;
+};
+
+const PLACE_WORDS: Record<string, string> = { "all areas in the data": "كل المناطق", Dubai: "دبي", "All areas": "كل المناطق" };
+const place = (label: string): string => PLACE_WORDS[label] ?? arabicPlace(label);
+
+/** "ready studios in JVC and JLT" -> homes and place in Arabic. */
+function subject(text: string, definite = true): string {
+  for (let at = text.indexOf(" in "); at >= 0; at = text.indexOf(" in ", at + 1)) {
+    const homes = arabicHomes(text.slice(0, at), definite);
+    if (!homes) continue;
+    const where = text.slice(at + 4);
+    const whole = place(where);
+    if (whole !== where || !where.includes(" and ")) return `${homes} في ${whole}`;
+    return `${homes} في ${where.split(" and ").map(place).join(" و")}`;
+  }
+  return arabicHomes(text, definite) ?? text;
+}
+/** ل + ال becomes لل. */
+const forThe = (text: string) => (text.startsWith("ال") ? `لل${text.slice(2)}` : `ل${text}`);
+const forHomes = (text: string) => forThe(subject(text));
+
+const GAPS: Record<string, string> = {
+  "there are fewer than 10 new rent contracts": "عقود الإيجار الجديدة أقل من 10",
+  "there are fewer than 10 ready sales": "صفقات بيع العقارات الجاهزة أقل من 10",
+  "the homes rented and the homes sold are too different to compare": "المنازل المؤجرة والمنازل المباعة مختلفة كثيرًا فلا تصح المقارنة",
+  "homes rent and sell in different parts of Dubai": "المنازل تؤجر وتباع في أجزاء مختلفة من دبي",
+};
+
+const PSF = "( per sq ft)?";
+type Write = (match: RegExpExecArray, context: Context) => string;
+interface Context { quote: (phrase: string) => string }
+const rule = (pattern: string, write: Write): [RegExp, Write] => [new RegExp(`^${pattern}$`), write];
+
+function measure(text: string): { name: string; feminine: boolean } | null {
+  const yields = /^gross rental yield for (.+)$/.exec(text);
+  if (yields) return { name: `العائد الإيجاري الإجمالي ${forHomes(yields[1]!)}`, feminine: false };
+  const number = /^number of (new|renewed) contracts for (.+)$/.exec(text);
+  if (number) return { name: `عدد العقود ${kindOf(number[1]!)} ${forHomes(number[2]!)}`, feminine: false };
+  const rent = /^median yearly rent( per sq ft)? on (new|renewed) contracts for (.+)$/.exec(text);
+  if (rent) return { name: `الإيجار السنوي الوسيط${rent[1] ? " للقدم المربعة" : ""} في العقود ${kindOf(rent[2]!)} ${forHomes(rent[3]!)}`, feminine: false };
+  const price = /^median price( per sq ft)? for (.+)$/.exec(text);
+  if (price) return { name: `السعر الوسيط${price[1] ? " للقدم المربعة" : ""} ${forHomes(price[2]!)}`, feminine: false };
+  return null;
+}
+const measureName = (text: string) => measure(text)?.name ?? text;
+const listPlaces = (text: string) => text.split(", ").map(place).join("، ");
+
+const SENTENCES: [RegExp, Write][] = [
+  // Sales (answer.ts)
+  rule(`No sales matched (.+) (${WHEN})\\.`, (m) => `لم نجد أي صفقات بيع ${forHomes(m[1]!)} ${when(m[2]!)}.`),
+  rule(`There were (${N}) sales of (.+?) (${WHEN})\\.(?: There were (${N}) in (${YEAR})\\.)?`, (m) => `سُجلت ${count(m[1]!, "sale", true)} ${forHomes(m[2]!)} ${when(m[3]!)}.${m[4] ? ` وسُجلت ${count(m[4], "sale", true)} في ${arabicPeriod(m[5]!)}.` : ""}`),
+  rule(`The median price for (.+) (${WHEN}) was (${MONEY}) per sq ft, from (${N}) sales\\.`, (m) => `بلغ السعر الوسيط للقدم المربعة ${arabicMoney(m[3]!)} ${forHomes(m[1]!)} ${when(m[2]!)}، من ${count(m[4]!, "sale")}.`),
+  rule(`The median (?:sale )?price for (.+) (${WHEN}) was (${MONEY}), from (${N}) sales\\.`, (m) => `بلغ السعر الوسيط ${arabicMoney(m[3]!)} لبيع ${subject(m[1]!)} ${when(m[2]!)}، من ${count(m[4]!, "sale")}.`),
+  rule(`(.+) is (\\d+)% (higher|lower) than (.+) on this measure\\.`, (m) => `${place(m[1]!)} ${m[3] === "higher" ? "أعلى" : "أدنى"} بنسبة ${m[2]}% من ${place(m[4]!)} بهذا المقياس.`),
+  rule(`The middle half of sales were between (${MONEY}) and (${MONEY})${PSF}\\.`, (m) => `تراوح النصف الأوسط من الصفقات بين ${arabicMoney(m[1]!)} و${arabicMoney(m[2]!)}${m[3] ? " للقدم المربعة" : ""}.`),
+  rule(`(Number of sales|Median price per sq ft|Median sale price) (${WHEN}): (.+) (${FIGURE}), (.+) (${FIGURE})\\.`, (m) =>
+    `${m[1] === "Number of sales" ? "عدد صفقات البيع" : m[1] === "Median sale price" ? "السعر الوسيط للبيع" : "السعر الوسيط للقدم المربعة"}: ${figure(m[4]!).replace(" للقدم المربعة", "")} في ${place(m[3]!)}، ${figure(m[6]!).replace(" للقدم المربعة", "")} في ${place(m[5]!)}، ${when(m[2]!)}.`),
+  rule(`(Over this period|In (.+)), the latest month was (up|down) (${PCT}) from the previous month\\.`, (m) => `${m[2] ? `في ${place(m[2])}` : "خلال هذه الفترة"}، سجل آخر شهر ${m[3] === "up" ? "ارتفاعًا" : "انخفاضًا"} بنسبة ${m[4]} عن الشهر السابق.`),
+  rule(`(Off-plan|Ready) · (${MONEY}(?: per sq ft)?) · (${N}) sales`, (m) => `${m[1] === "Ready" ? "جاهز" : "على الخارطة"} · ${figure(m[2]!)} · ${count(m[3]!, "sale", true)}`),
+  rule("1 sale at an unusually low price isn't counted\\. It's listed separately\\.", () => "لم نحتسب صفقة واحدة مسجلة بسعر منخفض على غير المعتاد، وهي مدرجة على حدة."),
+  rule(`(${N}) sales at unusually low prices aren't counted\\. They're listed separately\\.`, (m) => `لم نحتسب ${count(m[1]!, "sale")} بأسعار منخفضة على غير المعتاد، ${m[1] === "2" ? "وهما مدرجتان" : "وهي مدرجة"} على حدة.`),
+
+  // Yearly prices (history.ts)
+  rule(`No sales of (.+) were recorded in (${YEARS})\\.`, (m) => `لم تُسجل أي صفقات بيع ${forHomes(m[1]!)} في ${arabicPeriod(m[2]!)}.`),
+  rule(`Sales of (.+) went from (${N}) in (${YEAR}) to (${N}) in (${YEAR})(${CHANGE})\\.(?: There were (${N}) in (${YEAR})\\.)?`, (m) => `انتقل عدد صفقات بيع ${subject(m[1]!)} من ${m[2]} في ${m[3]} إلى ${m[4]} في ${m[5]}${change(m[6])}.${m[7] ? ` وسُجلت ${count(m[7], "sale", true)} في ${arabicPeriod(m[8]!)}.` : ""}`),
+  rule(`There were too few sales of (.+) in (${YEARS}) for a reliable yearly median\\.`, (m) => `صفقات بيع ${subject(m[1]!)} في ${arabicPeriod(m[2]!)} أقل من أن تعطي وسيطًا سنويًا موثوقًا.`),
+  rule(`The (median price${PSF}) for (.+) in (${YEAR}) was (${MONEY}), from (${N}) sales\\.`, (m) => `بلغ السعر الوسيط${m[2] ? " للقدم المربعة" : ""} ${arabicMoney(m[5]!)} ${forHomes(m[3]!)} في ${arabicPeriod(m[4]!)}، من ${count(m[6]!, "sale")}.`),
+  rule('This compares ready homes only, so off-plan launches don\'t distort it\\. Add "off-plan" to compare those instead\\.', () => "تشمل هذه المقارنة العقارات الجاهزة فقط، حتى لا تؤثر فيها مشاريع البيع على الخارطة. أضف «على الخارطة» لمقارنتها."),
+  rule("These are medians of whatever sold each year, so part of a change can come from different buildings selling, not from the same homes changing in price\\.", () => "هذه أسعار وسيطة لما بيع في كل سنة، فقد يعود جزء من التغير إلى اختلاف المباني المباعة لا إلى تغير سعر المنازل نفسها."),
+
+  // Rents and yields (rents.ts)
+  rule("Homes rent and sell in different parts of Dubai, so one yield for the whole city would mislead\\..*", () => "تؤجر المنازل وتباع في أجزاء مختلفة من دبي، لذلك يكون عائد واحد للمدينة كلها مضللًا. أضف مكانًا، مثل «العائد الإيجاري لشقق بغرفة نوم واحدة في قرية جميرا الدائرية»."),
+  rule("There are too few rent contracts in (.+) to answer that\\.", (m) => `عقود الإيجار في ${place(m[1]!)} أقل من أن تكفي للإجابة.`),
+  rule("The rent records don't have enough contracts under the name (.+)\\. They name the project, not the building, so ask about the project or the area\\.", (m) => `لا توجد عقود إيجار كافية باسم ${place(m[1]!)}. السجلات تذكر المشروع لا المبنى، فاسأل عن المشروع أو المنطقة.`),
+  rule("Yields differ by bedroom count, so I need one to show them over time\\.", () => "يختلف العائد حسب عدد غرف النوم، فحدد العدد لعرض العائد عبر السنوات."),
+  rule(`There were (?:(${N}) new contracts?)?(?: and )?(?:(${N}) renewed contracts?)? for (.+) (${WHEN})\\.`, (m) => `سُجل ${[m[1] && contracts("new", m[1], true), m[2] && contracts("renewed", m[2], true)].filter(Boolean).join(" و")} ${forHomes(m[3]!)} ${when(m[4]!)}.`),
+  rule(`There were only (${N}) (new|renewed) contracts? for (.+) (${WHEN}), too few for a reliable median\\.`, (m) => `لا يوجد سوى ${contracts(m[2]!, m[1]!)} ${forHomes(m[3]!)} ${when(m[4]!)}، وهو أقل من أن يعطي وسيطًا موثوقًا.`),
+  rule(`The median yearly rent${PSF} for (.+) (${WHEN}) was (${MONEY}), from (${N}) (new|renewed) contracts?\\.`, (m) => `بلغ الإيجار السنوي الوسيط${m[1] ? " للقدم المربعة" : ""} ${arabicMoney(m[4]!)} ${forHomes(m[2]!)} ${when(m[3]!)}، من ${contracts(m[6]!, m[5]!)}.`),
+  rule(`Rents for (.+) are about the same in (.+) and (.+): (${MONEY}) and (${MONEY}) a year${PSF}\\.`, (m) => `إيجارات ${subject(m[1]!)} متقاربة في ${place(m[2]!)} و${place(m[3]!)}: ${arabicMoney(m[4]!)} و${arabicMoney(m[5]!)} في السنة${m[6] ? " للقدم المربعة" : ""}.`),
+  rule(`Rents for (.+) are (\\d+)% higher in (.+) than in (.+): (${MONEY}) against (${MONEY}) a year${PSF}\\.`, (m) => `إيجارات ${subject(m[1]!)} في ${place(m[3]!)} أعلى بنسبة ${m[2]}% منها في ${place(m[4]!)}: ${arabicMoney(m[5]!)} مقابل ${arabicMoney(m[6]!)} في السنة${m[7] ? " للقدم المربعة" : ""}.`),
+  rule(`These are medians from (${N}) (new|renewed) contracts? in (.+) and (${N}) (?:new|renewed) contracts? in (.+), (${WHEN})\\.`, (m) => `هذه قيم وسيطة من ${contracts(m[2]!, m[1]!)} في ${place(m[3]!)} و${contracts(m[2]!, m[4]!)} في ${place(m[5]!)}، ${when(m[6]!)}.`),
+  rule(`That's about (${MONEY}) a month(?: in (.+))?\\.`, (m) => `أي نحو ${arabicMoney(m[1]!)} في الشهر${m[2] ? ` في ${place(m[2])}` : ""}.`),
+  rule(`Half of these contracts were between (${MONEY}) and (${MONEY})\\.`, (m) => `تراوح نصف هذه العقود بين ${arabicMoney(m[1]!)} و${arabicMoney(m[2]!)}.`),
+  rule(`Renewed contracts(?: in (.+))? had a median of (${MONEY}), from (${N}) contracts\\.`, (m) => `بلغ الإيجار الوسيط في العقود المجددة${m[1] ? ` في ${place(m[1])}` : ""} ${arabicMoney(m[2]!)}، من ${count(m[3]!, "contract")}.`),
+  rule("These are one-year contracts for a single home\\.", () => "هذه عقود لمدة سنة واحدة لمنزل واحد."),
+  rule("Gross means before service charges, empty months, fees and tax\\. It describes past records and isn't a forecast or advice\\.", () => "العائد الإجمالي محسوب قبل رسوم الخدمة والأشهر الشاغرة والرسوم والضرائب. وهو يصف سجلات سابقة وليس توقعًا أو نصيحة."),
+  rule(`There aren't enough new contracts and ready sales of similar homes in (.+) (${WHEN}) to work out a yield\\.`, (m) => `لا توجد في ${place(m[1]!)} ${when(m[2]!)} عقود جديدة وصفقات جاهزة كافية لمنازل متشابهة لحساب العائد.`),
+  rule(`The gross rental yield for (.+) was about (${PCT}) (${WHEN})\\.`, (m) => `بلغ العائد الإيجاري الإجمالي ${forHomes(m[1]!)} نحو ${m[2]} ${when(m[3]!)}.`),
+  rule(`Gross rental yields in (.+) ran from about (${PCT}) for (.+) to (${PCT}) for (.+), (${WHEN})\\.`, (m) => `تراوح العائد الإيجاري الإجمالي في ${place(m[1]!)} بين نحو ${m[2]} ${forHomes(m[3]!)} و${m[4]} ${forHomes(m[5]!)}، ${when(m[6]!)}.`),
+  rule(`I can't give a yield for (.+) (${WHEN}), because (.+)\\.`, (m) => `لا يمكن حساب عائد ${forHomes(m[1]!)} ${when(m[2]!)}، لأن ${GAPS[m[3]!] ?? m[3]}.`),
+  rule(`(?:(.+): )?[aA] median rent of (${MONEY}) a year on (${N}) new contracts?, against a median price of (${MONEY}) from (${N}) ready sales\\.`, (m) => `${m[1] ? `${place(m[1])}: ` : ""}إيجار وسيط قدره ${arabicMoney(m[2]!)} في السنة من ${contracts("new", m[3]!)}، مقابل سعر وسيط قدره ${arabicMoney(m[4]!)} من ${count(m[5]!, "readySale")}.`),
+  rule(`There isn't enough data for the (.+) in (\\d{4}–\\d{4})\\.`, (m) => `لا توجد بيانات كافية عن ${measureName(m[1]!)} في ${m[2]}.`),
+  rule(`The ((?:gross|number|median).+) went from (${MONEY}|${N}|${PCT}) in (${YEAR}) to (${MONEY}|${N}|${PCT}) in (${YEAR})(${CHANGE})\\.`, (m) => `انتقل ${measureName(m[1]!)} من ${figure(m[2]!)} في ${arabicPeriod(m[3]!)} إلى ${figure(m[4]!)} في ${arabicPeriod(m[5]!)}${change(m[6])}.`),
+  rule(`The ((?:gross|number|median).+) was (${MONEY}|${N}|${PCT}) in (${YEAR})\\.`, (m) => `${measureName(m[1]!)}: ${figure(m[2]!)} في ${arabicPeriod(m[3]!)}.`),
+  rule("These are medians of whatever was rented( and sold)? each year, so part of a change can come from different homes, not from the same homes changing\\.", (m) => `هذه قيم وسيطة لما أُجر${m[1] ? " وبيع" : ""} في كل سنة، فقد يعود جزء من التغير إلى اختلاف المنازل لا إلى تغير المنازل نفسها.`),
+  rule("This yield is for (.+), the most common type with these bedrooms here\\. Add another type to see its yield\\.", (m) => `هذا العائد ${forHomes(m[1]!)}، وهي النوع الأكثر شيوعًا هنا بهذا العدد من الغرف. حدد نوعًا آخر لعرض عائده.`),
+  rule("I couldn't find enough rent contracts for this, so it only covers sales\\.", () => "لم أجد عقود إيجار كافية لهذا السؤال، لذلك تقتصر الإجابة على المبيعات."),
+  rule("This answer is about rents only\\. Ask about sale prices separately\\.", () => "هذه الإجابة عن الإيجارات فقط. اسأل عن أسعار البيع في سؤال منفصل."),
+  rule("Rents are worked out by year, so this shows yearly figures\\.", () => "تُحسب الإيجارات سنويًا، لذلك تُعرض هنا أرقام سنوية."),
+  rule(`Rents are worked out for 12 months or for whole years, so this covers (.+)\\.`, (m) => `تُحسب الإيجارات لفترة 12 شهرًا أو لسنوات كاملة، لذلك تغطي هذه الإجابة ${arabicPeriod(m[1]!)}.`),
+  rule("Rents are worked out for whole years, so this covers (?:all of (\\d{4})|(\\d{4}) to (\\d{4}))\\.", (m) => `تُحسب الإيجارات لسنوات كاملة، لذلك تغطي هذه الإجابة ${m[1] ? `سنة ${m[1]} كاملة` : `السنوات من ${m[2]} إلى ${m[3]}`}.`),
+  rule("Yearly (yields|rents|figures) start in (\\d{4})(, so I used every year available)?\\.", (m) => `تبدأ ${m[1] === "yields" ? "العوائد السنوية" : m[1] === "rents" ? "الإيجارات السنوية" : "الأرقام السنوية"} من سنة ${m[2]}${m[3] ? "، لذلك استخدمت كل السنوات المتاحة" : ""}.`),
+  rule("This data only covers sales, not rents\\.", () => "تغطي هذه البيانات المبيعات فقط، لا الإيجارات."),
+
+  // Periods (plan.ts, ask.ts)
+  rule("I couldn't read the dates, so I used the last 12 months\\.", () => "لم أتمكن من قراءة التواريخ، لذلك استخدمت آخر 12 شهرًا."),
+  rule("The data starts in (.+)\\.", (m) => `تبدأ البيانات من ${arabicPeriod(m[1]!)}.`),
+  rule("The latest data is from (.+)\\.", (m) => `أحدث البيانات من ${arabicPeriod(m[1]!)}.`),
+  rule("That period is outside the data, so I used the last 12 months\\.", () => "هذه الفترة خارج البيانات، لذلك استخدمت آخر 12 شهرًا."),
+  rule("That period is outside the data, so I used every year available\\.", () => "هذه الفترة خارج البيانات، لذلك استخدمت كل السنوات المتاحة."),
+  rule("For earlier years, ask about a whole year, .*", () => "للسنوات الأقدم، اسأل عن سنة كاملة، مثل «في 2022» أو «منذ 2020»."),
+  rule("Trends need more than one month of data\\. The current data covers (.+)\\.", (m) => `تحتاج الاتجاهات إلى أكثر من شهر من البيانات. تغطي البيانات الحالية ${arabicPeriod(m[1]!)}.`),
+  rule("DLD records townhouses as villas, so this includes both\\.", () => "تسجل دائرة الأراضي والأملاك منازل التاون هاوس ضمن الفلل، لذلك تشمل الإجابة النوعين."),
+  rule("Yearly prices aren't available right now\\. .*", () => "الأسعار السنوية غير متاحة الآن. اسأل عن آخر 12 شهرًا بدلًا منها."),
+  rule("Monthly figures start in (.+), so this shows yearly figures\\.", (m) => `تبدأ الأرقام الشهرية من ${arabicPeriod(m[1]!)}، لذلك تُعرض هنا أرقام سنوية.`),
+  rule("Not enough sales in some months to calculate a reliable month-on-month change\\.", () => "عدد الصفقات في بعض الأشهر لا يكفي لحساب تغير شهري موثوق."),
+  rule("I didn't understand (.+), so this answer doesn't take it into account\\.", (m, { quote }) => `لم أفهم ${[...m[1]!.matchAll(/"([^"]+)"/g)].map((part) => `«${quote(part[1]!)}»`).join(" أو ")}، لذلك لا تأخذه هذه الإجابة في الحسبان.`),
+
+  // Questions the data can't answer (demoPlanner.ts, ask.ts)
+  rule("I can only report past sales and rents, not predict the future\\.", () => "أعرض المبيعات والإيجارات السابقة فقط، ولا أتوقع المستقبل."),
+  rule("This data only covers sales transactions\\.", () => "تغطي هذه البيانات صفقات البيع فقط."),
+  rule("I can show past sale prices, but I can't give investment advice\\.", () => "يمكنني عرض أسعار البيع السابقة، لكن لا يمكنني تقديم نصائح استثمارية."),
+  rule("This data only covers sale prices and rents, not fees or charges\\.", () => "تغطي هذه البيانات أسعار البيع والإيجارات فقط، لا الرسوم."),
+  rule("The sales records don't identify buyers, sellers or owners\\.", () => "لا تذكر سجلات البيع أسماء المشترين أو البائعين أو الملاك."),
+  rule("I can only answer about one-year rent contracts, not short stays\\.", () => "أجيب عن عقود الإيجار لمدة سنة فقط، لا عن الإقامات القصيرة."),
+  rule("I can show what homes rented for, but not how much a rent may go up\\. .*", () => "يمكنني عرض قيمة الإيجارات، لا مقدار الزيادة المسموح بها. يجيب عن ذلك مؤشر الإيجارات لدى دائرة الأراضي والأملاك في دبي."),
+  rule("I can only answer about whole homes, not rooms or shared spaces\\.", () => "أجيب عن المنازل الكاملة فقط، لا عن الغرف أو السكن المشترك."),
+  rule("I can't work out a net yield, because the data has no service charges\\. .*", () => "لا يمكنني حساب العائد الصافي لأن البيانات لا تشمل رسوم الخدمة. اسأل عن العائد الإجمالي بدلًا منه."),
+  rule("Off-plan homes can't be rented until they're finished\\. .*", () => "لا يمكن تأجير العقارات على الخارطة قبل اكتمالها. احذف «على الخارطة» لعرض إيجارات العقارات الجاهزة."),
+  rule("The data ends in (.+), so I can't answer about (\\d{4})\\.", (m) => `تنتهي البيانات في ${arabicPeriod(m[1]!)}، لذلك لا يمكنني الإجابة عن ${m[2]}.`),
+  rule('"(.+)" matches more than one building: (.+?)(?: and (\\d+) more)?\\. Ask again with the full name( and the area)?\\.', (m, { quote }) => `ينطبق «${quote(m[1]!)}» على أكثر من مبنى: ${listPlaces(m[2]!)}${m[3] ? ` و${count(m[3], "building")}` : ""}. أعد السؤال بالاسم الكامل${m[4] ? " مع المنطقة" : ""}.`),
+  rule("I can't filter by size yet, so I can't use \"(.+)\"\\. .*", (m, { quote }) => `لا يمكنني التصفية حسب المساحة بعد، لذلك لا يمكنني استخدام «${quote(m[1]!)}». احذفها أو حدد عدد غرف النوم بدلًا منها.`),
+  rule("I can't filter by price yet, so I can't use \"(.+)\"\\. .*", (m, { quote }) => `لا يمكنني التصفية حسب السعر بعد، لذلك لا يمكنني استخدام «${quote(m[1]!)}». احذفها لعرض السعر الوسيط والنطاق المعتاد.`),
+  rule("I can't rank sales or places yet, so I can't use \"(.+)\"\\. .*", (m, { quote }) => `لا يمكنني ترتيب الصفقات أو الأماكن بعد، لذلك لا يمكنني استخدام «${quote(m[1]!)}». احذفها لعرض السعر الوسيط والنطاق المعتاد.`),
+  rule("This data only covers homes, so I can't answer about \"(.+)\"\\.", (m, { quote }) => `تغطي هذه البيانات المنازل فقط، لذلك لا يمكنني الإجابة عن «${quote(m[1]!)}».`),
+  rule("I can only tell apartments and villas apart, so I can't use \"(.+)\"\\. .*", (m, { quote }) => `تميز البيانات بين الشقق والفلل فقط، لذلك لا يمكنني استخدام «${quote(m[1]!)}». اسأل عن الشقق أو الفلل بدلًا منها.`),
+  rule("I can answer one property type at a time\\. Ask about (.+) separately, .*", (m) => `أجيب عن نوع واحد من العقارات في كل مرة. اسأل عن ${m[1]!.split(/, | and /).map((type) => TYPES[type]?.[0] ?? type).join(" و")} كل على حدة، أو احذف النوع لتشمل الإجابة الجميع.`),
+  rule("I can answer one bedroom count at a time\\. Ask about (.+) separately, .*", (m) => `أجيب عن عدد واحد من غرف النوم في كل مرة. اسأل عن ${m[1]!.split(/, | and /).map((rooms) => (rooms === "studios" ? "الاستوديو" : { "1-beds": "غرفة نوم واحدة", "2-beds": "غرفتي نوم", "3-beds": "3 غرف نوم", "4-beds": "4 غرف نوم" }[rooms] ?? "5 غرف نوم أو أكثر")).join(" و")} كل على حدة، أو احذف العدد لتشمل الإجابة الجميع.`),
+  rule("I can compare up to 2 places at a time\\. Try 'Compare (.+) and (.+)'\\.", (m) => `يمكنني المقارنة بين مكانين كحد أقصى. جرّب «قارن بين ${place(m[1]!)} و${place(m[2]!)}».`),
+  rule("I can only read questions in English or Arabic, .*", () => "أقرأ الأسئلة بالعربية والإنجليزية فقط، مثل «شقق بغرفة نوم واحدة في قرية جميرا الدائرية»."),
+  rule("I don't recognise '(.+)' yet\\.(?: Try one of: (.+)\\.)?", (m, { quote }) => `لا أعرف «${quote(m[1]!)}» بعد.${m[2] ? ` جرّب أحد هذه الأماكن: ${listPlaces(m[2])}.` : ""}`),
+  rule("I didn't understand \"(.+)\"\\. I can only answer questions about home sales and rents, .*", (m, { quote }) => `لم أفهم «${quote(m[1]!)}». أجيب عن أسئلة بيع المنازل وتأجيرها فقط، مثل «شقق بغرفة نوم واحدة في قرية جميرا الدائرية».`),
+  rule("No home sales are recorded in (.+) for these months, but there are rents\\. .*", (m) => `لا توجد صفقات بيع منازل مسجلة في ${place(m[1]!)} لهذه الأشهر، لكن توجد إيجارات. جرّب «إيجار في ${place(m[1]!)}».`),
+  rule("This free demo answers one area or community at a time\\. .*", () => "تجيب هذه النسخة المجانية عن منطقة أو مجتمع واحد في كل مرة. أضف مكانًا، مثل «شقق بغرفة نوم واحدة في قرية جميرا الدائرية» أو «قارن بين دبي مارينا وقرية جميرا الدائرية»."),
+  rule(`That matches more than (${N}) sales, .*`, (m) => `ينطبق ذلك على أكثر من ${m[1]} صفقة، وهو أكثر مما تتحمله هذه النسخة المجانية. أضف نوع العقار أو عدد غرف النوم أو فترة أقصر.`),
+  rule("I can't answer that from sales data\\.", () => "لا يمكنني الإجابة عن ذلك من بيانات المبيعات."),
+  rule("(?:Claude|Today's Claude limit) .*, so the built-in reader answered\\.", () => "القارئ الذكي غير متاح الآن، لذلك أجاب القارئ المدمج."),
+
+  // Questions to try, which the Arabic reader can read back
+  rule("What did (.+) in (.+) sell for in the last (\\d+) months\\?", (m) => `بكم بيعت ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)} خلال آخر ${m[3]} أشهر؟`),
+  rule("What did (.+) in (.+) sell for in (.+)\\?", (m) => `بكم بيعت ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)} في ${arabicPeriod(m[3]!)}؟`),
+  rule("What did (.+) in (.+) sell for\\?", (m) => `بكم بيعت ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)}؟`),
+  rule("How have (.+) 1-bed prices changed since (\\d{4})\\?", (m) => `كيف تغيرت أسعار المنازل بغرفة نوم واحدة في ${askablePlace(m[1]!)} منذ ${m[2]}؟`),
+  rule("(?:What's the r|R)ental yield for (.+) in (.+?)(?: since (\\d{4}))?\\??", (m) => `العائد الإيجاري ${forThe(arabicHomes(m[1]!)!)} في ${m[2]!.split(" and ").map(askablePlace).join(" و")}${m[3] ? ` منذ ${m[3]}` : ""}`),
+  rule("Rent for (.+) in (.+)", (m) => `إيجار ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)}`),
+  rule("(\\S+ (?:apartments|villas)) in (.+)", (m) => `${arabicHomes(m[1]!, false)} في ${askablePlace(m[2]!)}`),
+  rule("Compare (.+) and (.+) 1-bed (apartment )?prices(?: in (\\d{4}))?", (m) => `قارن بين أسعار ${m[3] ? "الشقق" : "المنازل"} بغرفة نوم واحدة في ${askablePlace(m[1]!)} و${askablePlace(m[2]!)}${m[4] ? ` في ${m[4]}` : ""}`),
+  rule("Price per sq ft for (.+) in (.+) in the last (\\d+) months", (m) => `سعر القدم المربعة ${forThe(arabicHomes(m[1]!)!)} في ${askablePlace(m[2]!)} خلال آخر ${m[3]} أشهر`),
+  rule("How many (off-plan|ready) sales were recorded in ([A-Z][a-z]+ \\d{4})\\?", (m) => `كم عدد صفقات البيع ${m[1] === "ready" ? "الجاهزة" : "على الخارطة"} المسجلة في ${arabicPeriod(m[2]!)}؟`),
+  rule("How many (off-plan|ready) sales were recorded in (.+)\\?", (m) => `كم عدد صفقات البيع ${m[1] === "ready" ? "الجاهزة" : "على الخارطة"} المسجلة في ${askablePlace(m[2]!)}؟`),
+  rule("How many (.+) sales were recorded in (.+) in the last (\\d+) months\\?", (m) => `كم عدد صفقات بيع ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)} خلال آخر ${m[3]} أشهر؟`),
+  rule("Median 1-bed price in (.+) last year", (m) => `السعر الوسيط للمنازل بغرفة نوم واحدة في ${askablePlace(m[1]!)} العام الماضي`),
+  rule("Price per sq ft in (.+) month by month this year", (m) => `سعر القدم المربعة في ${askablePlace(m[1]!)} شهرًا بشهر هذا العام`),
+  rule("How many off-plan sales in (.+) last year\\?", (m) => `كم عدد صفقات البيع على الخارطة في ${askablePlace(m[1]!)} العام الماضي؟`),
+  rule("Villa prices in (.+) over time since (\\d{4})", (m) => `أسعار الفلل في ${askablePlace(m[1]!)} مع الوقت منذ ${m[2]}`),
+  rule("Will prices in (.+) go up next year\\?", (m) => `هل سترتفع الأسعار في ${askablePlace(m[1]!)} العام القادم؟`),
+];
+
+/** One English sentence in Arabic, or null when there's no pattern for it. */
+export function arabicSentence(text: string, reading: ArabicReading | null = null): string | null {
+  const quote = (phrase: string) => (hasArabic(phrase) ? phrase : reading?.original(phrase) ?? phrase);
+  for (const [pattern, write] of SENTENCES) {
+    const match = pattern.exec(text);
+    if (match) return write(match, { quote });
+  }
+  return null;
+}
+
+/** Short labels: how the question was read, chart lines and table rows. */
+const LABELS: Record<string, string> = {
+  "All property types": "كل أنواع العقارات", Apartments: "شقق", Villas: "فلل", Townhouses: "منازل تاون هاوس", "Any size": "أي عدد من الغرف", Studios: "استوديو",
+  "1-bedroom": "غرفة نوم واحدة", "2-bedroom": "غرفتا نوم", "3-bedroom": "3 غرف نوم", "4-bedroom": "4 غرف نوم", "5+ bedroom": "5 غرف نوم أو أكثر",
+  "New rents and ready sales": "إيجارات جديدة ومبيعات جاهزة", "Renewed contracts": "عقود مجددة", "New contracts": "عقود جديدة", "New and renewed contracts": "عقود جديدة ومجددة",
+  "Off-plan and ready": "على الخارطة وجاهز", "Off-plan only": "على الخارطة فقط", "Ready only": "جاهز فقط", "Gross rental yield": "العائد الإيجاري الإجمالي", "Number of rent contracts": "عدد عقود الإيجار",
+  "Median yearly rent per sq ft": "الإيجار السنوي الوسيط للقدم المربعة", "Median yearly rent": "الإيجار السنوي الوسيط", "Median price": "السعر الوسيط", "Median price per sq ft": "السعر الوسيط للقدم المربعة", "Number of sales": "عدد صفقات البيع",
+  "Month by month": "شهرًا بشهر", "Year by year": "سنة بسنة", Ready: "جاهز", "Off-plan": "على الخارطة", Sales: "صفقات البيع", "Gross yield": "العائد الإجمالي",
+};
+
+export function arabicLabel(text: string): string {
+  if (LABELS[text]) return LABELS[text];
+  if (/^[A-Z][a-z]+ \d{4}(?: – [A-Z][a-z]+ \d{4})?$/.test(text)) return arabicPeriod(text);
+  return text.split(" vs ").map(place).join(" مقابل ");
+}
+
+/** The whole answer in Arabic. Figures, SQL and the query plan are left as they are. */
+export function arabicResult(result: AskResult, reading: ArabicReading | null): AskResult {
+  const say = (text: string) => arabicSentence(text, reading) ?? text;
+  const rename = <T extends object>(row: T): T => Object.fromEntries(Object.entries(row).map(([key, value]) => [result.seriesKeys.includes(key) && key !== "value" ? place(key) : key, value])) as T;
+  // A building choice is the visitor's question with the full name put in.
+  const choice = (suggestion: string) => {
+    const known = arabicSentence(suggestion);
+    if (known || !reading) return known ?? suggestion;
+    const [, words] = /^"(.+)" matches more than one building/.exec(result.unsupported ?? "") ?? [];
+    const at = words ? reading.english.toLowerCase().indexOf(words) : -1;
+    if (!words || at < 0) return suggestion;
+    return reading.replace(words, suggestion.slice(at, suggestion.length - (reading.english.length - at - words.length)));
+  };
+  const sale = (record: AskResult["records"][number]) => ({ ...record, area_name_en: arabicPlace(record.area_name_en), project_name: record.project_name === "Unspecified project" ? "مشروع غير محدد" : arabicPlace(record.project_name) });
+  return {
+    ...result,
+    planner: { ...result.planner, note: result.planner.note && say(result.planner.note) },
+    interpretation: result.interpretation.map(arabicLabel),
+    placeLabels: result.placeLabels.map(place),
+    unsupported: result.unsupported && say(result.unsupported),
+    ...(result.suggestions ? { suggestions: result.suggestions.map(choice) } : {}),
+    answer: result.answer && { headline: say(result.answer.headline), details: result.answer.details.map(say) },
+    warnings: result.warnings.map(say),
+    areas: result.areas.map((area) => ({ ...area, area: place(area.area) })),
+    series: result.series.map(rename),
+    seriesKeys: result.seriesKeys.map((key) => (key === "value" ? key : place(key))),
+    seriesCounts: result.seriesCounts.map(rename),
+    records: result.records.map(sale),
+    ...(result.unusual ? { unusual: { ...result.unusual, records: result.unusual.records.map(sale) } } : {}),
+    registrationSplit: result.registrationSplit && {
+      offPlan: { ...result.registrationSplit.offPlan, line: say(result.registrationSplit.offPlan.line) },
+      ready: { ...result.registrationSplit.ready, line: say(result.registrationSplit.ready.line) },
+    },
+    history: result.history && {
+      ...result.history,
+      lines: result.history.lines.map((line) => ({ ...line, label: arabicLabel(line.label) })),
+      partial: result.history.partial && { ...result.history.partial, label: arabicPeriod(result.history.partial.label) },
+    },
+    ...(result.rent ? { rent: {
+      ...result.rent, period: arabicPeriod(result.rent.period),
+      rows: result.rent.rows.map((row) => ({ ...row, place: place(row.place), home: arabicHomes(row.home, false) ?? row.home })),
+    } } : {}),
+  };
+}
+
+/** The home page's monthly figures in Arabic. */
+export function arabicSnapshot(snapshot: Snapshot): Snapshot {
+  const say = (text: string) => arabicSentence(text) ?? text;
+  const homes = (text: string) => {
+    const compared = /^(.+), (\d+) projects compared$/.exec(text);
+    if (compared) return `${arabicHomes(compared[1]!, false) ?? compared[1]}، مقارنة ${count(compared[2]!, "project")}`;
+    const single = /^(.+?) in (.+)$/.exec(text);
+    return arabicHomes(text, false) ?? (single && arabicHomes(single[1]!, false) ? `${arabicHomes(single[1]!, false)} في ${place(single[2]!)}` : place(text));
+  };
+  const subtitle = (text: string | null) => text && text.split(" · ").map(homes).join(" · ");
+  const row = <T extends { name: string; subtitle: string | null; question: string }>(item: T): T => ({ ...item, name: place(item.name), subtitle: subtitle(item.subtitle), question: say(item.question) });
+  return {
+    ...snapshot,
+    monthLabel: arabicPeriod(snapshot.monthLabel),
+    busiest: snapshot.busiest.map(row), rising: snapshot.rising.map(row), falling: snapshot.falling.map(row),
+    launches: snapshot.launches.map((launch) => ({ ...launch, name: place(launch.name), question: say(launch.question), detail: launch.detail.replace(/^([\d,]+) (.+) sales$/, (_, n: string, kind: string) => `${count(n, "sale")}، ${arabicHomes(kind, false) ?? kind}`) })),
+    registration: { ...snapshot.registration, offPlanQuestion: say(snapshot.registration.offPlanQuestion), readyQuestion: say(snapshot.registration.readyQuestion) },
+  };
+}

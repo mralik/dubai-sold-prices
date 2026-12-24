@@ -1,7 +1,8 @@
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { LineChart as LineIcon } from "lucide-react";
 import type { AskResult } from "../api";
-import { aed, monthShort, num } from "../format";
+import { aed, aedAxis, dirhams, monthShort, num } from "../format";
+import { chartText, isArabic, t } from "../language";
 import { useTheme } from "../theme";
 
 // Chart colours per theme (SVG attributes can't read CSS variables reliably).
@@ -19,11 +20,11 @@ export function TrendChart({ result, printMode = false }: { result: AskResult; p
   const { plan, series, seriesKeys } = result;
   const metric = plan.metric;
   const title =
-    metric === "count" ? "Number of sales by month" : metric === "median_price_per_sqft" ? "Median price per sq ft by month" : "Median sale price by month";
-  const format = (v: number) => (metric === "count" ? num(v) : metric === "median_price_per_sqft" ? `AED ${num(v)}` : aed(v));
-  const axisFormat = (v: number) => (metric === "count" ? num(v) : metric === "median_price_per_sqft" ? num(v) : aed(v).replace("AED ", ""));
-  const label = (k: string) => (k === "value" ? (metric === "count" ? "Sales" : "Median") : k);
-  const data = series.map((p) => ({ ...p, label: monthShort(String(p.month)) }));
+    metric === "count" ? t("Number of sales by month") : metric === "median_price_per_sqft" ? t("Median price per sq ft by month") : t("Median sale price by month");
+  const format = (v: number) => (metric === "count" ? num(v) : metric === "median_price_per_sqft" ? dirhams(v) : aed(v));
+  const axisFormat = (v: number) => chartText(metric === "median_price" ? aedAxis(v) : num(v));
+  const label = (k: string) => (k === "value" ? (metric === "count" ? t("Sales") : t("Median")) : k);
+  const data = series.map((p) => ({ ...p, label: chartText(monthShort(String(p.month))) }));
   const hasData = series.some((p) => seriesKeys.some((k) => typeof p[k] === "number"));
   if (!hasData || series.length < 2) return null;
 
@@ -31,10 +32,10 @@ export function TrendChart({ result, printMode = false }: { result: AskResult; p
     <>
       <CartesianGrid strokeDasharray="3 6" vertical={false} stroke={c.grid} />
       <XAxis dataKey="label" tickLine={false} axisLine={false} tick={AXIS} minTickGap={18} />
-      <YAxis tickLine={false} axisLine={false} width={64} tick={AXIS} tickFormatter={axisFormat} domain={metric === "count" ? [0, "auto"] : ["auto", "auto"]} />
+      <YAxis tickLine={false} axisLine={false} width={isArabic() ? 76 : 64} tick={AXIS} tickFormatter={axisFormat} domain={metric === "count" ? [0, "auto"] : ["auto", "auto"]} />
       <Tooltip
-        formatter={(v, name) => [typeof v === "number" ? format(v) : "No sales", label(String(name))]}
-        contentStyle={{ background: c.tipBg, borderRadius: 12, border: "1px solid rgba(201,151,60,0.35)", color: c.tipText, fontSize: 13, boxShadow: "0 10px 30px -12px rgba(0,0,0,0.35)" }}
+        formatter={(v, name) => [typeof v === "number" ? format(v) : t("No sales"), label(String(name))]}
+        contentStyle={{ direction: isArabic() ? "rtl" : "ltr", background: c.tipBg, borderRadius: 12, border: "1px solid rgba(201,151,60,0.35)", color: c.tipText, fontSize: 13, boxShadow: "0 10px 30px -12px rgba(0,0,0,0.35)" }}
         labelStyle={{ color: c.tipLabel, fontWeight: 600 }}
         cursor={metric === "count" ? { fill: "rgba(201,151,60,0.08)" } : { stroke: "rgba(201,151,60,0.45)" }}
       />
@@ -49,9 +50,9 @@ export function TrendChart({ result, printMode = false }: { result: AskResult; p
           <LineIcon className="size-4 text-ink-500" aria-hidden />
           {title}
         </h2>
-        <p className="mt-0.5 text-xs text-ink-500">Gaps mean no matching sales that month.</p>
+        <p className="mt-0.5 text-xs text-ink-500">{t("Gaps mean no matching sales that month.")}</p>
       </div>
-      <div className="mt-4 h-72 w-full" role="img" aria-label={`${title}, ${series.length} months`}>
+      <div className="mt-4 h-72 w-full" dir="ltr" role="img" aria-label={`${title}, ${monthShort(String(series[0]!.month))} – ${monthShort(String(series.at(-1)!.month))}`}>
         <ResponsiveContainer width="100%" height="100%">
           {metric === "count" ? (
             <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>

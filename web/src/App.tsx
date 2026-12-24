@@ -15,7 +15,8 @@ import { Footer } from "./components/Footer";
 import { LoadingState, ErrorState, UnsupportedState } from "./components/States";
 import { SnapshotSkeleton } from "./components/SnapshotSkeleton";
 import { StaleDataNotice } from "./components/StaleDataNotice";
-import { monthShort } from "./format";
+import { areasCount, monthShort, salesCount } from "./format";
+import { hasArabic, isArabic, setLanguage, t, useLanguage, type Language } from "./language";
 import { answerSearch, answerUrl, dataVersionsDiffer, readAnswerSearch } from "./shareLink";
 
 const TrendChart = lazy(() => import("./components/TrendChart").then((module) => ({ default: module.TrendChart })));
@@ -23,10 +24,13 @@ const HistoryChart = lazy(() => import("./components/HistoryChart").then((module
 const HomeSnapshot = lazy(() => import("./components/HomeSnapshot"));
 
 function ChartSkeleton() {
-  return <div className="card h-80 animate-pulse bg-line/[0.03]" aria-label="Loading chart" />;
+  return <div className="card h-80 animate-pulse bg-line/[0.03]" aria-label={t("Loading chart")} />;
 }
 
+const homePath = (): string => `${window.location.pathname}${isArabic() ? "?lang=ar" : ""}`;
+
 export default function App() {
+  const language = useLanguage();
   const [meta, setMeta] = useState<Meta | null>(null);
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState<AskResult | null>(null);
@@ -48,13 +52,17 @@ export default function App() {
     resultsRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   }, [result, loading]);
 
-  const submit = useCallback(async (q: string, source: "link" | "user" = "user") => {
+  const submit = useCallback(async (q: string, source: "link" | "user" | "language" = "user") => {
     const text = q.trim();
     if (text.length < 3) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    if (source === "user") setLinkData(null);
+    if (source === "user") {
+      setLinkData(null);
+      // An Arabic question gets an Arabic page.
+      if (hasArabic(text)) setLanguage("ar");
+    }
     setQuestion(text);
     setLoading(true);
     setError(null);
@@ -69,25 +77,34 @@ export default function App() {
     }
   }, []);
 
+  // The answer's own wording comes from the server, so it's asked again in the new language.
+  const changeLanguage = (next: Language) => {
+    setLanguage(next);
+    if (result || loading) void submit(result?.question ?? question, "language");
+    else window.history.replaceState(null, "", homePath());
+  };
+
   useEffect(() => {
     const questionFromLink = openedFromLink.current;
-    if (questionFromLink.length >= 3) void submit(questionFromLink, "link");
+    if (questionFromLink.length < 3) return;
+    if (hasArabic(questionFromLink) && !new URLSearchParams(window.location.search).has("lang")) setLanguage("ar");
+    void submit(questionFromLink, "link");
   }, [submit]);
 
   useEffect(() => {
     if (!result || !meta || loading || dataVersionsDiffer(linkData, meta.dataTo)) return;
-    const next = answerSearch(result.question, meta.dataTo);
+    const next = answerSearch(result.question, meta.dataTo, language);
     if (`${window.location.pathname}${window.location.search}` !== `/${next}`) {
       window.history.replaceState(null, "", next);
     }
-  }, [result, meta, loading, linkData]);
+  }, [result, meta, loading, linkData, language]);
 
   const facts = meta
     ? [
-        { icon: Building2, text: `${meta.areas.length} areas` },
-        { icon: BadgeCheck, text: `${meta.totalSales.toLocaleString("en-US")} sales` },
+        { icon: Building2, text: areasCount(meta.areas.length) },
+        { icon: BadgeCheck, text: salesCount(meta.totalSales) },
         { icon: CalendarRange, text: `${monthShort(meta.dataFrom)} – ${monthShort(meta.dataTo)}` },
-        { icon: Zap, text: "Answers in under a second" },
+        { icon: Zap, text: t("Answers in under a second") },
       ]
     : [];
 
@@ -100,7 +117,7 @@ export default function App() {
       setError(null);
       setLoading(false);
       setLinkData(null);
-      window.history.replaceState(null, "", window.location.pathname);
+      window.history.replaceState(null, "", homePath());
     }
   };
   const newQuestion = () => {
@@ -109,17 +126,17 @@ export default function App() {
     setResult(null);
     setError(null);
     setLinkData(null);
-    window.history.replaceState(null, "", window.location.pathname);
+    window.history.replaceState(null, "", homePath());
     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
 
   const staleData = result && meta && dataVersionsDiffer(linkData, meta.dataTo) ? linkData : null;
-  const shareHref = result && meta ? answerUrl(window.location.origin, result.question, meta.dataTo) : "";
-  const searchBadge = meta?.planner === "claude" ? "AI property search" : "Property sales search";
+  const shareHref = result && meta ? answerUrl(window.location.origin, result.question, meta.dataTo, language) : "";
+  const searchBadge = meta?.planner === "claude" ? t("AI property search") : t("Property sales search");
 
   return (
     <div className="backdrop min-h-dvh overflow-x-clip">
-      <Header meta={meta} />
+      <Header meta={meta} onLanguage={changeLanguage} />
 
       {!compactHero && (
         <section className="relative overflow-hidden">
@@ -127,12 +144,12 @@ export default function App() {
           <div className="relative mx-auto max-w-5xl px-4 pt-8 pb-2 sm:px-6 sm:pt-10">
             <p className="inline-flex items-center gap-2 rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-xs font-medium text-ink-300 backdrop-blur">
               <span className="relative inline-flex size-2 rounded-full bg-gulf-400" />
-              {searchBadge} · Dubai, UAE
+              {searchBadge} · {t("Dubai, UAE")}
             </p>
             <h1 className="mt-4 max-w-3xl text-3xl leading-[1.05] font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">
-              What did Dubai homes <span className="text-gold-300">actually sell for?</span>
+              {t("What did Dubai homes")} <span className="text-gold-300">{t("actually sell for?")}</span>
             </h1>
-            <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">Ask your own question, or start from a place below.</p>
+            <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("Ask your own question, or start from a place below.")}</p>
           </div>
         </section>
       )}
@@ -143,14 +160,14 @@ export default function App() {
           <div className="relative mx-auto max-w-4xl px-4 pt-6 pb-8 text-center sm:px-6 sm:pt-8 sm:pb-10">
             <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-xs font-medium text-ink-300 backdrop-blur">
               <span className="relative inline-flex size-2 rounded-full bg-gulf-400" />
-              {searchBadge} · Dubai, UAE
+              {searchBadge} · {t("Dubai, UAE")}
             </p>
             <div className="mx-auto mt-3 flex max-w-3xl items-center justify-center gap-3">
               <h1 className="text-2xl leading-[1.05] font-extrabold tracking-tight text-balance text-ink-100 sm:text-3xl">
-                Dubai sales <span className="text-gold-300">evidence</span>
+                {t("Dubai sales")} <span className="text-gold-300">{t("evidence")}</span>
               </h1>
               <button type="button" onClick={newQuestion} className="focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line/10 bg-night-850/70 px-3 py-2 text-xs font-semibold text-gulf-300 hover:border-gulf-400/35 hover:bg-gulf-400/[0.06]">
-                <Plus className="size-3.5" aria-hidden /> New question
+                <Plus className="size-3.5" aria-hidden /> {t("New question")}
               </button>
             </div>
             <div className="mx-auto mt-5 max-w-3xl">
@@ -171,10 +188,10 @@ export default function App() {
           )}
           {!compactHero && (
             <section className="order-1" aria-labelledby="ask-heading">
-              <h2 id="ask-heading" className="text-sm font-semibold text-ink-100">Ask about a place</h2>
+              <h2 id="ask-heading" className="text-sm font-semibold text-ink-100">{t("Ask about a place")}</h2>
               <div className="mt-3">
                 <SearchBox value={question} onChange={onQuestionChange} onSubmit={(value) => void submit(value)} loading={loading} />
-                <Examples examples={(meta?.examples ?? []).slice(0, 4)} onPick={(q) => void submit(q)} disabled={loading} />
+                <Examples examples={((language === "ar" ? meta?.arabicExamples : null) ?? meta?.examples ?? []).slice(0, 4)} onPick={(q) => void submit(q)} disabled={loading} />
               </div>
               {facts.length > 0 && (
                 <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-ink-400">

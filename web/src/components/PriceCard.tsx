@@ -2,9 +2,12 @@ import type { CSSProperties } from "react";
 import type { AreaSummary } from "../../../server/aggregate";
 import { LOW_SAMPLE_WARNING } from "../../../server/thresholds";
 import type { AskResult } from "../api";
-import { aed, num } from "../format";
+import { aed, dirhams, num, perSqft, salesCount } from "../format";
+import { isArabic, t } from "../language";
 import { APP_NAME, CARD_COLORS, cardFilters, cardPeriod, cardPlaceName, cardPlaces, cardSourceLines, comparisonCallout, showLowSample, trendSeries, type CardColors } from "../shareCard";
 import { Skyline } from "./Skyline";
+
+const DISPLAY_FONT = '"Plus Jakarta Sans", Inter, "IBM Plex Sans Arabic", sans-serif';
 
 export type CardVariant = "square" | "story";
 
@@ -34,7 +37,7 @@ function Trend({ series, colors, height, labels }: { series: { key: string; valu
           ))}
         </div>
       )}
-    <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Trend over the selected months">
+    <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t("Trend over the selected months")}>
       {series.map((item, seriesIndex) => {
         const parts: string[][] = [];
         let current: string[] = [];
@@ -63,11 +66,11 @@ function Trend({ series, colors, height, labels }: { series: { key: string; valu
   );
 }
 
-function Stat({ label, value, colors, align = "left" }: { label: string; value: string; colors: CardColors; align?: "left" | "right" }) {
+function Stat({ label, value, colors, align = "start" }: { label: string; value: string; colors: CardColors; align?: "start" | "end" }) {
   return (
     <div style={{ textAlign: align }}>
       <p style={{ margin: 0, fontSize: 18, letterSpacing: "0.16em", textTransform: "uppercase", color: colors.muted }}>{label}</p>
-      <p style={{ margin: "8px 0 0", fontSize: 32, fontWeight: 700, color: colors.ink, fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}>{value}</p>
+      <p style={{ margin: "8px 0 0", fontSize: 32, fontWeight: 700, color: colors.ink, fontFamily: DISPLAY_FONT }}>{value}</p>
     </div>
   );
 }
@@ -75,7 +78,7 @@ function Stat({ label, value, colors, align = "left" }: { label: string; value: 
 function middleHalf(area: Pick<AreaSummary, "priceP25" | "priceP75" | "psfP25" | "psfP75">, metric: AskResult["plan"]["metric"]): string {
   if (metric === "median_price_per_sqft") {
     if (area.psfP25 === null || area.psfP75 === null) return "–";
-    return `AED ${num(area.psfP25)} – AED ${num(area.psfP75)} / sq ft`;
+    return `${dirhams(area.psfP25)} – ${perSqft(area.psfP75)}`;
   }
   if (area.priceP25 === null || area.priceP75 === null) return "–";
   return `${aed(area.priceP25)} – ${aed(area.priceP75)}`;
@@ -85,11 +88,11 @@ function PlaceColumn({ area, colors, metric }: { area: AreaSummary; colors: Card
   const psf = metric === "median_price_per_sqft";
   return (
     <div style={{ minWidth: 0 }}>
-      <p style={{ margin: 0, fontSize: 40, fontWeight: 800, lineHeight: 1.05, color: colors.ink, fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}>{cardPlaceName(area.area)}</p>
-      <p data-median-price={psf ? area.medianPricePerSqft ?? "" : area.medianPrice ?? ""} style={{ margin: "18px 0 0", fontSize: 64, fontWeight: 800, letterSpacing: "-0.04em", color: colors.ink, fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}>{psf ? `AED ${num(area.medianPricePerSqft)} / sq ft` : aed(area.medianPrice)}</p>
-      <p style={{ margin: "16px 0 0", fontSize: 15, letterSpacing: "0.14em", textTransform: "uppercase", color: colors.muted }}>Middle half</p>
+      <p style={{ margin: 0, fontSize: 40, fontWeight: 800, lineHeight: 1.05, color: colors.ink, fontFamily: DISPLAY_FONT }}>{cardPlaceName(area.area)}</p>
+      <p data-median-price={psf ? area.medianPricePerSqft ?? "" : area.medianPrice ?? ""} style={{ margin: "18px 0 0", whiteSpace: "nowrap", fontSize: isArabic() ? (psf ? 40 : 46) : 64, fontWeight: 800, letterSpacing: "-0.04em", color: colors.ink, fontFamily: DISPLAY_FONT }}>{psf ? perSqft(area.medianPricePerSqft) : aed(area.medianPrice)}</p>
+      <p style={{ margin: "16px 0 0", fontSize: 15, letterSpacing: "0.14em", textTransform: "uppercase", color: colors.muted }}>{t("Middle half")}</p>
       <p style={{ margin: "4px 0 0", fontSize: 20, color: colors.ink, whiteSpace: "nowrap" }}>{middleHalf(area, metric)}</p>
-      <p data-sales-count={area.count} style={{ margin: "6px 0 0", fontSize: 20, color: colors.soft }}>{num(area.count)} sales</p>
+      <p data-sales-count={area.count} style={{ margin: "6px 0 0", fontSize: 20, color: colors.soft }}>{salesCount(area.count)}</p>
     </div>
   );
 }
@@ -114,25 +117,25 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
     overflow: "hidden",
     background: colors.bg,
     color: colors.ink,
-    fontFamily: "Inter, sans-serif",
+    fontFamily: 'Inter, "IBM Plex Sans Arabic", sans-serif',
   };
 
   return (
-    <article style={shell} data-card-variant={variant} aria-label="Shareable price card">
+    <article style={shell} data-card-variant={variant} dir={isArabic() ? "rtl" : "ltr"} lang={isArabic() ? "ar" : "en"} aria-label={t("Shareable price card")}>
       <div aria-hidden style={{ position: "absolute", inset: 0, background: `radial-gradient(700px 420px at 100% 0%, ${colors.gold}22, transparent 60%), radial-gradient(640px 420px at 0% 80%, ${colors.gulf}1f, transparent 62%)` }} />
-      <div aria-hidden style={{ position: "absolute", top: story ? 80 : 36, right: 48, opacity: 0.22 }}><Star size={story ? 220 : 160} color={colors.gold} /></div>
-      <div aria-hidden style={{ position: "absolute", bottom: story ? 280 : 210, left: 36, opacity: 0.1 }}><Star size={72} color={colors.gulf} /></div>
+      <div aria-hidden style={{ position: "absolute", top: story ? 80 : 36, insetInlineEnd: 48, opacity: 0.22 }}><Star size={story ? 220 : 160} color={colors.gold} /></div>
+      <div aria-hidden style={{ position: "absolute", bottom: story ? 280 : 210, insetInlineStart: 36, opacity: 0.1 }}><Star size={72} color={colors.gulf} /></div>
 
       <div style={{ position: "relative", zIndex: 1, flex: 1, minHeight: 0, overflow: "hidden", padding: story ? "96px 76px 0" : "64px 76px 0" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 24 }}>
           <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 12, fontSize: 20, letterSpacing: "0.2em", fontWeight: 700, color: colors.gold }}>
             <Star size={22} color={colors.gold} />
-            {APP_NAME.toUpperCase()}
+            {t(APP_NAME).toUpperCase()}
           </p>
           <p style={{ margin: 0, fontSize: 26, color: colors.muted }}>{cardPeriod(result)}</p>
         </div>
 
-        <h1 style={{ margin: story ? "72px 0 0" : "40px 0 0", maxWidth: 900, fontSize: placeSize, lineHeight: 0.98, fontWeight: 800, letterSpacing: "-0.035em", fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}>
+        <h1 style={{ margin: story ? "72px 0 0" : "40px 0 0", maxWidth: 900, fontSize: placeSize, lineHeight: 0.98, fontWeight: 800, letterSpacing: "-0.035em", fontFamily: DISPLAY_FONT }}>
           {places.join("  ·  ")}
         </h1>
         <p style={{ margin: "18px 0 0", fontSize: 28, color: colors.gulf }}>{cardFilters(result)}</p>
@@ -143,8 +146,8 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
             <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 28, alignItems: "center" }}>
               <PlaceColumn area={result.areas[0]!} colors={colors} metric={result.plan.metric} />
               <div style={{ textAlign: "center", minWidth: 180 }}>
-                <p style={{ margin: 0, fontSize: 18, letterSpacing: "0.16em", textTransform: "uppercase", color: colors.muted }}>Difference</p>
-                <p style={{ margin: "8px 0 0", fontSize: 72, fontWeight: 800, letterSpacing: "-0.04em", color: colors.gold, fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}>{callout?.pctLabel || "–"}</p>
+                <p style={{ margin: 0, fontSize: 18, letterSpacing: "0.16em", textTransform: "uppercase", color: colors.muted }}>{t("Difference")}</p>
+                <p dir="ltr" style={{ margin: "8px 0 0", fontSize: 72, fontWeight: 800, letterSpacing: "-0.04em", color: colors.gold, fontFamily: DISPLAY_FONT }}>{callout?.pctLabel || "–"}</p>
               </div>
               <PlaceColumn area={result.areas[1]!} colors={colors} metric={result.plan.metric} />
             </div>
@@ -152,11 +155,11 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
           </div>
         ) : (
           <div style={{ marginTop: story ? 72 : 36 }}>
-            <p style={{ margin: 0, fontSize: 18, letterSpacing: "0.18em", textTransform: "uppercase", color: colors.gold }}>{result.plan.metric === "median_price_per_sqft" ? "Median price per sq ft" : "Median sale price"}</p>
-            <p data-median-price={result.plan.metric === "median_price_per_sqft" ? summary?.medianPricePerSqft ?? "" : summary?.medianPrice ?? ""} style={{ margin: "12px 0 0", fontSize: story ? 148 : 112, fontWeight: 800, letterSpacing: "-0.045em", lineHeight: 0.95, fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}>{result.plan.metric === "median_price_per_sqft" ? `AED ${num(summary?.medianPricePerSqft)} / sq ft` : aed(summary?.medianPrice)}</p>
+            <p style={{ margin: 0, fontSize: 18, letterSpacing: "0.18em", textTransform: "uppercase", color: colors.gold }}>{result.plan.metric === "median_price_per_sqft" ? t("Median price per sq ft") : t("Median sale price")}</p>
+            <p data-median-price={result.plan.metric === "median_price_per_sqft" ? summary?.medianPricePerSqft ?? "" : summary?.medianPrice ?? ""} style={{ margin: "12px 0 0", fontSize: story ? (isArabic() ? 116 : 148) : isArabic() ? 100 : 112, fontWeight: 800, letterSpacing: "-0.045em", lineHeight: 0.95, fontFamily: DISPLAY_FONT }}>{result.plan.metric === "median_price_per_sqft" ? perSqft(summary?.medianPricePerSqft) : aed(summary?.medianPrice)}</p>
             <div style={{ marginTop: story ? 56 : 36, display: "flex", justifyContent: "space-between", gap: 32 }}>
-              <Stat label="Middle half" value={summary ? middleHalf(summary, result.plan.metric) : "–"} colors={colors} />
-              <Stat label="Sales" value={num(summary?.count)} colors={colors} align="right" />
+              <Stat label={t("Middle half")} value={summary ? middleHalf(summary, result.plan.metric) : "–"} colors={colors} />
+              <Stat label={t("Sales")} value={num(summary?.count)} colors={colors} align="end" />
             </div>
             {summary && <span data-sales-count={summary.count} style={{ display: "none" }}>{num(summary.count)}</span>}
             {result.registrationSplit && (
@@ -176,7 +179,7 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
         )}
 
         {showLowSample(result) && (
-          <p style={{ margin: story ? "36px 0 0" : "20px 0 0", padding: "14px 18px", borderRadius: 16, background: colors.noteBg, color: colors.soft, fontSize: 22, lineHeight: 1.35 }}>{LOW_SAMPLE_WARNING}</p>
+          <p style={{ margin: story ? "36px 0 0" : "20px 0 0", padding: "14px 18px", borderRadius: 16, background: colors.noteBg, color: colors.soft, fontSize: 22, lineHeight: 1.35 }}>{t(LOW_SAMPLE_WARNING)}</p>
         )}
       </div>
 
@@ -185,7 +188,7 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
       </div>
 
       <footer style={{ position: "relative", zIndex: 1, flexShrink: 0, padding: "22px 76px 28px", background: colors.bgDeep }}>
-        <p style={{ margin: 0, fontSize: 24, fontWeight: 700, fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}>{APP_NAME}</p>
+        <p style={{ margin: 0, fontSize: 24, fontWeight: 700, fontFamily: DISPLAY_FONT }}>{t(APP_NAME)}</p>
         {sources.map((line) => (
           <p key={line} data-source-line="" style={{ margin: "10px 0 0", fontSize: 20, lineHeight: 1.4, color: colors.soft }}>{line}</p>
         ))}

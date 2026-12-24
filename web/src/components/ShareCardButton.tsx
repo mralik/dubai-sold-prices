@@ -5,9 +5,10 @@ import type { AskResult } from "../api";
 import { APP_NAME, canShareCard, CARD_COLORS } from "../shareCard";
 import { useTheme } from "../theme";
 import { PriceCard, type CardVariant } from "./PriceCard";
+import { t } from "../language";
 
 function fileName(question: string, variant: CardVariant): string {
-  const slug = question.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "price-card";
+  const slug = question.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60) || "price-card";
   return `${slug}-${variant}.png`;
 }
 
@@ -66,7 +67,7 @@ export function ShareCardButton({ result, tone = "gold" }: { result: AskResult; 
       });
       const blob = await (await fetch(dataUrl)).blob();
       const file = new File([blob], fileName(result.question, variant), { type: "image/png" });
-      const payload = { files: [file], title: APP_NAME, text: result.question };
+      const payload = { files: [file], title: t(APP_NAME), text: result.question };
       const canUseShare = typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare(payload);
       if (canUseShare) {
         try {
@@ -99,22 +100,22 @@ export function ShareCardButton({ result, tone = "gold" }: { result: AskResult; 
   return (
     <>
       <button type="button" onClick={() => { setNote(""); setOpen(true); }} className={buttonClass}>
-        <Share2 className="size-4" aria-hidden /> Share card
+        <Share2 className="size-4" aria-hidden /> {t("Share card")}
       </button>
       {open && createPortal(
         <div className="fixed inset-0 z-[80] overflow-x-hidden overflow-y-auto bg-night-900/80 px-3 py-4 backdrop-blur-sm sm:px-6" role="dialog" aria-modal="true" aria-labelledby="share-card-title">
           <div className="mx-auto flex w-full max-w-xl flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="share-card-title" className="font-display text-lg font-bold text-ink-100">Share card</h2>
-              <div className="flex rounded-xl border border-line/10 p-1" role="group" aria-label="Card shape">
+              <h2 id="share-card-title" className="font-display text-lg font-bold text-ink-100">{t("Share card")}</h2>
+              <div className="flex rounded-xl border border-line/10 p-1" role="group" aria-label={t("Card shape")}>
                 {(["square", "story"] as const).map((option) => (
                   <button key={option} type="button" aria-pressed={variant === option} onClick={() => setVariant(option)} className={`focus-ring min-h-10 rounded-lg px-3 text-sm font-semibold capitalize ${variant === option ? "bg-gold-400 text-night-950" : "text-ink-300"}`}>
-                    {option === "square" ? "Square" : "Story"}
+                    {option === "square" ? t("Square") : t("Story")}
                   </button>
                 ))}
               </div>
             </div>
-            <div ref={frameRef} className="mx-auto w-full max-w-[680px] overflow-hidden rounded-2xl">
+            <div ref={frameRef} dir="ltr" className="mx-auto w-full max-w-[680px] overflow-hidden rounded-2xl">
               <div style={{ height: height * scale, overflow: "hidden" }}>
                 <div ref={cardRef} style={{ width: 1080, transform: `scale(${scale})`, transformOrigin: "top left" }}>
                   <PriceCard result={result} variant={variant} colors={CARD_COLORS[theme]} />
@@ -123,10 +124,10 @@ export function ShareCardButton({ result, tone = "gold" }: { result: AskResult; 
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => void share()} disabled={busy} className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-gulf-400 px-4 text-sm font-semibold text-night-950 hover:bg-gulf-300 disabled:opacity-60">
-                <ImageDown className="size-4" aria-hidden /> {busy ? "Preparing…" : "Share image"}
+                <ImageDown className="size-4" aria-hidden /> {busy ? t("Preparing…") : t("Share image")}
               </button>
-              <button type="button" onClick={() => setOpen(false)} className="focus-ring min-h-11 rounded-xl border border-line/10 px-4 text-sm font-medium text-ink-300">Close</button>
-              {note && <p className="inline-flex items-center gap-1.5 text-sm text-ink-300" aria-live="polite">{note === "Shared." || note === "Image saved." ? <Check className="size-4 text-gulf-300" aria-hidden /> : null}{note}</p>}
+              <button type="button" onClick={() => setOpen(false)} className="focus-ring min-h-11 rounded-xl border border-line/10 px-4 text-sm font-medium text-ink-300">{t("Close")}</button>
+              {note && <p className="inline-flex items-center gap-1.5 text-sm text-ink-300" aria-live="polite">{note === "Shared." || note === "Image saved." ? <Check className="size-4 text-gulf-300" aria-hidden /> : null}{t(note)}</p>}
             </div>
           </div>
         </div>,

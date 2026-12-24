@@ -1,16 +1,18 @@
 import type { ReactNode } from "react";
 import type { Meta } from "../api";
-import { monthLong } from "../format";
+import { dateShort, monthLong } from "../format";
 import { DLD_SOURCE_URL, NOT_AFFILIATED_LINE } from "../dataSource";
 import { Logo } from "./Header";
+import { ARABIC_NAME } from "../arabic";
+import { isArabic, t } from "../language";
 
 /** Source credit with a link to the original data, as the data.dubai licence asks. */
 export function SourceCredit({ linkClassName = "font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400" }: { linkClassName?: string }) {
   return (
     <>
-      Source: Dubai Land Department, via{" "}
+      {t("Source: Dubai Land Department, via")}{" "}
       <a href={DLD_SOURCE_URL} target="_blank" rel="noopener" className={linkClassName}>data.dubai</a>{" "}
-      (Open Data License). {NOT_AFFILIATED_LINE}
+      {t("(Open Data License).")} {t(NOT_AFFILIATED_LINE)}
     </>
   );
 }
@@ -35,24 +37,32 @@ export function Footer({ meta }: { meta: Meta | null }) {
         <div className="flex items-start gap-3">
           <Logo />
           <div>
-            <p className="font-display font-bold text-ink-100">Dubai Sold Prices</p>
-            <p className="font-arabic text-xs text-ink-500" lang="ar" dir="rtl">أسعار بيع العقارات في دبي</p>
+            <p className="font-display font-bold text-ink-100">{t("Dubai Sold Prices")}</p>
+            {isArabic()
+              ? <p className="mt-1 text-xs text-ink-500" lang="en" dir="ltr">Dubai Sold Prices</p>
+              : <p className="font-arabic text-xs text-ink-500" lang="ar" dir="rtl">{ARABIC_NAME}</p>}
           </div>
         </div>
         <div className="max-w-xl space-y-2 text-xs leading-relaxed">
           {meta?.sampleData ? (
-            <p><strong className="font-semibold text-ink-300">Demo with sample data.</strong> All figures are synthetic and for illustration only; the sample runs to {monthLong(meta.dataTo)}.</p>
+            <p><strong className="font-semibold text-ink-300">{t("Demo with sample data.")}</strong> {t("All figures are synthetic and for illustration only; the sample runs to {month}.", { month: monthLong(meta.dataTo) })}</p>
           ) : (
             <>
-              <p><strong className="font-semibold text-ink-300">{meta?.dataSourceLabel ?? "DLD data"}.</strong> Coverage {meta ? `${monthLong(meta.dataFrom)}–${monthLong(meta.dataTo)}` : ""}{meta?.historyFrom ? `, with yearly figures since ${meta.historyFrom}` : ""}; latest included transaction {meta?.latestTransactionDate ?? "–"}.{meta?.rents ? ` Rents cover ${monthLong(meta.rents.windowFrom)}–${monthLong(meta.rents.windowTo)}, with yearly figures since ${meta.rents.from}.` : ""}</p>
+              <p><strong className="font-semibold text-ink-300">{t(meta?.dataSourceLabel ?? "DLD data")}.</strong> {meta && [
+                meta.historyFrom
+                  ? t("Coverage {from}–{to}, with yearly figures since {year}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo), year: meta.historyFrom })
+                  : t("Coverage {from}–{to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) }),
+                t("Latest included transaction {date}.", { date: dateShort(meta.latestTransactionDate) }),
+                meta.rents ? t("Rents cover {from}–{to}, with yearly figures since {year}.", { from: monthLong(meta.rents.windowFrom), to: monthLong(meta.rents.windowTo), year: meta.rents.from }) : "",
+              ].filter(Boolean).join(" ")}</p>
               <p><SourceCredit /></p>
             </>
           )}
-          <p>For information only, not a valuation, financial advice or investment advice.</p>
+          <p>{t("For information only, not a valuation, financial advice or investment advice.")}</p>
           <p>
-            © {new Date().getFullYear()} Built by <FooterLink href="https://thealik.com">Ali Kalantari</FooterLink> ·{" "}
-            <FooterLink href="https://thealik.com/work/dubai-sold-prices/">Case study</FooterLink> ·{" "}
-            <FooterLink href="https://github.com/mralik/dubai-sold-prices">Source code</FooterLink>
+            © {new Date().getFullYear()} {t("Built by")} <FooterLink href="https://thealik.com"><bdi>Ali Kalantari</bdi></FooterLink> ·{" "}
+            <FooterLink href="https://thealik.com/work/dubai-sold-prices/">{t("Case study")}</FooterLink> ·{" "}
+            <FooterLink href="https://github.com/mralik/dubai-sold-prices">{t("Source code")}</FooterLink>
           </p>
         </div>
       </div>

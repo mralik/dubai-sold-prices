@@ -360,9 +360,9 @@ function leftoverWords(text: string, hasBuilding: boolean): Span[] {
 }
 
 function unknownWordsReason(unused: string[]): string {
-  // Letters outside the Latin alphabet, such as Arabic.
-  if (unused.some((phrase) => /[^\p{Script=Latin}\p{N}\p{M}\s'’-]/u.test(phrase))) {
-    return "I can only read questions in English for now, for example \"1-bed apartments in JVC\".";
+  // Another alphabet, such as Cyrillic. Arabic questions reach this file already read (see arabic/read.ts).
+  if (unused.some((phrase) => /[^\p{Script=Latin}\p{Script=Arabic}\p{N}\p{M}\s'’-]/u.test(phrase))) {
+    return "I can only read questions in English or Arabic, for example \"1-bed apartments in JVC\".";
   }
   const longest = unused.reduce((best, phrase) => (phrase.length > best.length ? phrase : best));
   const suggestions = placeSuggestions();

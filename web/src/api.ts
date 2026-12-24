@@ -1,5 +1,6 @@
 import type { AskResult } from "../../server/ask";
 import { passHumanCheck, setHumanCheckKey } from "./humanCheck";
+import { getLanguage, isArabic, t } from "./language";
 
 export type { AskResult };
 
@@ -18,6 +19,8 @@ export interface Meta {
   planner: "claude" | "demo";
   model: string | null;
   examples: string[];
+  /** The same questions in Arabic. */
+  arabicExamples?: string[];
   sampleData: boolean;
   /** Cloudflare Turnstile site key, when the server asks visitors to prove they're human. */
   turnstileSiteKey?: string | null;
@@ -25,7 +28,7 @@ export interface Meta {
 
 async function readJson<T>(res: Response): Promise<T> {
   const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!res.ok || !data) throw new Error(data?.error ?? "The server didn't respond. Is the API running?");
+  if (!res.ok || !data) throw new Error(t(data?.error ?? "The server didn't respond. Is the API running?"));
   return data;
 }
 
@@ -94,14 +97,14 @@ export const getMeta = () =>
     return meta;
   });
 
-export const getSnapshot = (signal?: AbortSignal) => fetch("/api/snapshot", { signal }).then((r) => readJson<Snapshot>(r));
+export const getSnapshot = (signal?: AbortSignal) => fetch(isArabic() ? "/api/snapshot?lang=ar" : "/api/snapshot", { signal }).then((r) => readJson<Snapshot>(r));
 
 export async function askQuestion(question: string, signal?: AbortSignal): Promise<AskResult> {
   const post = () =>
     fetch("/api/ask", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, language: getLanguage() }),
       signal,
     });
   let response = await post();

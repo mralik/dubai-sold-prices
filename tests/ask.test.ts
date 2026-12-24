@@ -141,9 +141,9 @@ describe("ask (demo reader, sample data)", () => {
     expect(result.summary).toBeNull();
   });
 
-  it("says it only reads English", async () => {
-    const result = await ask("شقق في دبي مارينا");
-    expect(result.unsupported).toContain("only read questions in English");
+  it("says it only reads English and Arabic", async () => {
+    const result = await ask("квартиры в Дубай Марина");
+    expect(result.unsupported).toContain("only read questions in English or Arabic");
   });
 
   it("warns about words it didn't use when the place is known", async () => {

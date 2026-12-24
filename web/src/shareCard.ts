@@ -6,6 +6,8 @@ import { LOW_SAMPLE_THRESHOLD } from "../../server/thresholds";
 export const APP_NAME = "Dubai Sold Prices";
 export { DLD_SOURCE_LINE } from "./dataSource";
 import { DLD_SOURCE_URL, DLD_SOURCE_URL_SHORT, sourceTextLines } from "./dataSource";
+import { monthMedium } from "./format";
+import { t } from "./language";
 
 export interface CardColors {
   bg: string;
@@ -70,25 +72,22 @@ export function cardPlaceName(label: string): string {
 
 export function cardPlaces(result: AskResult): string[] {
   const labels = result.areas.length === 2 ? result.areas.map((area) => area.area) : result.placeLabels;
-  if (labels.length === 0) return ["Dubai"];
+  if (labels.length === 0) return [t("Dubai")];
   return labels.map(cardPlaceName);
 }
 
 export function cardFilters(result: AskResult): string {
   const { rooms, propertyType, registration } = result.plan;
-  const bedrooms = rooms === "any" ? "Any bedrooms" : rooms === "studio" ? "Studios" : `${rooms}-bedroom`;
-  const type = propertyType === "any" ? "All property types" : `${propertyType[0]!.toUpperCase()}${propertyType.slice(1)}s`;
-  const status = registration === "any" ? "Off-plan and ready" : registration === "off-plan" ? "Off-plan" : "Ready";
+  const bedrooms = rooms === "any" ? t("Any bedrooms") : rooms === "studio" ? t("Studios")
+    : rooms === "1" || rooms === "2" ? t(`${rooms}-bedroom`) : t("{rooms}-bedroom", { rooms });
+  const type = propertyType === "any" ? t("All property types") : t(`${propertyType[0]!.toUpperCase()}${propertyType.slice(1)}s`);
+  const status = registration === "any" ? t("Off-plan and ready") : registration === "off-plan" ? t("Off-plan") : t("Ready");
   return `${bedrooms} · ${type} · ${status}`;
 }
 
 export function cardPeriod(result: AskResult): string {
-  const format = (ym: string) => {
-    const [year, month] = ym.split("-").map(Number) as [number, number];
-    return new Date(Date.UTC(year, month - 1, 1)).toLocaleString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
-  };
   const { dateFrom, dateTo } = result.plan;
-  return dateFrom === dateTo ? format(dateFrom) : `${format(dateFrom)} – ${format(dateTo)}`;
+  return dateFrom === dateTo ? monthMedium(dateFrom) : `${monthMedium(dateFrom)} – ${monthMedium(dateTo)}`;
 }
 
 export function cardSourceLines(result: AskResult): string[] {
@@ -97,6 +96,8 @@ export function cardSourceLines(result: AskResult): string[] {
 }
 
 export function comparisonCallout(result: AskResult): { pctLabel: string; sentence: string } | null {
+  const arabic = result.answer?.details.map((line) => /(أعلى|أدنى) بنسبة (\d+)% من /.exec(line)).find(Boolean);
+  if (arabic) return { pctLabel: `${arabic[1] === "أعلى" ? "+" : "−"}${arabic[2]}%`, sentence: arabic.input };
   const sentence = result.answer?.details.find((line) => /\d+% (higher|lower) than /.test(line));
   if (!sentence) return null;
   const match = /^(.+) is (\d+)% (higher|lower) than (.+) on this measure\.$/.exec(sentence);

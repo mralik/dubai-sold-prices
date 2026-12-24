@@ -1,23 +1,53 @@
-export const aed = (n: number | null | undefined): string => {
-  if (n === null || n === undefined) return "–";
-  if (n >= 1_000_000) return `AED ${(n / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M`;
-  if (n >= 1_000) return `AED ${Math.round(n / 1_000)}K`;
-  return `AED ${Math.round(n).toLocaleString("en-US")}`;
-};
+import { arabicCount, arabicMoney, arabicMonth, ARABIC_MONTHS } from "../../server/arabic/letters";
+import { isArabic, t } from "./language";
 
 export const num = (n: number | null | undefined): string => (n === null || n === undefined ? "–" : Math.round(n).toLocaleString("en-US"));
 
-export const monthShort = (ym: string): string => {
-  const [y, m] = ym.split("-").map(Number) as [number, number];
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" });
+/** AED 1.1M, or 1.1 مليون درهم. */
+export const aed = (n: number | null | undefined): string => {
+  if (n === null || n === undefined) return "–";
+  const text = n >= 1_000_000 ? `AED ${(n / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M`
+    : n >= 1_000 ? `AED ${Math.round(n / 1_000)}K`
+      : `AED ${num(n)}`;
+  return isArabic() ? arabicMoney(text) : text;
 };
 
-export const monthLong = (ym: string): string => {
+/** The same without the currency, for chart axes. */
+export const aedAxis = (n: number): string => aed(n).replace("AED ", "").replace(" درهم", "");
+
+/** Every digit: AED 1,234, or 1,234 درهم. */
+export const dirhams = (n: number | null | undefined): string =>
+  (n === null || n === undefined ? "–" : isArabic() ? arabicMoney(`AED ${num(n)}`) : `AED ${num(n)}`);
+
+export const perSqft = (n: number | null | undefined): string => (n === null || n === undefined ? "–" : `${dirhams(n)} / ${t("sq ft")}`);
+
+export const salesCount = (n: number): string => (isArabic() ? arabicCount(n, "sale", true) : `${num(n)} ${n === 1 ? "sale" : "sales"}`);
+export const contractsCount = (n: number): string => (isArabic() ? arabicCount(n, "contract", true) : `${num(n)} ${n === 1 ? "contract" : "contracts"}`);
+export const areasCount = (n: number): string => (isArabic() ? arabicCount(n, "area") : `${num(n)} areas`);
+
+const inEnglish = (ym: string, options: Intl.DateTimeFormatOptions): string => {
   const [y, m] = ym.split("-").map(Number) as [number, number];
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-GB", { ...options, timeZone: "UTC" });
 };
 
-export const dateShort = (iso: string): string =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+// Arabic months have no usual short form, so every version is the same.
+export const monthShort = (ym: string): string => (isArabic() ? arabicMonth(ym) : inEnglish(ym, { month: "short", year: "2-digit" }));
+export const monthMedium = (ym: string): string => (isArabic() ? arabicMonth(ym) : inEnglish(ym, { month: "short", year: "numeric" }));
+export const monthLong = (ym: string): string => (isArabic() ? arabicMonth(ym) : inEnglish(ym, { month: "long", year: "numeric" }));
 
-export const roomsLabel = (r: string): string => (r === "unknown" ? "–" : r === "studio" ? "Studio" : `${r} bed`);
+const arabicDate = (date: Date): string => `${date.getUTCDate()} ${ARABIC_MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+export const dateShort = (iso: string): string => {
+  const date = new Date(`${iso}T00:00:00Z`);
+  return isArabic() ? arabicDate(date) : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+};
+export const today = (): string => {
+  const now = new Date();
+  return isArabic() ? arabicDate(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))) : now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+};
+
+const ARABIC_ROOMS: Record<string, string> = { studio: "استوديو", "1": "غرفة نوم", "2": "غرفتا نوم" };
+export const roomsLabel = (r: string): string => (r === "unknown" ? "–"
+  : isArabic() ? ARABIC_ROOMS[r] ?? (r === "5+" ? "5 غرف نوم أو أكثر" : `${r} غرف نوم`)
+    : r === "studio" ? "Studio" : `${r} bed`);
+/** "Apartment", or شقة. */
+export const typeLabel = (type: string): string => t(`${type.charAt(0).toUpperCase()}${type.slice(1)}`);

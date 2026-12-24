@@ -1,6 +1,7 @@
 // Runs before the app's modules load (it's the Worker's first import).
 // Workers have no file system, so the data metadata is bundled and handed over here.
 
+import arabicNames from "./generated/arabicNames.json";
 import buildings from "./generated/buildings.json";
 import communityAreas from "./generated/communityAreas.json";
 import metadata from "./generated/metadata.json";
@@ -10,6 +11,7 @@ import unusual from "./generated/unusual.json";
 (globalThis as { __COMMUNITY_AREAS__?: unknown }).__COMMUNITY_AREAS__ = communityAreas;
 (globalThis as { __BUILDING_INDEX__?: unknown }).__BUILDING_INDEX__ = buildings;
 (globalThis as { __UNUSUAL_SALES__?: unknown }).__UNUSUAL_SALES__ = unusual;
+(globalThis as { __ARABIC_NAMES__?: unknown }).__ARABIC_NAMES__ = arabicNames;
 process.env.DATA_MODE = "dld";
 // Keep within Cloudflare's free plan (see server/ask.ts).
 process.env.FREE_PLAN_LIMITS = "1";

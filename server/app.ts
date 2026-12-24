@@ -2,6 +2,7 @@
 
 import { Hono } from "hono";
 import { AREAS } from "./areas";
+import { arabicSentence, arabicSnapshot } from "./arabic/write";
 import { ask, plannerMode } from "./ask";
 import { getSnapshot } from "./snapshot";
 import { CLAUDE_MODEL } from "./claudePlanner";
@@ -60,6 +61,7 @@ app.get("/api/meta", async (c) => {
       ? query<{ area: string; total: number }>("SELECT area_name_en AS area, COUNT(*) AS total FROM sales GROUP BY area_name_en ORDER BY total DESC LIMIT 20")
       : Promise.resolve([]),
   ]);
+  const examples = DATA_INFO.mode === "dld" ? dldExamples(topAreaRows.map((area) => area.area)) : SAMPLE_EXAMPLE_QUESTIONS;
   return c.json({
     areas: AREAS.map((a) => a.name),
     dataFrom: DATA_INFO.from,
@@ -72,14 +74,16 @@ app.get("/api/meta", async (c) => {
     totalSales: row?.total ?? 0,
     planner: plannerMode(),
     model: plannerMode() === "claude" ? CLAUDE_MODEL : null,
-    examples: DATA_INFO.mode === "dld" ? dldExamples(topAreaRows.map((area) => area.area)) : SAMPLE_EXAMPLE_QUESTIONS,
+    examples,
+    arabicExamples: examples.map((question) => arabicSentence(question) ?? question),
     sampleData: DATA_INFO.sampleData,
   });
 });
 
 app.get("/api/snapshot", async (c) => {
   try {
-    return c.json(await getSnapshot());
+    const snapshot = await getSnapshot();
+    return c.json(c.req.query("lang") === "ar" ? arabicSnapshot(snapshot) : snapshot);
   } catch (err) {
     console.error("snapshot failed:", err);
     return c.json({ error: "The monthly snapshot could not be prepared." }, 500);
@@ -100,8 +104,9 @@ app.post("/api/ask", async (c) => {
   if (question.length < 3) return c.json({ error: "Type a question first." }, 400);
   if (question.length > 300) return c.json({ error: "Please keep questions under 300 characters." }, 400);
 
+  const language = (body as { language?: unknown }).language === "ar" ? "ar" : "en";
   try {
-    return c.json(await ask(question));
+    return c.json(await ask(question, language));
   } catch (err) {
     console.error("ask failed:", err);
     return c.json({ error: "Something went wrong answering that. Please try again." }, 500);

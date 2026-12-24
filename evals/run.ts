@@ -1,11 +1,14 @@
 // Runs a question test set and scores the query plans.
 //   questions.json  regression set, written alongside the built-in reader. Must score 90% or more.
 //   holdout.json    fresh wording the reader was not tuned on. Reported, never a pass mark.
+//   arabic.json     questions in Arabic. Must score 90% or more.
 //   npm run eval                          -> regression set, built-in reader
 //   npm run eval:holdout                  -> held-out set, built-in reader
+//   npm run eval:arabic                   -> Arabic set, built-in reader
 //   ANTHROPIC_API_KEY=... npm run eval    -> uses Claude (billed; one call per question)
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readArabic } from "../server/arabic/read";
 import { claudePlan } from "../server/claudePlanner";
 import { demoPlan, rentQuestion } from "../server/demoPlanner";
 import { validatePlan, type QueryPlan } from "../server/plan";
@@ -13,7 +16,9 @@ import { validatePlan, type QueryPlan } from "../server/plan";
 interface Case { q: string; expect?: Partial<QueryPlan>; unsupported?: boolean }
 
 const holdout = process.argv.includes("--holdout");
-const cases: Case[] = JSON.parse(readFileSync(new URL(holdout ? "./holdout.json" : "./questions.json", import.meta.url), "utf8"));
+const arabic = process.argv.includes("--arabic");
+const set = holdout ? "holdout" : arabic ? "arabic" : "questions";
+const cases: Case[] = JSON.parse(readFileSync(new URL(`./${set}.json`, import.meta.url), "utf8"));
 const useClaude = Boolean(process.env.ANTHROPIC_API_KEY);
 
 const lines: string[] = [];
@@ -21,7 +26,8 @@ let passed = 0;
 for (const c of cases) {
   let plan: QueryPlan;
   try {
-    const raw = useClaude && !rentQuestion(c.q).asked ? (await claudePlan(c.q)).plan : demoPlan(c.q);
+    const question = readArabic(c.q)?.english ?? c.q;
+    const raw = useClaude && !rentQuestion(question).asked ? (await claudePlan(question)).plan : demoPlan(question);
     plan = validatePlan(raw).plan;
   } catch (e) {
     lines.push(`FAIL  ${c.q}\n      error: ${(e as Error).message}`);
@@ -46,7 +52,7 @@ const report = [
   `# Evaluation report`,
   ``,
   `- Date: ${new Date().toISOString().slice(0, 10)}`,
-  `- Questions: ${holdout ? "held-out set" : "regression set"}`,
+  `- Questions: ${holdout ? "held-out set" : arabic ? "Arabic set" : "regression set"}`,
   `- Reader: ${useClaude ? "Claude" : "built-in reader"}`,
   `- Score: **${passed}/${cases.length} (${score}%)**`,
   ``,
@@ -56,7 +62,7 @@ const report = [
 ].join("\n");
 
 mkdirSync(new URL("./reports/", import.meta.url), { recursive: true });
-const file = new URL(`./reports/${new Date().toISOString().slice(0, 10)}-${useClaude ? "claude" : "demo"}${holdout ? "-holdout" : ""}.md`, import.meta.url);
+const file = new URL(`./reports/${new Date().toISOString().slice(0, 10)}-${useClaude ? "claude" : "demo"}${holdout ? "-holdout" : arabic ? "-arabic" : ""}.md`, import.meta.url);
 writeFileSync(file, report);
 console.log(lines.join("\n"));
 console.log(`\nScore: ${passed}/${cases.length} (${score}%). Report saved to ${file.pathname}`);

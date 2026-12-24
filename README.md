@@ -1,6 +1,6 @@
 # Dubai Sold Prices
 
-Ask what Dubai homes actually sold for, in plain English. Every answer comes from Dubai Land Department sales records: the median price, the middle range, the number of sales, a monthly chart and the sales behind it.
+Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer comes from Dubai Land Department sales records: the median price, the middle range, the number of sales, a monthly chart and the sales behind it.
 
 **[Try the live app](https://dubai.thealik.com)** · [Read the case study](https://thealik.com/work/dubai-sold-prices/)
 
@@ -15,6 +15,7 @@ Ask what Dubai homes actually sold for, in plain English. Every answer comes fro
 - **Prices by year since 2015.** "How have JVC prices changed since 2020?" Off-plan and ready are separate lines, years with fewer than 10 sales are left out, and every answer about a place shows its yearly history.
 - **Rents and gross yields.** "Rent for a 2-bed in JLT", "Rental yield for 1-beds in Dubai Marina", "Compare rents in JVC and Business Bay", "How have rents changed in JVC since 2020?" New and renewed contracts are shown separately, and sales answers show the rent and yield of similar ready homes beside them.
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
+- **English and Arabic.** Ask "كم سعر شقة غرفتين في دبي مارينا؟" and the answer, charts, share card and client report come back in Arabic, laid out from right to left. See [Arabic](#arabic).
 - **Built for agents.** A share card (square or story) for WhatsApp and Instagram, a printable client report, and a link that reopens the same answer.
 - **Honest limits.** Past sales and rents only: it refuses forecast, net-yield and investment questions, warns when there are fewer than 10 sales, and says when it doesn't recognise a place instead of guessing.
 
@@ -41,9 +42,11 @@ Without any setup, the app runs on a **synthetic sample** of about 24,000 sales,
 | `npm test` | Runs the unit tests (Vitest) |
 | `npm run eval` | Runs the regression questions and saves a report in `evals/reports/` |
 | `npm run eval:holdout` | Scores the held-out questions (see [Accuracy](#accuracy)) |
+| `npm run eval:arabic` | Runs the Arabic questions |
 | `npm run build` | Type-checks and builds the web app into `dist/` |
 | `npm run data:update` | Imports the newest DLD export, validates it and runs the tests |
 | `npm run data:history` | Rebuilds only the yearly history and the building files (`data:update` includes this) |
+| `npm run data:arabic` | Rebuilds only the Arabic names of areas, projects and buildings (`data:update` includes this) |
 | `npm run data:rents` | Imports the rent contracts and works out rents and yields (`data:update` includes this) |
 | `npm run data:inspect` | Lists the columns and row counts of the raw DLD CSV files |
 | `npm run data:import` | Imports the latest 12 complete months into `data/processed/sales.parquet` |
@@ -73,16 +76,26 @@ question ──► reader (Claude or built-in) ──► query plan ──► ch
 
 ## Accuracy
 
-The built-in reader is scored on two question sets, by comparing the query plan it produces with the expected one.
+The built-in reader is scored on three question sets, by comparing the query plan it produces with the expected one.
 
 | Question set | Built-in reader | What it tells you |
 |---|---|---|
 | Regression (`evals/questions.json`) | 89/91 (98%) | Known wording still works. The reader was tuned on these, and CI fails below 90%. |
+| Arabic (`evals/arabic.json`) | 44/44 (100%) | Known Arabic wording still works, including Gulf phrasing. Written by the same author as the reader, so new wording will score lower. CI fails below 90%. |
 | Held-out (`evals/holdout.json`) | **24/36 (67%)** | How it copes with new wording. The reader was not tuned on these. |
 
 Measured on 24 December 2026. The first held-out set scored 24/40 (60%) and exposed real mistakes: "not off-plan" was read as off-plan, and "Q2 2026" as the whole year. Those rules were fixed, that set moved into the regression questions, and a second set, written before the fixes, gave the 67%.
 
 Most remaining misses are misspellings, less common wording ("under construction", "total transactions") and out-of-scope questions that mention a home, such as utility bills. When the reader skips a word, the answer says so. The Claude reader has not been scored yet; `ANTHROPIC_API_KEY=... npm run eval:holdout` runs the same questions through it.
+
+## Arabic
+
+There is no machine translation. A translated question can lose a filter, and a translated answer can change a figure, so both directions are done in code:
+
+1. **Questions.** `server/arabic/read.ts` evens out spelling (أ/ا, ة/ه, ى/ي, ٢/2), then turns known words and place names into the wording the English reader already knows. Both languages then share one plan, one set of checks and one query. A word it doesn't know stays in Arabic and is reported, never dropped.
+2. **Answers.** The English answer is finished first. `server/arabic/write.ts` matches each sentence to an Arabic one and copies its figures across, with the noun changed to suit the number (صفقتان، 3 صفقات، 11 صفقة). The tests fail if any sentence has no Arabic, or if a figure differs.
+3. **Names.** Areas, projects and buildings use the official Arabic names in the DLD files (all areas, and about 4,900 of 5,500 buildings). Names people use, such as قرية جميرا الدائرية for JVC, are in `server/arabic/places.json`.
+4. **The page.** `web/src/arabic.ts` holds the Arabic for every `t("...")` in the components. The header has a language switch, links keep the language, and an Arabic question opens the Arabic page by itself.
 
 ## Project layout
 
@@ -101,6 +114,7 @@ server/
   history.ts           yearly medians since 2015: how they're built, read and worded
   rents.ts             rents and gross yields: the yield rule, answers and yearly lines
   answer.ts            plain-English answer from the numbers
+  arabic/              reads Arabic questions, writes Arabic answers, and holds the place names
   snapshot.ts          latest-month panel: busiest places, like-for-like changes, sales surges
   areas.ts             areas for the sample data
   communities.ts       communities such as JLT and Al Furjan, matched on DLD master projects
@@ -111,7 +125,7 @@ data/                  DLD import, inspection, validation and update scripts (Du
 web/src/               React 19, Tailwind CSS 4 and Recharts, light and dark themes
   components/          answer, snapshot, share card, client report and the rest of the UI
 tests/                 unit tests (Vitest)
-evals/                 regression and held-out questions, and the runner
+evals/                 regression, Arabic and held-out questions, and the runner
 ```
 
 ## Design
@@ -213,6 +227,7 @@ The application code is licensed under the [MIT License](LICENSE). The DLD data 
 ## Known limits
 
 - The built-in reader handles common wording only, and doesn't correct misspellings. See [Accuracy](#accuracy).
+- About 600 buildings have no usable Arabic name in the DLD files (missing, damaged or in Latin letters), so they show in English. The generated SQL and the Claude reader's own refusals also stay in English.
 - It can't filter by price or size, rank sales, or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
 - It compares up to two places at a time, and can't compare property types or bedroom counts in one question yet.
 - The public demo answers one area or community at a time, to stay within Cloudflare's free plan.

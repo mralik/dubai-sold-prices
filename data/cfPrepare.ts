@@ -2,6 +2,8 @@
 //   worker/generated/metadata.json  coverage, areas and attribution (no file system on Workers)
 //   worker/generated/meta.json      the /api/meta response
 //   worker/generated/snapshot.json  the /api/snapshot response
+//   worker/generated/snapshot.ar.json  the same in Arabic
+//   worker/generated/arabicNames.json  Arabic names of areas, projects and buildings
 //   worker/generated/buildings.json  building names and areas
 //   worker/generated/unusual.json  ids of sales left out of the figures
 //   worker/generated/communityAreas.json  the areas each community's sales fall in
@@ -48,10 +50,12 @@ writeFileSync(new URL("build.json", outDir), `${JSON.stringify({ id: new Date().
 writeFileSync(new URL("communityAreas.json", outDir), `${JSON.stringify(communityAreas, null, 2)}\n`);
 
 writeFileSync(new URL("unusual.json", outDir), readFileSync(new URL("../data/processed/unusual.json", import.meta.url), "utf8"));
+writeFileSync(new URL("arabicNames.json", outDir), readFileSync(new URL("../data/processed/arabicNames.json", import.meta.url), "utf8"));
 writeFileSync(new URL("buildings.json", outDir), readFileSync(new URL("../data/processed/buildings.index.json", import.meta.url), "utf8"));
 
 const metadata = readFileSync(new URL("../data/processed/sales.parquet.meta.json", import.meta.url), "utf8");
 writeFileSync(new URL("metadata.json", outDir), metadata);
 const meta = await save("meta.json", "/api/meta") as { totalSales: number; dataFrom: string; dataTo: string; planner: string };
 await save("snapshot.json", "/api/snapshot");
+await save("snapshot.ar.json", "/api/snapshot?lang=ar");
 console.log(`Prepared worker/generated for ${meta.totalSales.toLocaleString("en-US")} sales, ${meta.dataFrom} to ${meta.dataTo} (reader: ${meta.planner}).`);

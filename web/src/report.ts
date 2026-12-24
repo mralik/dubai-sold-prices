@@ -2,7 +2,9 @@ import type { AskResult } from "./api";
 import type { QueryPlan } from "../../server/plan";
 import type { SaleRecord } from "../../server/sampleData";
 import { sourceTextLines } from "./dataSource";
-import { aed, monthLong, num } from "./format";
+import { arabicHomes } from "../../server/arabic/homes";
+import { aed, dirhams, monthLong, num } from "./format";
+import { isArabic, t } from "./language";
 
 export interface AgentDetails {
   name: string;
@@ -23,8 +25,9 @@ const subject = (plan: QueryPlan): string => {
 };
 
 export function buildReportTitle(plan: QueryPlan, placeLabels: string[] = []): string {
-  const place = placeLabels.length ? placeLabels.join(" and ") : plan.areas.length ? plan.areas.join(" and ") : plan.communities.length ? plan.communities.join(" and ") : "Dubai";
-  return `Sales evidence: ${subject(plan)} in ${place}, ${reportPeriod(plan)}`;
+  const places = [placeLabels, plan.areas, plan.communities].find((names) => names.length > 0) ?? [t("Dubai")];
+  const homes = isArabic() ? arabicHomes(subject(plan), false) ?? "" : subject(plan);
+  return t("Sales evidence: {homes} in {place}, {period}", { homes, place: places.join(isArabic() ? " و" : " and "), period: reportPeriod(plan) });
 }
 
 export function reportPeriod(plan: Pick<QueryPlan, "dateFrom" | "dateTo">): string {
@@ -41,14 +44,14 @@ export function selectComparables(records: SaleRecord[], limit = 10): SaleRecord
 export function buildWhatsAppSummary(result: AskResult, agent: Pick<AgentDetails, "name" | "agency">): string {
   const summary = result.summary;
   if (!summary || summary.count === 0) return "";
-  const preparedBy = agent.agency.trim() ? `${agent.name.trim()}, ${agent.agency.trim()}` : agent.name.trim();
+  const preparedBy = agent.agency.trim() ? `${agent.name.trim()}${isArabic() ? "،" : ","} ${agent.agency.trim()}` : agent.name.trim();
   return [
     buildReportTitle(result.plan, result.placeLabels),
-    `Median price: ${aed(summary.medianPrice)}`,
-    `Median per sq ft: ${summary.medianPricePerSqft === null ? "–" : `AED ${num(summary.medianPricePerSqft)}`}`,
-    `Sales: ${num(summary.count)}`,
-    `Period: ${reportPeriod(result.plan)}`,
-    `Prepared by: ${preparedBy}`,
+    t("Median price: {value}", { value: aed(summary.medianPrice) }),
+    t("Median per sq ft: {value}", { value: dirhams(summary.medianPricePerSqft) }),
+    t("Sales: {value}", { value: num(summary.count) }),
+    t("Period: {value}", { value: reportPeriod(result.plan) }),
+    t("Prepared by: {value}", { value: preparedBy }),
     ...sourceTextLines(result.dataAttribution),
   ].join("\n");
 }
