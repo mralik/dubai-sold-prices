@@ -12,6 +12,6 @@ export default defineConfig({
     proxy: { "/api": "http://localhost:8787" },
   },
   build: { assetsDir: "static", outDir: "../dist", emptyOutDir: true },
-  // Tests use the local sql.js database.
-  test: { root: ".", include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"], setupFiles: ["./server/db.ts"] },
+  // Tests use the local sql.js database. Building its sample data takes several seconds on GitHub's slower machine.
+  test: { root: ".", testTimeout: 30_000, hookTimeout: 30_000, include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"], setupFiles: ["./server/db.ts"] },
 });
