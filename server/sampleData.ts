@@ -21,6 +21,8 @@ export interface SaleRecord {
   size_sqft: number;
   price_aed: number;
   price_per_sqft: number;
+  /** The buildings this sale was found under, when the question names one. */
+  building_keys?: string[];
 }
 
 /** The sample covers Jan 2024 to Oct 2026. */

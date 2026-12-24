@@ -1,5 +1,5 @@
 // Writes the yearly price history as SQL for Cloudflare D1: data/d1/2-history.sql.
-// It replaces the whole table, one row per place, so it only costs a few hundred writes.
+// It replaces every place row (buildings are in 3-buildings.sql), one row per place, so it only costs a few hundred writes.
 //
 //   npm run d1:history, then: npx tsx data/d1Load.ts --remote 2-history.sql
 
@@ -16,7 +16,7 @@ export function historySql(history: Record<string, unknown>): string {
     if (Buffer.byteLength(statement) > MAX_STATEMENT_BYTES) throw new Error(`The history for ${place} is too large for one D1 statement.`);
     return statement;
   });
-  return `${HISTORY_SCHEMA}DELETE FROM price_history;\n${inserts.join("\n")}\n`;
+  return `${HISTORY_SCHEMA}DELETE FROM price_history WHERE place < 'building:' OR place >= 'building;';\n${inserts.join("\n")}\n`;
 }
 
 export function writeHistorySql(): number {

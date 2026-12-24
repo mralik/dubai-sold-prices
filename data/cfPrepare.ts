@@ -2,6 +2,7 @@
 //   worker/generated/metadata.json  coverage, areas and attribution (no file system on Workers)
 //   worker/generated/meta.json      the /api/meta response
 //   worker/generated/snapshot.json  the /api/snapshot response
+//   worker/generated/buildings.json  building names and areas
 //   worker/generated/communityAreas.json  the areas each community's sales fall in
 // Pre-building /api/meta and /api/snapshot means they cost no database reads per visit.
 //
@@ -44,6 +45,8 @@ for (const community of COMMUNITIES) {
 // A new id on every build, so cached answers from an older version are never served.
 writeFileSync(new URL("build.json", outDir), `${JSON.stringify({ id: new Date().toISOString() })}\n`);
 writeFileSync(new URL("communityAreas.json", outDir), `${JSON.stringify(communityAreas, null, 2)}\n`);
+
+writeFileSync(new URL("buildings.json", outDir), readFileSync(new URL("../data/processed/buildings.index.json", import.meta.url), "utf8"));
 
 const metadata = readFileSync(new URL("../data/processed/sales.parquet.meta.json", import.meta.url), "utf8");
 writeFileSync(new URL("metadata.json", outDir), metadata);

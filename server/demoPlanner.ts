@@ -7,6 +7,7 @@ import { COMMUNITIES, COMMUNITY_PATTERNS } from "./communities";
 import { addMonths, defaultDateRange, monthLongLabel, type QueryPlan } from "./plan";
 import { DATA_INFO } from "./dataMode";
 import { displayName } from "./displayName";
+import { buildingLabel, findExactBuildings, findPartialBuilding, type Building, type Span } from "./buildings";
 
 const DATA_END = DATA_INFO.to;
 
@@ -27,8 +28,8 @@ function futureYearReason(q: string): string | null {
   return year ? `The data ends in ${monthLongLabel(DATA_END)}, so I can't answer about ${year}.` : null;
 }
 
-function findPlaces(q: string, patterns: { pattern: string; name: string }[]): { names: string[]; matches: { name: string; index: number }[]; masked: string } {
-  const found = new Map<string, number>(); // area -> position in the question
+function findPlaces(q: string, patterns: { pattern: string; name: string }[]): { names: string[]; matches: { name: string; index: number; length: number }[]; masked: string } {
+  const found = new Map<string, { index: number; length: number }>(); // area -> position in the question
   let text = ` ${q} `;
   // Longest names first, so "dubai creek harbour" wins over "creek harbour".
   for (const { pattern, name } of patterns) {
@@ -41,20 +42,123 @@ function findPlaces(q: string, patterns: { pattern: string; name: string }[]): {
     // allowing questions such as "Damac Hills 3 bed".
     // A year ("Dubai Marina 2025") is not part of the place name either.
     if (/^\s+(?!(?:19|20)\d{2}\b)\d+\b(?!\s*[- ]?\s*(?:beds?|bedrooms?|br|b\/r|bhk|bd)\b)/.test(after)) continue;
-    if (!found.has(name)) found.set(name, start);
+    if (!found.has(name)) found.set(name, { index: start, length: match[2]!.length });
     // Blank out the match (same length) so shorter nicknames can't match it again.
     text = text.slice(0, start) + " ".repeat(match[2]!.length) + text.slice(start + match[2]!.length);
   }
-  const matches = [...found.entries()].sort((a, b) => a[1] - b[1]).map(([name, index]) => ({ name, index }));
+  const matches = [...found.entries()].sort((a, b) => a[1].index - b[1].index).map(([name, position]) => ({ name, ...position }));
   return { names: matches.map(({ name }) => name), matches, masked: text };
 }
 
 const COMPARISON = /\b(compare|vs\.?|versus)\b/;
 
-function maskPlaceNames(q: string): string {
-  const communityMatch = findPlaces(q, COMMUNITY_PATTERNS);
-  return findPlaces(communityMatch.masked, AREA_PATTERNS).masked;
+interface Located {
+  buildings: string[];
+  communities: string[];
+  areas: string[];
+  /** Every place in question order. */
+  names: string[];
+  /** The question with building names blanked out. Same length. */
+  withoutBuildings: string;
+  /** With every place name blanked out, and two extra spaces on each side. */
+  masked: string;
+  /** Set when a building name could mean more than one building. */
+  problem: string | null;
+  /** The question again, once for each building the name could mean. */
+  choices: string[];
 }
+
+const blank = (text: string) => " ".repeat(text.length);
+
+/** Communities first, so a precise master-project filter wins over a broader DLD area alias. */
+function findAreasAndCommunities(q: string) {
+  const community = findPlaces(q, COMMUNITY_PATTERNS);
+  const area = findPlaces(community.masked, AREA_PATTERNS);
+  // Each search pads the text with a space, so positions are off by one, then two.
+  const matches = [...community.matches.map((m) => ({ ...m, index: m.index - 1 })), ...area.matches.map((m) => ({ ...m, index: m.index - 2 }))]
+    .sort((a, b) => a.index - b.index);
+  return { communities: community.names, areas: area.names, matches, masked: area.masked };
+}
+
+const isCommonWord = (word: string) => FILLER.has(word) || MONTHS.includes(word)
+  || [ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, TREND_WORDS, COUNT_WORDS, YEAR_WORDS].some((pattern) => new RegExp(`^(?:${pattern.source})$`).test(word))
+  || /^(?:beds?|bedrooms?|one|two|three|four|five|month|year|lofts?|penthouses?|land|villas?|luxury)$/.test(word);
+
+/** One building from the matches, or a question back to the visitor. */
+function chooseBuilding(options: Building[], areas: string[], words: string): { key: string } | { problem: string; names: string[] } {
+  const inArea = options.filter((option) => areas.includes(option.area));
+  const candidates = inArea.length > 0 ? inArea : options;
+  if (candidates.length === 1) return { key: candidates[0]!.key };
+  // "Creek Bay" covers "Creek Bay Tower A" and "Creek Bay Tower B".
+  const shortest = [...candidates].sort((a, b) => a.norm.length - b.norm.length)[0]!;
+  const whole = candidates.every((option) => option === shortest || (option.area === shortest.area && option.norm.startsWith(`${shortest.norm} `)));
+  if (whole) return { key: shortest.key };
+  const top = candidates.slice(0, 4);
+  const sameName = candidates.every((option) => option.norm === shortest.norm);
+  const names = top.map((option) => buildingLabel(option.key));
+  const more = candidates.length > 4 ? ` and ${candidates.length - 4} more` : "";
+  return { problem: `"${words}" matches more than one building: ${names.join(", ")}${more}. Ask again with the full name${sameName ? " and the area" : ""}.`, names: top.map((option) => (sameName ? `${option.name} in ${option.area}` : option.name)) };
+}
+
+let lastLocated: { q: string; result: Located } | null = null;
+
+/** Finds every place a question names. `q` is lower case with single spaces. */
+function locate(q: string): Located {
+  if (lastLocated?.q === q) return lastLocated.result;
+  const first = findAreasAndCommunities(q);
+  const spans: Span[] = first.matches.map((match) => ({ start: match.index, end: match.index + match.length }));
+  const found: { key: string; index: number }[] = [];
+  let withoutBuildings = q;
+  let problem: string | null = null;
+  let choices: string[] = [];
+  const take = (match: Span & { options: Building[] }) => {
+    const words = q.slice(match.start, match.end);
+    const chosen = chooseBuilding(match.options, first.areas, words);
+    if ("problem" in chosen) {
+      if (!problem) choices = chosen.names.map((name) => q.slice(0, match.start) + name + q.slice(match.end));
+      problem ??= chosen.problem;
+    } else if (!found.some((building) => building.key === chosen.key)) found.push({ key: chosen.key, index: match.start });
+    withoutBuildings = withoutBuildings.slice(0, match.start) + blank(words) + withoutBuildings.slice(match.end);
+  };
+  for (const match of findExactBuildings(q, spans, first.areas, isCommonWord)) take(match);
+
+  let rest = findAreasAndCommunities(withoutBuildings);
+  if (!problem && (found.length === 0 || (found.length === 1 && COMPARISON.test(q)))) {
+    const unused = leftoverWords(rest.masked.slice(2, -2), found.length > 0);
+    const hasPlace = rest.matches.length > 0;
+    const match = unused.length > 0 ? findPartialBuilding(withoutBuildings, unused, hasPlace, isCommonWord) : null;
+    // With an area named, a building somewhere else isn't what was meant.
+    const options = match?.options.filter((option) => first.areas.length === 0 || found.length > 0 || first.areas.includes(option.area)) ?? [];
+    if (match && options.length > 0) {
+      take({ ...match, options });
+      rest = findAreasAndCommunities(withoutBuildings);
+    }
+  }
+  // In "Princess Tower in Dubai Marina" the area only says where the building is.
+  const placesCount = found.length > 0 && (found.length > 1 || !COMPARISON.test(q)) ? 0 : rest.matches.length;
+  const names = [...found.map(({ key, index }) => ({ name: key, index })), ...(placesCount ? rest.matches : [])].sort((a, b) => a.index - b.index).map(({ name }) => name);
+  const result: Located = {
+    buildings: found.sort((a, b) => a.index - b.index).map(({ key }) => key),
+    communities: placesCount ? rest.communities : [],
+    areas: placesCount ? rest.areas : [],
+    names, withoutBuildings, masked: rest.masked, problem, choices,
+  };
+  lastLocated = { q, result };
+  return result;
+}
+
+const tidyQuestion = (question: string) => question.toLowerCase().replace(/\s+/g, " ").trim();
+
+/** True when a question names a building, or something that could be several buildings. */
+export function namesBuilding(question: string): boolean {
+  const { buildings, problem } = locate(tidyQuestion(question));
+  return buildings.length > 0 || problem !== null;
+}
+
+/** Questions to offer when a building name was unclear. */
+export const buildingChoices = (question: string): string[] => locate(tidyQuestion(question)).choices;
+
+const maskPlaceNames = (q: string): string => locate(q).masked;
 
 function mentionedPropertyTypes(q: string): QueryPlan["propertyType"][] {
   const found: QueryPlan["propertyType"][] = [];
@@ -146,6 +250,7 @@ const bedroomMessage = (rooms: QueryPlan["rooms"][]) =>
   `I can answer one bedroom count at a time. Ask about ${joinAsked(rooms.map((room) => room === "studio" ? "studios" : `${room}-beds`))} separately, or leave the bedrooms out to include all.`;
 
 function friendlyPlace(name: string): string {
+  if (name.includes("|")) return buildingLabel(name);
   const area = AREAS.find((candidate) => candidate.name === name);
   return area ? displayName(area.name, area.aliases) : name;
 }
@@ -153,9 +258,7 @@ function friendlyPlace(name: string): string {
 /** Reject comparison shapes the current query plan cannot represent without dropping intent. */
 export function comparisonUnsupportedReason(question: string): string | null {
   const q = question.toLowerCase().replace(/\s+/g, " ").trim();
-  const communityMatch = findPlaces(q, COMMUNITY_PATTERNS);
-  const areaMatch = findPlaces(communityMatch.masked, AREA_PATTERNS);
-  const places = [...areaMatch.matches, ...communityMatch.matches].sort((a, b) => a.index - b.index).map(({ name }) => name);
+  const places = locate(q).names;
   if (places.length > 2) {
     const suggestion = [places[0]!, places.at(-1)!].map(friendlyPlace);
     return `I can compare up to 2 places at a time. Try 'Compare ${suggestion.join(" and ")}'.`;
@@ -182,6 +285,7 @@ const FILLER = new Set(`
 `.trim().split(/\s+/));
 
 const ROOM_WORDS = /\b(?:(?:one|two|three|four|five|\d)\s*(?:and|or|to|through|&|\/|,|-|–)\s*)?(?:one|two|three|four|five|\d)\s*[- ]?\s*(?:\+\s*)?(?:beds?|bedrooms?|br|b\/r|bhk|bd)\b|\bstudios?\b/g;
+const BUILDING_WORDS = /\b(?:towers?|buildings?|projects?|developments?)\b/;
 const TYPE_WORDS = /\b(?:villas?|town\s?houses?|apartments?|flats?|units?|condos?)\b/g;
 const REGISTRATION_WORDS = /\b(?:(?:not|non|no|without|except|excluding|exclude)[\s-]+)?(?:off[\s-]?plan|ready|secondary|resale|completed)\b/g;
 
@@ -193,29 +297,30 @@ const REGISTRATION_WORDS = /\b(?:(?:not|non|no|without|except|excluding|exclude)
 export function unusedPhrases(question: string): string[] {
   const original = question.replace(/\s+/g, " ").trim();
   const q = original.toLowerCase();
-  const blank = (text: string) => " ".repeat(text.length);
-  let left = maskPlaceNames(q).slice(2, -2); // each of the two place searches pads the text with a space on both sides
-  const dates = matchDates(left)?.text;
-  if (dates) left = left.replace(dates, blank(dates));
-  for (const used of [ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, PSF_WORDS, COUNT_WORDS, YEAR_WORDS, TREND_WORDS]) {
-    left = left.replace(new RegExp(used.source, "g"), blank);
-  }
+  const { masked, buildings } = locate(q);
   // Lower-casing can change the length of a few non-English letters.
   const source = q.length === original.length ? original : q;
-  const phrases: { text: string; end: number }[] = [];
-  for (const match of left.matchAll(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’-]*/gu)) {
-    const word = match[0].replace(/’/g, "'");
-    if (FILLER.has(word)) continue;
-    const end = match.index + match[0].length;
+  // Each of the two place searches pads the text with a space on both sides.
+  const phrases: Span[] = [];
+  for (const word of leftoverWords(masked.slice(2, -2), buildings.length > 0)) {
     const previous = phrases.at(-1);
-    if (previous && source.slice(previous.end, match.index) === " ") {
-      previous.text += ` ${source.slice(match.index, end)}`;
-      previous.end = end;
-    } else {
-      phrases.push({ text: source.slice(match.index, end), end });
-    }
+    if (previous && source.slice(previous.end, word.start) === " ") previous.end = word.end;
+    else phrases.push({ ...word });
   }
-  return phrases.map(({ text }) => text);
+  return phrases.map(({ start, end }) => source.slice(start, end));
+}
+
+/** Words left after removing everything that goes into a plan, then the filler. */
+function leftoverWords(text: string, hasBuilding: boolean): Span[] {
+  let left = text;
+  const dates = matchDates(left)?.text;
+  if (dates) left = left.replace(dates, blank(dates));
+  for (const used of [ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, PSF_WORDS, COUNT_WORDS, YEAR_WORDS, TREND_WORDS, ...(hasBuilding ? [BUILDING_WORDS] : [])]) {
+    left = left.replace(new RegExp(used.source, "g"), blank);
+  }
+  return [...left.matchAll(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’-]*/gu)]
+    .filter((match) => !FILLER.has(match[0].replace(/’/g, "'")))
+    .map((match) => ({ start: match.index, end: match.index + match[0].length }));
 }
 
 function unknownWordsReason(unused: string[]): string {
@@ -344,7 +449,9 @@ const SALES_SIGNAL = new RegExp([
 ].map((pattern) => pattern.source).join("|"));
 
 export function demoPlan(question: string): QueryPlan {
-  const q = question.toLowerCase().replace(/\s+/g, " ").trim();
+  // Building names are blanked out, so "Studio One" isn't read as a studio.
+  const located = locate(tidyQuestion(question));
+  const q = located.withoutBuildings;
   const base = {
     areas: [] as string[],
     communities: [] as string[],
@@ -368,21 +475,18 @@ export function demoPlan(question: string): QueryPlan {
   const filterReason = filterIntentUnsupportedReason(question);
   if (filterReason) return { status: "unsupported", unsupportedReason: filterReason, ...base };
 
-  // Community matches are removed first, so a precise master-project filter
-  // wins over a broader DLD area alias.
-  const communityMatch = findPlaces(q, COMMUNITY_PATTERNS);
-  const areaMatch = findPlaces(communityMatch.masked, AREA_PATTERNS);
-  const communities = communityMatch.names;
-  const areas = areaMatch.names;
+  if (located.problem) return { status: "unsupported", unsupportedReason: located.problem, ...base };
+
+  const { areas, communities, buildings, masked } = located;
   // With no place, or only one side of a comparison, an unread word is probably
   // a place name. Answering without it would answer a different question.
-  const places = areas.length + communities.length;
+  const places = areas.length + communities.length + buildings.length;
   const unused = unusedPhrases(question);
   if (unused.length > 0 && (places === 0 || (places === 1 && COMPARISON.test(q)))) {
     return { status: "unsupported", unsupportedReason: unknownWordsReason(unused), ...base };
   }
   // A known place isn't enough: "What's the weather in Dubai Marina?" isn't about sales.
-  if (unused.length > 0 && !SALES_SIGNAL.test(maskPlaceNames(q))) {
+  if (unused.length > 0 && !SALES_SIGNAL.test(masked)) {
     return { status: "unsupported", unsupportedReason: `I didn't understand "${unused[0]}". I can only answer questions about home sales, for example "1-bed apartments in JVC".`, ...base };
   }
   return {
@@ -390,11 +494,12 @@ export function demoPlan(question: string): QueryPlan {
     unsupportedReason: "",
     areas,
     communities,
-    propertyType: findType(maskPlaceNames(q)),
-    rooms: findRooms(maskPlaceNames(q)),
-    registration: findRegistration(maskPlaceNames(q)),
+    ...(buildings.length ? { buildings } : {}),
+    propertyType: findType(masked),
+    rooms: findRooms(masked),
+    registration: findRegistration(masked),
     ...findDates(q),
     metric: findMetric(q),
-    groupBy: COMPARISON.test(q) && !YEAR_WORDS.test(q) && areas.length + communities.length === 2 ? "area" : findGroupBy(q, [...areas, ...communities]),
+    groupBy: COMPARISON.test(q) && !YEAR_WORDS.test(q) && places === 2 ? "area" : findGroupBy(q, located.names),
   };
 }

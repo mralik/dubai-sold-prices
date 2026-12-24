@@ -1,12 +1,13 @@
 import { AREAS } from "./areas";
 import { COMMUNITIES } from "./communities";
 import type { QueryPlan } from "./plan";
+import { buildingLabel, normalizeName } from "./buildings";
 import { communityProjects, communityValues } from "./communities";
 import type { SaleRecord } from "./sampleData";
 import { displayName } from "./displayName";
 
 export interface ResolvedPlace {
-  kind: "area" | "community";
+  kind: "area" | "community" | "building";
   name: string;
   label: string;
   index: number;
@@ -52,7 +53,10 @@ function communityLabel(question: string, name: string): { label: string; index:
 }
 
 export function resolvedPlacesForQuestion(question: string, plan: QueryPlan): ResolvedPlace[] {
+  const words = normalizeName(question);
   return [
+    // Buildings are already in question order. The first word places them among areas.
+    ...(plan.buildings ?? []).map((key, i) => ({ kind: "building" as const, name: key, label: buildingLabel(key), index: Math.max(0, words.indexOf(key.split(/[ |]/)[0]!)) + i / 10, values: [key] })),
     ...plan.communities.map((community) => ({ kind: "community" as const, name: community, ...communityLabel(question, community), values: communityValues([community]), projects: communityProjects([community]) })),
     ...plan.areas.map((area) => ({ kind: "area" as const, name: area, ...areaLabel(question, area), values: [area] })),
   ].sort((a, b) => a.index - b.index);
@@ -63,6 +67,7 @@ export function placeLabelsForQuestion(question: string, plan: QueryPlan): strin
 }
 
 export function saleMatchesPlace(sale: SaleRecord, place: ResolvedPlace): boolean {
+  if (place.kind === "building") return sale.building_keys?.includes(place.name) ?? false;
   if (place.kind === "area") return place.values.includes(sale.area_name_en);
   return place.values.includes(sale.master_project ?? "") || (place.projects ?? []).includes(sale.project_name);
 }

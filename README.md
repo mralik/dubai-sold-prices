@@ -11,6 +11,7 @@ Ask what Dubai homes actually sold for, in plain English. Every answer comes fro
 - **Plain-English questions.** "What did 1-bed apartments in JVC sell for?", "Compare JLT and JVC", "Villas in Arabian Ranches 3 last year". Nicknames like JVC, JLT and Downtown map to the official DLD area or community.
 - **Evidence, not guesses.** The headline, median, middle half and sale count are calculated in code from matching sales, and each sale is listed below the answer.
 - **Off-plan and ready shown separately,** so one median doesn't mix two different markets.
+- **Building and project answers.** "2-bed apartments in Princess Tower", "Compare Forte and Il Primo". It knows about 5,500 names, finds one from part of its name ("Marina Gate 1"), and asks which you mean when a name is unclear.
 - **Prices by year since 2015.** "How have JVC prices changed since 2020?" Off-plan and ready are separate lines, years with fewer than 10 sales are left out, and every answer about a place shows its yearly history.
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
 - **Built for agents.** A share card (square or story) for WhatsApp and Instagram, a printable client report, and a link that reopens the same answer.
@@ -41,7 +42,7 @@ Without any setup, the app runs on a **synthetic sample** of about 24,000 sales,
 | `npm run eval:holdout` | Scores the held-out questions (see [Accuracy](#accuracy)) |
 | `npm run build` | Type-checks and builds the web app into `dist/` |
 | `npm run data:update` | Imports the newest DLD export, validates it and runs the tests |
-| `npm run data:history` | Rebuilds only the yearly price history (`data:update` includes this) |
+| `npm run data:history` | Rebuilds only the yearly history and the building files (`data:update` includes this) |
 | `npm run data:inspect` | Lists the columns and row counts of the raw DLD CSV files |
 | `npm run data:import` | Imports the latest 12 complete months into `data/processed/sales.parquet` |
 | `npm run data:validate` | Checks the imported data and compares app answers with direct DuckDB queries |
@@ -93,6 +94,7 @@ server/
   compile.ts           plan → parameterised SQL
   db.ts                SQLite in memory (sql.js), loaded from the sample or the DLD Parquet file
   aggregate.ts         medians, percentiles, monthly series
+  buildings.ts         building and project names, matching and their sales
   history.ts           yearly medians since 2015: how they're built, read and worded
   answer.ts            plain-English answer from the numbers
   snapshot.ts          latest-month panel: busiest places, like-for-like changes, sales surges
@@ -135,6 +137,8 @@ The same export also gives the **yearly history**. `data/history.ts` runs every 
 
 Questions about whole years before the 12-month window ("in 2022", "since 2020", "last 5 years") use the yearly history. Single months and quarters that far back aren't available.
 
+**Buildings** come from the building and project names on each sale since 2015. Each one gets its recent sales and yearly figures in rows of its own, so the `sales` table doesn't change. Names such as "Building A" are joined to their project's name. DLD has no building names for villas, so villas are found by project.
+
 Nicknames are in `server/areaAliases.json` and `server/communityAliases.json`. Each one must point to an area or master project that exists in the imported data.
 
 `data/raw/` and `data/processed/` are ignored by Git, so the CSV and Parquet files are never committed.
@@ -157,6 +161,7 @@ npx wrangler d1 create dubai-sold-prices     # put the database_id in wrangler.j
 npm run d1:export                            # writes data/d1/*.sql
 npx tsx data/d1Load.ts --remote 0-schema.sql 1-rows-01.sql   # day 1
 npx tsx data/d1Load.ts --remote 1-rows-02.sql 2-history.sql  # day 2
+npx tsx data/d1Load.ts --remote 3-buildings.sql              # day 3
 npx wrangler secret put TURNSTILE_SECRET_KEY # from the Turnstile widget
 npm run cf:deploy
 ```
@@ -167,15 +172,15 @@ Set `TURNSTILE_SITE_KEY` under `vars` in `wrangler.jsonc`. To try the Worker loc
 
 ### Monthly data refresh
 
-data.dubai publishes a new export about once a month. A refresh loads only what changed: the month that leaves the 12-month window is deleted, and the new month and any corrections are added. That is usually 25,000–40,000 rows written, well within one day on the free plan.
+data.dubai publishes a new export about once a month. A refresh loads only what changed: the month that leaves the 12-month window is deleted, and the new month and any corrections are added. That is usually 25,000–40,000 rows written. The building tables are replaced each time, which adds about 20,000 more, still within one day on the free plan.
 
 ```bash
 cp data/processed/sales.parquet data/processed/sales.previous.parquet   # keep the data that's live now
 # put the new export's CSV files in data/raw/
 npm run data:update                          # imports the newest export, validates it, runs the tests
 npm run d1:diff                              # writes data/d1/update.sql and reports the writes
-npm run d1:history                           # writes data/d1/2-history.sql, the yearly history
-npx tsx data/d1Load.ts --remote update.sql 2-history.sql   # loads the changes into the live database
+npm run d1:history                           # writes 2-history.sql and 3-buildings.sql
+npx tsx data/d1Load.ts --remote update.sql 2-history.sql 3-buildings.sql   # loads the changes into the live database
 npm run cf:deploy                            # rebuilds the home-page snapshot and deploys
 ```
 
@@ -196,6 +201,8 @@ The application code is licensed under the [MIT License](LICENSE). The DLD data 
 - It compares up to two places at a time, and can't compare property types or bedroom counts in one question yet.
 - The public demo answers one area or community at a time, to stay within Cloudflare's free plan.
 - Yearly medians cover whatever sold that year, so part of a change can come from different buildings selling. They aren't a like-for-like price index.
+- Many one-word building names are ordinary words ("Waterfront"). They count as a building only when no place is named, or when the building is in the area named.
+- With `ANTHROPIC_API_KEY` set, questions that name a building still use the built-in reader, because there are too many names to list for Claude.
 - Client reports and share cards aren't available for yearly answers yet.
 - Sales counts for the most recent months may rise as late registrations are added.
 

@@ -159,10 +159,25 @@ async function main() {
       comparisons.push({ question: testCase.question, expected_count: direct.reduce((sum, row) => sum + Number(row.count), 0), app_count: points.reduce((sum, point) => sum + point.count, 0), ok });
       if (!ok) throw new Error(`Yearly history validation failed: ${testCase.question}`);
     }
+    // Buildings: by building name, by project, and a villa project, which has no building names.
+    const buildingCases = [
+      { question: "2-bed apartments in Princess Tower", where: "lower(building_name)='princess tower' AND area_name_en='Marsa Dubai' AND rooms='2' AND property_type='apartment'" },
+      { question: "Azizi Venice 14 studio", where: "lower(project_name)='azizi venice 14' AND rooms='studio'" },
+      { question: "DAMAC Islands 2 Cuba villas", where: "project_name ILIKE 'DAMAC ISLANDS 2 - CUBA' AND property_type='villa'" },
+    ];
+    for (const testCase of buildingCases) {
+      const result = await ask(testCase.question);
+      const [direct] = await withDuckDb((db) => rows(db, `SELECT count(*) AS count, median(price_aed) AS median_price, median(price_per_sqft) AS median_psf
+        FROM ${historySource} WHERE ${testCase.where} AND ${wholeRange}`));
+      const ok = Number(direct?.count) > 0 && result.summary?.count === Number(direct?.count)
+        && result.summary.medianPrice === Math.round(Number(direct?.median_price)) && result.summary.medianPricePerSqft === Math.round(Number(direct?.median_psf));
+      comparisons.push({ question: testCase.question, expected_count: direct?.count, app_count: result.summary?.count, ok });
+      if (!ok) throw new Error(`Building validation failed: ${testCase.question}`);
+    }
     // The part of the history that overlaps the monthly data must hold the same sales.
     const [overlap] = await withDuckDb((db) => rows(db, `SELECT (SELECT count(*) FROM ${source}) AS monthly, (SELECT count(*) FROM ${historySource} WHERE ${wholeRange}) AS yearly`));
     if (Number(overlap?.monthly) !== Number(overlap?.yearly)) throw new Error("The yearly history and the monthly data don't cover the same sales. Run npm run data:update.");
-    historyChecked = "3 yearly histories";
+    historyChecked = "3 yearly histories and 3 buildings";
   }
   console.table(comparisons);
   console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: " + historyChecked + ".");

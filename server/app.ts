@@ -5,6 +5,7 @@ import { AREAS } from "./areas";
 import { ask, plannerMode } from "./ask";
 import { getSnapshot } from "./snapshot";
 import { CLAUDE_MODEL } from "./claudePlanner";
+import { buildingKey, canonicalBuilding } from "./buildings";
 import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
 
@@ -33,7 +34,7 @@ function dldExamples(topAreas: string[]): string[] {
     `What did 1-bed apartments in ${first} sell for?`,
     "How have JVC 1-bed prices changed since 2020?",
     `Compare ${first} and ${second} 1-bed apartment prices`,
-    `How many off-plan sales were recorded in ${third}?`,
+    canonicalBuilding(buildingKey("Princess Tower", "Marsa Dubai")) ? "2-bed apartments in Princess Tower" : `How many off-plan sales were recorded in ${third}?`,
   ];
 }
 

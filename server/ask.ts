@@ -5,9 +5,10 @@ import { byPlace, monthlySeries, summarize, trendChange, type AreaSummary, type 
 import { registrationSplit as buildRegistrationSplit, writeAnswer, type Answer, type RegistrationSplit } from "./answer";
 import { AREAS } from "./areas";
 import { claudePlan, CLAUDE_MODEL, estimateCostUsd, PlannerError } from "./claudePlanner";
+import { loadBuildingSales, mergeSales } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
-import { comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, unusedPhrases } from "./demoPlanner";
+import { buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, unusedPhrases } from "./demoPlanner";
 import { loadHistory, writeHistoryAnswer, type History } from "./history";
 import { addMonths, describePlan, monthLabel, validatePlan, type QueryPlan } from "./plan";
 import { DATA_INFO } from "./dataMode";
@@ -25,6 +26,8 @@ export interface AskResult {
   interpretation: string[];
   placeLabels: string[];
   unsupported: string | null;
+  /** Questions to try instead, when a building name was unclear. */
+  suggestions?: string[];
   sql: string | null;
   answer: Answer | null;
   summary: Summary | null;
@@ -87,6 +90,15 @@ function monthsInRange(from: string, to: string): string[] {
   return out;
 }
 
+/** Matching sales, from the sales table, the building table or both when they're compared. */
+async function loadSales(plan: QueryPlan): Promise<{ rows: SaleRecord[]; sql: string }> {
+  const buildings = plan.buildings?.length ? await loadBuildingSales(plan) : null;
+  if (buildings && plan.areas.length === 0 && plan.communities.length === 0) return { rows: mergeSales(buildings.sales), sql: buildings.sql };
+  const { sql, params } = compilePlan(plan);
+  const rows = await query<SaleRecord>(FREE_PLAN_LIMITS ? `${sql}\nLIMIT ${FREE_PLAN_MAX_SALES + 1}` : sql, params);
+  return buildings ? { rows: mergeSales([...rows, ...buildings.sales]), sql: `${buildings.sql}\n\n${sql}` } : { rows, sql };
+}
+
 export async function ask(question: string): Promise<AskResult> {
   const started = Date.now();
   let rawPlan: QueryPlan;
@@ -95,6 +107,9 @@ export async function ask(question: string): Promise<AskResult> {
   const comparisonReason = comparisonUnsupportedReason(question);
   if (comparisonReason) {
     rawPlan = { ...demoPlan("apartments in Dubai"), status: "unsupported", unsupportedReason: comparisonReason };
+  } else if (namesBuilding(question)) {
+    // There are thousands of building names, too many to list for Claude, so code reads these questions.
+    rawPlan = demoPlan(question);
   } else if (plannerMode() === "claude" && claudeAllowance()) {
     try {
       const result = await claudePlan(question);
@@ -138,7 +153,10 @@ export async function ask(question: string): Promise<AskResult> {
   };
 
   const refuse = (reason: string): AskResult => ({ ...base, unsupported: reason, sql: null, answer: null, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started });
-  if (plan.status === "unsupported") return refuse(plan.unsupportedReason || "I can't answer that from sales data.");
+  if (plan.status === "unsupported") {
+    const choices = buildingChoices(question);
+    return { ...refuse(plan.unsupportedReason || "I can't answer that from sales data."), ...(choices.length ? { suggestions: choices } : {}) };
+  }
 
   // The yearly figures are extra to a normal answer, so a problem reading them never blocks one.
   const yearly = await loadHistory(plan, resolvedPlaces).catch((err: unknown) => {
@@ -160,15 +178,15 @@ export async function ask(question: string): Promise<AskResult> {
       timingMs: Date.now() - started,
     };
   }
-  if (FREE_PLAN_LIMITS && plan.areas.length === 0 && plan.communities.length === 0) return refuse(NEEDS_A_PLACE);
+  if (FREE_PLAN_LIMITS && resolvedPlaces.length === 0) return refuse(NEEDS_A_PLACE);
 
-  const { sql, params } = compilePlan(plan);
-  const rows = await query<SaleRecord>(FREE_PLAN_LIMITS ? `${sql}\nLIMIT ${FREE_PLAN_MAX_SALES + 1}` : sql, params);
+  const { rows, sql } = await loadSales(plan);
   if (FREE_PLAN_LIMITS && rows.length > FREE_PLAN_MAX_SALES) return refuse(TOO_MANY_SALES);
   // The latest sales for the table, from the rows already loaded (newest first).
   const records = [...rows]
     .sort((a, b) => b.instance_date.localeCompare(a.instance_date) || b.transaction_id.localeCompare(a.transaction_id))
-    .slice(0, ROW_LIMIT);
+    .slice(0, ROW_LIMIT)
+    .map(({ building_keys: _found, ...sale }) => sale);
 
   const summary = summarize(rows);
   const labels = resolvedPlaces.map((place) => placeLabel(place, rows));

@@ -19,6 +19,7 @@ export interface ImportResult {
 
 export interface ImportRange { from?: string; to?: string }
 
+const BUILDING_COLUMN = "building_name_en";
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 function addMonths(month: string, amount: number): string {
   const [year, part] = month.split("-").map(Number) as [number, number];
@@ -34,11 +35,12 @@ function monthEnd(month: string): string {
 const value = (name: string) => `trim(cast(${q(name)} AS VARCHAR))`;
 const numeric = (name: string) => `try_cast(regexp_replace(${value(name)}, '[^0-9.-]', '', 'g') AS DOUBLE)`;
 
-export async function importDldCsv(inputFile: string, outputFile: string, requested: ImportRange | string = {}): Promise<ImportResult> {
+export async function importDldCsv(inputFile: string, outputFile: string, requested: ImportRange | string = {}, options: { buildings?: boolean } = {}): Promise<ImportResult> {
   const input = resolve(inputFile);
   const output = resolve(outputFile);
   const inspection = await inspectCsv(input, false);
   if (inspection.missingRequiredColumns.length) throw new Error(`DLD mapping must be confirmed. Missing columns: ${inspection.missingRequiredColumns.join(", ")}`);
+  if (options.buildings && !inspection.columns.some((column) => column.column_name === BUILDING_COLUMN)) throw new Error(`The export has no ${BUILDING_COLUMN} column, so building answers can't be built.`);
   await mkdir(dirname(output), { recursive: true });
 
   return withDuckDb(async (db) => {
@@ -113,7 +115,8 @@ export async function importDldCsv(inputFile: string, outputFile: string, reques
           normalized_registration AS registration,
           round(parsed_size_sqm * 10.7639, 2) AS size_sqft,
           round(parsed_price)::BIGINT AS price_aed,
-          round(parsed_price / (parsed_size_sqm * 10.7639), 2) AS price_per_sqft
+          round(parsed_price / (parsed_size_sqm * 10.7639), 2) AS price_per_sqft${options.buildings ? `,
+          coalesce(${value(BUILDING_COLUMN)}, '') AS building_name` : ""}
         FROM classified WHERE reject_reason IS NULL AND duplicate_rank = 1
       ) TO ${s(output)} (FORMAT PARQUET, COMPRESSION ZSTD)`);
     const [included] = await rows(db, `SELECT max(instance_date) AS latest FROM read_parquet(${s(output)})`);

@@ -26,9 +26,9 @@ export function UnsupportedState({ result, onPick }: { result: AskResult; onPick
         <MessageCircleQuestion className="mt-0.5 size-5 shrink-0 text-ink-400" aria-hidden />
         {result.unsupported}
       </p>
-      <p className="mt-2 text-sm text-ink-400">I answer questions about past sale prices and sales volumes. Try one of these:</p>
+      <p className="mt-2 text-sm text-ink-400">{result.suggestions?.length ? "Which one do you mean?" : "I answer questions about past sale prices and sales volumes. Try one of these:"}</p>
       <ul className="mt-4 flex flex-wrap gap-2">
-        {SUGGESTIONS.map((q) => (
+        {(result.suggestions?.length ? result.suggestions : SUGGESTIONS).map((q) => (
           <li key={q}>
             <button type="button" onClick={() => onPick(q)} className="focus-ring rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-sm text-ink-300 hover:border-gulf-400/40 hover:text-gulf-300">
               {q}

@@ -41,7 +41,7 @@ export function SearchBox({ value, onChange, onSubmit, loading }: Props) {
         onChange={(e) => onChange(e.target.value)}
         maxLength={300}
         autoComplete="off"
-        placeholder="Ask anything, e.g. 2-bed in JVC, last 6 months"
+        placeholder="Ask anything, e.g. 2-bed in JVC, or a building name"
         className="min-w-0 flex-1 bg-transparent px-3 py-3.5 text-base text-ink-100 placeholder:text-ink-500 focus:outline-none sm:text-lg"
       />
       <kbd className="mr-2 hidden rounded-md border border-line/10 px-1.5 py-0.5 text-[11px] text-ink-500 md:inline">/</kbd>

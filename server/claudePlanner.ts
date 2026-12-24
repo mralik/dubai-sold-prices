@@ -15,6 +15,9 @@ const DATA_END = DATA_INFO.to;
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
 
+/** Building names are found by code before Claude is asked, so they aren't part of its output. */
+const ClaudePlanSchema = QueryPlanSchema.omit({ buildings: true });
+
 let client: Anthropic | null = null;
 const getClient = () => (client ??= new Anthropic());
 
@@ -65,7 +68,7 @@ export async function claudePlan(question: string): Promise<ClaudePlanResult> {
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
-    output_config: { effort: "low", format: betaZodOutputFormat(QueryPlanSchema) },
+    output_config: { effort: "low", format: betaZodOutputFormat(ClaudePlanSchema) },
     messages: [{ role: "user", content: `<question>${question}</question>` }],
   });
 

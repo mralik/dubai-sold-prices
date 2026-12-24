@@ -7,6 +7,7 @@ import { z } from "zod";
 import { AREA_NAMES, canonicalArea } from "./areas";
 import { DATA_INFO } from "./dataMode";
 import { canonicalCommunity } from "./communities";
+import { canonicalBuilding } from "./buildings";
 
 const DATA_START = DATA_INFO.from;
 const DATA_END = DATA_INFO.to;
@@ -18,6 +19,7 @@ export const QueryPlanSchema = z.object({
   unsupportedReason: z.string().describe("Short reason when status is 'unsupported'; empty string otherwise."),
   areas: z.array(z.enum(AREA_NAMES)).describe("0 to 2 areas. Empty means all areas in the dataset."),
   communities: z.array(z.string()).max(2).describe("0 to 2 exact communities. Empty means all communities."),
+  buildings: z.array(z.string()).max(2).optional().describe("0 to 2 building keys. Filled in by code, never by the AI."),
   propertyType: z.enum(["any", "apartment", "villa", "townhouse"]),
   rooms: z.enum(["any", "studio", "1", "2", "3", "4", "5+"]),
   registration: z.enum(["any", "off-plan", "ready"]),
@@ -62,6 +64,12 @@ export function validatePlan(input: unknown): PlanCheck {
   plan.communities = [...new Set(plan.communities.map((community) => canonicalCommunity(community)).filter((community): community is string => community !== null))].slice(0, 2);
   if (plan.areas.length + plan.communities.length > 2) plan.communities = plan.communities.slice(0, Math.max(0, 2 - plan.areas.length));
 
+  if (plan.buildings) {
+    plan.buildings = [...new Set(plan.buildings.map((key) => canonicalBuilding(key)).filter((key): key is string => key !== null))];
+    plan.communities = plan.communities.slice(0, Math.max(0, 2 - plan.buildings.length));
+    plan.areas = plan.areas.slice(0, Math.max(0, 2 - plan.buildings.length - plan.communities.length));
+  }
+
   if (!MONTH.test(plan.dateFrom) || !MONTH.test(plan.dateTo)) {
     Object.assign(plan, defaultDateRange());
     warnings.push("I couldn't read the dates, so I used the last 12 months.");
@@ -87,7 +95,7 @@ export function validatePlan(input: unknown): PlanCheck {
     warnings.push("That period is outside the data, so I used the last 12 months.");
     if (HISTORY_START && HISTORY_START < DATA_START) warnings.push("For earlier years, ask about a whole year, such as \"in 2022\" or \"since 2020\".");
   }
-  if (plan.groupBy === "area" && plan.areas.length + plan.communities.length < 2) plan.groupBy = "none";
+  if (plan.groupBy === "area" && plan.areas.length + plan.communities.length + (plan.buildings?.length ?? 0) < 2) plan.groupBy = "none";
   if (plan.groupBy === "month" && DATA_START === DATA_END) {
     warnings.push(`Trends need more than one month of data. The current data covers ${monthLongLabel(DATA_START)}.`);
   }

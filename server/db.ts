@@ -2,12 +2,13 @@
 // It runs the same SQL as Cloudflare D1. Importing this file makes it the
 // database for every query (see database.ts). The Cloudflare Worker never imports it.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import { query as runQuery, useDatabaseLoader } from "./database";
 import { rows, sqlString, withDuckDb } from "../data/duckdb";
+import { BUILDING_SCHEMA, groupByBuilding } from "./buildings";
 import { DATA_INFO, DATA_MODE, DLD_PARQUET_PATH } from "./dataMode";
-import { buildHistory, HISTORY_SCHEMA } from "./history";
+import { buildHistory, HISTORY_SCHEMA, summarizePlace } from "./history";
 import { generateSales } from "./sampleData";
 import type { SaleRecord } from "./sampleData";
 
@@ -54,8 +55,21 @@ async function createDb(): Promise<Database> {
       : buildHistory(sales);
     for (const [place, data] of Object.entries(history)) db.run("INSERT INTO price_history VALUES (?, ?)", [place, JSON.stringify(data)]);
   }
+  db.run(BUILDING_SCHEMA);
+  const { sales: buildingSales, history: buildingHistory } = loadBuildings(sales);
+  for (const [building, data] of Object.entries(buildingSales)) db.run("INSERT INTO building_sales VALUES (?, 0, ?)", [building, JSON.stringify(data)]);
+  for (const [building, data] of Object.entries(buildingHistory)) db.run("INSERT INTO price_history VALUES (?, ?)", [`building:${building}`, JSON.stringify(data)]);
   db.run("COMMIT");
   return db;
+}
+
+function loadBuildings(sales: SaleRecord[]): { sales: Record<string, unknown>; history: Record<string, unknown> } {
+  if (DATA_MODE === "dld") {
+    const file = new URL("../data/processed/buildings.json", import.meta.url);
+    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) as ReturnType<typeof loadBuildings> : { sales: {}, history: {} };
+  }
+  const { sales: recent, all } = groupByBuilding(sales.map((sale) => ({ ...sale, building_name: sale.project_name })), DATA_INFO.from);
+  return { sales: recent, history: Object.fromEntries([...all].map(([key, list]) => [key, summarizePlace(list)])) };
 }
 
 async function loadDldSales(): Promise<SaleRecord[]> {

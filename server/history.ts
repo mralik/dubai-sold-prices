@@ -30,7 +30,7 @@ export type HistorySale = Pick<SaleRecord, "instance_date" | "area_name_en" | "m
 const ALL_PLACES = "all";
 const placeKey = (place: Pick<ResolvedPlace, "kind" | "name">) => `${place.kind}:${place.name}`;
 
-function summarizePlace(sales: HistorySale[]): PlaceHistory {
+export function summarizePlace(sales: HistorySale[]): PlaceHistory {
   const groups = new Map<string, Map<string, HistorySale[]>>();
   for (const sale of sales) {
     const year = sale.instance_date.slice(0, 4);
