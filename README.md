@@ -23,6 +23,10 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 |---|---|---|
 | ![Answer for 1-bed apartments in JVC](docs/screenshots/jvc-answer.jpg) | ![Share card comparing JLT and JVC](docs/screenshots/share-card.jpg) | ![Printable client report](docs/screenshots/client-report.jpg) |
 
+| Rental yield | Arabic answer |
+|---|---|
+| ![Gross rental yield for 1-bed apartments in Dubai Marina](docs/screenshots/rental-yield.jpg) | ![Arabic answer for 2-bed apartments in Dubai Marina, laid out right to left](docs/screenshots/arabic-answer.jpg) |
+
 ## Run it
 
 Requires Node 22 or newer.
