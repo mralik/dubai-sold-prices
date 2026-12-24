@@ -54,19 +54,23 @@ describe("the rule for unusually low prices", () => {
 describe("answers with an unusual sale (sample data)", () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 
-  async function askWith(ids: string[], question: string) {
+  // Each call builds the sample database again, so ask every question at once.
+  async function askWith(ids: string[], questions: string[]) {
     vi.resetModules();
     vi.stubGlobal("__UNUSUAL_SALES__", ids);
     await import("../server/db");
-    return (await import("../server/ask")).ask(question);
+    const { ask } = await import("../server/ask");
+    const results = [];
+    for (const question of questions) results.push(await ask(question));
+    return results;
   }
 
   it("leave it out of every figure, and list it separately", async () => {
     const question = "1-bed apartments in Business Bay last 6 months month by month";
-    const before = await askWith([], question);
+    const before = (await askWith([], [question]))[0]!;
     expect(before.unusual).toBeUndefined();
     const id = before.records[0]!.transaction_id;
-    const after = await askWith([id], question);
+    const after = (await askWith([id], [question]))[0]!;
     expect(after.summary!.count).toBe(before.summary!.count - 1);
     const total = (result: typeof after) => result.seriesCounts.flatMap((month) => Object.values(month)).reduce((sum, n) => sum + n, 0);
     expect(total(after)).toBe(total(before) - 1);
@@ -77,10 +81,12 @@ describe("answers with an unusual sale (sample data)", () => {
   });
 
   it("do the same for a building and a comparison", async () => {
-    for (const question of ["1-bed apartments in Business Sample Tower 3", "Compare Business Sample Tower 3 with Business Bay"]) {
-      const before = await askWith([], question);
-      const id = (await askWith([], "1-bed apartments in Business Sample Tower 3")).records[0]!.transaction_id;
-      const after = await askWith([id], question);
+    const questions = ["1-bed apartments in Business Sample Tower 3", "Compare Business Sample Tower 3 with Business Bay"];
+    const normally = await askWith([], questions);
+    const id = normally[0]!.records[0]!.transaction_id;
+    const without = await askWith([id], questions);
+    for (const [index, before] of normally.entries()) {
+      const after = without[index]!;
       expect(after.summary!.count).toBe(before.summary!.count - 1);
       expect(after.areas.map((area) => area.count)).toEqual(before.areas.map((area) => area.count - 1));
       expect(after.unusual!.count).toBe(1);
