@@ -18,6 +18,7 @@ import { monthShort } from "./format";
 import { answerSearch, answerUrl, dataVersionsDiffer, readAnswerSearch } from "./shareLink";
 
 const TrendChart = lazy(() => import("./components/TrendChart").then((module) => ({ default: module.TrendChart })));
+const HistoryChart = lazy(() => import("./components/HistoryChart").then((module) => ({ default: module.HistoryChart })));
 const HomeSnapshot = lazy(() => import("./components/HomeSnapshot"));
 
 function ChartSkeleton() {
@@ -201,6 +202,7 @@ export default function App() {
                 {result.summary && result.summary.count > 0 && result.series.length >= 2 && (
                   <Suspense fallback={<ChartSkeleton />}><TrendChart result={result} /></Suspense>
                 )}
+                {result.history && <Suspense fallback={<ChartSkeleton />}><HistoryChart result={result} /></Suspense>}
                 {result.records.length > 0 && <RecordsTable result={result} />}
               </>
             )

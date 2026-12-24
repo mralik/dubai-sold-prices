@@ -11,6 +11,7 @@ Ask what Dubai homes actually sold for, in plain English. Every answer comes fro
 - **Plain-English questions.** "What did 1-bed apartments in JVC sell for?", "Compare JLT and JVC", "Villas in Arabian Ranches 3 last year". Nicknames like JVC, JLT and Downtown map to the official DLD area or community.
 - **Evidence, not guesses.** The headline, median, middle half and sale count are calculated in code from matching sales, and each sale is listed below the answer.
 - **Off-plan and ready shown separately,** so one median doesn't mix two different markets.
+- **Prices by year since 2015.** "How have JVC prices changed since 2020?" Off-plan and ready are separate lines, years with fewer than 10 sales are left out, and every answer about a place shows its yearly history.
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
 - **Built for agents.** A share card (square or story) for WhatsApp and Instagram, a printable client report, and a link that reopens the same answer.
 - **Honest limits.** Sales only: it refuses rent, forecast and investment questions, warns when there are fewer than 10 sales, and says when it doesn't recognise a place instead of guessing.
@@ -40,6 +41,7 @@ Without any setup, the app runs on a **synthetic sample** of about 24,000 sales,
 | `npm run eval:holdout` | Scores the held-out questions (see [Accuracy](#accuracy)) |
 | `npm run build` | Type-checks and builds the web app into `dist/` |
 | `npm run data:update` | Imports the newest DLD export, validates it and runs the tests |
+| `npm run data:history` | Rebuilds only the yearly price history (`data:update` includes this) |
 | `npm run data:inspect` | Lists the columns and row counts of the raw DLD CSV files |
 | `npm run data:import` | Imports the latest 12 complete months into `data/processed/sales.parquet` |
 | `npm run data:validate` | Checks the imported data and compares app answers with direct DuckDB queries |
@@ -91,6 +93,7 @@ server/
   compile.ts           plan → parameterised SQL
   db.ts                SQLite in memory (sql.js), loaded from the sample or the DLD Parquet file
   aggregate.ts         medians, percentiles, monthly series
+  history.ts           yearly medians since 2015: how they're built, read and worded
   answer.ts            plain-English answer from the numbers
   snapshot.ts          latest-month panel: busiest places, like-for-like changes, sales surges
   areas.ts             areas for the sample data
@@ -128,6 +131,10 @@ The data isn't included in this repository. To use it:
 
 The importer keeps the latest 12 complete months of residential sales and leaves out the current, incomplete month. It converts sizes from square metres to square feet, removes duplicate transactions and reports every row it drops, with the reason. Only the fields the app needs are kept, and none of them identify a person. The import stops if the CSV columns don't match `data/dldMapping.ts`.
 
+The same export also gives the **yearly history**. `data/history.ts` runs every sale since 2015 through the same importer, then works out the yearly count and medians for each place, property type, bedroom count and registration. Medians can't be added together, so they're worked out in advance and stored as one row per place.
+
+Questions about whole years before the 12-month window ("in 2022", "since 2020", "last 5 years") use the yearly history. Single months and quarters that far back aren't available.
+
 Nicknames are in `server/areaAliases.json` and `server/communityAliases.json`. Each one must point to an area or master project that exists in the imported data.
 
 `data/raw/` and `data/processed/` are ignored by Git, so the CSV and Parquet files are never committed.
@@ -137,6 +144,7 @@ Nicknames are in `server/areaAliases.json` and `server/communityAliases.json`. E
 The public demo runs as one Cloudflare Worker: the web app as static assets, the API in `worker/index.ts`, and the sales in Cloudflare D1. It's built to stay within the free plan:
 
 - **Database reads** (5 million rows a day): the `sales` table is stored sorted by area and date, so a question about one area reads only that area. Dubai-wide questions, and answers over 25,000 sales, get a message asking for a narrower question instead. Answers are cached for a day.
+- **Yearly history:** one small row per place in `price_history`, so it adds one or two row reads to a question. Dubai-wide yearly questions work on the demo too.
 - **Computing** (10 ms a request): `/api/meta` and the home-page snapshot are pre-built at deploy time.
 - **Database writes** (100,000 rows a day): the data is split into files of at most 90,000 rows, loaded one a day.
 - **Bots:** a [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) check is required before the first question. A passed check is remembered for 12 hours in a signed cookie.
@@ -148,7 +156,7 @@ npx wrangler login
 npx wrangler d1 create dubai-sold-prices     # put the database_id in wrangler.jsonc
 npm run d1:export                            # writes data/d1/*.sql
 npx tsx data/d1Load.ts --remote 0-schema.sql 1-rows-01.sql   # day 1
-npx tsx data/d1Load.ts --remote 1-rows-02.sql                # day 2
+npx tsx data/d1Load.ts --remote 1-rows-02.sql 2-history.sql  # day 2
 npx wrangler secret put TURNSTILE_SECRET_KEY # from the Turnstile widget
 npm run cf:deploy
 ```
@@ -166,7 +174,8 @@ cp data/processed/sales.parquet data/processed/sales.previous.parquet   # keep t
 # put the new export's CSV files in data/raw/
 npm run data:update                          # imports the newest export, validates it, runs the tests
 npm run d1:diff                              # writes data/d1/update.sql and reports the writes
-npx tsx data/d1Load.ts --remote update.sql   # loads the changes into the live database
+npm run d1:history                           # writes data/d1/2-history.sql, the yearly history
+npx tsx data/d1Load.ts --remote update.sql 2-history.sql   # loads the changes into the live database
 npm run cf:deploy                            # rebuilds the home-page snapshot and deploys
 ```
 
@@ -186,6 +195,8 @@ The application code is licensed under the [MIT License](LICENSE). The DLD data 
 - It can't filter by price or size, rank sales, or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
 - It compares up to two places at a time, and can't compare property types or bedroom counts in one question yet.
 - The public demo answers one area or community at a time, to stay within Cloudflare's free plan.
+- Yearly medians cover whatever sold that year, so part of a change can come from different buildings selling. They aren't a like-for-like price index.
+- Client reports and share cards aren't available for yearly answers yet.
 - Sales counts for the most recent months may rise as late registrations are added.
 
 ## Author

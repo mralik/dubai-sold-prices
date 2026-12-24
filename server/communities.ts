@@ -15,23 +15,24 @@ export interface CommunityDefinition {
   aliases: string[];
 }
 
-const definitions: CommunityDefinition[] = Object.entries(aliasFile as Record<string, AliasEntry>).map(([name, definition]) => ({ name, ...definition }));
-export const COMMUNITIES: CommunityDefinition[] = DATA_MODE === "dld" ? definitions : [];
+/** Every community in the alias file, whatever the data mode. */
+export const COMMUNITY_DEFINITIONS: CommunityDefinition[] = Object.entries(aliasFile as Record<string, AliasEntry>).map(([name, definition]) => ({ name, ...definition }));
+export const COMMUNITIES: CommunityDefinition[] = DATA_MODE === "dld" ? COMMUNITY_DEFINITIONS : [];
 
-const byName = new Map(definitions.map((community) => [community.name.toLowerCase(), community.name]));
+const byName = new Map(COMMUNITY_DEFINITIONS.map((community) => [community.name.toLowerCase(), community.name]));
 
 export function canonicalCommunity(input: string): string | null {
   const key = input.trim().toLowerCase();
   if (byName.has(key)) return byName.get(key)!;
-  return definitions.find((community) => community.aliases.includes(key))?.name ?? null;
+  return COMMUNITY_DEFINITIONS.find((community) => community.aliases.includes(key))?.name ?? null;
 }
 
 export function communityValues(names: string[]): string[] {
-  return [...new Set(names.flatMap((name) => definitions.find((community) => community.name === name)?.values ?? []))];
+  return [...new Set(names.flatMap((name) => COMMUNITY_DEFINITIONS.find((community) => community.name === name)?.values ?? []))];
 }
 
 export function communityProjects(names: string[]): string[] {
-  return [...new Set(names.flatMap((name) => definitions.find((community) => community.name === name)?.projects ?? []))];
+  return [...new Set(names.flatMap((name) => COMMUNITY_DEFINITIONS.find((community) => community.name === name)?.projects ?? []))];
 }
 
 export const COMMUNITY_PATTERNS = COMMUNITIES.flatMap((community) =>

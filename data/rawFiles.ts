@@ -1,0 +1,21 @@
+import { resolve } from "node:path";
+
+const FILE_NAME = /^transactions_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})_\d+\.csv$/;
+
+/** CSV parts from the latest data.dubai export in a file list. */
+export function newestTransactionCsvs(fileNames: string[]): string[] {
+  const matches = fileNames.flatMap((name) => {
+    const match = FILE_NAME.exec(name);
+    return match?.[1] ? [{ name, stamp: match[1] }] : [];
+  });
+  const newest = matches.map((file) => file.stamp).sort().at(-1);
+  if (!newest) return [];
+  return matches.filter((file) => file.stamp === newest).map((file) => file.name).sort();
+}
+
+/** One pattern that matches every part of the newest export. */
+export function newestExportGlob(dir: string, fileNames: string[]): string {
+  const stamp = FILE_NAME.exec(newestTransactionCsvs(fileNames)[0] ?? "")?.[1];
+  if (!stamp) throw new Error("No transaction CSVs found in data/raw/.");
+  return resolve(dir, `transactions_${stamp}_*.csv`);
+}

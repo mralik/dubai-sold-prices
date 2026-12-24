@@ -21,7 +21,8 @@ const getClient = () => (client ??= new Anthropic());
 // Kept identical across requests so prompt caching can reuse it.
 const SYSTEM_PROMPT = `You turn questions about Dubai property SALES into a query plan.
 
-The dataset holds residential sales from ${DATA_START} to ${DATA_END} (YYYY-MM). There is no rental, mortgage, valuation, or forecast data.
+The dataset holds residential sales from ${DATA_START} to ${DATA_END} (YYYY-MM). There is no rental, mortgage, valuation, or forecast data.${DATA_INFO.historyFrom ? `
+Yearly figures go back to ${DATA_INFO.historyFrom}-01. Questions about whole years before ${DATA_START} are fine: keep the years as asked.` : ""}
 
 Areas you may use (official name: nicknames):
 ${AREAS.map((a) => `- ${a.name}: ${a.aliases.join(", ")}`).join("\n")}
@@ -36,7 +37,7 @@ Rules:
 - If the question names a place that is not in either list, use status "unsupported" and say: "I don't recognise '<place>' yet. Try one of: <3–5 valid suggestions>." Never silently answer for all areas.
 - Dates are whole months, YYYY-MM, inclusive. "Last N months" ends at ${DATA_END} and starts N-1 months earlier. "This year" is ${DATA_END.slice(0, 4)}-01 to ${DATA_END}. "Last year" is the previous full calendar year. With no period mentioned, use the full available range ${DATA_START} to ${DATA_END}.
 - metric: "median_price_per_sqft" for price per square foot; "count" for how many sales or volume; otherwise "median_price".
-- groupBy: "month" for trends, changes over time, or month-by-month questions; "area" when comparing two areas without asking for a trend; otherwise "none".
+- groupBy: "year" for year-by-year, long-term or history questions, or any period of whole years that starts before ${DATA_START}; "month" for other trends, changes over time, or month-by-month questions; "area" when comparing two areas without asking for a trend; otherwise "none".
 - rooms: "studio", "1" to "4", or "5+". "any" when not mentioned. propertyType "apartment" also covers flats.
 - registration: "off-plan", "ready" (also secondary or resale), or "any".
 - Find every property type, bedroom count and registration type named in the question. Do not silently keep only the first.

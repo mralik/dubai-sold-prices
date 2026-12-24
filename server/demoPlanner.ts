@@ -197,7 +197,7 @@ export function unusedPhrases(question: string): string[] {
   let left = maskPlaceNames(q).slice(2, -2); // each of the two place searches pads the text with a space on both sides
   const dates = matchDates(left)?.text;
   if (dates) left = left.replace(dates, blank(dates));
-  for (const used of [ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, PSF_WORDS, COUNT_WORDS, TREND_WORDS]) {
+  for (const used of [ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, PSF_WORDS, COUNT_WORDS, YEAR_WORDS, TREND_WORDS]) {
     left = left.replace(new RegExp(used.source, "g"), blank);
   }
   // Lower-casing can change the length of a few non-English letters.
@@ -284,6 +284,11 @@ const DATE_RULES: [RegExp, (match: RegExpExecArray) => DateRange][] = [
   [/\b(?:last|past|previous)\s+(\d{1,2})\s+months?\b/, (m) => lastMonths(Number(m[1]))],
   [new RegExp(`\\b(?:last|past|previous)\\s+(${COUNT_WORD_VALUES.join("|")})\\s+months?\\b`), (m) => lastMonths(COUNT_WORD_VALUES.indexOf(m[1]!) + 1)],
   [/\bpast year\b/, () => lastMonths(12)],
+  // "last 5 years" compares now with five years ago: 2021 to 2026.
+  [new RegExp(`\\b(?:last|past|previous)\\s+(\\d{1,2}|${COUNT_WORD_VALUES.join("|")})\\s+years?\\b`), (m) => {
+    const years = Number(m[1]) || COUNT_WORD_VALUES.indexOf(m[1]!) + 1;
+    return years <= 1 ? lastMonths(12) : { dateFrom: `${END_YEAR - years}-01`, dateTo: DATA_END };
+  }],
   [/\b(?:last|past|previous)\s+month\b/, () => lastMonths(1)],
   [/\b(?:last|past|previous)\s+quarter\b/, () => lastMonths(3)],
   [/\b(?:last|past|previous)\s+half year\b/, () => lastMonths(6)],
@@ -308,10 +313,13 @@ function matchDates(q: string): { range: DateRange; text: string } | null {
   return null;
 }
 
-const findDates = (q: string): DateRange => matchDates(q)?.range ?? defaultDateRange();
+const findDates = (q: string): DateRange => matchDates(q)?.range
+  ?? (YEAR_WORDS.test(q) && DATA_INFO.historyFrom ? { dateFrom: `${DATA_INFO.historyFrom}-01`, dateTo: DATA_END } : defaultDateRange());
 
 const PSF_WORDS = /\b(?:per\s*(?:sq\.?\s*ft|square\s*f(?:oo|ee)t|sqft|foot)|psf|per sq)\b|\/\s*(?:sq\.?\s*ft|sqft)\b/;
 const COUNT_WORDS = /\b(?:how many|number of|count|volume|transactions? count|sales (?:per|each|by) month|monthly sales(?! prices?))\b/;
+const YEAR_WORDS = /\b(?:year by year|year on year|yearly|annual(?:ly)?|by year|(?:each|per|every) year|over the years|long[\s-]?term|historical(?:ly)?|price history)\b/;
+export const MONTH_WORDS = /\b(?:month by month|monthly|each month|per month|by month)\b/;
 const TREND_WORDS = /\b(?:trends?|month by month|monthly|over time|each month|per month|by month|changes?|changed|going (?:up|down)|rising|falling|risen|fallen|chart)\b/;
 
 function findMetric(q: string): QueryPlan["metric"] {
@@ -321,6 +329,7 @@ function findMetric(q: string): QueryPlan["metric"] {
 }
 
 function findGroupBy(q: string, areas: string[]): QueryPlan["groupBy"] {
+  if (YEAR_WORDS.test(q)) return "year";
   // Keep the requested trend plan even for one-month datasets; validatePlan
   // adds the coverage warning so the user's intent remains visible.
   if (TREND_WORDS.test(q)) return "month";
@@ -331,7 +340,7 @@ function findGroupBy(q: string, areas: string[]): QueryPlan["groupBy"] {
 /** Any sign that a question is about home sales: money, selling, a kind of home, or a sales measure. */
 const SALES_SIGNAL = new RegExp([
   /\b(?:pric\w*|costs?|values?|worth|expensive|cheap\w*|paid|pay|fetch|bought|s[eo]ll\w*|sold|sales?|deals?|transactions?|homes?|propert\w*|median|average)\b/,
-  ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, PSF_WORDS, COUNT_WORDS, TREND_WORDS,
+  ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, PSF_WORDS, COUNT_WORDS, YEAR_WORDS, TREND_WORDS,
 ].map((pattern) => pattern.source).join("|"));
 
 export function demoPlan(question: string): QueryPlan {
@@ -386,6 +395,6 @@ export function demoPlan(question: string): QueryPlan {
     registration: findRegistration(maskPlaceNames(q)),
     ...findDates(q),
     metric: findMetric(q),
-    groupBy: COMPARISON.test(q) && areas.length + communities.length === 2 ? "area" : findGroupBy(q, [...areas, ...communities]),
+    groupBy: COMPARISON.test(q) && !YEAR_WORDS.test(q) && areas.length + communities.length === 2 ? "area" : findGroupBy(q, [...areas, ...communities]),
   };
 }

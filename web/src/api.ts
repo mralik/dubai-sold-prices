@@ -7,6 +7,8 @@ export interface Meta {
   areas: string[];
   dataFrom: string;
   dataTo: string;
+  /** First year of the yearly price history, if there is one. */
+  historyFrom?: string | null;
   latestTransactionDate: string;
   dataSourceLabel: string;
   dataAttribution: string;

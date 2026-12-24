@@ -134,8 +134,38 @@ async function main() {
   const allAreasOk = allAreasCount > 20_000 && allAreasResult.summary?.count === allAreasCount && allAreasResult.summary?.medianPrice === Math.round(Number(directAllAreas?.median_price));
   comparisons.push({ question: allAreasQuestion, expected_count: allAreasCount, app_count: allAreasResult.summary?.count, ok: allAreasOk });
   if (!allAreasOk) throw new Error(`All-areas validation failed: ${allAreasQuestion}`);
+
+  // Yearly history: compare the app's figures with a direct query over the full import.
+  const { DATA_INFO } = await import("../server/dataMode");
+  let historyChecked = "no yearly history (run npm run data:history)";
+  if (DATA_INFO.historyFrom) {
+    const historySource = `read_parquet(${sqlString(file.replace("sales.parquet", "sales.history.parquet"))})`;
+    const yearlyCases = [
+      { question: "JVC 1-bed ready apartments price year by year", where: "area_name_en='Al Barsha South Fourth' AND rooms='1' AND property_type='apartment' AND registration='ready'" },
+      { question: "JLT off-plan prices year by year", where: "master_project='DMCC Master Community' AND registration='off-plan'" },
+      { question: "Dubai ready villa prices year by year", where: "property_type='villa' AND registration='ready'" },
+    ];
+    for (const testCase of yearlyCases) {
+      const result = await ask(testCase.question);
+      const direct = await withDuckDb((db) => rows(db, `SELECT substr(instance_date, 1, 4) AS year, count(*) AS count, median(price_aed) AS median_price
+        FROM ${historySource} WHERE ${testCase.where} GROUP BY 1`));
+      const directByYear = new Map(direct.map((row) => [String(row.year), row]));
+      const points = result.history?.lines[0]?.points ?? [];
+      const ok = points.length > 1 && points.every((point) => {
+        const row = directByYear.get(point.year);
+        const count = Number(row?.count ?? 0);
+        return point.count === count && point.value === (count < 10 ? null : Math.round(Number(row?.median_price)));
+      });
+      comparisons.push({ question: testCase.question, expected_count: direct.reduce((sum, row) => sum + Number(row.count), 0), app_count: points.reduce((sum, point) => sum + point.count, 0), ok });
+      if (!ok) throw new Error(`Yearly history validation failed: ${testCase.question}`);
+    }
+    // The part of the history that overlaps the monthly data must hold the same sales.
+    const [overlap] = await withDuckDb((db) => rows(db, `SELECT (SELECT count(*) FROM ${source}) AS monthly, (SELECT count(*) FROM ${historySource} WHERE ${wholeRange}) AS yearly`));
+    if (Number(overlap?.monthly) !== Number(overlap?.yearly)) throw new Error("The yearly history and the monthly data don't cover the same sales. Run npm run data:update.");
+    historyChecked = "3 yearly histories";
+  }
   console.table(comparisons);
-  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows.");
+  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: " + historyChecked + ".");
 }
 
 main().catch((error: unknown) => {

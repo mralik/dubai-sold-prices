@@ -53,6 +53,7 @@ const result = (count = 12): AskResult => ({
   dataAsOf: "2026-10",
   lowSample: count > 0 && count < 10,
   registrationSplit: null,
+  history: null,
   timingMs: 10,
 });
 

@@ -31,7 +31,7 @@ function dldExamples(topAreas: string[]): string[] {
   const third = labels.slice(2).find((label) => !/^(?:Al |Wadi |Madinat |Jabal |Me')/.test(label)) ?? second;
   return [
     `What did 1-bed apartments in ${first} sell for?`,
-    "JVC 1-bed price per sq ft month by month",
+    "How have JVC 1-bed prices changed since 2020?",
     `Compare ${first} and ${second} 1-bed apartment prices`,
     `How many off-plan sales were recorded in ${third}?`,
   ];
@@ -63,6 +63,7 @@ app.get("/api/meta", async (c) => {
     areas: AREAS.map((a) => a.name),
     dataFrom: DATA_INFO.from,
     dataTo: DATA_INFO.to,
+    historyFrom: DATA_INFO.historyFrom,
     latestTransactionDate: DATA_INFO.latestTransactionDate,
     dataSourceLabel: DATA_INFO.sourceLabel,
     dataAttribution: DATA_INFO.attribution,

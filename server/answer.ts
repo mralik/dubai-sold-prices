@@ -10,7 +10,7 @@ export const formatAed = (n: number): string =>
 
 export const formatNumber = (n: number): string => n.toLocaleString("en-US");
 
-function subject(plan: QueryPlan, area?: string, placeLabels: string[] = []): string {
+export function subject(plan: QueryPlan, area?: string, placeLabels: string[] = []): string {
   const type = plan.propertyType === "any" ? "properties" : `${plan.propertyType}s`;
   const rooms = plan.rooms === "any" ? "" : plan.rooms === "studio" ? "studio " : `${ROOM_LABEL[plan.rooms]} `;
   const reg = plan.registration === "any" ? "" : plan.registration === "off-plan" ? "off-plan " : "ready ";

@@ -7,8 +7,9 @@ import { AREAS } from "./areas";
 import { claudePlan, CLAUDE_MODEL, estimateCostUsd, PlannerError } from "./claudePlanner";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
-import { comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, unusedPhrases } from "./demoPlanner";
-import { addMonths, describePlan, validatePlan, type QueryPlan } from "./plan";
+import { comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, unusedPhrases } from "./demoPlanner";
+import { loadHistory, writeHistoryAnswer, type History } from "./history";
+import { addMonths, describePlan, monthLabel, validatePlan, type QueryPlan } from "./plan";
 import { DATA_INFO } from "./dataMode";
 import type { SaleRecord } from "./sampleData";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
@@ -39,6 +40,8 @@ export interface AskResult {
   dataAttribution?: string;
   lowSample: boolean;
   registrationSplit: RegistrationSplit | null;
+  /** Yearly figures for the same places and filters. Null when there are none. */
+  history: History | null;
   timingMs: number;
 }
 
@@ -130,11 +133,33 @@ export async function ask(question: string): Promise<AskResult> {
     dataSourceLabel: DATA_INFO.sourceLabel, dataAttribution: DATA_INFO.attribution,
     placeLabels, interpretation: describePlan(plan, placeLabels),
     registrationSplit: null,
+    history: null as History | null,
     areas: [] as AreaSummary[], series: [] as SeriesPoint[], seriesKeys: [] as string[], seriesCounts: [] as Record<string, number>[], records: [] as SaleRecord[],
   };
 
   const refuse = (reason: string): AskResult => ({ ...base, unsupported: reason, sql: null, answer: null, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started });
   if (plan.status === "unsupported") return refuse(plan.unsupportedReason || "I can't answer that from sales data.");
+
+  // The yearly figures are extra to a normal answer, so a problem reading them never blocks one.
+  const yearly = await loadHistory(plan, resolvedPlaces).catch((err: unknown) => {
+    console.error("price history failed:", err);
+    return null;
+  });
+  if (plan.groupBy === "year") {
+    if (!yearly) return refuse("Yearly prices aren't available right now. Ask about the last 12 months instead.");
+    if (MONTH_WORDS.test(question.toLowerCase())) warnings.push(`Monthly figures start in ${monthLabel(DATA_INFO.from)}, so this shows yearly figures.`);
+    return {
+      ...base,
+      unsupported: null,
+      sql: yearly.sql,
+      answer: writeHistoryAnswer(plan, yearly.history, placeLabels),
+      history: yearly.history,
+      summary: null,
+      lowSample: false,
+      truncated: false,
+      timingMs: Date.now() - started,
+    };
+  }
   if (FREE_PLAN_LIMITS && plan.areas.length === 0 && plan.communities.length === 0) return refuse(NEEDS_A_PLACE);
 
   const { sql, params } = compilePlan(plan);
@@ -158,6 +183,7 @@ export async function ask(question: string): Promise<AskResult> {
 
   return {
     ...base,
+    history: yearly?.history ?? null,
     placeLabels: labels,
     interpretation: describePlan(plan, labels),
     registrationSplit: buildRegistrationSplit(rows, plan),

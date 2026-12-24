@@ -13,6 +13,8 @@ export interface DldMetadata {
   keptByMonth?: Record<string, number>;
   areas: string[];
   kept: number;
+  /** First year of the yearly price history. Missing until data/history.ts has run. */
+  historyFrom?: string;
 }
 
 /** The Cloudflare Worker has no file system, so it sets the metadata here first (worker/setup.ts). */
@@ -40,6 +42,7 @@ export const DATA_INFO = DATA_MODE === "dld" && DLD_METADATA ? {
   sourceLabel: DLD_METADATA.sourceLabel,
   attribution: DLD_METADATA.attribution,
   sampleData: false,
+  historyFrom: DLD_METADATA.historyFrom ?? null,
 } as const : {
   mode: "sample" as const,
   from: "2024-01",
@@ -48,5 +51,6 @@ export const DATA_INFO = DATA_MODE === "dld" && DLD_METADATA ? {
   sourceLabel: "Sample data",
   attribution: "Synthetic data for demonstration only. Not affiliated with Dubai Land Department.",
   sampleData: true,
+  historyFrom: "2024",
 } as const;
 

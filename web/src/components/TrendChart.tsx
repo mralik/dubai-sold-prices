@@ -5,7 +5,7 @@ import { aed, monthShort, num } from "../format";
 import { useTheme } from "../theme";
 
 // Chart colours per theme (SVG attributes can't read CSS variables reliably).
-const PALETTE = {
+export const PALETTE = {
   dark: { gold: "#b89452", teal: "#3fd3bd", axis: "#8e99b3", grid: "rgba(255,255,255,0.07)", tipBg: "#0b1120", tipText: "#eef1f7", tipLabel: "#cbb47b", legend: "#b7c0d4" },
   light: { gold: "#8d6b35", teal: "#0e8c7f", axis: "#5b6479", grid: "rgba(42,34,20,0.08)", tipBg: "#ffffff", tipText: "#121827", tipLabel: "#76551f", legend: "#3b4459" },
 };

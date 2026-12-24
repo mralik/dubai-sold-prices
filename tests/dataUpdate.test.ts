@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newestTransactionCsvs } from "../data/update";
+import { newestTransactionCsvs } from "../data/rawFiles";
 
 describe("data update", () => {
   it("imports only the newest CSV export", () => {

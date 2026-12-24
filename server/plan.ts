@@ -10,6 +10,8 @@ import { canonicalCommunity } from "./communities";
 
 const DATA_START = DATA_INFO.from;
 const DATA_END = DATA_INFO.to;
+/** First month covered by the yearly price history, or null when there is none. */
+const HISTORY_START = DATA_INFO.historyFrom ? `${DATA_INFO.historyFrom}-01` : null;
 
 export const QueryPlanSchema = z.object({
   status: z.enum(["ok", "unsupported"]).describe("Use 'unsupported' when the data can't answer the question."),
@@ -22,7 +24,7 @@ export const QueryPlanSchema = z.object({
   dateFrom: z.string().describe("First month included, format YYYY-MM."),
   dateTo: z.string().describe("Last month included, format YYYY-MM."),
   metric: z.enum(["median_price", "median_price_per_sqft", "count"]),
-  groupBy: z.enum(["none", "month", "area"]),
+  groupBy: z.enum(["none", "month", "year", "area"]),
 });
 
 export type QueryPlan = z.infer<typeof QueryPlanSchema>;
@@ -65,6 +67,13 @@ export function validatePlan(input: unknown): PlanCheck {
     warnings.push("I couldn't read the dates, so I used the last 12 months.");
   }
   if (plan.dateFrom > plan.dateTo) [plan.dateFrom, plan.dateTo] = [plan.dateTo, plan.dateFrom];
+  // Whole years that start before the monthly data are answered from the yearly history.
+  const wholeYears = plan.dateFrom.endsWith("-01") && (plan.dateTo.endsWith("-12") || plan.dateTo >= DATA_END);
+  if (HISTORY_START && HISTORY_START < DATA_START && plan.dateFrom < DATA_START && wholeYears) plan.groupBy = "year";
+  if (plan.groupBy === "year") {
+    if (HISTORY_START) return { plan: fitToHistory(plan, HISTORY_START, warnings), warnings };
+    plan.groupBy = "month";
+  }
   if (plan.dateFrom < DATA_START) {
     plan.dateFrom = DATA_START;
     warnings.push(`The data starts in ${monthLabel(DATA_START)}.`);
@@ -76,6 +85,7 @@ export function validatePlan(input: unknown): PlanCheck {
   if (plan.dateFrom > DATA_END || plan.dateTo < DATA_START) {
     Object.assign(plan, defaultDateRange());
     warnings.push("That period is outside the data, so I used the last 12 months.");
+    if (HISTORY_START && HISTORY_START < DATA_START) warnings.push("For earlier years, ask about a whole year, such as \"in 2022\" or \"since 2020\".");
   }
   if (plan.groupBy === "area" && plan.areas.length + plan.communities.length < 2) plan.groupBy = "none";
   if (plan.groupBy === "month" && DATA_START === DATA_END) {
@@ -83,6 +93,22 @@ export function validatePlan(input: unknown): PlanCheck {
   }
 
   return { plan, warnings };
+}
+
+/** Widens the period to whole years and keeps it inside the yearly history. */
+function fitToHistory(plan: QueryPlan, start: string, warnings: string[]): QueryPlan {
+  let from = `${plan.dateFrom.slice(0, 4)}-01`;
+  let to = `${plan.dateTo.slice(0, 4)}-12`;
+  if (from < start) {
+    from = start;
+    warnings.push(`Yearly figures start in ${start.slice(0, 4)}.`);
+  }
+  if (to < start || from > DATA_END) {
+    from = start;
+    to = DATA_END;
+    warnings.push("That period is outside the data, so I used every year available.");
+  }
+  return { ...plan, dateFrom: from, dateTo: to > DATA_END ? DATA_END : to };
 }
 
 export function monthLabel(ym: string): string {
@@ -115,6 +141,7 @@ export function describePlan(plan: QueryPlan, placeLabels: string[] = []): strin
     plan.metric === "median_price" ? "Median price" : plan.metric === "median_price_per_sqft" ? "Median price per sq ft" : "Number of sales",
   ];
   if (plan.groupBy === "month") parts.push("Month by month");
+  if (plan.groupBy === "year") parts.push("Year by year");
   return parts;
 }
 

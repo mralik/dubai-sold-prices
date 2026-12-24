@@ -2,10 +2,12 @@
 // It runs the same SQL as Cloudflare D1. Importing this file makes it the
 // database for every query (see database.ts). The Cloudflare Worker never imports it.
 
+import { readFileSync } from "node:fs";
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import { query as runQuery, useDatabaseLoader } from "./database";
 import { rows, sqlString, withDuckDb } from "../data/duckdb";
-import { DATA_MODE, DLD_PARQUET_PATH } from "./dataMode";
+import { DATA_INFO, DATA_MODE, DLD_PARQUET_PATH } from "./dataMode";
+import { buildHistory, HISTORY_SCHEMA } from "./history";
 import { generateSales } from "./sampleData";
 import type { SaleRecord } from "./sampleData";
 
@@ -44,8 +46,15 @@ async function createDb(): Promise<Database> {
       r.rooms, r.registration, r.size_sqft, r.price_aed, r.price_per_sqft,
     ]);
   }
-  db.run("COMMIT");
   insert.free();
+  db.run(HISTORY_SCHEMA);
+  if (DATA_INFO.historyFrom) {
+    const history = DATA_MODE === "dld"
+      ? JSON.parse(readFileSync(new URL("../data/processed/history.json", import.meta.url), "utf8")) as Record<string, unknown>
+      : buildHistory(sales);
+    for (const [place, data] of Object.entries(history)) db.run("INSERT INTO price_history VALUES (?, ?)", [place, JSON.stringify(data)]);
+  }
+  db.run("COMMIT");
   return db;
 }
 
