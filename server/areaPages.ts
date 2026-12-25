@@ -179,13 +179,14 @@ function projectsOf(place: Place): AreaProject[] {
 }
 
 /** Questions to go on with, about the home that sells most here. */
-function questionsFor(place: Place, main: AreaHome | null, hasYield: boolean): string[] {
+function questionsFor(place: Place, main: AreaHome | null, hasYield: boolean, newRent: number | null): string[] {
   if (!main) return [];
   const one = main.home.replace(/s$/, "");
   const price = main.ready.median ?? main.offPlan.median ?? main.all.median!;
   const asking = Number(price.toPrecision(2));
   return [
     `Is ${formatAsking(asking)} fair for a ${one} in ${place.name}?`,
+    ...(newRent ? [`Is ${formatAsking(Number(newRent.toPrecision(2)))} a fair rent for a ${one} in ${place.name}?`] : []),
     ...(hasYield ? [`Rental yield for ${main.home} in ${place.name}`] : []),
     ...(DATA_INFO.historyFrom ? [`How have ${place.name} ${main.rooms === "studio" ? "studio apartment" : main.rooms === "5+" ? "5+ bed" : `${main.rooms}-bed`} prices changed since ${Math.max(2020, Number(DATA_INFO.historyFrom))}?`] : []),
     `${main.home} in ${place.name} under ${formatAsking(asking)}`,
@@ -233,7 +234,7 @@ export async function buildAreaPages(): Promise<AreaPage[]> {
       period: { from: DATA_INFO.from, to: DATA_INFO.to },
       sales: place.sales.length, offPlan, ready: place.sales.length - offPlan,
       homes, otherSales: place.sales.length - homes.reduce((sum, home) => sum + home.all.count, 0),
-      main, mainYield, trends, rent, projects: projectsOf(place), questions: questionsFor(place, main, mainYield !== null),
+      main, mainYield, trends, rent, projects: projectsOf(place), questions: questionsFor(place, main, mainYield !== null, rent?.rows.find((row) => row.type === main?.type && row.rooms === main?.rooms)?.new.rent ?? null),
     });
   }
   for (const page of pages) {

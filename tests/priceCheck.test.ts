@@ -33,7 +33,6 @@ describe("reading an asking price", () => {
     ["Is 1.3M fair for a 1 bed?", "Tell me which area"],
     ["Is 1.3M fair for a 1 bed in JVC or Dubai Marina?", "one place at a time"],
     ["Is AED 1,200 fair for a 1 bed in JVC?", "too low"],
-    ["Is 90k a fair rent for a 1-bed in JLT?", "not rents yet"],
     ["Should I pay 1.3M for a 1 bed in JVC?", "investment advice"],
   ])("asks for more or refuses: %s", async (question, reason) => {
     expect((await ask(question)).unsupported).toContain(reason);

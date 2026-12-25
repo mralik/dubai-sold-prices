@@ -96,6 +96,17 @@ function measure(text: string): { name: string; feminine: boolean } | null {
 const measureName = (text: string) => measure(text)?.name ?? text;
 const listPlaces = (text: string) => text.split(", ").map(place).join("، ");
 
+/** "higher than about 78% of new rents": every or a share, then the kind. Four groups. */
+const POSITION = "(higher|lower) than (?:every (new|renewed) rent|(?:about )?(\\d+)% of (new|renewed) rents)";
+const rentPosition = (m: RegExpExecArray, at: number): string => {
+  const side = m[at] === "higher" ? "أعلى من" : "أدنى من";
+  return m[at + 1] ? `${side} كل الإيجارات ${kindOf(m[at + 1]!)}` : `${side}${/about/.test(m[0]) ? " نحو" : ""} ${m[at + 2]}% من الإيجارات ${kindOf(m[at + 3]!)}`;
+};
+/** Three groups. */
+const GAP = `(?:(\\d+)% (above|below)|about the same as) the median of (${MONEY})`;
+const gapFrom = (m: RegExpExecArray, at: number): string =>
+  (m[at] ? `${m[at + 1] === "above" ? "أعلى" : "أدنى"} بنسبة ${m[at]}% من الوسيط البالغ ${arabicMoney(m[at + 2]!)}` : `قريب من الوسيط البالغ ${arabicMoney(m[at + 2]!)}`);
+
 const SENTENCES: [RegExp, Write][] = [
   // Sales (answer.ts)
   rule(`No sales matched (.+) (${WHEN})\\.`, (m) => `لم نجد أي صفقات بيع ${forHomes(m[1]!)} ${when(m[2]!)}.`),
@@ -129,7 +140,6 @@ const SENTENCES: [RegExp, Write][] = [
   rule("I can check a price in one place at a time\\. .*", () => "يمكنني فحص السعر في مكان واحد في كل مرة. حدد المنطقة أو المبنى."),
   rule("That's too low for the price of a home\\. If it's a price per sq ft.*", () => "هذا أقل من أن يكون سعر منزل. إذا كان سعر القدم المربعة، فأضف «للقدم المربعة»."),
   rule("Add the bedrooms or the size, so I can compare the price with similar homes\\. .*", () => "أضف عدد غرف النوم أو المساحة حتى أقارن السعر بمنازل مشابهة، مثل «هل 1.2 مليون درهم سعر عادل لشقة بغرفة نوم واحدة في قرية جميرا الدائرية؟»."),
-  rule("I can only check asking prices for sales, not rents yet\\. .*", () => "يمكنني فحص أسعار البيع فقط، لا الإيجارات بعد. احذف المبلغ لعرض الإيجار المعتاد."),
 
   // Budgets (budget.ts)
   rule(`(.+) had the most (.+) sold for (${MONEY}) or less: (${N}) of (${N}) sales \\((<?${PCT})\\) (${WHEN})\\.`, (m) => `أكبر عدد من صفقات بيع ${subject(m[2]!)} بسعر ${arabicMoney(m[3]!)} أو أقل كان في ${place(m[1]!)}: ${outOf(m[4]!, m[5]!, m[6]!)} ${when(m[7]!)}.`),
@@ -156,6 +166,25 @@ const SENTENCES: [RegExp, Write][] = [
   rule(`The (median price${PSF}) for (.+) in (${YEAR}) was (${MONEY}), from (${N}) sales\\.`, (m) => `بلغ السعر الوسيط${m[2] ? " للقدم المربعة" : ""} ${arabicMoney(m[5]!)} ${forHomes(m[3]!)} في ${arabicPeriod(m[4]!)}، من ${count(m[6]!, "sale")}.`),
   rule('This compares ready homes only, so off-plan launches don\'t distort it\\. Add "off-plan" to compare those instead\\.', () => "تشمل هذه المقارنة العقارات الجاهزة فقط، حتى لا تؤثر فيها مشاريع البيع على الخارطة. أضف «على الخارطة» لمقارنتها."),
   rule("These are medians of whatever sold each year, so part of a change can come from different buildings selling, not from the same homes changing in price\\.", () => "هذه أسعار وسيطة لما بيع في كل سنة، فقد يعود جزء من التغير إلى اختلاف المباني المباعة لا إلى تغير سعر المنازل نفسها."),
+
+  // Checking a rent (rentCheck.ts)
+  rule(`(${MONEY}) a (year|month \\((${MONEY}) a year\\)) is ${POSITION} for (.+) (${WHEN})\\.`, (m) =>
+    `${arabicMoney(m[1]!)} ${m[3] ? `في الشهر (${arabicMoney(m[3])} في السنة)` : "في السنة"} ${rentPosition(m, 4)} ${forHomes(m[8]!)} ${when(m[9]!)}.`),
+  rule(`That's ${GAP}, from (${N}) (new|renewed) contracts?\\.`, (m) => `${gapFrom(m, 1)}، من ${contracts(m[5]!, m[4]!)}.`),
+  rule(`It's ${POSITION}, and ${GAP}, from (${N}) (new|renewed) contracts?\\.`, (m) => `وهو ${rentPosition(m, 1)}، و${gapFrom(m, 5)}، من ${contracts(m[9]!, m[8]!)}.`),
+  rule(`Half of the (new|renewed) contracts were between (${MONEY}) and (${MONEY})\\.`, (m) => `نصف العقود ${kindOf(m[1]!)} تراوح بين ${arabicMoney(m[2]!)} و${arabicMoney(m[3]!)}.`),
+  rule(`For (${N}) sq ft, that's (${MONEY}) per sq ft a year, against a median of (${MONEY})\\.`, (m) => `لمساحة ${m[1]} قدم مربعة، يعادل ذلك ${arabicMoney(m[2]!)} للقدم المربعة في السنة، مقابل وسيط قدره ${arabicMoney(m[3]!)}.`),
+  rule("I compared it with (apartment|villa|townhouse)s, the most common type with these bedrooms here\\. .*", (m) => `قارنته بإيجارات ${TYPES[m[1]!]![0]}، وهي النوع الأكثر شيوعًا هنا بهذا العدد من الغرف. اذكر نوعًا آخر للمقارنة به.`),
+  rule("There are too few (new|renewed) contracts here, so I compared it with (new|renewed) ones\\.", (m) => `العقود ${kindOf(m[1]!)} هنا قليلة جدًا، لذلك قارنته بالعقود ${kindOf(m[2]!)}.`),
+  rule(`I read (${MONEY}) as a (monthly|yearly) rent\\. If it's a sale price, .*`, (m) => `اعتبرت ${arabicMoney(m[1]!)} إيجارًا ${m[2] === "monthly" ? "شهريًا" : "سنويًا"}. إذا كان سعر بيع، فأضف كلمة «سعر».`),
+  rule("That's very far from the usual rent here\\. .*", () => "هذا بعيد جدًا عن الإيجار المعتاد هنا. تحقق من المبلغ، وهل هو شهري أم سنوي، ومن بقية التفاصيل."),
+  rule("There are too few similar rent contracts in (.+) to check a rent against\\. (Try the area around it|Try another home type or bedroom count)\\.", (m) => `عقود الإيجار المشابهة في ${place(m[1]!)} أقل من أن تكفي لفحص الإيجار. ${m[2]!.includes("area") ? "جرّب المنطقة المحيطة" : "جرّب نوع منزل أو عدد غرف آخر"}.`),
+  rule("Tell me which area or building the home is in, for example \"Is AED 85K a fair rent .*", () => "اذكر المنطقة أو المبنى، مثل «هل 85 ألف درهم إيجار عادل لشقة بغرفة نوم واحدة في قرية جميرا الدائرية؟»"),
+  rule("I can check a rent in one place at a time\\. .*", () => "يمكنني فحص الإيجار في مكان واحد في كل مرة. اذكر المنطقة أو المبنى."),
+  rule("That's too low for a yearly rent\\. .*", () => "هذا أقل من أن يكون إيجارًا سنويًا. إذا كان إيجارًا شهريًا، فأضف «في الشهر»."),
+  rule("Add the bedrooms, so I can compare the rent with similar homes\\. .*", () => "أضف عدد غرف النوم لأقارن الإيجار بمنازل مشابهة، مثل «هل 85 ألف درهم إيجار عادل لشقة بغرفة نوم واحدة في قرية جميرا الدائرية؟»"),
+  rule("A rent is compared with the latest 12 months, (.+)\\.", (m) => `يُقارن الإيجار بآخر 12 شهرًا، ${arabicPeriod(m[1]!)}.`),
+  rule(`Is (${MONEY})( a month)? a fair rent for an? (.+?)(?: of (${N}) sq ft)? in (.+)\\?`, (m) => `هل ${arabicMoney(m[1]!)}${m[2] ? " في الشهر" : ""} إيجار عادل ${forThe(arabicHomes(m[3]!, false)!)}${m[4] ? ` مساحتها ${m[4]} قدم مربعة` : ""} في ${askablePlace(m[5]!)}؟`),
 
   // Rents and yields (rents.ts)
   rule("Homes rent and sell in different parts of Dubai, so one yield for the whole city would mislead\\..*", () => "تؤجر المنازل وتباع في أجزاء مختلفة من دبي، لذلك يكون عائد واحد للمدينة كلها مضللًا. أضف مكانًا، مثل «العائد الإيجاري لشقق بغرفة نوم واحدة في قرية جميرا الدائرية»."),
@@ -282,6 +311,8 @@ export function arabicLabel(text: string): string {
   if (LABELS[text]) return LABELS[text];
   const asking = /^Asking price (AED [\d,]+)( per sq ft)?$/.exec(text);
   if (asking) return `السعر المطلوب ${arabicMoney(asking[1]!)}${asking[2] ? " للقدم المربعة" : ""}`;
+  const rent = /^Rent (AED [\d,]+) a (month|year)$/.exec(text);
+  if (rent) return `إيجار ${arabicMoney(rent[1]!)} ${rent[2] === "month" ? "في الشهر" : "في السنة"}`;
   const most = /^Up to (AED [\d,]+)$/.exec(text);
   if (most) return `حتى ${arabicMoney(most[1]!)}`;
   const size = /^About ([\d,]+) sq ft$/.exec(text);

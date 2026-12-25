@@ -287,6 +287,23 @@ export const ARABIC: Record<string, string> = {
   "Median {value}, from {sales}": "الوسيط {value}، من {sales}",
   "Compared with past sales. Not a valuation.": "مقارنة بصفقات سابقة، وليست تقييمًا عقاريًا.",
 
+  // Checking a rent
+  "This rent": "هذا الإيجار",
+  "This rent, a year": "هذا الإيجار في السنة",
+  "This rent, beyond this scale": "هذا الإيجار، خارج هذا المقياس",
+  "New contracts": "العقود الجديدة",
+  "Renewed contracts": "العقود المجددة",
+  "Median of renewed contracts": "وسيط العقود المجددة",
+  "{percent}% of new rents were lower": "{percent}% من الإيجارات الجديدة كانت أقل",
+  "{percent}% of renewed rents were lower": "{percent}% من الإيجارات المجددة كانت أقل",
+  "This rent against new and renewed contracts, a year": "هذا الإيجار مقارنة بالعقود الجديدة والمجددة، في السنة",
+  "Half were between {from} and {to}.": "النصف بين {from} و{to}.",
+  "Middle half of contracts, with the median marked": "النصف الأوسط من العقود، مع علامة عند الوسيط",
+  "The lowest and highest 2.5% are beyond the scale.": "أدنى 2.5% وأعلى 2.5% خارج المقياس.",
+  "This rent against past contracts": "هذا الإيجار مقارنة بالعقود السابقة",
+  "This compares {count} one-year contracts. The records don't show the floor, view, furniture or condition.": "المقارنة بعدد {count} من عقود السنة الواحدة. السجلات لا تذكر الطابق أو الإطلالة أو الأثاث أو الحالة.",
+  "It isn't Dubai's official rental index, which decides how much a rent may go up on renewal.": "وهي ليست مؤشر الإيجارات الرسمي في دبي، الذي يحدد مقدار زيادة الإيجار عند التجديد.",
+
   // Area pages
   "You are here": "موقعك في الموقع",
   "Home page": "الصفحة الرئيسية",

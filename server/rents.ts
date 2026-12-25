@@ -37,6 +37,8 @@ export interface RentPlace {
   rents: Record<string, ByPeriod<RentFigure>>;
   /** Ready homes only: "type|rooms" -> period. */
   sales: Record<string, ByPeriod<SaleFigure>>;
+  /** Recent rents for checking one: every rent, sorted, or 41 evenly spaced points from the lowest to the highest. Same keys as `rents`, without "any". */
+  spread?: Record<string, number[]>;
 }
 
 export type YieldGap = "few_contracts" | "few_sales" | "different_homes" | "citywide";
@@ -98,7 +100,7 @@ function rentRow(label: string, data: RentPlace, type: string, rooms: string, pe
 }
 
 /** One row per type and bedroom count that fits the plan and has enough contracts to show. */
-function rentRows(places: LoadedPlace[], plan: QueryPlan, period: string): RentRow[] {
+export function rentRows(places: LoadedPlace[], plan: QueryPlan, period: string): RentRow[] {
   const types = plan.propertyType === "any" ? TYPES : [plan.propertyType];
   const rooms = plan.rooms === "any" ? ROOMS : [plan.rooms];
   return places.flatMap(({ label, data }) => (data ? types.flatMap((type) => rooms.map((room) => rentRow(label, data, type, room, period))) : []))
@@ -117,12 +119,12 @@ export async function loadRentPlaces(places: ResolvedPlace[]): Promise<{ places:
 const window = () => DATA_INFO.rents!;
 const rentPartial = () => partialYear(window().windowTo);
 
-function periodText(period: string): string {
+export function periodText(period: string): string {
   if (period === RECENT) return `between ${periodLabel(window().windowFrom, window().windowTo).replace(" – ", " and ")}`;
   const partial = rentPartial();
   return `in ${partial?.year === period ? partial.label : period}`;
 }
-const periodTitle = (period: string): string => {
+export const periodTitle = (period: string): string => {
   const partial = rentPartial();
   return period === RECENT ? periodLabel(window().windowFrom, window().windowTo) : partial?.year === period ? partial.label : period;
 };
@@ -140,13 +142,22 @@ export type RentAnswer = { refusal: string; suggestions?: string[] } | { answer:
 
 const money = (value: number) => `AED ${formatNumber(value)}`;
 const GROSS_NOTE = "Gross means before service charges, empty months, fees and tax. It describes past records and isn't a forecast or advice.";
-const contractWord = (kind: "new" | "renewed", count: number) => `${formatNumber(count)} ${kind} ${count === 1 ? "contract" : "contracts"}`;
+export const contractWord = (kind: "new" | "renewed", count: number) => `${formatNumber(count)} ${kind} ${count === 1 ? "contract" : "contracts"}`;
 
 /** The home type to use when a yield question doesn't name one: the type with the most new contracts. */
-function mainType(places: LoadedPlace[], rooms: string): string | null {
+export function mainType(places: LoadedPlace[], rooms: string): string | null {
   const count = (type: string) => places.reduce((sum, { data }) => sum + (data?.rents[`${type}|${rooms}|new`]?.[RECENT]?.[0] ?? 0), 0);
   const best = [...TYPES].sort((a, b) => count(b) - count(a))[0]!;
   return count(best) > 0 ? best : null;
+}
+
+/** When a place has no rent figures at all. */
+export function missingRents(place: ResolvedPlace | undefined, label: string, suggestion?: string): { refusal: string; suggestions?: string[] } {
+  if (place?.kind !== "building") return { refusal: `There are too few rent contracts in ${label} to answer that.` };
+  return {
+    refusal: `The rent records don't have enough contracts under the name ${place.label}. They name the project, not the building, so ask about the project or the area.`,
+    ...(suggestion ? { suggestions: [suggestion] } : {}),
+  };
 }
 
 export async function answerRents(plan: QueryPlan, resolved: ResolvedPlace[], options: { monthly: boolean }): Promise<RentAnswer> {
@@ -158,12 +169,8 @@ export async function answerRents(plan: QueryPlan, resolved: ResolvedPlace[], op
   const missing = places.findIndex((place) => !place.data);
   if (missing >= 0) {
     const place = resolved[missing];
-    if (place?.kind !== "building") return { refusal: `There are too few rent contracts in ${places[missing]!.label} to answer that.` };
-    const area = place.name.slice(place.name.indexOf("|") + 1);
-    return {
-      refusal: `The rent records don't have enough contracts under the name ${place.label}. They name the project, not the building, so ask about the project or the area.`,
-      suggestions: [`${wantsYield ? "Rental yield" : "Rent"} for ${plan.rooms === "any" ? "" : plan.rooms === "studio" ? "studio " : `${plan.rooms === "5+" ? "5" : plan.rooms}-bed `}${plan.propertyType === "any" ? "homes" : `${plan.propertyType}s`} in ${area}`],
-    };
+    const area = place?.name.slice(place.name.indexOf("|") + 1);
+    return missingRents(place, places[missing]!.label, `${wantsYield ? "Rental yield" : "Rent"} for ${plan.rooms === "any" ? "" : plan.rooms === "studio" ? "studio " : `${plan.rooms === "5+" ? "5" : plan.rooms}-bed `}${plan.propertyType === "any" ? "homes" : `${plan.propertyType}s`} in ${area}`);
   }
 
   const from = plan.dateFrom.slice(0, 4);
@@ -279,7 +286,7 @@ function yieldAnswer(plan: QueryPlan, places: LoadedPlace[], rows: RentRow[], pe
 }
 
 /** The yearly lines. A yield needs one home type and bedroom count, so without them there's no yield chart. */
-function rentHistory(places: LoadedPlace[], plan: QueryPlan, asked: [string, string] | null): History | null {
+export function rentHistory(places: LoadedPlace[], plan: QueryPlan, asked: [string, string] | null): History | null {
   const info = window();
   const wantsYield = plan.rentals === "yield";
   if (wantsYield && (plan.rooms === "any" || plan.propertyType === "any")) return null;

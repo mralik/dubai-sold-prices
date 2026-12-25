@@ -35,6 +35,7 @@ function dldExamples(topAreas: string[]): string[] {
   const third = labels.slice(2).find((label) => !/^(?:Al |Wadi |Madinat |Jabal |Me')/.test(label)) ?? second;
   return [
     "Is AED 1.2M fair for a 1-bed apartment in JVC?",
+    ...(DATA_INFO.rents ? ["Is AED 85K a fair rent for a 1-bed apartment in JVC?"] : []),
     "Where can I buy a 1-bed apartment under AED 1M?",
     "How have JVC 1-bed prices changed since 2020?",
     DATA_INFO.rents ? "Rental yield for 1-bed apartments in Dubai Marina" : `Compare ${first} and ${second} 1-bed apartment prices`,

@@ -4,6 +4,8 @@ import type { PriceCheck } from "../../server/priceCheck";
 import { aed, dirhams, perSqft } from "./format";
 import { t } from "./language";
 
+export const DIAL_COLORS = { usual: "var(--gulf-400)", outside: "var(--night-600)", needle: "var(--ink-100)" };
+
 /** Where the price sits against the middle half of similar sales. */
 export function checkVerdict({ value, main }: PriceCheck): string {
   return value > main.p75 ? t("Higher than usual") : value < main.p25 ? t("Lower than usual") : t("In the usual range");

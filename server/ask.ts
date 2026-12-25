@@ -20,6 +20,7 @@ import type { SaleRecord } from "./sampleData";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 import { resolvedPlacesForQuestion, saleMatchesPlace, type ResolvedPlace } from "./placeLabels";
 import { projectSubtitle } from "./projectLabel";
+import { checkRent, type RentCheck } from "./rentCheck";
 import { answerRents, rentsForSales, type RentResult } from "./rents";
 import { isUnusual, unusualNote } from "./unusual";
 
@@ -57,6 +58,8 @@ export interface AskResult {
   rent?: RentResult | null;
   /** Where an asking price sits among past sales. The other figures then cover only those sales. */
   priceCheck?: PriceCheck;
+  /** Where a rent sits among past contracts. */
+  rentCheck?: RentCheck;
   /** Where past sales fit a budget. */
   budget?: BudgetResult;
   timingMs: number;
@@ -190,6 +193,12 @@ async function answerQuestion(question: string): Promise<AskResult> {
     return { ...refuse(plan.unsupportedReason || "I can't answer that from sales data."), ...(choices.length ? { suggestions: choices } : {}) };
   }
 
+  if (plan.rentCheck) {
+    const checked = await checkRent(plan, resolvedPlaces);
+    if ("refusal" in checked) return { ...refuse(checked.refusal), ...(checked.suggestions ? { suggestions: checked.suggestions } : {}) };
+    warnings.push(...checked.warnings);
+    return { ...base, plan: checked.plan, interpretation: describePlan(checked.plan, placeLabels), unsupported: null, sql: checked.sql, answer: checked.answer, history: checked.history, rent: checked.rent, rentCheck: checked.check, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started };
+  }
   if (plan.rentals) {
     const { monthly, namesPrice } = rentQuestion(question);
     if (plan.rentals === "rent" && namesPrice) warnings.push("This answer is about rents only. Ask about sale prices separately.");

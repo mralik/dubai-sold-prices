@@ -11,6 +11,8 @@ import { HowItWorks } from "../web/src/components/HowItWorks";
 import { Interpretation } from "../web/src/components/Interpretation";
 import { BudgetCard } from "../web/src/components/BudgetCard";
 import { PriceCheckCard } from "../web/src/components/PriceCheckCard";
+import { RentCard } from "../web/src/components/RentCard";
+import { RentCheckCard } from "../web/src/components/RentCheckCard";
 import { PriceCard } from "../web/src/components/PriceCard";
 import { RecordsTable } from "../web/src/components/RecordsTable";
 import ReportView from "../web/src/components/ReportView";
@@ -59,6 +61,8 @@ describe("the Arabic page", () => {
     const compared = await ask("قارن بين دبي مارينا والخليج التجاري", "ar");
     const checked = await ask("هل 1.2 مليون سعر عادل لشقة غرفة وصالة في دبي مارينا؟", "ar");
     expect(checked.priceCheck).toBeDefined();
+    const rent = await ask("هل 7000 درهم شهريا مناسب لشقة غرفة وصالة في دبي مارينا؟", "ar");
+    expect(rent.rentCheck).toBeDefined();
     const areas = await ask("أين يمكنني شراء شقة غرفة وصالة بأقل من 1.5 مليون درهم؟", "ar");
     const within = await ask("شقق غرفة وصالة في دبي مارينا بأقل من 2 مليون درهم", "ar");
     expect([areas.budget?.scope, within.budget?.scope]).toEqual(["city", "places"]);
@@ -68,6 +72,7 @@ describe("the Arabic page", () => {
       <AnswerCard result={result} />, <StatTiles result={result} />, <Interpretation result={result} />, <RecordsTable result={result} />, <AgentReport result={result} shareHref="x" />,
       <ReportView result={result} agent={agent} onClose={() => undefined} />, <PriceCard result={result} variant="square" />, <PriceCard result={compared} variant="story" />,
       <AnswerCard result={checked} />, <PriceCheckCard result={checked} />, <StatTiles result={checked} />, <Interpretation result={checked} />, <ReportView result={checked} agent={agent} onClose={() => undefined} />, <PriceCard result={checked} variant="square" />, <PriceCard result={checked} variant="story" />,
+      <AnswerCard result={rent} />, <RentCheckCard result={rent} />, <RentCard result={rent} />, <Interpretation result={rent} />,
       <AnswerCard result={areas} />, <BudgetCard result={areas} onAsk={onAsk} />, <AgentReport result={areas} shareHref="x" />, <Interpretation result={areas} />, <PriceCard result={areas} variant="square" />, <PriceCard result={areas} variant="story" />,
       <AnswerCard result={within} />, <BudgetCard result={within} onAsk={onAsk} />, <RecordsTable result={within} />, <ReportView result={within} agent={agent} onClose={() => undefined} />,
       <HowItWorks meta={null} />, <Footer meta={null} />, <SearchBox value="" onChange={() => undefined} onSubmit={() => undefined} loading={false} />,

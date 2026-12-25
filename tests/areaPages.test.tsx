@@ -42,8 +42,8 @@ describe("area page figures", () => {
 
   it("answers every suggested question about the same place, in both languages", async () => {
     const page = await pageOf("dubai-marina");
-    expect(page.questions).toHaveLength(4);
-    expect(arabicAreaPage(page).questions).toHaveLength(4);
+    expect(page.questions).toHaveLength(5);
+    expect(arabicAreaPage(page).questions).toHaveLength(5);
     for (const question of [...page.questions, ...arabicAreaPage(page).questions]) {
       const result = await ask(question);
       expect(result.unsupported, question).toBeNull();

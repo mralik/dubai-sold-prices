@@ -4,6 +4,7 @@
 import { COMMUNITY_DEFINITIONS } from "../server/communities";
 import { buildingKey, normalizeName, saleBuildings } from "../server/buildings";
 import { ALL_PLACES, placeKey } from "../server/history";
+import { SPREAD_POINTS } from "../server/rentCheck";
 import { RECENT, type RentPlace } from "../server/rents";
 import { LOW_SAMPLE_THRESHOLD } from "../server/thresholds";
 import type { DuckDBConnection } from "@duckdb/node-api";
@@ -61,6 +62,13 @@ export async function computeRentFigures(db: DuckDBConnection, window: { from: s
     figures[String(row.period)] = count < LOW_SAMPLE_THRESHOLD ? [count]
       : [count, whole(row.rent), whole(row.psf ?? 0), whole(row.size ?? 0), ...(row.period === RECENT ? [whole(row.low), whole(row.high)] : [])];
   }
+  const steps = Array.from({ length: SPREAD_POINTS }, (_, i) => i / (SPREAD_POINTS - 1));
+  const spreads = await rows(db, `SELECT p.place, c.kind, c.type, c.rooms,
+      CAST(to_json(CASE WHEN count(*) <= ${SPREAD_POINTS} THEN list(c.rent::DOUBLE ORDER BY c.rent) ELSE quantile_cont(c.rent::DOUBLE, [${steps.join(", ")}]) END) AS VARCHAR) AS points
+    FROM contracts c JOIN contracts_places p USING (${rentKeys.join(", ")})
+    WHERE substr(c.start_date, 1, 7) BETWEEN ${sqlString(window.from)} AND ${sqlString(window.to)} AND c.type IS NOT NULL AND c.rooms IS NOT NULL
+    GROUP BY ALL HAVING count(*) >= ${LOW_SAMPLE_THRESHOLD} ORDER BY ALL`);
+  for (const row of spreads) (place(String(row.place)).spread ??= {})[`${row.type}|${row.rooms}|${row.kind}`] = (JSON.parse(String(row.points)) as number[]).map(whole);
   const sales = await rows(db, `SELECT place, period, coalesce(type, 'any') AS type, coalesce(rooms, 'any') AS rooms, count(*) AS n, median(price) AS price, median(size) AS size, median(price / size) AS psf
     FROM (SELECT p.place, ${periods("s.date")} AS period, s.type, s.rooms, s.price, s.size FROM ready_sales s JOIN ready_sales_places p USING (${saleKeys.join(", ")}))
     GROUP BY GROUPING SETS (${sets("")})`);

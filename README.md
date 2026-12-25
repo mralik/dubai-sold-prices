@@ -16,6 +16,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Rents and gross yields.** "Rent for a 2-bed in JLT", "Rental yield for 1-beds in Dubai Marina", "Compare rents in JVC and Business Bay", "How have rents changed in JVC since 2020?" New and renewed contracts are shown separately, and sales answers show the rent and yield of similar ready homes beside them.
 - **Asking-price check.** "Is AED 1.2M fair for a 1-bed apartment in JVC?" shows where that price sits among past sales of similar homes, on a dial and a chart, with a share card. See [Asking prices](#asking-prices).
 - **Budget finder.** "Where can I buy a 1-bed under AED 1M?" lists the areas where most past sales fit, with the usual price, the share within the budget and the rental yield. Name a place, as in "1-bed in JVC under 1.2M", to see the share there. See [Budgets](#budgets).
+- **Rent check.** "Is AED 85K a fair rent for a 1-bed in JVC?" shows where that rent sits among new and renewed one-year contracts for similar homes. A monthly amount works too. See [Checking a rent](#checking-a-rent).
 - **A page for every area.** [JVC](https://dubai.thealik.com/areas/jvc), [Dubai Marina](https://dubai.thealik.com/areas/dubai-marina) and [82 more](https://dubai.thealik.com/areas), in both languages: prices by bedroom, yearly trends, rents, yields and the projects that sell most. See [Area pages](#area-pages).
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
 - **English and Arabic.** Ask "كم سعر شقة غرفتين في دبي مارينا؟" and the answer, charts, share card and client report come back in Arabic, laid out from right to left. See [Arabic](#arabic).
@@ -131,6 +132,17 @@ Comparing every area means reading every sale, which is too much for the free Cl
 
 It shows past sales, not homes for sale now, because the official data has no listings.
 
+## Checking a rent
+
+Name the place, the bedrooms and the rent, for a year or a month. The code in `server/rentCheck.ts` compares it with one-year contracts in the same place, of the same type and bedrooms, over the latest 12 months.
+
+- New and renewed contracts stay apart, because renewed rents are usually lower. A question about renewing leads with renewed contracts.
+- Contracts at exactly the same rent count as half lower, half higher. Fewer than 10 similar contracts gives no result.
+- The share comes from rents stored with each place. Up to 41 contracts, every rent is stored and the share is exact. Above that, 41 evenly spaced points are stored, and the answer says "about".
+- Without the word "rent", an amount from AED 10,000 up to AED 200,000 a year is read as a rent, and the answer says so.
+- With a size, the answer adds the rent per sq ft against the median. The share itself doesn't allow for size.
+- It isn't Dubai's rental index, which decides how much a rent may go up on renewal. The app doesn't answer that.
+
 ## Area pages
 
 Each area and community with at least 10 sales of one kind of home has a page, at `/areas/jvc` in English and `/ar/areas/jvc` in Arabic. `/areas` lists them all.
@@ -157,6 +169,7 @@ server/
   history.ts           yearly medians since 2015: how they're built, read and worded
   rents.ts             rents and gross yields: the yield rule, answers and yearly lines
   priceCheck.ts        compares an asking price with similar past sales
+  rentCheck.ts         compares a rent with similar past contracts
   budget.ts            finds the areas where past sales fit a budget
   areaPages.ts         the figures on each area page, in both languages
   answer.ts            plain-English answer from the numbers
@@ -274,7 +287,7 @@ The application code is licensed under the [MIT License](LICENSE). The DLD data 
 
 - The built-in reader handles common wording only, and doesn't correct misspellings. See [Accuracy](#accuracy).
 - About 600 buildings have no usable Arabic name in the DLD files (missing, damaged or in Latin letters), so they show in English. The generated SQL and the Claude reader's own refusals also stay in English.
-- It can check one asking price and use one highest price, but it can't use a lowest price or a price range, filter by size, filter rents by price, rank sales, or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
+- It can check one asking price and use one highest price, but it can't use a lowest price or a price range, filter by size, filter rents by a limit such as "under 100K", rank sales, or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
 - It compares up to two places at a time, and can't compare property types or bedroom counts in one question yet.
 - The public demo answers one area or community at a time, to stay within Cloudflare's free plan.
 - Yearly medians cover whatever sold that year, so part of a change can come from different buildings selling. They aren't a like-for-like price index.

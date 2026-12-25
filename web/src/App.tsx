@@ -8,6 +8,7 @@ import { AnswerCard } from "./components/AnswerCard";
 import { BudgetCard } from "./components/BudgetCard";
 import { AreaPageLink, BrowseAreas } from "./components/BrowseAreas";
 import { PriceCheckCard } from "./components/PriceCheckCard";
+import { RentCheckCard } from "./components/RentCheckCard";
 import { RentCard } from "./components/RentCard";
 import { StatTiles } from "./components/StatTiles";
 import { Interpretation } from "./components/Interpretation";
@@ -195,7 +196,7 @@ export default function App() {
               <h2 id="ask-heading" className="text-sm font-semibold text-ink-100">{t("Ask about a place")}</h2>
               <div className="mt-3">
                 <SearchBox value={question} onChange={onQuestionChange} onSubmit={(value) => void submit(value)} loading={loading} />
-                <Examples examples={((language === "ar" ? meta?.arabicExamples : null) ?? meta?.examples ?? []).slice(0, 5)} onPick={(q) => void submit(q)} disabled={loading} />
+                <Examples examples={((language === "ar" ? meta?.arabicExamples : null) ?? meta?.examples ?? []).slice(0, 6)} onPick={(q) => void submit(q)} disabled={loading} />
               </div>
               {facts.length > 0 && (
                 <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-ink-400">
@@ -220,6 +221,7 @@ export default function App() {
                 {staleData && <StaleDataNotice dataVersion={staleData} onLatest={() => meta && setLinkData(meta.dataTo)} />}
                 <AnswerCard result={result} />
                 <PriceCheckCard result={result} />
+                <RentCheckCard result={result} />
                 <BudgetCard result={result} onAsk={(q) => void submit(q)} />
                 <AgentReport result={result} shareHref={shareHref} />
                 {result.summary && result.summary.count > 0 && <StatTiles result={result} />}

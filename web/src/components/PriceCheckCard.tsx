@@ -3,10 +3,8 @@ import { useState } from "react";
 import type { AskResult } from "../api";
 import { num, salesCount } from "../format";
 import { t } from "../language";
-import { askedPrice, cheaperShare, checkFigure, checkVerdict } from "../priceCheck";
+import { DIAL_COLORS, askedPrice, cheaperShare, checkFigure, checkVerdict } from "../priceCheck";
 import { PriceDial } from "./PriceDial";
-
-const DIAL_COLORS = { usual: "var(--gulf-400)", outside: "var(--night-600)", needle: "var(--ink-100)" };
 
 /** Where an asking price sits among past sales of similar homes. */
 export function PriceCheckCard({ result }: { result: AskResult }) {

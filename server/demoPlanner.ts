@@ -25,7 +25,7 @@ const RENT_WORD = String.raw`(?:rents?|rentals?|rented|renting|leases?|leased|le
 const RENT_TERMS = new RegExp(String.raw`\b(?:(?:yearly|annual|monthly)\s+)?${RENT_WORD}\b(?:\s+(?:contracts?|agreements?|prices?|rates?|values?|income)\b)?`, "g");
 const YIELD_TERMS = /\b(?:(?:yearly|annual|gross|net|rental)\s+)*(?:yields?|roi|return on investment|rental returns?)\b/g;
 /** Words that only mean something once a question is about rent. */
-const RENT_EXTRAS = /\b(?:(?:a|per)\s+(?:year|annum|month)|(?:new|renewed|renewals?|renewing)(?:\s+(?:contracts?|agreements?))?|contracts?|agreements?|monthly(?!\s+trend)|increas(?:e|ed|es|ing)|decreas(?:e|ed|es|ing)|rose|rise|dropped|gone (?:up|down))\b/g;
+const RENT_EXTRAS = /\b(?:(?:a|per)\s+(?:year|annum|month)|(?:new|renew(?:ed|s|als?|ing)?)(?:\s+(?:contracts?|agreements?))?|contracts?|agreements?|monthly(?!\s+trend)|increas(?:e|ed|es|ing)|decreas(?:e|ed|es|ing)|rose|rise|dropped|gone (?:up|down))\b/g;
 /** Questions with a sale word get a sales answer, which shows the rent and yield beside it. */
 const SALE_WORDS = /\b(?:sales?|sold|sells?|selling|sale prices?)\b|\bprices?\s+(?:and|&|or|vs\.?|versus)\s+(?:the\s+)?rents?\b|\brents?\s+(?:and|&|or|vs\.?|versus)\s+(?:the\s+)?prices?\b/;
 
@@ -39,11 +39,12 @@ const RENT_UNSUPPORTED: [RegExp, string][] = [
 /** Whether a question is about rent or yield. Null for sales, including "sale price and rent". */
 function rentTopic(q: string): "rent" | "yield" | null {
   if (new RegExp(YIELD_TERMS.source).test(q)) return "yield";
-  return mentionsRent(q) && !SALE_WORDS.test(q) ? "rent" : null;
+  if (mentionsRent(q)) return SALE_WORDS.test(q) ? null : "rent";
+  return readRent(q) ? "rent" : null;
 }
 const mentionsRent = (q: string) => new RegExp(RENT_TERMS.source).test(q);
-const blankRentWords = (q: string) => (mentionsRent(q) || new RegExp(YIELD_TERMS.source).test(q)
-  ? [YIELD_TERMS, RENT_TERMS, RENT_EXTRAS].reduce((text, pattern) => text.replace(pattern, blank), q) : q);
+const blankAllRentWords = (q: string) => [YIELD_TERMS, RENT_TERMS, RENT_EXTRAS].reduce((text, pattern) => text.replace(pattern, blank), q);
+const blankRentWords = (q: string) => (mentionsRent(q) || new RegExp(YIELD_TERMS.source).test(q) ? blankAllRentWords(q) : q);
 
 /** The rent facts of a question, with place names taken out first. */
 export function rentQuestion(question: string): { asked: boolean; topic: "rent" | "yield" | null; monthly: boolean; namesPrice: boolean } {
@@ -53,7 +54,7 @@ export function rentQuestion(question: string): { asked: boolean; topic: "rent" 
 }
 
 function rentContracts(q: string): QueryPlan["contracts"] {
-  const renewed = /\brenew(?:ed|als?|ing)\b/.test(q);
+  const renewed = /\brenew(?:ed|s|als?|ing)?\b/.test(q);
   const fresh = new RegExp(String.raw`\bnew(?:ly)?\s+(?:contracts?|agreements?|${RENT_WORD})\b`).test(q);
   return renewed === fresh ? undefined : renewed ? "renewed" : "new";
 }
@@ -286,13 +287,70 @@ function readBudget(q: string): { price: number; /** The question with the budge
 /** True when a question gives a most to pay. Code reads these, not Claude. */
 export const asksWithinBudget = (question: string): boolean => readBudget(maskPlaceNames(tidyQuestion(question))) !== null;
 
+const PER_MONTH = /\b(?:a|per|each|every)\s+month\b|\bmonthly\b|\/\s*(?:month|mo)\b/;
+const PER_YEAR = /\b(?:a|per|each|every)\s+(?:year|annum)\b|\b(?:yearly|annual(?:ly)?)\b|\/\s*(?:year|yr)\b/;
+const RENEWING = /\brenew(?:ed|s|als?|ing)?\b/;
+/** With one of these, an amount without the word "rent" is a sale price. */
+const SALE_HINT = /\b(?:pric\w*|sales?|sell\w*|sold|costs?|buy\w*|bought|purchas\w*|worth|off[\s-]?plan|ready|secondary|resale)\b/;
+/** Words that only phrase a rent question, and how many cheques it's paid in. */
+const RENT_FILLER = /\b(?:pay(?:s|ing)?|charg(?:es|ed|ing)|my|landlord'?s?|tenants?|sign(?:ing)?|moving|month|year|annum|yr|mo|(?:\d+|one|two|three|four|six|twelve)\s+che(?:que|ck)s?)\b/g;
+/** Without the word "rent", an amount in this range is read as a yearly rent: homes don't sell for so little. */
+const RENT_RANGE = [10_000, 200_000] as const;
+
+interface RentAsked { amount: number; monthly: boolean; sizeSqft: number | null; /** True when the question never says it's a rent. */ assumed: boolean; /** The question with the rent, size and asking words blanked out. Same length. */ rest: string }
+
+/** One rent to compare with past contracts, or null. `q` has its place names blanked out. */
+function readRent(q: string): RentAsked | null {
+  if (new RegExp(YIELD_TERMS.source).test(q) || PSF_WORDS.test(q) || COMPARISON.test(q) || /\b(?:how many|number of|since|trends?|over time|changed?)\b/.test(q)) return null;
+  const named = mentionsRent(q) || /\blandlord/.test(q);
+  if (named ? SALE_WORDS.test(q) : SALE_HINT.test(q)) return null;
+  const { text, sizeSqft } = takeSize(q) ?? {};
+  if (text === undefined) return null;
+  // "7000 a month" has no comma, and could look like a year if it began with 20.
+  const amounts = [...text.matchAll(new RegExp(String.raw`${MONEY}|\b(?!(?:19|20)\d\d\b)\d{4}\b`, "g"))];
+  if (amounts.length !== 1) return null;
+  const [found] = amounts as [RegExpExecArray];
+  const before = text.slice(0, found.index);
+  const after = text.slice(found.index + found[0].length);
+  const asks = new RegExp(ASKING_WORDS.source).test(text);
+  if (LIMIT_BEFORE.test(before) || UPPER_AFTER.test(after) || (!asks && (AROUND_BEFORE.test(before) || BUDGET_WORDS.test(text) || SPEND_WORDS.test(text)))) return null;
+  const amount = toNumber(found[0]);
+  const monthly = PER_MONTH.test(text);
+  if (!(amount > 0)) return null;
+  if (!named) {
+    const yearly = monthly ? amount * 12 : amount;
+    if (yearly < RENT_RANGE[0] || yearly >= RENT_RANGE[1] || !(asks || monthly || PER_YEAR.test(text) || RENEWING.test(text))) return null;
+  }
+  return {
+    amount, monthly, sizeSqft: sizeSqft ?? null, assumed: !named && !monthly && !PER_YEAR.test(text) && !RENEWING.test(text),
+    rest: blankAllRentWords(before.replace(AROUND_BEFORE, blank) + blank(found[0]) + after).replace(ASKING_WORDS, blank).replace(RENT_FILLER, blank),
+  };
+}
+
+/** What a rent check still needs before it means anything. */
+function rentProblem({ amount, monthly }: RentAsked, q: string, places: number): string | null {
+  if (places === 0) return "Tell me which area or building the home is in, for example \"Is AED 85K a fair rent for a 1-bed apartment in JVC?\"";
+  if (places > 1) return "I can check a rent in one place at a time. Name the area or building the home is in.";
+  if (!monthly && amount < RENT_RANGE[0]) return "That's too low for a yearly rent. If it's a monthly rent, add \"a month\".";
+  if (mentionedRooms(q).length === 0) return "Add the bedrooms, so I can compare the rent with similar homes. For example, \"Is AED 85K a fair rent for a 1-bed apartment in JVC?\"";
+  return null;
+}
+
+/** The size in a question, and the question without it. Null when there are several sizes, or one is a limit. */
+function takeSize(q: string): { text: string; sizeSqft: number | null } | null {
+  const sizes = [...q.matchAll(new RegExp(`(?:\\b(?:around|about)\\s+)?${SIZE}`, "g"))];
+  if (sizes.length > 1 || sizes.some((size) => LIMIT_BEFORE.test(q.slice(0, size.index)))) return null;
+  const size = sizes[0]?.[0];
+  if (!size) return { text: q, sizeSqft: null };
+  const value = Number(/\d[\d,.]*/.exec(size)![0].replace(/[.,]+$/, "").replace(/,/g, "")) * (/(?:\bsq\.?\s*m|sqm|met)/.test(size) ? 10.7639 : 1);
+  return { text: q.replace(size, blank(size)), sizeSqft: Math.round(value) || null };
+}
+
 /** One price to compare with past sales, or null. `q` has its place names blanked out. */
 function readAsking(q: string): AskingPrice | null {
   if (readBudget(q) || rentTopic(q) || mentionsRent(q) || COMPARISON.test(q) || /\b(?:how many|number of|since|trend|over time)\b/.test(q)) return null;
-  const sizes = [...q.matchAll(new RegExp(`(?:\\b(?:around|about)\\s+)?${SIZE}`, "g"))];
-  if (sizes.length > 1 || sizes.some((size) => LIMIT_BEFORE.test(q.slice(0, size.index)))) return null;
-  let text = q;
-  for (const size of sizes) text = text.replace(size[0], blank(size[0]));
+  const { text, sizeSqft = null } = takeSize(q) ?? {};
+  if (text === undefined) return null;
   const prices = [...text.matchAll(new RegExp(String.raw`${MONEY}|\b\d[\d,]*(?=\s*(?:aed\s*|dhs?\s*)?(?:per\s*sq|psf|\/\s*sq))|(?<=\bper sq ft )\d[\d,]*`, "g"))];
   if (prices.length !== 1) return null;
   const [price] = prices as [RegExpExecArray];
@@ -301,10 +359,8 @@ function readAsking(q: string): AskingPrice | null {
   if (LIMIT_BEFORE.test(before) || (!asks && (AROUND_BEFORE.test(before) || BUDGET_WORDS.test(text)))) return null;
   const amount = toNumber(price[0]);
   if (!(amount > 0)) return null;
-  const size = sizes[0]?.[0];
-  const sizeSqft = size ? Number(/\d[\d,.]*/.exec(size)![0].replace(/[.,]+$/, "").replace(/,/g, "")) * (/(?:\bsq\.?\s*m|sqm|met)/.test(size) ? 10.7639 : 1) : null;
   return {
-    price: amount, perSqft: PSF_WORDS.test(text) && amount < LOWEST_PRICE, sizeSqft: sizeSqft && Math.round(sizeSqft),
+    price: amount, perSqft: PSF_WORDS.test(text) && amount < LOWEST_PRICE, sizeSqft,
     rest: (text.slice(0, price.index).replace(AROUND_BEFORE, blank) + blank(price[0]) + text.slice(price.index + price[0].length)).replace(ASKING_WORDS, blank),
   };
 }
@@ -351,13 +407,11 @@ export function filterIntentUnsupportedReason(question: string, plan?: QueryPlan
   const types = mentionedPropertyTypes(q);
   const rooms = mentionedRooms(q);
   const amount = new RegExp(MONEY).exec(q);
-  if (rentTopic(q) && amount && !LIMIT_BEFORE.test(q.slice(0, amount.index)) && new RegExp(ASKING_WORDS.source).test(q)) {
-    return "I can only check asking prices for sales, not rents yet. Leave the amount out to see the usual rent.";
-  }
+  const rent = readRent(q);
   const budget = readBudget(q);
   if (budget && budget.price < LOWEST_PRICE) return "That's too low for the price of a home. If it's a yearly rent, ask about the rent in a place instead.";
-  if (rentTopic(q) && amount) return `I can't filter rents by price yet, so I can't use "${new RegExp(`\\b(?:${LIMIT_WORD}\\s+)?${MONEY}`).exec(q)?.[0] ?? amount[0]}". Leave it out to see the usual rent.`;
-  const filterReason = unsupportedFilterReason((budget ?? readAsking(q))?.rest ?? q);
+  if (rentTopic(q) && amount && !rent) return `I can't filter rents by price yet, so I can't use "${new RegExp(`\\b(?:${LIMIT_WORD}\\s+)?${MONEY}`).exec(q)?.[0] ?? amount[0]}". Leave it out to see the usual rent.`;
+  const filterReason = unsupportedFilterReason((budget ?? rent ?? readAsking(q))?.rest ?? q);
   if (filterReason) return filterReason;
   if (types.length > 1) return propertyTypeMessage(types);
   if (rooms.length > 1) return bedroomMessage(rooms);
@@ -435,7 +489,7 @@ export function unusedPhrases(question: string): string[] {
 
 /** Words left after removing everything that goes into a plan, then the filler. */
 function leftoverWords(text: string, hasBuilding: boolean): Span[] {
-  let left = blankRentWords((readBudget(text) ?? readAsking(text))?.rest ?? text);
+  let left = readRent(text)?.rest ?? blankRentWords((readBudget(text) ?? readAsking(text))?.rest ?? text);
   const dates = matchDates(left)?.text;
   if (dates) left = left.replace(dates, blank(dates));
   for (const used of [ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, PSF_WORDS, COUNT_WORDS, YEAR_WORDS, TREND_WORDS, ...(hasBuilding ? [BUILDING_WORDS] : [])]) {
@@ -588,6 +642,7 @@ export function demoPlan(question: string): QueryPlan {
   };
 
   const budget = readBudget(masked);
+  const rentAsked = readRent(masked);
   const asking = readAsking(masked);
   for (const [re, reason] of UNSUPPORTED) {
     // "Buy" alone is fine with a price to check. "Should I" still asks for advice.
@@ -596,7 +651,7 @@ export function demoPlan(question: string): QueryPlan {
   }
   const topic = rentTopic(masked);
   if (topic || mentionsRent(masked)) {
-    const reason = RENT_UNSUPPORTED.find(([pattern]) => pattern.test(masked))?.[1]
+    const reason = RENT_UNSUPPORTED.find(([pattern]) => pattern.test(rentAsked ? masked.replace(/\bmy (?=rent|landlord)/g, blank) : masked))?.[1]
       ?? (topic && findRegistration(masked) === "off-plan" ? "Off-plan homes can't be rented until they're finished. Leave out \"off-plan\" to see rents for ready homes." : null);
     if (reason) return { status: "unsupported", unsupportedReason: reason, ...base };
   }
@@ -616,6 +671,7 @@ export function demoPlan(question: string): QueryPlan {
   // a place name. Answering without it would answer a different question.
   const places = areas.length + communities.length + buildings.length;
   const unused = unusedPhrases(question);
+  if (unused.length === 0 && places === 0 && rentAsked) return { status: "unsupported", unsupportedReason: rentProblem(rentAsked, masked, 0)!, ...base };
   if (unused.length === 0 && places === 0 && asking) return { status: "unsupported", unsupportedReason: askingProblem(asking, masked, 0)!, ...base };
   if (unused.length > 0 && (places === 0 || (places === 1 && COMPARISON.test(q)))) {
     return { status: "unsupported", unsupportedReason: unknownWordsReason(unused), ...base };
@@ -624,12 +680,12 @@ export function demoPlan(question: string): QueryPlan {
   if (unused.length > 0 && !SALES_SIGNAL.test(masked)) {
     return { status: "unsupported", unsupportedReason: `I didn't understand "${unused[0]}". I can only answer questions about home sales and rents, for example "1-bed apartments in JVC".`, ...base };
   }
-  const missing = asking && askingProblem(asking, masked, places);
+  const missing = rentAsked ? rentProblem(rentAsked, masked, places) : asking && askingProblem(asking, masked, places);
   if (missing) return { status: "unsupported", unsupportedReason: missing, ...base };
   const rentOnlyArea = topic ? undefined : areas.find(isRentOnlyArea);
   if (rentOnlyArea) return { status: "unsupported", unsupportedReason: `No home sales are recorded in ${tidyName(rentOnlyArea)} for these months, but there are rents. Try "rent in ${tidyName(rentOnlyArea)}".`, ...base };
   // "Annual rent" and "a year" say how rent is paid. They don't ask for a yearly chart.
-  const asked = blankRentWords(q);
+  const asked = rentAsked ? blankAllRentWords(q).replace(PER_YEAR, blank).replace(PER_MONTH, blank) : blankRentWords(q);
   const changed = topic !== null && /\b(?:increas\w*|decreas\w*|rose|rise|dropped|gone (?:up|down))\b/.test(masked);
   // "Since 2024" asks for each year, even when that is all the data there is.
   const named = topic ? matchDates(asked)?.range : undefined;
@@ -640,6 +696,7 @@ export function demoPlan(question: string): QueryPlan {
     unsupportedReason: "",
     ...(topic ? { rentals: topic } : {}),
     ...(contracts ? { contracts } : {}),
+    ...(rentAsked ? { rentCheck: { amount: rentAsked.amount, monthly: rentAsked.monthly, sizeSqft: rentAsked.sizeSqft, assumed: rentAsked.assumed } } : {}),
     ...(budget ? { budget: budget.price } : {}),
     ...(asking ? { asking: { price: asking.price, perSqft: asking.perSqft, sizeSqft: asking.sizeSqft } } : {}),
     areas,
@@ -650,6 +707,6 @@ export function demoPlan(question: string): QueryPlan {
     registration: findRegistration(masked),
     ...findDates(asked),
     metric: topic === "yield" ? "median_price" : findMetric(asked),
-    groupBy: changed || manyYears ? "year" : COMPARISON.test(asked) && !YEAR_WORDS.test(asked) && places === 2 ? "area" : findGroupBy(asked, located.names),
+    groupBy: changed || manyYears ? "year" : rentAsked ? "none" : COMPARISON.test(asked) && !YEAR_WORDS.test(asked) && places === 2 ? "area" : findGroupBy(asked, located.names),
   };
 }

@@ -29,6 +29,7 @@ export const QueryPlanSchema = z.object({
   groupBy: z.enum(["none", "month", "year", "area"]),
   rentals: z.enum(["rent", "yield"]).optional().describe("Set for rent and yield questions. Filled in by code, never by the AI."),
   asking: z.object({ price: z.number().positive(), perSqft: z.boolean(), sizeSqft: z.number().positive().nullable() }).optional().describe("An asking price to compare with past sales. Filled in by code, never by the AI."),
+  rentCheck: z.object({ amount: z.number().positive(), monthly: z.boolean(), sizeSqft: z.number().positive().nullable(), assumed: z.boolean() }).optional().describe("A rent to compare with past contracts. Filled in by code, never by the AI."),
   budget: z.number().positive().optional().describe("The most to pay for a home. Filled in by code, never by the AI."),
   contracts: z.enum(["new", "renewed"]).optional().describe("Only new or only renewed rent contracts. Filled in by code, never by the AI."),
 });
@@ -146,6 +147,10 @@ function fitToRents(plan: QueryPlan, warnings: string[]): QueryPlan {
   // Yields also need sales, which go back less far.
   const first = plan.rentals === "yield" && DATA_INFO.historyFrom && DATA_INFO.historyFrom > rents.from ? DATA_INFO.historyFrom : rents.from;
   const last = rents.windowTo.slice(0, 4);
+  if (plan.rentCheck) {
+    if (!isDefault) warnings.push(`A rent is compared with the latest 12 months, ${periodLabel(rents.windowFrom, rents.windowTo)}.`);
+    return { ...recent, groupBy: "none", metric: "median_price" };
+  }
   if (isDefault && !isTrend) return recent;
   let from = isDefault ? first : plan.dateFrom.slice(0, 4);
   let to = isDefault ? last : plan.dateTo.slice(0, 4);
@@ -193,11 +198,12 @@ export function describePlan(plan: QueryPlan, placeLabels: string[] = []): strin
     ...(plan.rentals === "yield" ? ["New rents and ready sales"] : plan.rentals ? [plan.contracts === "renewed" ? "Renewed contracts" : plan.contracts === "new" ? "New contracts" : "New and renewed contracts"]
       : [plan.registration === "any" ? "Off-plan and ready" : plan.registration === "off-plan" ? "Off-plan only" : "Ready only"]),
     periodLabel(plan.dateFrom, plan.dateTo),
-    plan.asking ? `Asking price ${plan.asking.perSqft ? `AED ${plan.asking.price.toLocaleString("en-US")} per sq ft` : `AED ${plan.asking.price.toLocaleString("en-US")}`}` : plan.rentals === "yield" ? "Gross rental yield" : plan.rentals ? (plan.metric === "count" ? "Number of rent contracts" : plan.metric === "median_price_per_sqft" ? "Median yearly rent per sq ft" : "Median yearly rent")
+    plan.rentCheck ? `Rent AED ${plan.rentCheck.amount.toLocaleString("en-US")} a ${plan.rentCheck.monthly ? "month" : "year"}` : plan.asking ? `Asking price ${plan.asking.perSqft ? `AED ${plan.asking.price.toLocaleString("en-US")} per sq ft` : `AED ${plan.asking.price.toLocaleString("en-US")}`}` : plan.rentals === "yield" ? "Gross rental yield" : plan.rentals ? (plan.metric === "count" ? "Number of rent contracts" : plan.metric === "median_price_per_sqft" ? "Median yearly rent per sq ft" : "Median yearly rent")
       : plan.metric === "median_price" ? "Median price" : plan.metric === "median_price_per_sqft" ? "Median price per sq ft" : "Number of sales",
   ];
   if (plan.budget) parts.splice(-1, 1, `Up to AED ${plan.budget.toLocaleString("en-US")}`);
-  if (plan.asking?.sizeSqft) parts.push(`About ${plan.asking.sizeSqft.toLocaleString("en-US")} sq ft`);
+  const size = plan.asking?.sizeSqft ?? plan.rentCheck?.sizeSqft;
+  if (size) parts.push(`About ${size.toLocaleString("en-US")} sq ft`);
   if (plan.groupBy === "month") parts.push("Month by month");
   if (plan.groupBy === "year") parts.push("Year by year");
   return parts;

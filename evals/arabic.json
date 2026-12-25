@@ -46,9 +46,12 @@
   {"q":"هل 1.2 مليون درهم سعر عادل لشقة غرفة وصالة في قرية جميرا الدائرية؟","expect":{"areas":["Jumeirah Village Circle"],"propertyType":"apartment","rooms":"1","asking":{"price":1200000,"perSqft":false,"sizeSqft":null}}},
   {"q":"شقة غرفتين في دبي مارينا بسعر ٢٫٩ مليون مساحتها ١٢٥٠ قدم","expect":{"areas":["Dubai Marina"],"rooms":"2","asking":{"price":2900000,"perSqft":false,"sizeSqft":1250}}},
   {"q":"السعر المطلوب 6,500,000 درهم لفيلا 4 غرف في دبي هيلز، هل هو مبالغ فيه؟","expect":{"areas":["Dubai Hills Estate"],"propertyType":"villa","rooms":"4","asking":{"price":6500000,"perSqft":false,"sizeSqft":null}}},
-  {"q":"هل 90 ألف إيجار مناسب لشقة غرفة في دبي مارينا؟","unsupported":true},
+  {"q":"هل 90 ألف إيجار مناسب لشقة غرفة في دبي مارينا؟","expect":{"areas":["Dubai Marina"],"propertyType":"apartment","rooms":"1","rentals":"rent","rentCheck":{"amount":90000,"monthly":false,"sizeSqft":null,"assumed":false}}},
   {"q":"أين يمكنني شراء شقة بغرفة نوم واحدة بأقل من مليون درهم؟","expect":{"areas":[],"propertyType":"apartment","rooms":"1","budget":1000000}},
   {"q":"وين أشتري شقة غرفتين وصالة ميزانيتي مليون ونصف","expect":{"areas":[],"rooms":"2","budget":1500000}},
   {"q":"فيلا ٣ غرف بحد أقصى ٤ مليون","expect":{"areas":[],"propertyType":"villa","rooms":"3","budget":4000000}},
-  {"q":"شقق أكثر من مليون درهم في دبي مارينا","unsupported":true}
+  {"q":"شقق أكثر من مليون درهم في دبي مارينا","unsupported":true},
+  {"q":"هل 85 ألف درهم إيجار عادل لشقة غرفة وصالة في قرية جميرا الدائرية؟","expect":{"areas":["Jumeirah Village Circle"],"propertyType":"apartment","rooms":"1","rentals":"rent","rentCheck":{"amount":85000,"monthly":false,"sizeSqft":null,"assumed":false}}},
+  {"q":"هل ٧٠٠٠ درهم شهريا مناسب لاستوديو في الخليج التجاري؟","expect":{"areas":["Business Bay"],"rooms":"studio","rentals":"rent","rentCheck":{"amount":7000,"monthly":true,"sizeSqft":null,"assumed":false}}},
+  {"q":"المؤجر يطلب 160 ألف لتجديد عقد شقة غرفتين في دبي مارينا، هل هذا كثير؟","expect":{"areas":["Dubai Marina"],"rooms":"2","rentals":"rent","contracts":"renewed","rentCheck":{"amount":160000,"monthly":false,"sizeSqft":null,"assumed":false}}}
 ]
