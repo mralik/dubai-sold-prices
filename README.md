@@ -209,7 +209,7 @@ A link to an area or building shows its own picture in WhatsApp, LinkedIn and si
 `/areas/map` (`/ar/areas/map` in Arabic) shows one circle for every place with a page. Colour is the price per sq ft, yearly rent or gross yield of one kind of home, and size is how many of those homes sold.
 
 - **Same home everywhere.** Comparing all homes at once would mostly show where villas are, so you choose the home: studio to 3-bed apartments, or 3- and 4-bed villas. Places with fewer than 10 sales of it get a dashed outline and no figure.
-- **Points, not boundaries.** Each position is one point from OpenStreetMap, kept in `server/areaPoints.json` with its OpenStreetMap ID. Every official area's point was checked to lie within that area's extent. Sobha Sanctuary and LUNAYA aren't in OpenStreetMap, so they sit near the middle of the larger area, and the page says so.
+- **Points, not boundaries.** Each position is one point from OpenStreetMap, kept in `server/areaPoints.json` with its OpenStreetMap ID. Every official area's point was checked to lie within that area's extent. Sobha Sanctuary, LUNAYA and Jaddaf Waterfront aren't in OpenStreetMap, so they sit near the middle of the larger area, and the page says so.
 - **No outside map service.** The coast and main roads are drawn from `server/mapShapes.json`, made by `npx tsx data/mapShapes.ts`. The page loads nothing from other sites.
 - **A new place** without a point is listed under the map, and `npm run cf:pages` names it so its position can be added.
 
@@ -291,6 +291,8 @@ Questions about whole years before the 12-month window ("in 2022", "since 2020",
 The rule is in `server/rents.ts` and the import in `data/rentImporter.ts`. `data:validate` checks rents and a yield against the raw contract files.
 
 Nicknames are in `server/areaAliases.json` and `server/communityAliases.json`. Each one must point to an area or master project that exists in the imported data.
+
+A community has its own yearly prices and rents, so after adding one run `npm run data:history`, `npm run data:rents` and `npm run data:validate`. It also needs a point in `server/areaPoints.json` and an Arabic name in `server/arabic/places.json`; the tests fail without them. Some communities are listed by project name because the records leave the master project blank or share it: Emaar Beachfront, Villanova, Mira, Mira Oasis, and two projects in The Valley. New phases of those have to be added by hand. An everyday name that covers several official areas, such as Meydan or Deira, is in `SPLIT` in `server/demoPlanner.ts`, and the answer asks which one is meant.
 
 `data/raw/`, `data/processed/` and `data/live/` are ignored by Git, so the CSV and Parquet files are never committed.
 

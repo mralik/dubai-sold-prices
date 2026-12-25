@@ -78,7 +78,7 @@ const GAPS: Record<string, string> = {
 };
 
 const PSF = "( per sq ft)?";
-type Write = (match: RegExpExecArray, context: Context) => string;
+type Write = (match: RegExpExecArray, context: Context) => string | null;
 interface Context { quote: (phrase: string) => string }
 const rule = (pattern: string, write: Write): [RegExp, Write] => [new RegExp(`^${pattern}$`), write];
 
@@ -243,6 +243,7 @@ const SENTENCES: [RegExp, Write][] = [
   rule("I can only show past sales and rents, not how to buy, sell or let a home\\.", () => "أعرض المبيعات والإيجارات السابقة فقط، ولا أشرح خطوات الشراء أو البيع أو التأجير."),
   rule("This data only covers home sales and rents, so I can't answer about \"(.+)\"\\.", (m, { quote }) => `تغطي هذه البيانات بيع المنازل وتأجيرها فقط، لذلك لا يمكنني الإجابة عن «${quote(m[1]!)}».`),
   rule("I can't show (.+) on its own yet\\. It's part of (.+), which I can answer about\\.", (m) => `لا يمكنني عرض ${place(m[1]!)} وحدها بعد. هي جزء من ${place(m[2]!)}، ويمكنني الإجابة عنها.`),
+  rule('The official records split "(.+)" into smaller areas\\.', (m, { quote }) => `تقسم السجلات الرسمية «${quote(m[1]!)}» إلى مناطق أصغر.`),
   rule("I read \"(.+)\" as (.+)\\.", (m, { quote }) => `قرأت «${quote(m[1]!)}» على أنها ${place(m[2]!)}.`),
   rule("The sales records don't identify buyers, sellers or owners\\.", () => "لا تذكر سجلات البيع أسماء المشترين أو البائعين أو الملاك."),
   rule("I can only answer about one-year rent contracts, not short stays\\.", () => "أجيب عن عقود الإيجار لمدة سنة فقط، لا عن الإقامات القصيرة."),
@@ -279,7 +280,10 @@ const SENTENCES: [RegExp, Write][] = [
   rule("How have (.+) (studio apartment|[1-4]-bed|5\\+ bed) prices changed since (\\d{4})\\?", (m) => `كيف تغيرت أسعار ${arabicHomes(m[2] === "studio apartment" ? "studio apartments" : `${m[2]} homes`)} في ${askablePlace(m[1]!)} منذ ${m[3]}؟`),
   rule("(?:What's the r|R)ental yield for (.+?) in (.+?)(?: since (\\d{4}))?\\??", (m) => `العائد الإيجاري ${forThe(arabicHomes(m[1]!)!)} في ${m[2]!.split(" and ").map(askablePlace).join(" و")}${m[3] ? ` منذ ${m[3]}` : ""}`),
   rule("Rent for (.+) in (.+)", (m) => `إيجار ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)}`),
-  rule("((?:\\S+|5\\+ bed) (?:apartments|villas|townhouses)) in (.+)", (m) => `${arabicHomes(m[1]!, false)} في ${askablePlace(m[2]!)}`),
+  rule("((?:\\S+|5\\+ bed) (?:apartments|villas|townhouses)) in (.+)", (m) => {
+    const homes = arabicHomes(m[1]!, false);
+    return homes && `${homes} في ${askablePlace(m[2]!)}`;
+  }),
   rule("Compare (.+) and (.+) 1-bed (apartment )?prices(?: in (\\d{4}))?", (m) => `قارن بين أسعار ${m[3] ? "الشقق" : "المنازل"} بغرفة نوم واحدة في ${askablePlace(m[1]!)} و${askablePlace(m[2]!)}${m[4] ? ` في ${m[4]}` : ""}`),
   rule("Price per sq ft for (.+) in (.+) in the last (\\d+) months", (m) => `سعر القدم المربعة ${forThe(arabicHomes(m[1]!)!)} في ${askablePlace(m[2]!)} خلال آخر ${m[3]} أشهر`),
   rule("How many (off-plan|ready) sales were recorded in ([A-Z][a-z]+ \\d{4})\\?", (m) => `كم عدد صفقات البيع ${m[1] === "ready" ? "الجاهزة" : "على الخارطة"} المسجلة في ${arabicPeriod(m[2]!)}؟`),
@@ -297,7 +301,8 @@ export function arabicSentence(text: string, reading: ArabicReading | null = nul
   const quote = (phrase: string) => (hasArabic(phrase) ? phrase : reading?.original(phrase) ?? phrase);
   for (const [pattern, write] of SENTENCES) {
     const match = pattern.exec(text);
-    if (match) return write(match, { quote });
+    const written = match && write(match, { quote });
+    if (written) return written;
   }
   return null;
 }
@@ -334,10 +339,11 @@ export function arabicResult(result: AskResult, reading: ArabicReading | null): 
   const choice = (suggestion: string) => {
     const known = arabicSentence(suggestion);
     if (known || !reading) return known ?? suggestion;
-    const [, words] = /^"(.+)" matches more than one building/.exec(result.unsupported ?? "") ?? [];
+    const [, words] = /^(?:The official records split )?"(.+)" (?:matches more than one building|into smaller areas)/.exec(result.unsupported ?? "") ?? [];
     const at = words ? reading.english.toLowerCase().indexOf(words) : -1;
     if (!words || at < 0) return suggestion;
-    return reading.replace(words, suggestion.slice(at, suggestion.length - (reading.english.length - at - words.length)));
+    const name = suggestion.slice(at, suggestion.length - (reading.english.length - at - words.length));
+    return reading.replace(words, result.unsupported!.startsWith("The official records split") ? askablePlace(name) : name);
   };
   const sale = (record: AskResult["records"][number]) => ({ ...record, area_name_en: arabicPlace(record.area_name_en), project_name: record.project_name === "Unspecified project" ? "مشروع غير محدد" : arabicPlace(record.project_name) });
   return {
@@ -348,7 +354,7 @@ export function arabicResult(result: AskResult, reading: ArabicReading | null): 
     unsupported: result.unsupported && say(result.unsupported),
     ...(result.suggestions ? { suggestions: result.suggestions.map(choice)
       // An Arabic question put into English words can't be offered back.
-      .filter((suggestion) => !(reading && result.suggestionsRelated) || hasArabic(suggestion)) } : {}),
+      .filter((suggestion) => !reading || hasArabic(suggestion)) } : {}),
     answer: result.answer && { headline: say(result.answer.headline), details: result.answer.details.map(say) },
     warnings: result.warnings.map(say),
     areas: result.areas.map((area) => ({ ...area, area: place(area.area) })),

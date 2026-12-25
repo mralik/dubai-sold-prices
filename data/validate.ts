@@ -89,6 +89,8 @@ async function main() {
   const communityCases = [
     { question: "How much did apartments in JLT sell for?", masters: ["DMCC Master Community"], propertyType: "apartment", rooms: null },
     { question: "2-bed in Al Furjan", masters: ["Al Furjan"], propertyType: null, rooms: "2" },
+    { question: "1-bed apartments in JBR", masters: ["Jumeriah Beach Residence  - JBR"], propertyType: "apartment", rooms: "1" },
+    { question: "3-bed in Arabian Ranches 2", masters: ["Arabian Ranches II"], propertyType: null, rooms: "3" },
   ];
   for (const testCase of communityCases) {
     const result = await ask(testCase.question);
@@ -214,6 +216,7 @@ async function main() {
       { question: "Rent for 1-bed apartments in JVC", homes: `area = 'Al Barsha South Fourth' AND ${flat} AND beds ILIKE '1bed%'`, period: inWindow },
       { question: "Rent for 2-bed apartments in JLT", homes: `master = 'DMCC Master Community' AND ${flat} AND beds ILIKE '2 bed%'`, period: inWindow },
       { question: "Rent for 3-bed villas in Arabian Ranches 3 in 2025", homes: "master = 'Arabian Ranches 3' AND t IN ('Villa', 'Complex Villas') AND beds ILIKE '3 bed%'", period: "year(s) = 2025" },
+      { question: "Rent for 1-bed apartments in City Walk", homes: `master = 'City Walk' AND ${flat} AND beds ILIKE '1bed%'`, period: inWindow },
       { question: "Rent for studio apartments in Al Karama", homes: `area = 'Al Karama' AND ${flat} AND beds ILIKE 'studio'`, period: inWindow },
       { question: "Rent for 1-bed apartments in Princess Tower", homes: `project ILIKE 'princess tower' AND area = 'Marsa Dubai' AND ${flat} AND beds ILIKE '1bed%'`, period: inWindow },
     ];

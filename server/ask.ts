@@ -199,7 +199,10 @@ async function answerQuestion(original: string): Promise<AskResult> {
   const refuse = (reason: string): AskResult => ({ ...base, unsupported: reason, sql: null, answer: null, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started });
   if (plan.status === "unsupported") {
     const part = partOfArea(question);
-    if (part && plan.unsupportedReason === part.reason) return { ...refuse(part.reason), suggestions: [part.question, ...relatedQuestions(part.question)].slice(0, 3), suggestionsRelated: true };
+    if (part && plan.unsupportedReason === part.reason) {
+      return part.split ? { ...refuse(part.reason), suggestions: part.questions }
+        : { ...refuse(part.reason), suggestions: [...part.questions, ...relatedQuestions(part.questions[0]!)].slice(0, 3), suggestionsRelated: true };
+    }
     const choices = buildingChoices(question);
     const refused = refuse(plan.unsupportedReason || "I can't answer that from sales data.");
     if (choices.length) return { ...refused, suggestions: choices };

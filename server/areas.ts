@@ -92,6 +92,9 @@ export const EVERYDAY_NAMES: Record<string, string[]> = {
   "Jumeirah First": ["la mer", "port de la mer"],
   "Me'Aisem First": ["production city"],
   "Nad Al Shiba First": ["nad al sheba 1", "nad al sheba first"],
+  "Al Safouh First": ["al sufouh 1", "al sufouh first"], "Al Safouh Second": ["al sufouh 2", "al sufouh second"],
+  "Al Goze First": ["al quoz 1", "al quoz first"], "Al Goze Third": ["al quoz 3", "al quoz third"], "Al Goze Fourth": ["al quoz 4", "al quoz fourth"],
+  "Um Suqaim First": ["umm suqeim 1", "umm suqeim first"], "Um Suqaim Second": ["umm suqeim 2", "umm suqeim second"], "Um Suqaim Third": ["umm suqeim 3", "umm suqeim third"],
 };
 
 /** Every name and nickname, longest first, for matching inside free text. */

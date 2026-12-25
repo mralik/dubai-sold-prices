@@ -517,32 +517,54 @@ export function unusedPhrases(question: string): string[] {
 
 /** Well-known places the figures only cover as part of a bigger area: [names, how to say it, the area]. */
 const PARTS: [RegExp, string, string][] = [
+  // The sample data has no communities, so these are part of a bigger area there.
   [/\b(?:jbr|jumeirah beach residences?)\b/, "JBR", "Dubai Marina"],
   [/\bbluewaters(?: island)?\b/, "Bluewaters", "Dubai Marina"],
   [/\bdubai harbou?r\b/, "Dubai Harbour", "Dubai Marina"],
   [/\bemaar beachfront\b/, "Emaar Beachfront", "Dubai Marina"],
+  // Nearly every Emirates Living sale is in The Springs, and none are recorded under The Meadows.
   [/\b(?:the )?springs\b/, "The Springs", "Emirates Living"],
   [/\b(?:the )?meadows\b/, "The Meadows", "Emirates Living"],
-  [/\bcity walk\b/, "City Walk", "Al Wasl"],
-  [/\b(?:al )?barari\b/, "Al Barari", "Wadi Al Safa 3"],
-  [/\bdistrict (?:one|1)\b/, "District One", "Al Merkadh"],
-  [/\barabian ranches (?:2|ii|two)\b/, "Arabian Ranches 2", "Wadi Al Safa 7"],
-  [/\b(?:the )?valley\b/, "The Valley", "Al Yufrah 1"],
 ];
 
-/** Set when a question is only about a place inside a bigger area. Building names are left to the building search. */
-export function partOfArea(question: string): { reason: string; question: string } | null {
+/** Names people use for a district that the official records split into several places. */
+const SPLIT: [RegExp, string[]][] = [
+  [/\b(?:meydan|maydan)(?: city)?\b/, ["Meydan One", "Nad Al Sheba 1", "District One"]],
+  [/\b(?:mbr city|mohammed bin rashid (?:al maktoum )?city)\b/, ["District One", "Sobha Hartland", "Meydan One"]],
+  [/\bal barsha\b/, ["Al Barsha First", "Al Barsha Second", "Al Barsha Third"]],
+  [/\bal s[ua]f(?:ou|u)h\b/, ["Al Safouh First", "Al Safouh Second"]],
+  [/\b(?:dip|dubai investments? park)\b/, ["Dubai Investment Park First", "Dubai Investment Park Second"]],
+  [/\bjumeirah?\b/, ["Jumeirah First", "Jumeirah Second", "Jumeirah Third"]],
+  [/\bumm? suq(?:ei|ai)m\b/, ["Um Suqaim First", "Um Suqaim Second", "Um Suqaim Third"]],
+  [/\bal (?:quoz|goze)\b/, ["Al Goze First", "Al Goze Third", "Al Goze Fourth"]],
+  [/\bdeira\b/, ["Al Murqabat", "Al Rega", "Naif"]],
+  [/\bbur dubai\b/, ["Al Karama", "Mankhool", "Al Raffa"]],
+];
+
+/**
+ * Set when a question's only place is inside a bigger one, or is split into several,
+ * with the question put another way. Building names are left to the building search.
+ */
+export function partOfArea(question: string): { reason: string; questions: string[]; split: boolean } | null {
   const q = tidyQuestion(question);
-  const { matches } = findAreasAndCommunities(q);
-  if (matches.length > 0) return null;
-  for (const [pattern, label, area] of PARTS) {
+  if (findAreasAndCommunities(q).matches.length > 0) return null;
+  const known = (place: string) => findAreasAndCommunities(place.toLowerCase()).matches.length > 0;
+  /** The words matched, unless they belong to a longer name such as "Bluewaters Bay". */
+  const named = (pattern: RegExp): string | null => {
     const match = pattern.exec(q);
-    if (!match || findAreasAndCommunities(area.toLowerCase()).matches.length === 0) continue;
-    const without = q.replace(match[0], blank(match[0]));
-    const inName = findExactBuildings(q, [], [], isCommonWord).some((span) => span.end - span.start > match[0].length && span.start <= match.index && span.end >= match.index + match[0].length);
-    // "Bluewaters Bay" is a building, so any word left over belongs to a longer name.
-    if (inName || leftoverWords(without, false).length > 0) continue;
-    return { reason: `I can't show ${label} on its own yet. It's part of ${area}, which I can answer about.`, question: q.replace(match[0], area) };
+    if (!match) return null;
+    const end = match.index + match[0].length;
+    const inName = findExactBuildings(q, [], [], isCommonWord).some((span) => span.end - span.start > match[0].length && span.start <= match.index && span.end >= end);
+    return inName || leftoverWords(q.replace(match[0], blank(match[0])), false).length > 0 ? null : match[0];
+  };
+  for (const [pattern, label, area] of PARTS) {
+    const words = named(pattern);
+    if (words && known(area)) return { reason: `I can't show ${label} on its own yet. It's part of ${area}, which I can answer about.`, questions: [q.replace(words, area)], split: false };
+  }
+  for (const [pattern, places] of SPLIT) {
+    const words = named(pattern);
+    const choices = words ? places.filter(known) : [];
+    if (words && choices.length > 0) return { reason: `The official records split "${words}" into smaller areas.`, questions: choices.map((place) => q.replace(words, place)), split: true };
   }
   return null;
 }

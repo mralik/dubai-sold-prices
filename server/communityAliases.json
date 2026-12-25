@@ -151,5 +151,184 @@
       "dubai maritime city",
       "maritime city"
     ]
+  },
+  "JBR": {
+    "values": [
+      "Jumeriah Beach Residence  - JBR"
+    ],
+    "aliases": [
+      "jbr",
+      "jumeirah beach residence"
+    ]
+  },
+  "City Walk": {
+    "values": [
+      "City Walk"
+    ],
+    "aliases": [
+      "city walk",
+      "citywalk"
+    ]
+  },
+  "Dubai Harbour": {
+    "values": [
+      "Dubai Harbour"
+    ],
+    "aliases": [
+      "dubai harbour",
+      "dubai harbor"
+    ]
+  },
+  "Emaar Beachfront": {
+    "values": [],
+    "projects": [
+      "Address The Bay",
+      "BAYVIEW",
+      "BEACH ISLE",
+      "BEACH VISTA",
+      "Beach Mansion",
+      "Beachgate by Address",
+      "Grand Bleu Tower interiors by Elie Saab",
+      "MARINA VISTA",
+      "Palace Beach Residence",
+      "SEAPOINT",
+      "SUNRISE BAY",
+      "THE BRISTOL Emaar Beachfront"
+    ],
+    "aliases": [
+      "emaar beachfront"
+    ]
+  },
+  "Bluewaters": {
+    "values": [
+      "Bluewaters Island"
+    ],
+    "aliases": [
+      "bluewaters",
+      "bluewaters island",
+      "blue waters"
+    ]
+  },
+  "The Valley": {
+    "values": [
+      "The Valley"
+    ],
+    "projects": [
+      "The Valley - Alva",
+      "The Valley - Vindera"
+    ],
+    "aliases": [
+      "the valley"
+    ]
+  },
+  "Al Barari": {
+    "values": [
+      "Al Barari"
+    ],
+    "aliases": [
+      "al barari"
+    ]
+  },
+  "District One": {
+    "values": [
+      "Mohammed Bin Rashid AL Maktoum City -District -1 Community"
+    ],
+    "aliases": [
+      "district one",
+      "district 1",
+      "mbr city district one"
+    ]
+  },
+  "Arabian Ranches 2": {
+    "values": [
+      "Arabian Ranches II"
+    ],
+    "aliases": [
+      "arabian ranches 2",
+      "arabian ranches ii",
+      "ranches 2"
+    ]
+  },
+  "Jumeirah Islands": {
+    "values": [
+      "Jumeirah Islands"
+    ],
+    "aliases": [
+      "jumeirah islands"
+    ]
+  },
+  "Villanova": {
+    "values": [],
+    "projects": [
+      "AMARANTA 2",
+      "La Quinta",
+      "La Rosa",
+      "La Rosa 3",
+      "La Rosa 4",
+      "La Rosa 5",
+      "La Rosa 6",
+      "La Rosa Phase 2",
+      "La Tilia at Villanova Phase 1",
+      "La Tilia at Villanova Phase 2",
+      "La Violeta 1",
+      "La Violeta 2",
+      "Villanova Amaranta",
+      "Villanova Amaranta 3",
+      "Villanova Amaranta A",
+      "Villanova Amaranta B"
+    ],
+    "aliases": [
+      "villanova"
+    ]
+  },
+  "Mira": {
+    "values": [],
+    "projects": [
+      "REEM-MIRA COMMUNITY PH 1",
+      "REEM-MIRA COMMUNITY PH 2",
+      "REEM-MIRA COMMUNITY PH 3",
+      "REEM-MIRA COMMUNITY PH 4",
+      "REEM-MIRA COMMUNITY PH5"
+    ],
+    "aliases": [
+      "mira"
+    ]
+  },
+  "Mira Oasis": {
+    "values": [],
+    "projects": [
+      "REEM - MIRA OASIS COMMUNITY",
+      "REEM - MIRA OASIS COMMUNITY PHASE 2",
+      "REEM - MIRA OASIS COMMUNITY PHASE 3"
+    ],
+    "aliases": [
+      "mira oasis"
+    ]
+  },
+  "Living Legends": {
+    "values": [
+      "Living Legends"
+    ],
+    "aliases": [
+      "living legends"
+    ]
+  },
+  "Mina Rashid": {
+    "values": [
+      "Mina Rashid"
+    ],
+    "aliases": [
+      "mina rashid",
+      "port rashid"
+    ]
+  },
+  "Jaddaf Waterfront": {
+    "values": [
+      "Jaddaf Waterfront"
+    ],
+    "aliases": [
+      "jaddaf waterfront",
+      "al jaddaf waterfront"
+    ]
   }
 }

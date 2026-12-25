@@ -72,6 +72,11 @@ export function fitLabels(dots: (Dot & { name: string; known: boolean; skip?: bo
       { x: dot.x - dot.r - gap, y: dot.y, anchor: "end" as const, left: dot.x - dot.r - gap - w },
       { x: dot.x, y: dot.y - dot.r - gap - h / 2, anchor: "middle" as const, left: dot.x - w / 2 },
       { x: dot.x, y: dot.y + dot.r + gap + h / 2, anchor: "middle" as const, left: dot.x - w / 2 },
+      // Diagonally, when the four sides are taken.
+      ...([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([side, down]) => {
+        const x = dot.x + side * (dot.r * 0.75 + 3);
+        return { x, y: dot.y + down * (dot.r * 0.75 + h / 2), anchor: side < 0 ? "end" as const : "start" as const, left: side < 0 ? x - w : x };
+      }),
     ];
     for (const spot of spots) {
       const box = { left: spot.left, right: spot.left + w, top: spot.y - h / 2, bottom: spot.y + h / 2 };

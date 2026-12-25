@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { arabicSentence } from "../server/arabic/write";
 import { ask } from "../server/ask";
 import { demoPlan } from "../server/demoPlanner";
 import { clarify, editDistance, similarPlaces } from "../server/wording";
@@ -77,6 +78,12 @@ describe("when a question can't be answered", () => {
     const result = await ask("فاتورة الكهرباء لشقة غرفتين في دبي مارينا", "ar");
     expect(`${result.unsupported} ${result.suggestions!.join(" ")}`).not.toMatch(/[A-Za-z]/);
     for (const suggestion of result.suggestions!) expect((await ask(suggestion, "ar")).unsupported, suggestion).toBeNull();
+  });
+
+  it("says in Arabic that a district is split, and never shows a half-written question", () => {
+    expect(arabicSentence('The official records split "meydan" into smaller areas.')).toBe("تقسم السجلات الرسمية «meydan» إلى مناطق أصغر.");
+    expect(arabicSentence("1-bed apartments in Dubai Marina")).toBe("شقق بغرفة نوم واحدة في دبي مارينا");
+    expect(arabicSentence("price apartments in Dubai Marina")).toBeNull();
   });
 
   it("offers the bigger area for a place it can't show on its own", async () => {
