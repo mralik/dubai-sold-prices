@@ -77,6 +77,13 @@ export default function ReportView({ result, agent, onClose }: Props) {
 
         <section className="report-block py-7">
           <h1 id="client-report-title" className="text-xl leading-tight font-bold sm:text-2xl">{title}</h1>
+          {result.priceCheck && result.answer && (
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+              <p className="text-xs font-semibold text-slate-500">{t("Asking price against past sales")}</p>
+              <p className="mt-1 font-semibold">{result.answer.headline}</p>
+              <p className="mt-1 text-sm text-slate-600">{result.answer.details.join(" ")}</p>
+            </div>
+          )}
           <div className={`mt-6 grid grid-cols-2 gap-3 ${summary.count < 5 ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
             {[
               [t("Median price"), aed(summary.medianPrice)],

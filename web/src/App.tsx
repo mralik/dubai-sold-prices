@@ -5,6 +5,7 @@ import { Header } from "./components/Header";
 import { SearchBox } from "./components/SearchBox";
 import { Examples } from "./components/Examples";
 import { AnswerCard } from "./components/AnswerCard";
+import { PriceCheckCard } from "./components/PriceCheckCard";
 import { RentCard } from "./components/RentCard";
 import { StatTiles } from "./components/StatTiles";
 import { Interpretation } from "./components/Interpretation";
@@ -214,6 +215,7 @@ export default function App() {
               <>
                 {staleData && <StaleDataNotice dataVersion={staleData} onLatest={() => meta && setLinkData(meta.dataTo)} />}
                 <AnswerCard result={result} />
+                <PriceCheckCard result={result} />
                 <AgentReport result={result} shareHref={shareHref} />
                 {result.summary && result.summary.count > 0 && <StatTiles result={result} />}
                 <RentCard result={result} />

@@ -14,7 +14,7 @@ export function StatTiles({ result }: { result: AskResult }) {
   const tiles = [
     { icon: Coins, label: t("Median price"), value: aed(s.medianPrice), hint: t("Half sold above, half below") },
     { icon: Ruler, label: t("Median per sq ft"), value: dirhams(s.medianPricePerSqft), hint: t("Price ÷ size") },
-    { icon: BarChart3, label: t("Sales"), value: num(s.count), hint: result.unusual ? t("Unusually low prices left out") : t("All matching transactions") },
+    { icon: BarChart3, label: t("Sales"), value: num(s.count), hint: result.priceCheck ? t("Similar homes only") : result.unusual ? t("Unusually low prices left out") : t("All matching transactions") },
     { icon: SlidersHorizontal, label: t("Middle half"), value: middleHalfText, hint: t("25th to 75th percentile") },
   ];
   return (

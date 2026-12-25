@@ -10,8 +10,9 @@ import { claudePlan, CLAUDE_MODEL, estimateCostUsd, PlannerError } from "./claud
 import { loadBuildingSales, mergeSales } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
-import { buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, rentQuestion, unusedPhrases } from "./demoPlanner";
+import { asksAboutPrice, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, rentQuestion, unusedPhrases } from "./demoPlanner";
 import { loadHistory, writeHistoryAnswer, type History } from "./history";
+import { checkPrice, formatAsking, tooFewToCheck, type PriceCheck } from "./priceCheck";
 import { addMonths, describePlan, monthLabel, validatePlan, type QueryPlan } from "./plan";
 import { DATA_INFO } from "./dataMode";
 import type { SaleRecord } from "./sampleData";
@@ -53,6 +54,8 @@ export interface AskResult {
   history: History | null;
   /** Rents and gross yields: the answer itself, or extra lines next to a sales answer. */
   rent?: RentResult | null;
+  /** Where an asking price sits among past sales. The other figures then cover only those sales. */
+  priceCheck?: PriceCheck;
   timingMs: number;
 }
 
@@ -107,6 +110,14 @@ async function loadSales(plan: QueryPlan): Promise<{ rows: SaleRecord[]; sql: st
   return buildings ? { rows: mergeSales([...rows, ...buildings.sales]), sql: `${buildings.sql}\n\n${sql}` } : { rows, sql };
 }
 
+/** The same price in the area around a building with too few sales. */
+function askInstead(plan: QueryPlan, area: string): string {
+  const { price, perSqft, sizeSqft } = plan.asking!;
+  const type = plan.propertyType === "any" ? "apartment" : plan.propertyType;
+  const home = `${plan.rooms === "any" ? "" : plan.rooms === "studio" ? "studio " : `${plan.rooms}-bed `}${type}`;
+  return `Is ${formatAsking(price)}${perSqft ? " per sq ft" : ""} fair for ${plan.rooms === "any" && type === "apartment" ? "an" : "a"} ${home}${sizeSqft ? ` of ${sizeSqft.toLocaleString("en-US")} sq ft` : ""} in ${area}?`;
+}
+
 export type Language = "en" | "ar";
 
 /** Answers a question in English or Arabic. A question in Arabic is read either way. */
@@ -124,8 +135,8 @@ async function answerQuestion(question: string): Promise<AskResult> {
   const comparisonReason = comparisonUnsupportedReason(question);
   if (comparisonReason) {
     rawPlan = { ...demoPlan("apartments in Dubai"), status: "unsupported", unsupportedReason: comparisonReason };
-  } else if (namesBuilding(question) || rentQuestion(question).asked) {
-    // There are thousands of building names, too many to list for Claude, so code reads these questions. It reads rent questions too.
+  } else if (namesBuilding(question) || rentQuestion(question).asked || asksAboutPrice(question)) {
+    // There are thousands of building names, too many to list for Claude, so code reads these questions. It reads rent and asking-price questions too.
     rawPlan = demoPlan(question);
   } else if (plannerMode() === "claude" && claudeAllowance()) {
     try {
@@ -148,7 +159,8 @@ async function answerQuestion(question: string): Promise<AskResult> {
   const filterReason = rawPlan.status === "ok" ? filterIntentUnsupportedReason(question, rawPlan) : null;
   if (filterReason) rawPlan = { ...rawPlan, status: "unsupported", unsupportedReason: filterReason };
 
-  const { plan, warnings } = validatePlan(rawPlan);
+  const { plan: checkedPlan, warnings } = validatePlan(rawPlan);
+  let plan = checkedPlan;
   if (DATA_INFO.mode === "dld" && plan.status === "ok" && plan.propertyType === "townhouse") {
     plan.propertyType = "villa";
     warnings.push("DLD records townhouses as villas, so this includes both.");
@@ -186,10 +198,12 @@ async function answerQuestion(question: string): Promise<AskResult> {
   }
 
   // The yearly figures are extra to a normal answer, so a problem reading them never blocks one.
-  const yearly = await loadHistory(plan, resolvedPlaces).catch((err: unknown) => {
+  const loadYearly = () => loadHistory(plan, resolvedPlaces).catch((err: unknown) => {
     console.error("price history failed:", err);
     return null;
   });
+  // A price check first has to choose which homes to compare.
+  let yearly = plan.asking ? null : await loadYearly();
   if (plan.groupBy === "year") {
     if (!yearly) return refuse("Yearly prices aren't available right now. Ask about the last 12 months instead.");
     if (MONTH_WORDS.test(question.toLowerCase())) warnings.push(`Monthly figures start in ${monthLabel(DATA_INFO.from)}, so this shows yearly figures.`);
@@ -210,13 +224,24 @@ async function answerQuestion(question: string): Promise<AskResult> {
   const { rows: matching, sql } = await loadSales(plan);
   if (FREE_PLAN_LIMITS && matching.length > FREE_PLAN_MAX_SALES) return refuse(TOO_MANY_SALES);
   // Everything below uses `rows`. The unusual sales are only listed.
-  const rows = matching.filter((sale) => !isUnusual(sale.transaction_id));
+  let rows = matching.filter((sale) => !isUnusual(sale.transaction_id));
   const unusual = matching.filter((sale) => isUnusual(sale.transaction_id));
   // The latest sales for the table, from the rows already loaded (newest first).
   const latest = (sales: SaleRecord[]) => [...sales]
     .sort((a, b) => b.instance_date.localeCompare(a.instance_date) || b.transaction_id.localeCompare(a.transaction_id))
     .slice(0, ROW_LIMIT)
     .map(({ building_keys: _found, ...sale }) => sale);
+  const checked = plan.asking ? checkPrice(rows, plan, placeLabels) : null;
+  if (plan.asking && !checked) {
+    const [place] = resolvedPlaces;
+    const area = place?.kind === "building" ? /\(([^()]+)\)$/.exec(place.label)?.[1] : undefined;
+    return { ...refuse(tooFewToCheck(placeLabels[0]!, Boolean(area))), ...(area ? { suggestions: [askInstead(plan, area)] } : {}) };
+  }
+  if (checked) {
+    ({ rows, plan } = checked);
+    warnings.push(...checked.warnings);
+    yearly = await loadYearly();
+  }
   const records = latest(rows);
 
   const summary = summarize(rows);
@@ -230,8 +255,8 @@ async function answerQuestion(question: string): Promise<AskResult> {
     for (const key of keys) change[key] = enoughSales ? trendChange(series, key) : null;
   }
 
-  const answer = writeAnswer(plan, summary, areas, change, labels);
-  if (unusual.length > 0) answer.details.push(unusualNote(unusual.length));
+  const answer = checked?.answer ?? writeAnswer(plan, summary, areas, change, labels);
+  if (unusual.length > 0 && !checked) answer.details.push(unusualNote(unusual.length));
   // Rents are extra to a sales answer, so a problem reading them never blocks one.
   const rent = await rentsForSales(plan, resolvedPlaces).catch((err: unknown) => {
     console.error("rents failed:", err);
@@ -241,6 +266,8 @@ async function answerQuestion(question: string): Promise<AskResult> {
 
   return {
     ...base,
+    plan,
+    ...(checked ? { priceCheck: checked.check } : {}),
     history: yearly?.history ?? null,
     rent,
     placeLabels: labels,
@@ -256,7 +283,7 @@ async function answerQuestion(question: string): Promise<AskResult> {
     seriesKeys: keys,
     seriesCounts: counts,
     records,
-    ...(unusual.length > 0 ? { unusual: { count: unusual.length, records: latest(unusual) } } : {}),
+    ...(unusual.length > 0 && !checked ? { unusual: { count: unusual.length, records: latest(unusual) } } : {}),
     truncated: rows.length > ROW_LIMIT,
     timingMs: Date.now() - started,
   };

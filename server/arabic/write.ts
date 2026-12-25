@@ -110,6 +110,26 @@ const SENTENCES: [RegExp, Write][] = [
   rule("1 sale at an unusually low price isn't counted\\. It's listed separately\\.", () => "لم نحتسب صفقة واحدة مسجلة بسعر منخفض على غير المعتاد، وهي مدرجة على حدة."),
   rule(`(${N}) sales at unusually low prices aren't counted\\. They're listed separately\\.`, (m) => `لم نحتسب ${count(m[1]!, "sale")} بأسعار منخفضة على غير المعتاد، ${m[1] === "2" ? "وهما مدرجتان" : "وهي مدرجة"} على حدة.`),
 
+  // Asking prices (priceCheck.ts)
+  rule(`(${MONEY})(?: for (${N}) sq ft is (${MONEY}))?( per sq ft)?(?: is|,) (higher|lower) than (every|\\d+% of) sale prices? for (.+) (${WHEN})\\.`, (m) => {
+    const asked = m[2] ? `${arabicMoney(m[1]!)} لمساحة ${m[2]} قدم مربعة تعني ${arabicMoney(m[3]!)} للقدم المربعة، وهو سعر` : `${arabicMoney(m[1]!)}${m[4] ? " للقدم المربعة" : ""} سعر`;
+    return `${asked} ${m[5] === "higher" ? "أعلى" : "أقل"} من ${m[6] === "every" ? "كل" : `${m[6]!.replace(" of", "")} من`} أسعار بيع ${subject(m[7]!)} ${when(m[8]!)}.`;
+  }),
+  rule(`That's (?:about the same as|(\\d+)% (above|below)) the median of (${MONEY})( per sq ft)?, from (${N}) sales\\.`, (m) =>
+    `${m[1] ? `أي ${m[2] === "above" ? "أعلى" : "أقل"} بنسبة ${m[1]}% من` : "وهو قريب من"} السعر الوسيط البالغ ${arabicMoney(m[3]!)}${m[4] ? " للقدم المربعة" : ""}، من ${count(m[5]!, "sale")}.`),
+  rule(`These sales are all within (\\d+)% of (${N}) sq ft\\.`, (m) => `لا يزيد فرق المساحة في كل هذه الصفقات على ${m[1]}% من ${m[2]} قدم مربعة.`),
+  rule(`Fewer than (\\d+) of these sales are close to (${N}) sq ft, so I compared the price per sq ft instead\\.`, (m) => `أقل من ${m[1]} من هذه الصفقات قريبة من مساحة ${m[2]} قدم مربعة، لذلك قارنت سعر القدم المربعة بدلًا من ذلك.`),
+  rule('I compared it with ready homes\\.( Add "off-plan" if it isn\'t finished yet\\.)?', (m) => `قارنته بالعقارات الجاهزة.${m[1] ? " أضف «على الخارطة» إذا لم يكتمل بناؤه بعد." : ""}`),
+  rule("There are too few ready sales here, so I compared it with off-plan ones\\.", () => "صفقات العقارات الجاهزة هنا قليلة جدًا، لذلك قارنته بالعقارات على الخارطة."),
+  rule("I compared it with (apartment|villa)s, the most common type here\\. .*", (m) => `قارنته ب${TYPES[m[1]!]![0]}، وهي النوع الأكثر شيوعًا هنا. اذكر نوعًا آخر للمقارنة به.`),
+  rule("That's very far from the usual price here\\. .*", () => "هذا السعر بعيد جدًا عن المعتاد هنا. تأكد من صحة السعر والتفاصيل."),
+  rule("There are too few similar sales in (.+) to check a price against\\. Try (the area around it|leaving out a detail)\\.", (m) => `الصفقات المشابهة في ${place(m[1]!)} أقل من أن تكفي لمقارنة السعر. ${m[2]!.startsWith("the") ? "جرّب المنطقة المحيطة" : "جرّب حذف أحد التفاصيل"}.`),
+  rule("Tell me which area or building the home is in, .*", () => "حدد المنطقة أو المبنى، مثل «هل 1.2 مليون درهم سعر عادل لشقة بغرفة نوم واحدة في قرية جميرا الدائرية؟»."),
+  rule("I can check a price in one place at a time\\. .*", () => "يمكنني فحص السعر في مكان واحد في كل مرة. حدد المنطقة أو المبنى."),
+  rule("That's too low for the price of a home\\. .*", () => "هذا أقل من أن يكون سعر منزل. إذا كان سعر القدم المربعة، فأضف «للقدم المربعة»."),
+  rule("Add the bedrooms or the size, so I can compare the price with similar homes\\. .*", () => "أضف عدد غرف النوم أو المساحة حتى أقارن السعر بمنازل مشابهة، مثل «هل 1.2 مليون درهم سعر عادل لشقة بغرفة نوم واحدة في قرية جميرا الدائرية؟»."),
+  rule("I can only check asking prices for sales, not rents yet\\. .*", () => "يمكنني فحص أسعار البيع فقط، لا الإيجارات بعد. احذف المبلغ لعرض الإيجار المعتاد."),
+
   // Yearly prices (history.ts)
   rule(`No sales of (.+) were recorded in (${YEARS})\\.`, (m) => `لم تُسجل أي صفقات بيع ${forHomes(m[1]!)} في ${arabicPeriod(m[2]!)}.`),
   rule(`Sales of (.+) went from (${N}) in (${YEAR}) to (${N}) in (${YEAR})(${CHANGE})\\.(?: There were (${N}) in (${YEAR})\\.)?`, (m) => `انتقل عدد صفقات بيع ${subject(m[1]!)} من ${m[2]} في ${m[3]} إلى ${m[4]} في ${m[5]}${change(m[6])}.${m[7] ? ` وسُجلت ${count(m[7], "sale", true)} في ${arabicPeriod(m[8]!)}.` : ""}`),
@@ -197,6 +217,7 @@ const SENTENCES: [RegExp, Write][] = [
   rule("(?:Claude|Today's Claude limit) .*, so the built-in reader answered\\.", () => "القارئ الذكي غير متاح الآن، لذلك أجاب القارئ المدمج."),
 
   // Questions to try, which the Arabic reader can read back
+  rule(`Is (${MONEY})( per sq ft)? fair for an? (.+?)(?: of (${N}) sq ft)? in (.+)\\?`, (m) => `هل ${arabicMoney(m[1]!)}${m[2] ? " للقدم المربعة" : ""} سعر عادل ${forThe(arabicHomes(m[3]!, false)!)}${m[4] ? ` مساحتها ${m[4]} قدم مربعة` : ""} في ${askablePlace(m[5]!)}؟`),
   rule("What did (.+) in (.+) sell for in the last (\\d+) months\\?", (m) => `بكم بيعت ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)} خلال آخر ${m[3]} أشهر؟`),
   rule("What did (.+) in (.+) sell for in (.+)\\?", (m) => `بكم بيعت ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)} في ${arabicPeriod(m[3]!)}؟`),
   rule("What did (.+) in (.+) sell for\\?", (m) => `بكم بيعت ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)}؟`),
@@ -238,6 +259,10 @@ const LABELS: Record<string, string> = {
 
 export function arabicLabel(text: string): string {
   if (LABELS[text]) return LABELS[text];
+  const asking = /^Asking price (AED [\d,]+)( per sq ft)?$/.exec(text);
+  if (asking) return `السعر المطلوب ${arabicMoney(asking[1]!)}${asking[2] ? " للقدم المربعة" : ""}`;
+  const size = /^About ([\d,]+) sq ft$/.exec(text);
+  if (size) return `نحو ${size[1]} قدم مربعة`;
   if (/^[A-Z][a-z]+ \d{4}(?: – [A-Z][a-z]+ \d{4})?$/.test(text)) return arabicPeriod(text);
   return text.split(" vs ").map(place).join(" مقابل ");
 }

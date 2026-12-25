@@ -14,6 +14,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Building and project answers.** "2-bed apartments in Princess Tower", "Compare Forte and Il Primo". It knows about 5,500 names, finds one from part of its name ("Marina Gate 1"), and asks which you mean when a name is unclear.
 - **Prices by year since 2015.** "How have JVC prices changed since 2020?" Off-plan and ready are separate lines, years with fewer than 10 sales are left out, and every answer about a place shows its yearly history.
 - **Rents and gross yields.** "Rent for a 2-bed in JLT", "Rental yield for 1-beds in Dubai Marina", "Compare rents in JVC and Business Bay", "How have rents changed in JVC since 2020?" New and renewed contracts are shown separately, and sales answers show the rent and yield of similar ready homes beside them.
+- **Asking-price check.** "Is AED 1.2M fair for a 1-bed apartment in JVC?" shows where that price sits among past sales of similar homes, on a dial and a chart, with a share card. See [Asking prices](#asking-prices).
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
 - **English and Arabic.** Ask "كم سعر شقة غرفتين في دبي مارينا؟" and the answer, charts, share card and client report come back in Arabic, laid out from right to left. See [Arabic](#arabic).
 - **Built for agents.** A share card (square or story) for WhatsApp and Instagram, a printable client report, and a link that reopens the same answer.
@@ -84,8 +85,8 @@ The built-in reader is scored on three question sets, by comparing the query pla
 
 | Question set | Built-in reader | What it tells you |
 |---|---|---|
-| Regression (`evals/questions.json`) | 89/91 (98%) | Known wording still works. The reader was tuned on these, and CI fails below 90%. |
-| Arabic (`evals/arabic.json`) | 44/44 (100%) | Known Arabic wording still works, including Gulf phrasing. Written by the same author as the reader, so new wording will score lower. CI fails below 90%. |
+| Regression (`evals/questions.json`) | 95/97 (98%) | Known wording still works. The reader was tuned on these, and CI fails below 90%. |
+| Arabic (`evals/arabic.json`) | 48/48 (100%) | Known Arabic wording still works, including Gulf phrasing. Written by the same author as the reader, so new wording will score lower. CI fails below 90%. |
 | Held-out (`evals/holdout.json`) | **24/36 (67%)** | How it copes with new wording. The reader was not tuned on these. |
 
 Measured on 24 December 2026. The first held-out set scored 24/40 (60%) and exposed real mistakes: "not off-plan" was read as off-plan, and "Q2 2026" as the whole year. Those rules were fixed, that set moved into the regression questions, and a second set, written before the fixes, gave the 67%.
@@ -100,6 +101,20 @@ There is no machine translation. A translated question can lose a filter, and a 
 2. **Answers.** The English answer is finished first. `server/arabic/write.ts` matches each sentence to an Arabic one and copies its figures across, with the noun changed to suit the number (صفقتان، 3 صفقات، 11 صفقة). The tests fail if any sentence has no Arabic, or if a figure differs.
 3. **Names.** Areas, projects and buildings use the official Arabic names in the DLD files (all areas, and about 4,900 of 5,500 buildings). Names people use, such as قرية جميرا الدائرية for JVC, are in `server/arabic/places.json`.
 4. **The page.** `web/src/arabic.ts` holds the Arabic for every `t("...")` in the components. The header has a language switch, links keep the language, and an Arabic question opens the Arabic page by itself.
+
+## Asking prices
+
+Name the place, the price, and the bedrooms or the size. You can also give a price per sq ft. The code in `server/priceCheck.ts` compares the price with sales in the same place, of the same type and bedrooms, over the last 12 months.
+
+- **Off-plan and ready stay apart.** If you don't say which, it uses ready homes and shows the off-plan result beside them.
+- **Size** narrows the comparison to homes within 15% of it. With fewer than 10 of those, it compares the price per sq ft instead.
+- **At least 10 similar sales** are needed. With fewer, it says so and gives no result.
+- **"Usual"** means the middle half of those sales.
+- **Unusually low prices** are left out, as in every other answer.
+
+These rules came from measuring 5,943 real sales. The typical gap between a home's price and the median of its group was 11.6% with off-plan and ready mixed, 9.6% with them apart, and 7.7% with a similar size as well.
+
+It isn't a valuation. The records don't show the floor, view or condition, and two similar homes can fairly sell for different prices.
 
 ## Project layout
 
@@ -117,6 +132,7 @@ server/
   unusual.ts           the rule for sales at unusually low prices
   history.ts           yearly medians since 2015: how they're built, read and worded
   rents.ts             rents and gross yields: the yield rule, answers and yearly lines
+  priceCheck.ts        compares an asking price with similar past sales
   answer.ts            plain-English answer from the numbers
   arabic/              reads Arabic questions, writes Arabic answers, and holds the place names
   snapshot.ts          latest-month panel: busiest places, like-for-like changes, sales surges
@@ -232,13 +248,13 @@ The application code is licensed under the [MIT License](LICENSE). The DLD data 
 
 - The built-in reader handles common wording only, and doesn't correct misspellings. See [Accuracy](#accuracy).
 - About 600 buildings have no usable Arabic name in the DLD files (missing, damaged or in Latin letters), so they show in English. The generated SQL and the Claude reader's own refusals also stay in English.
-- It can't filter by price or size, rank sales, or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
+- It can check one asking price, but it can't list homes under a budget, filter by size, rank sales, or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
 - It compares up to two places at a time, and can't compare property types or bedroom counts in one question yet.
 - The public demo answers one area or community at a time, to stay within Cloudflare's free plan.
 - Yearly medians cover whatever sold that year, so part of a change can come from different buildings selling. They aren't a like-for-like price index.
 - Unusually low prices can only be spotted in buildings with at least 10 similar sales in the period. A few may remain elsewhere.
 - Many one-word building names are ordinary words ("Waterfront"). They count as a building only when no place is named, or when the building is in the area named.
-- With `ANTHROPIC_API_KEY` set, questions that name a building still use the built-in reader, because there are too many names to list for Claude.
+- With `ANTHROPIC_API_KEY` set, questions that name a building, a rent or an asking price still use the built-in reader, because there are too many building names to list for Claude, and code reads the amounts.
 - Rents cover 12 months or whole years, not single months or quarters. The rent export may be refreshed only once a year. When it's older than the sales, rents and yields both use the last 12 months it covers.
 - Rent records name the project, not the building, so a tower inside a larger project may have no rents of its own. They also don't say whether a home is furnished.
 - Yields are gross. The data has no service charges, so a net yield can't be worked out.

@@ -77,7 +77,8 @@ function findPlaces(q: string, patterns: { pattern: string; name: string }[]): {
     // Do not let a broad nickname consume a numbered place, while still
     // allowing questions such as "Damac Hills 3 bed".
     // A year ("Dubai Marina 2025") is not part of the place name either.
-    if (/^\s+(?!(?:19|20)\d{2}\b)\d+\b(?!\s*[- ]?\s*(?:beds?|bedrooms?|br|b\/r|bhk|bd)\b)/.test(after)) continue;
+    // Neither is a price or a size ("JVC 1.3M", "JVC 850 sq ft").
+    if (/^\s+(?!(?:19|20)\d{2}\b)\d{1,3}\b(?![.,]\d)(?!\s*(?:k|mn?|mil|millions?|thousand|aed|dhs?|dirhams?|sq|square)\b)(?!\s*[- ]?\s*(?:beds?|bedrooms?|br|b\/r|bhk|bd)\b)/.test(after)) continue;
     if (!found.has(name)) found.set(name, { index: start, length: match[2]!.length });
     // Blank out the match (same length) so shorter nicknames can't match it again.
     text = text.slice(0, start) + " ".repeat(match[2]!.length) + text.slice(start + match[2]!.length);
@@ -243,6 +244,58 @@ function mentionedRegistrations(q: string): QueryPlan["registration"][] {
 const MONEY = String.raw`(?:(?:aed|dhs?)\s*\d[\d,.]*(?:\s*(?:k|mn?|mil|millions?|thousand)\b)?|\d[\d,.]*\s*(?:k|mn?|mil|millions?|thousand|aed|dhs?|dirhams?)\b|\d{1,3}(?:,\d{3})+\b|\d{5,}\b)`;
 const LIMIT_WORD = String.raw`(?:under|below|less than|cheaper than|up to|max(?:imum)?(?: of)?|within|over|above|more than|at least|min(?:imum)?(?: of)?|from|between|around|about)`;
 
+const SIZE = String.raw`\d[\d,.]*\s*(?:sq\.?\s*(?:ft|feet|m|metres?|meters?)|sqft|sqm|square\s+(?:foot|feet|metres?|meters?))\b`;
+/** Before a price, these make it a limit: a filter, not a price to check. */
+const LIMIT_BEFORE = /(?:\b(?:under|below|(?:less|cheaper|more|higher|lower) than|up to|max(?:imum)?(?: of)?|within|over|above|at least|min(?:imum)?(?: of)?|from|between|budget(?: of| is)?)|\d\s*(?:and|to|-|–))\s*$/;
+const AROUND_BEFORE = /\b(?:around|about|roughly|approximately)\s*$/;
+/** Words that ask whether a price is right. */
+const ASKING_WORDS = /\b(?:(?:over|under|well)[\s-]?priced|(?:too|very|a bit|quite) (?:much|high|low|expensive|cheap)|fair(?:ly)?|good|bad|great|reasonable|reasonably|realistic|okay|ok|expensive|cheap|high|low|ask(?:s|ed|ing)?|listed|listing|advertised|offer(?:s|ed|ing)?|quot(?:e|ed)|seller'?s?|owner'?s?|agent'?s?|check|bargain|fits?|sized?|big|large|buy|buying|wants?|wanted|size|area of|worth it|too)\b/g;
+const BUDGET_WORDS = /\b(?:budget|what can i|can i (?:get|buy|find|afford)|afford|options)\b/;
+
+interface AskingPrice { price: number; perSqft: boolean; sizeSqft: number | null; /** The question with the price, size and asking words blanked out. Same length. */ rest: string }
+
+const toNumber = (text: string): number => {
+  const value = Number(/\d[\d,.]*/.exec(text)![0].replace(/[.,]+$/, "").replace(/,/g, ""));
+  return Math.round(value * (/\d\s*(?:mn?|mil|millions?)\b/.test(text) ? 1_000_000 : /\d\s*(?:k|thousand)\b/.test(text) ? 1000 : 1));
+};
+
+/** One price to compare with past sales, or null. `q` has its place names blanked out. */
+function readAsking(q: string): AskingPrice | null {
+  if (rentTopic(q) || mentionsRent(q) || COMPARISON.test(q) || /\b(?:how many|number of|since|trend|over time)\b/.test(q)) return null;
+  const sizes = [...q.matchAll(new RegExp(`(?:\\b(?:around|about)\\s+)?${SIZE}`, "g"))];
+  if (sizes.length > 1 || sizes.some((size) => LIMIT_BEFORE.test(q.slice(0, size.index)))) return null;
+  let text = q;
+  for (const size of sizes) text = text.replace(size[0], blank(size[0]));
+  const prices = [...text.matchAll(new RegExp(String.raw`${MONEY}|\b\d[\d,]*(?=\s*(?:aed\s*|dhs?\s*)?(?:per\s*sq|psf|\/\s*sq))|(?<=\bper sq ft )\d[\d,]*`, "g"))];
+  if (prices.length !== 1) return null;
+  const [price] = prices as [RegExpExecArray];
+  const before = text.slice(0, price.index);
+  const asks = new RegExp(ASKING_WORDS.source).test(text);
+  if (LIMIT_BEFORE.test(before) || (!asks && (AROUND_BEFORE.test(before) || BUDGET_WORDS.test(text)))) return null;
+  const amount = toNumber(price[0]);
+  if (!(amount > 0)) return null;
+  const size = sizes[0]?.[0];
+  const sizeSqft = size ? Number(/\d[\d,.]*/.exec(size)![0].replace(/[.,]+$/, "").replace(/,/g, "")) * (/(?:\bsq\.?\s*m|sqm|met)/.test(size) ? 10.7639 : 1) : null;
+  return {
+    price: amount, perSqft: PSF_WORDS.test(text) && amount < LOWEST_PRICE, sizeSqft: sizeSqft && Math.round(sizeSqft),
+    rest: (text.slice(0, price.index).replace(AROUND_BEFORE, blank) + blank(price[0]) + text.slice(price.index + price[0].length)).replace(ASKING_WORDS, blank),
+  };
+}
+/** Below this, a number is a rent or a price per sq ft, not the price of a home. */
+const LOWEST_PRICE = 50_000;
+
+/** True when a question gives a price to compare with past sales. Code reads these, not Claude. */
+export const asksAboutPrice = (question: string): boolean => readAsking(maskPlaceNames(tidyQuestion(question))) !== null;
+
+/** What a price check still needs before it means anything. */
+function askingProblem(asking: AskingPrice, q: string, places: number): string | null {
+  if (places === 0) return "Tell me which area or building the home is in, for example \"Is AED 1.2M fair for a 1-bed apartment in JVC?\"";
+  if (places > 1) return "I can check a price in one place at a time. Name the area or building the home is in.";
+  if (!asking.perSqft && asking.price < LOWEST_PRICE) return "That's too low for the price of a home. If it's a price per sq ft, add \"per sq ft\".";
+  if (!asking.perSqft && !asking.sizeSqft && mentionedRooms(q).length === 0) return "Add the bedrooms or the size, so I can compare the price with similar homes. For example, \"Is AED 1.2M fair for a 1-bed apartment in JVC?\"";
+  return null;
+}
+
 /** Things a question can ask for that the query plan has no field for. Checked in order. */
 const UNSUPPORTED_FILTERS: [RegExp, (phrase: string) => string][] = [
   [new RegExp(String.raw`\b(?:${LIMIT_WORD}\s+)?\d[\d,.]*\s*(?:sq\.?\s*(?:ft|feet|m|metres?|meters?)|sqft|sqm|square\s+(?:foot|feet|metres?|meters?))\b`),
@@ -270,7 +323,11 @@ export function filterIntentUnsupportedReason(question: string, plan?: QueryPlan
   const q = maskPlaceNames(question.toLowerCase().replace(/\s+/g, " ").trim());
   const types = mentionedPropertyTypes(q);
   const rooms = mentionedRooms(q);
-  const filterReason = unsupportedFilterReason(q);
+  const amount = new RegExp(MONEY).exec(q);
+  if (rentTopic(q) && amount && !LIMIT_BEFORE.test(q.slice(0, amount.index)) && new RegExp(ASKING_WORDS.source).test(q)) {
+    return "I can only check asking prices for sales, not rents yet. Leave the amount out to see the usual rent.";
+  }
+  const filterReason = unsupportedFilterReason(readAsking(q)?.rest ?? q);
   if (filterReason) return filterReason;
   if (types.length > 1) return propertyTypeMessage(types);
   if (rooms.length > 1) return bedroomMessage(rooms);
@@ -348,7 +405,7 @@ export function unusedPhrases(question: string): string[] {
 
 /** Words left after removing everything that goes into a plan, then the filler. */
 function leftoverWords(text: string, hasBuilding: boolean): Span[] {
-  let left = blankRentWords(text);
+  let left = blankRentWords(readAsking(text)?.rest ?? text);
   const dates = matchDates(left)?.text;
   if (dates) left = left.replace(dates, blank(dates));
   for (const used of [ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, PSF_WORDS, COUNT_WORDS, YEAR_WORDS, TREND_WORDS, ...(hasBuilding ? [BUILDING_WORDS] : [])]) {
@@ -500,8 +557,10 @@ export function demoPlan(question: string): QueryPlan {
     groupBy: "none" as const,
   };
 
+  const asking = readAsking(masked);
   for (const [re, reason] of UNSUPPORTED) {
-    if (re.test(q)) return { status: "unsupported", unsupportedReason: reason, ...base };
+    // "Buy" alone is fine with a price to check. "Should I" still asks for advice.
+    if (re.test(asking && !/\b(?:should i|invest\w*|good investment)\b/.test(q) ? q.replace(/\bbuy\b/g, "   ") : q)) return { status: "unsupported", unsupportedReason: reason, ...base };
   }
   const topic = rentTopic(masked);
   if (topic || mentionsRent(masked)) {
@@ -525,6 +584,7 @@ export function demoPlan(question: string): QueryPlan {
   // a place name. Answering without it would answer a different question.
   const places = areas.length + communities.length + buildings.length;
   const unused = unusedPhrases(question);
+  if (unused.length === 0 && places === 0 && asking) return { status: "unsupported", unsupportedReason: askingProblem(asking, masked, 0)!, ...base };
   if (unused.length > 0 && (places === 0 || (places === 1 && COMPARISON.test(q)))) {
     return { status: "unsupported", unsupportedReason: unknownWordsReason(unused), ...base };
   }
@@ -532,6 +592,8 @@ export function demoPlan(question: string): QueryPlan {
   if (unused.length > 0 && !SALES_SIGNAL.test(masked)) {
     return { status: "unsupported", unsupportedReason: `I didn't understand "${unused[0]}". I can only answer questions about home sales and rents, for example "1-bed apartments in JVC".`, ...base };
   }
+  const missing = asking && askingProblem(asking, masked, places);
+  if (missing) return { status: "unsupported", unsupportedReason: missing, ...base };
   const rentOnlyArea = topic ? undefined : areas.find(isRentOnlyArea);
   if (rentOnlyArea) return { status: "unsupported", unsupportedReason: `No home sales are recorded in ${tidyName(rentOnlyArea)} for these months, but there are rents. Try "rent in ${tidyName(rentOnlyArea)}".`, ...base };
   // "Annual rent" and "a year" say how rent is paid. They don't ask for a yearly chart.
@@ -546,6 +608,7 @@ export function demoPlan(question: string): QueryPlan {
     unsupportedReason: "",
     ...(topic ? { rentals: topic } : {}),
     ...(contracts ? { contracts } : {}),
+    ...(asking ? { asking: { price: asking.price, perSqft: asking.perSqft, sizeSqft: asking.sizeSqft } } : {}),
     areas,
     communities,
     ...(buildings.length ? { buildings } : {}),

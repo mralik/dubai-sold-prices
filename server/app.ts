@@ -32,7 +32,7 @@ function dldExamples(topAreas: string[]): string[] {
   const [first = "Dubai", second = first] = labels;
   const third = labels.slice(2).find((label) => !/^(?:Al |Wadi |Madinat |Jabal |Me')/.test(label)) ?? second;
   return [
-    `What did 1-bed apartments in ${first} sell for?`,
+    "Is AED 1.2M fair for a 1-bed apartment in JVC?",
     "How have JVC 1-bed prices changed since 2020?",
     DATA_INFO.rents ? "Rental yield for 1-bed apartments in Dubai Marina" : `Compare ${first} and ${second} 1-bed apartment prices`,
     canonicalBuilding(buildingKey("Princess Tower", "Marsa Dubai")) ? "2-bed apartments in Princess Tower" : `How many off-plan sales were recorded in ${third}?`,

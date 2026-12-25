@@ -42,5 +42,9 @@
   {"q":"ما هي عاصمة فرنسا؟","unsupported":true},
   {"q":"من اشترى شقة في برج خليفة؟","unsupported":true},
   {"q":"بنتهاوس في نخلة جميرا","unsupported":true},
-  {"q":"مكاتب في الخليج التجاري","unsupported":true}
+  {"q":"مكاتب في الخليج التجاري","unsupported":true},
+  {"q":"هل 1.2 مليون درهم سعر عادل لشقة غرفة وصالة في قرية جميرا الدائرية؟","expect":{"areas":["Jumeirah Village Circle"],"propertyType":"apartment","rooms":"1","asking":{"price":1200000,"perSqft":false,"sizeSqft":null}}},
+  {"q":"شقة غرفتين في دبي مارينا بسعر ٢٫٩ مليون مساحتها ١٢٥٠ قدم","expect":{"areas":["Dubai Marina"],"rooms":"2","asking":{"price":2900000,"perSqft":false,"sizeSqft":1250}}},
+  {"q":"السعر المطلوب 6,500,000 درهم لفيلا 4 غرف في دبي هيلز، هل هو مبالغ فيه؟","expect":{"areas":["Dubai Hills Estate"],"propertyType":"villa","rooms":"4","asking":{"price":6500000,"perSqft":false,"sizeSqft":null}}},
+  {"q":"هل 90 ألف إيجار مناسب لشقة غرفة في دبي مارينا؟","unsupported":true}
 ]

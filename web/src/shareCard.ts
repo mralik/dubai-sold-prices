@@ -24,6 +24,7 @@ export interface CardColors {
   skyLight: string;
   skyGlow: string;
   noteBg: string;
+  dial: string;
 }
 
 export const CARD_COLORS: Record<"light" | "dark", CardColors> = {
@@ -42,6 +43,7 @@ export const CARD_COLORS: Record<"light" | "dark", CardColors> = {
     skyLight: "#a98242",
     skyGlow: "#c4a266",
     noteBg: "rgba(169, 130, 66, 0.12)",
+    dial: "#d8ccb6",
   },
   dark: {
     bg: "#070b16",
@@ -58,6 +60,7 @@ export const CARD_COLORS: Record<"light" | "dark", CardColors> = {
     skyLight: "#cbb47b",
     skyGlow: "#b89452",
     noteBg: "rgba(203, 180, 123, 0.12)",
+    dial: "#2f3d5e",
   },
 };
 

@@ -89,5 +89,11 @@
   {"q": "Off-plan rents in JVC", "unsupported": true},
   {"q": "Net yield for JVC apartments", "unsupported": true},
   {"q": "Airbnb rent in Dubai Marina", "unsupported": true},
-  {"q": "How much can my landlord increase the rent in JVC?", "unsupported": true}
+  {"q": "How much can my landlord increase the rent in JVC?", "unsupported": true},
+  {"q": "Is AED 1.2M fair for a 1-bed apartment in JVC?", "expect": {"areas": ["Jumeirah Village Circle"], "propertyType": "apartment", "rooms": "1", "asking": {"price": 1200000, "perSqft": false, "sizeSqft": null}}},
+  {"q": "2 bed in Dubai Marina asking 2.9M, 1,250 sq ft", "expect": {"areas": ["Dubai Marina"], "rooms": "2", "asking": {"price": 2900000, "perSqft": false, "sizeSqft": 1250}}},
+  {"q": "Is 6.5 million too much for a 4 bed villa in Dubai Hills?", "expect": {"areas": ["Dubai Hills Estate"], "propertyType": "villa", "rooms": "4", "asking": {"price": 6500000, "perSqft": false, "sizeSqft": null}}},
+  {"q": "Is 1,500 per sq ft a good price for an off-plan 1-bed in Business Bay?", "expect": {"areas": ["Business Bay"], "rooms": "1", "registration": "off-plan", "asking": {"price": 1500, "perSqft": true, "sizeSqft": null}}},
+  {"q": "Is 1.3M fair in JVC?", "unsupported": true},
+  {"q": "Is 90k a fair rent for a 1-bed in JLT?", "unsupported": true}
 ]

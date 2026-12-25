@@ -9,6 +9,7 @@ import { AgentReport } from "../web/src/components/AgentReport";
 import { Footer } from "../web/src/components/Footer";
 import { HowItWorks } from "../web/src/components/HowItWorks";
 import { Interpretation } from "../web/src/components/Interpretation";
+import { PriceCheckCard } from "../web/src/components/PriceCheckCard";
 import { PriceCard } from "../web/src/components/PriceCard";
 import { RecordsTable } from "../web/src/components/RecordsTable";
 import ReportView from "../web/src/components/ReportView";
@@ -55,10 +56,13 @@ describe("the Arabic page", () => {
   it("leaves no English on an answer", async () => {
     const result = await ask("بكم بيعت الشقق بغرفتي نوم في دبي مارينا؟", "ar");
     const compared = await ask("قارن بين دبي مارينا والخليج التجاري", "ar");
+    const checked = await ask("هل 1.2 مليون سعر عادل لشقة غرفة وصالة في دبي مارينا؟", "ar");
+    expect(checked.priceCheck).toBeDefined();
     const agent = { name: "ليلى", agency: "شركة", note: "ملاحظة" };
     const screens = [
       <AnswerCard result={result} />, <StatTiles result={result} />, <Interpretation result={result} />, <RecordsTable result={result} />, <AgentReport result={result} shareHref="x" />,
       <ReportView result={result} agent={agent} onClose={() => undefined} />, <PriceCard result={result} variant="square" />, <PriceCard result={compared} variant="story" />,
+      <AnswerCard result={checked} />, <PriceCheckCard result={checked} />, <StatTiles result={checked} />, <Interpretation result={checked} />, <ReportView result={checked} agent={agent} onClose={() => undefined} />, <PriceCard result={checked} variant="square" />, <PriceCard result={checked} variant="story" />,
       <HowItWorks meta={null} />, <Footer meta={null} />, <SearchBox value="" onChange={() => undefined} onSubmit={() => undefined} loading={false} />,
     ];
     for (const screen of screens) expect(latin(visible(screen))).toEqual([]);

@@ -5,6 +5,8 @@ import type { AskResult } from "../api";
 import { aed, dirhams, num, perSqft, salesCount } from "../format";
 import { isArabic, t } from "../language";
 import { APP_NAME, CARD_COLORS, cardFilters, cardPeriod, cardPlaceName, cardPlaces, cardSourceLines, comparisonCallout, showLowSample, trendSeries, type CardColors } from "../shareCard";
+import { askedPrice, cheaperShare, checkFigure, checkVerdict } from "../priceCheck";
+import { PriceDial } from "./PriceDial";
 import { Skyline } from "./Skyline";
 
 const DISPLAY_FONT = '"Plus Jakarta Sans", Inter, "IBM Plex Sans Arabic", sans-serif';
@@ -97,6 +99,25 @@ function PlaceColumn({ area, colors, metric }: { area: AreaSummary; colors: Card
   );
 }
 
+/** The asking-price dial, in place of the median. */
+function PriceCheckBlock({ check, story, colors }: { check: NonNullable<AskResult["priceCheck"]>; story: boolean; colors: CardColors }) {
+  return (
+    <div style={{ marginTop: story ? 72 : 36, display: "flex", flexDirection: story ? "column" : "row", alignItems: "center", gap: story ? 56 : 48 }}>
+      <div style={{ width: story ? 760 : 430, flexShrink: 0 }}>
+        <PriceDial percent={check.main.lowerPct} label={cheaperShare(check)} colors={{ usual: colors.gulf, outside: colors.dial, needle: colors.ink }} />
+        <div dir="ltr" style={{ display: "flex", justifyContent: "space-between", marginTop: 6, fontSize: 20, color: colors.muted }}><span>{t("Lower")}</span><span>{t("Higher")}</span></div>
+      </div>
+      <div style={{ width: story ? "100%" : undefined, flex: story ? undefined : 1, minWidth: 0, textAlign: story ? "center" : "start" }}>
+        <p style={{ margin: 0, fontSize: 18, letterSpacing: "0.16em", textTransform: "uppercase", color: colors.gold }}>{t("Asking price")}</p>
+        <p data-asking-price={check.price} style={{ margin: "10px 0 0", whiteSpace: "nowrap", fontSize: story ? 104 : askedPrice(check).length > 11 ? 50 : 70, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1, fontFamily: DISPLAY_FONT }}>{askedPrice(check)}</p>
+        <p style={{ margin: "22px 0 0", fontSize: story ? 46 : 36, fontWeight: 700, fontFamily: DISPLAY_FONT }}>{checkVerdict(check)}</p>
+        <p style={{ margin: "8px 0 0", fontSize: story ? 32 : 26, lineHeight: 1.35, color: colors.soft }}>{cheaperShare(check)}</p>
+        <p style={{ margin: "14px 0 0", fontSize: story ? 28 : 22, lineHeight: 1.35, color: colors.muted }}>{t("Median {value}, from {sales}", { value: checkFigure(check, check.main.median), sales: salesCount(check.main.count) })}</p>
+      </div>
+    </div>
+  );
+}
+
 export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { result: AskResult; variant: CardVariant; colors?: CardColors }) {
   const story = variant === "story";
   const height = story ? 1920 : 1080;
@@ -141,7 +162,12 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
         <p style={{ margin: "18px 0 0", fontSize: 28, color: colors.gulf }}>{cardFilters(result)}</p>
         <div style={{ marginTop: story ? 48 : 32, height: 1, background: colors.line }} />
 
-        {comparing ? (
+        {result.priceCheck ? (
+          <>
+            <PriceCheckBlock check={result.priceCheck} story={story} colors={colors} />
+            <p style={{ margin: story ? "56px 0 0" : "26px 0 0", fontSize: story ? 24 : 20, color: colors.muted, textAlign: story ? "center" : "start" }}>{t("Compared with past sales. Not a valuation.")}</p>
+          </>
+        ) : comparing ? (
           <div style={{ marginTop: story ? 64 : 36 }}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 28, alignItems: "center" }}>
               <PlaceColumn area={result.areas[0]!} colors={colors} metric={result.plan.metric} />
@@ -172,7 +198,7 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
         )}
 
         {/* A square comparison card has no room left for the chart, so only the story card shows it. */}
-        {series.length > 0 && (story || !comparing) && (
+        {series.length > 0 && !result.priceCheck && (story || !comparing) && (
           <div style={{ marginTop: story ? 64 : 28 }}>
             <Trend series={series} colors={colors} height={story ? 220 : 108} labels={places} />
           </div>

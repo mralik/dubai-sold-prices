@@ -15,8 +15,8 @@ const DATA_END = DATA_INFO.to;
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
 
-/** Questions about buildings and rents are read by code before Claude is asked, so they aren't part of its output. */
-const ClaudePlanSchema = QueryPlanSchema.omit({ buildings: true, rentals: true, contracts: true });
+/** Questions about buildings, rents and asking prices are read by code before Claude is asked, so they aren't part of its output. */
+const ClaudePlanSchema = QueryPlanSchema.omit({ buildings: true, rentals: true, asking: true, contracts: true });
 
 let client: Anthropic | null = null;
 const getClient = () => (client ??= new Anthropic());

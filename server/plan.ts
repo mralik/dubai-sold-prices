@@ -28,6 +28,7 @@ export const QueryPlanSchema = z.object({
   metric: z.enum(["median_price", "median_price_per_sqft", "count"]),
   groupBy: z.enum(["none", "month", "year", "area"]),
   rentals: z.enum(["rent", "yield"]).optional().describe("Set for rent and yield questions. Filled in by code, never by the AI."),
+  asking: z.object({ price: z.number().positive(), perSqft: z.boolean(), sizeSqft: z.number().positive().nullable() }).optional().describe("An asking price to compare with past sales. Filled in by code, never by the AI."),
   contracts: z.enum(["new", "renewed"]).optional().describe("Only new or only renewed rent contracts. Filled in by code, never by the AI."),
 });
 
@@ -78,8 +79,10 @@ export function validatePlan(input: unknown): PlanCheck {
   }
   if (plan.dateFrom > plan.dateTo) [plan.dateFrom, plan.dateTo] = [plan.dateTo, plan.dateFrom];
   if (plan.rentals) return { plan: fitToRents(plan, warnings), warnings };
+  // A price is only checked against single recent sales, not yearly figures.
+  if (plan.asking) Object.assign(plan, { groupBy: "none", metric: plan.asking.perSqft ? "median_price_per_sqft" : "median_price" });
   // Whole years that start before the monthly data are answered from the yearly history.
-  const wholeYears = plan.dateFrom.endsWith("-01") && (plan.dateTo.endsWith("-12") || plan.dateTo >= DATA_END);
+  const wholeYears = !plan.asking && plan.dateFrom.endsWith("-01") && (plan.dateTo.endsWith("-12") || plan.dateTo >= DATA_END);
   if (HISTORY_START && HISTORY_START < DATA_START && plan.dateFrom < DATA_START && wholeYears) plan.groupBy = "year";
   if (plan.groupBy === "year") {
     if (HISTORY_START) return { plan: fitToHistory(plan, HISTORY_START, warnings), warnings };
@@ -96,7 +99,7 @@ export function validatePlan(input: unknown): PlanCheck {
   if (plan.dateFrom > DATA_END || plan.dateTo < DATA_START) {
     Object.assign(plan, defaultDateRange());
     warnings.push("That period is outside the data, so I used the last 12 months.");
-    if (HISTORY_START && HISTORY_START < DATA_START) warnings.push("For earlier years, ask about a whole year, such as \"in 2022\" or \"since 2020\".");
+    if (HISTORY_START && HISTORY_START < DATA_START && !plan.asking) warnings.push("For earlier years, ask about a whole year, such as \"in 2022\" or \"since 2020\".");
   }
   if (plan.groupBy === "area" && plan.areas.length + plan.communities.length + (plan.buildings?.length ?? 0) < 2) plan.groupBy = "none";
   if (plan.groupBy === "month" && DATA_START === DATA_END) {
@@ -179,9 +182,10 @@ export function describePlan(plan: QueryPlan, placeLabels: string[] = []): strin
     ...(plan.rentals === "yield" ? ["New rents and ready sales"] : plan.rentals ? [plan.contracts === "renewed" ? "Renewed contracts" : plan.contracts === "new" ? "New contracts" : "New and renewed contracts"]
       : [plan.registration === "any" ? "Off-plan and ready" : plan.registration === "off-plan" ? "Off-plan only" : "Ready only"]),
     periodLabel(plan.dateFrom, plan.dateTo),
-    plan.rentals === "yield" ? "Gross rental yield" : plan.rentals ? (plan.metric === "count" ? "Number of rent contracts" : plan.metric === "median_price_per_sqft" ? "Median yearly rent per sq ft" : "Median yearly rent")
+    plan.asking ? `Asking price ${plan.asking.perSqft ? `AED ${plan.asking.price.toLocaleString("en-US")} per sq ft` : `AED ${plan.asking.price.toLocaleString("en-US")}`}` : plan.rentals === "yield" ? "Gross rental yield" : plan.rentals ? (plan.metric === "count" ? "Number of rent contracts" : plan.metric === "median_price_per_sqft" ? "Median yearly rent per sq ft" : "Median yearly rent")
       : plan.metric === "median_price" ? "Median price" : plan.metric === "median_price_per_sqft" ? "Median price per sq ft" : "Number of sales",
   ];
+  if (plan.asking?.sizeSqft) parts.push(`About ${plan.asking.sizeSqft.toLocaleString("en-US")} sq ft`);
   if (plan.groupBy === "month") parts.push("Month by month");
   if (plan.groupBy === "year") parts.push("Year by year");
   return parts;

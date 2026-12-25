@@ -47,6 +47,7 @@ export function buildWhatsAppSummary(result: AskResult, agent: Pick<AgentDetails
   const preparedBy = agent.agency.trim() ? `${agent.name.trim()}${isArabic() ? "،" : ","} ${agent.agency.trim()}` : agent.name.trim();
   return [
     buildReportTitle(result.plan, result.placeLabels),
+    ...(result.priceCheck && result.answer ? [result.answer.headline] : []),
     t("Median price: {value}", { value: aed(summary.medianPrice) }),
     t("Median per sq ft: {value}", { value: dirhams(summary.medianPricePerSqft) }),
     t("Sales: {value}", { value: num(summary.count) }),
