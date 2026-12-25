@@ -27,6 +27,9 @@ export const areasCount = (n: number): string => (isArabic() ? arabicCount(n, "a
 
 export const buildingsCount = (n: number): string => (isArabic() ? t("{count} buildings and projects", { count: num(n) }) : `${num(n)} ${n === 1 ? "building" : "buildings and projects"}`);
 
+/** "5 years". After "for" or "over" in Arabic, so two is سنتين. */
+export const yearsCount = (n: number): string => (isArabic() ? (n === 1 ? "سنة واحدة" : n === 2 ? "سنتين" : `${n} ${n <= 10 ? "سنوات" : "سنة"}`) : `${n} ${n === 1 ? "year" : "years"}`);
+
 const inEnglish = (ym: string, options: Intl.DateTimeFormatOptions): string => {
   const [y, m] = ym.split("-").map(Number) as [number, number];
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-GB", { ...options, timeZone: "UTC" });

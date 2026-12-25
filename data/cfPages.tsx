@@ -1,4 +1,4 @@
-// Writes a ready-made file for every area and building page and the map, in both languages, plus the
+// Writes a ready-made file for every area and building page, the map and the calculator, in both languages, plus the
 // sitemap. Each file holds the finished page and its figures, so visitors and
 // search engines get it without any database reads or Worker time.
 //
@@ -10,11 +10,12 @@ import "../server/db";
 import { areaData } from "../server/areaData";
 import { MAP_SLUG, pointFor } from "../server/areaMap";
 import { getAreaPages } from "../server/areaPages";
+import { rentBuyData } from "../server/rentOrBuy";
 import { buildingData } from "../server/buildingData";
 import { getBuildingPages } from "../server/buildingPages";
 import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import { metaFor } from "../web/src/areaMeta";
-import { areaPath, buildingPath } from "../web/src/areaRoute";
+import { areaPath, buildingPath, rentBuyPath } from "../web/src/areaRoute";
 import { setLanguage, type Language } from "../web/src/language";
 import { fillPage, sitemap } from "./pageFile";
 
@@ -32,6 +33,7 @@ const buildingSlugs = [null, ...(await getBuildingPages()).map((page) => page.sl
 const sets = [
   { slugs, path: areaPath, load: areaData },
   { slugs: buildingSlugs, path: buildingPath, load: buildingData },
+  { slugs: [null], path: (_slug: string | null, language: Language) => rentBuyPath(language), load: (_slug: string | null, language: Language) => rentBuyData(language) },
 ];
 let bytes = 0;
 
@@ -53,4 +55,4 @@ for (const language of ["en", "ar"] satisfies Language[]) {
 }
 const addresses = sets.flatMap(({ slugs: names, path }) => names.map((slug) => ({ en: path(slug, "en"), ar: path(slug, "ar") })));
 writeFileSync(new URL("sitemap.xml", dist), sitemap(addresses));
-console.log(`Wrote ${slugs.length * 2} area pages and ${buildingSlugs.length * 2} building pages (${Math.round(bytes / addresses.length / 2 / 1024)} KB each on average) and sitemap.xml.`);
+console.log(`Wrote ${slugs.length * 2} area pages and ${buildingSlugs.length * 2} building pages, the calculator (${Math.round(bytes / addresses.length / 2 / 1024)} KB each on average) and sitemap.xml.`);

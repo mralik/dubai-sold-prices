@@ -1,6 +1,6 @@
-import { Building2, ChevronRight, Map as MapIcon } from "lucide-react";
+import { Building2, ChevronRight, Map as MapIcon, Scale } from "lucide-react";
 import type { AskResult, Meta } from "../api";
-import { areaPath, buildingPath, mapPath } from "../areaRoute";
+import { areaPath, buildingPath, mapPath, rentBuyPath } from "../areaRoute";
 import { areasCount } from "../format";
 import { isArabic, t, useLanguage } from "../language";
 
@@ -23,6 +23,7 @@ export function BrowseAreas({ areas }: { areas: AreaPages }) {
         ))}
         <li><a href={mapPath(language)} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-gulf-400/40 bg-gulf-400/10 px-3.5 py-1.5 text-sm font-semibold text-gulf-300 transition hover:bg-gulf-400/20"><MapIcon className="size-4" aria-hidden />{t("See them on a map")}</a></li>
         <li><a href={buildingPath(null, language)} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-gulf-400/40 bg-gulf-400/10 px-3.5 py-1.5 text-sm font-semibold text-gulf-300 transition hover:bg-gulf-400/20"><Building2 className="size-4" aria-hidden />{t("Prices by building")}</a></li>
+        <li><a href={rentBuyPath(language)} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-gulf-400/40 bg-gulf-400/10 px-3.5 py-1.5 text-sm font-semibold text-gulf-300 transition hover:bg-gulf-400/20"><Scale className="size-4" aria-hidden />{t("Rent or buy?")}</a></li>
       </ul>
     </section>
   );

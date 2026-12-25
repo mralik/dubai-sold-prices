@@ -5,6 +5,7 @@ import { serve } from "@hono/node-server";
 import app from "./app";
 import { areaData } from "./areaData";
 import { buildingData } from "./buildingData";
+import { rentBuyData } from "./rentOrBuy";
 import { getDb } from "./db";
 import { plannerMode } from "./ask";
 
@@ -27,6 +28,8 @@ app.get("/api/buildings/:slug?", async (c) => {
   const data = await buildingData(c.req.param("slug") ?? null, c.req.query("lang") === "ar" ? "ar" : "en");
   return data ? c.json(data) : c.json({ error: "There's no page for this building." }, 404);
 });
+
+app.get("/api/rent-or-buy", async (c) => c.json(await rentBuyData(c.req.query("lang") === "ar" ? "ar" : "en")));
 
 await getDb(); // build the sample database before the first request
 const port = Number(process.env.PORT ?? 8787);

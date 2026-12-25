@@ -37,4 +37,9 @@ export const buildingListMeta = (): { title: string; description: string } => ({
   description: t("Find a Dubai building or project and see what its homes sold for, from official records."),
 });
 
-export const metaFor = (data: AreaData): { title: string; description: string } => ("page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : areaListMeta());
+export const rentBuyMeta = (): { title: string; description: string } => ({
+  title: `${t("Rent or buy in Dubai? Calculator")} · ${t("Dubai Sold Prices")}`,
+  description: t("Compare the cost of renting and buying the same home in Dubai, starting from real sale prices and rents by area and building."),
+});
+
+export const metaFor = (data: AreaData): { title: string; description: string } => ("page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : areaListMeta());

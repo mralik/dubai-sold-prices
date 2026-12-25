@@ -64,8 +64,8 @@
         if (t !== "light" && t !== "dark") t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         document.documentElement.dataset.theme = t;
         // The same for the language: a link's own, then the visitor's last choice, then the browser's.
-        // An area page has the language in its address.
-        var area = /^(\/ar)?\/areas(\/|$)/.exec(location.pathname);
+        // These pages have the language in their address, as in areaRoute.ts.
+        var area = /^(\/ar)?\/(?:areas|buildings|rent-or-buy)(\/|$)/.exec(location.pathname);
         var l = area ? (area[1] ? "ar" : "en") : new URLSearchParams(location.search).get("lang");
         try { l = l || localStorage.getItem("language"); } catch (e) {}
         l = l || navigator.language || "en";

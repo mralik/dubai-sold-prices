@@ -216,3 +216,18 @@ html.theme-transition, html.theme-transition * {
   .report-paper table { min-width: 0 !important; }
   .report-chart { min-height: 290px; }
 }
+
+/* The rent-or-buy slider. A browser's own track turns nearly black next to a light accent colour. */
+.stay-slider {
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  --track: linear-gradient(to right, var(--color-gulf-400) var(--part), color-mix(in srgb, var(--color-ink-500) 30%, transparent) var(--part));
+}
+[dir="rtl"] .stay-slider {
+  --track: linear-gradient(to left, var(--color-gulf-400) var(--part), color-mix(in srgb, var(--color-ink-500) 30%, transparent) var(--part));
+}
+.stay-slider::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--track); }
+.stay-slider::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
+.stay-slider::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; margin-top: -8px; border: 0; border-radius: 50%; background: var(--color-gulf-400); }
+.stay-slider::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--color-gulf-400); }

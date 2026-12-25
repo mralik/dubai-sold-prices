@@ -19,6 +19,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Rent check.** "Is AED 85K a fair rent for a 1-bed in JVC?" shows where that rent sits among new and renewed one-year contracts for similar homes. A monthly amount works too. See [Checking a rent](#checking-a-rent).
 - **A page for every area.** [JVC](https://dubai.thealik.com/areas/jvc), [Dubai Marina](https://dubai.thealik.com/areas/dubai-marina) and [82 more](https://dubai.thealik.com/areas), in both languages: prices by bedroom, yearly trends, rents, yields and the projects that sell most. See [Area pages](#area-pages).
 - **A page for busy buildings.** Each building or project with at least 30 sales in the last 12 months has its own page, such as [Princess Tower](https://dubai.thealik.com/buildings/princess-tower): prices by bedroom, latest sales, how it compares with its area, and rents where there are enough contracts. See [Building pages](#building-pages).
+- **Rent or buy.** [A calculator](https://dubai.thealik.com/rent-or-buy) that compares what renting and buying the same home would cost, starting from the prices and rents of an area or building. See [Rent or buy](#rent-or-buy).
 - **A map to compare places.** The same kind of home across Dubai, by price per sq ft, rent or gross yield. Tap a circle for its figures and page. See [Map](#map).
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
 - **English and Arabic.** Ask "كم سعر شقة غرفتين في دبي مارينا؟" and the answer, charts, share card and client report come back in Arabic, laid out from right to left. See [Arabic](#arabic).
@@ -164,6 +165,16 @@ Each area and community with at least 10 sales of one kind of home has a page, a
 - **One page per project.** Towers whose sales nearly all belong to a larger project are listed on the project's page. A project that is also a community has only its area page.
 - **Compared with the area.** Price per sq ft for the home sold most, against the same kind of home in the rest of the area, ready with ready or off-plan with off-plan. The building's own sales are left out of the area's side, and both sides need 10 sales.
 - **Same names.** When two areas have a building of the same name, the address includes the area.
+
+## Rent or buy
+
+`/rent-or-buy` (`/ar/rent-or-buy` in Arabic) compares the money you don't get back from renting and from buying the same home. The page holds all its figures, so the sums run in the browser. A copied link carries the visitor's numbers after a `#`, which browsers don't send to the server.
+
+- **Starting numbers.** The median ready sale price and the median new rent, only where the homes sold and rented are alike enough to have a yield. A building without enough contracts borrows its area's rent, with a label, if homes in the area cost about the same (within the same limits).
+- **The sums** are in `web/src/rentBuy.ts`, month by month. Buying: fees, mortgage interest, service charge, repairs, selling, any change in price, and what the money could have earned. Renting: rent, the agent, Ejari, and the same lost earnings.
+- **No forecast.** Prices and rents stay as they are unless the visitor changes them. The page shows how much prices would have to change for both to cost the same.
+- **Assumptions.** Fees are typical published ones, checked in December 2026. The mortgage rate, service charge, repairs, selling fee and savings rate are starting points, labelled as such, and can all be changed. They need a look now and then: `DEFAULTS` and the fees are at the top of `web/src/rentBuy.ts`, and the December 2026 dates are in the page text.
+- **Left out:** the 5% housing fee (tenants and owners both pay it), moving, furniture, insurance, and rate changes after a mortgage's fixed years.
 
 ## Map
 

@@ -4,7 +4,7 @@ import type { PageMeta } from "../api";
 import { areaPath, askPath, buildingPath } from "../areaRoute";
 import { aed, dateShort, dirhams, num, roomsLabel, salesCount, typeLabel } from "../format";
 import { getLanguage, t } from "../language";
-import { AreaShell, chip, CopyLink, Crumbs, Homes, salesSummary, Tiles, Trends } from "./AreaView";
+import { AreaShell, chip, CopyLink, Crumbs, Homes, RentBuyLink, salesSummary, Tiles, Trends } from "./AreaView";
 import { RentCard } from "./RentCard";
 
 function Comparison({ page }: { page: BuildingPage }) {
@@ -59,7 +59,7 @@ function LatestSales({ page }: { page: BuildingPage }) {
   );
 }
 
-export function BuildingView({ page, meta }: { page: BuildingPage; meta: PageMeta | null }) {
+export function BuildingView({ page, rentBuy, meta }: { page: BuildingPage; rentBuy: string | null; meta: PageMeta | null }) {
   const language = getLanguage();
   return (
     <AreaShell path={(to) => buildingPath(page.slug, to)} meta={meta}>
@@ -79,6 +79,7 @@ export function BuildingView({ page, meta }: { page: BuildingPage; meta: PageMet
       <LatestSales page={page} />
       <Trends key={page.slug} page={page} />
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />
+      {rentBuy && <RentBuyLink place={`building:${page.slug}`} home={rentBuy} />}
       {page.parts.length > 0 && (
         <section className="card px-5 py-5 sm:px-7" aria-labelledby="parts-heading">
           <h2 id="parts-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Building2 className="size-4 text-ink-500" aria-hidden />{t("Buildings in this project")}</h2>

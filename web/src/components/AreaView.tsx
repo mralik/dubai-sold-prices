@@ -1,8 +1,9 @@
-import { Building2, Check, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, MapPin, Percent, Table2 } from "lucide-react";
+import { Building2, Check, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, Scale, MapPin, Percent, Table2 } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { AreaHome, AreaPage, AreaSide } from "../../../server/areaPages";
 import type { PageMeta } from "../api";
-import { areaPath, askPath, buildingPath } from "../areaRoute";
+import { areaPath, askPath, buildingPath, rentBuyPath } from "../areaRoute";
+import type { AreaRoute } from "../areaRoute";
 import { aed, dirhams, monthLong, salesCount } from "../format";
 import { getLanguage, t, type Language } from "../language";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
@@ -25,8 +26,8 @@ export function AreaShell({ path, meta, children }: { /** This page's address in
   );
 }
 
-export function Crumbs({ name, section = "areas" }: { name?: string; section?: "areas" | "buildings" }) {
-  const list = section === "areas" ? t("Areas") : t("Buildings");
+export function Crumbs({ name, section = "areas" }: { name?: string; section?: AreaRoute["section"] }) {
+  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : t("Rent or buy");
   const listPath = section === "areas" ? areaPath : buildingPath;
   const language = getLanguage();
   const link = "focus-ring rounded hover:text-gulf-300";
@@ -39,13 +40,13 @@ export function Crumbs({ name, section = "areas" }: { name?: string; section?: "
   );
 }
 
-export function CopyLink() {
+export function CopyLink({ query = "" }: { query?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
       onClick={() => {
-        void navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}`).then(() => {
+        void navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}${query}`).then(() => {
           setCopied(true);
           window.setTimeout(() => setCopied(false), 2000);
         }).catch(() => setCopied(false));
@@ -55,6 +56,16 @@ export function CopyLink() {
       {copied ? <Check className="size-4 text-gulf-300" aria-hidden /> : <Link2 className="size-4" aria-hidden />}
       {copied ? t("Link copied") : t("Copy link")}
     </button>
+  );
+}
+
+/** To the calculator, already filled in for this place. */
+export function RentBuyLink({ place, home }: { place: string; home: string }) {
+  return (
+    <a href={rentBuyPath(getLanguage(), place, home)} className="card focus-ring flex items-center justify-between gap-3 px-5 py-4 text-sm font-semibold text-gulf-300 hover:border-gulf-400/40 sm:px-7">
+      <span className="flex items-center gap-2"><Scale className="size-4 shrink-0" aria-hidden />{t("Rent or buy here? Compare the costs")}</span>
+      <ChevronRight className="size-4 shrink-0 rtl:-scale-x-100" aria-hidden />
+    </a>
   );
 }
 
@@ -179,7 +190,7 @@ export function salesSummary(page: Pick<AreaPage, "sales" | "offPlan" | "ready" 
       : t("{sales} from {from} to {to}, {percent}% of them off-plan.", { ...dates, percent: Math.min(99, Math.max(1, Math.round((page.offPlan / page.sales) * 100))) });
 }
 
-export function AreaView({ page, meta }: { page: AreaPage; meta: PageMeta | null }) {
+export function AreaView({ page, rentBuy, meta }: { page: AreaPage; rentBuy: string | null; meta: PageMeta | null }) {
   const language = getLanguage();
   const places = [...(page.parent ? [page.parent] : []), ...page.inside];
   return (
@@ -202,6 +213,7 @@ export function AreaView({ page, meta }: { page: AreaPage; meta: PageMeta | null
       <Homes page={page} />
       <Trends key={page.slug} page={page} />
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />
+      {rentBuy && <RentBuyLink place={`area:${page.slug}`} home={rentBuy} />}
       <Projects page={page} />
       {page.questions.length > 0 && (
         <section aria-labelledby="ask-heading">

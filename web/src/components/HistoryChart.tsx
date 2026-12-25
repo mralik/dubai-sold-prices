@@ -9,7 +9,7 @@ import { useTheme } from "../theme";
 import { PALETTE } from "./TrendChart";
 
 // Stronger than the theme's gold and teal, so two lines stay easy to tell apart, including for colour-blind readers.
-const LINE_COLORS = { dark: ["#c98a1b", "#12a594"], light: ["#b8720a", "#008c7a"] } as const;
+export const LINE_COLORS = { dark: ["#c98a1b", "#12a594"], light: ["#b8720a", "#008c7a"] } as const;
 
 /** Yearly prices or sales for the same places and filters as the answer. */
 export function HistoryChart({ result }: { result: Pick<AskResult, "history"> }) {
