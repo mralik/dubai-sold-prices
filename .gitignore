@@ -18,5 +18,6 @@ data/monthly-report.md
 # Cloudflare: generated from the DLD data, and wrangler's local state
 worker/generated/
 data/d1/
+data/cards/
 .wrangler/
 .dev.vars

@@ -166,6 +166,15 @@ Each area and community with at least 10 sales of one kind of home has a page, a
 - **Compared with the area.** Price per sq ft for the home sold most, against the same kind of home in the rest of the area, ready with ready or off-plan with off-plan. The building's own sales are left out of the area's side, and both sides need 10 sales.
 - **Same names.** When two areas have a building of the same name, the address includes the area.
 
+## Preview pictures
+
+A link to an area or building shows its own picture in WhatsApp, LinkedIn and similar apps: the name, the typical price of the home sold most, and its rent and yield where there are enough contracts. There is one per language, 1200 × 630 pixels and about 70 KB. Other pages keep the site's general picture.
+
+- **Made during the build.** `npm run cf:pages` draws them with the Google Chrome on this computer and the site's own fonts, so it needs Chrome (or `CHROME_PATH`) and an internet connection. It stops with a message if either is missing.
+- **Only what changed is drawn.** Finished pictures stay in `data/cards/`, which isn't in Git. The first build takes about 20 seconds longer. After that, only places whose figures or design changed are drawn again.
+- **New figures, new address.** Apps keep the pictures they have seen, so the address ends in a code that changes with the picture.
+- **The figures** come from the page itself (`web/src/placeCard.ts`), and the design is in `web/src/components/PlaceCard.tsx`. The build names any picture whose text doesn't fit.
+
 ## Rent or buy
 
 `/rent-or-buy` (`/ar/rent-or-buy` in Arabic) compares the money you don't get back from renting and from buying the same home. The page holds all its figures, so the sums run in the browser. A copied link carries the visitor's numbers after a `#`, which browsers don't send to the server.

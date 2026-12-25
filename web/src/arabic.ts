@@ -396,6 +396,11 @@ export const ARABIC: Record<string, string> = {
   "Places with too few to show: {count}.": "أماكن بياناتها غير كافية: {count}.",
   "Not on the map yet:": "ليست على الخريطة بعد:",
 
+  // Preview pictures
+  "Median ready price": "وسيط سعر الجاهز",
+  "Median off-plan price": "وسيط سعر على الخارطة",
+  "Dubai Land Department records": "سجلات دائرة الأراضي والأملاك في دبي",
+
   // Rent or buy
   "AED": "درهم",
   "Rent or buy": "إيجار أم شراء",
