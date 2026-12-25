@@ -74,7 +74,7 @@ const SHOWN_SQL = `-- Counted once, when the data is prepared\n${TABLE_SQL}`;
 
 const segmentKey = (type: string, rooms: string, registration: string) => `${type}|${rooms}|${registration}`;
 
-function askName(official: string, name: string): string {
+export function askName(official: string, name: string): string {
   const key = name.toLowerCase();
   // A community with the same name would answer about different sales.
   return COMMUNITIES.some((community) => community.name.toLowerCase() === key || community.aliases.includes(key)) ? official : name;

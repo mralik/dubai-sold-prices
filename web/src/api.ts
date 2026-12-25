@@ -22,11 +22,16 @@ export interface Meta {
   /** The same questions in Arabic. */
   arabicExamples?: string[];
   sampleData: boolean;
+  /** The area pages, most sales first. `places` are the areas and communities each one covers. */
+  areaPages?: { slug: string; name: string; arabicName: string; wellKnown: boolean; places: string[] }[];
   /** Cloudflare Turnstile site key, when the server asks visitors to prove they're human. */
   turnstileSiteKey?: string | null;
 }
 
-async function readJson<T>(res: Response): Promise<T> {
+/** What the header and footer show. */
+export type PageMeta = Omit<Meta, "areas" | "examples" | "arabicExamples" | "areaPages">;
+
+export async function readJson<T>(res: Response): Promise<T> {
   const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
   if (!res.ok || !data) throw new Error(t(data?.error ?? "The server didn't respond. Is the API running?"));
   return data;

@@ -15,6 +15,11 @@ export const getLanguage = (): Language => current;
 export const isArabic = (): boolean => current === "ar";
 export const hasArabic = (text: string): boolean => /[\u0621-\u064A]/.test(text);
 
+/** The visitor's choice, for their next visit. */
+export function rememberLanguage(next: Language): void {
+  try { localStorage.setItem("language", next); } catch { /* storage blocked */ }
+}
+
 export function setLanguage(next: Language): void {
   if (next === current) return;
   current = next;
@@ -26,7 +31,7 @@ export function setLanguage(next: Language): void {
     document.querySelector('meta[name="google"]')?.remove();
     if (next === "ar") document.head.append(Object.assign(document.createElement("meta"), { name: "google", content: "notranslate" }));
     document.title = next === "ar" ? `${ARABIC_NAME} · اسأل بالعربية` : "Dubai Sold Prices · Ask in plain English";
-    try { localStorage.setItem("language", next); } catch { /* storage blocked */ }
+    rememberLanguage(next);
   }
   for (const listener of listeners) listener();
 }

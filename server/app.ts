@@ -1,6 +1,7 @@
 // HTTP API, built with Hono so it can move to Cloudflare Workers later.
 
 import { Hono } from "hono";
+import { areaDirectory, getAreaPages } from "./areaPages";
 import { AREAS } from "./areas";
 import { arabicSentence, arabicSnapshot } from "./arabic/write";
 import { ask, plannerMode } from "./ask";
@@ -79,6 +80,7 @@ app.get("/api/meta", async (c) => {
     examples,
     arabicExamples: examples.map((question) => arabicSentence(question) ?? question),
     sampleData: DATA_INFO.sampleData,
+    areaPages: areaDirectory(await getAreaPages()),
   });
 });
 

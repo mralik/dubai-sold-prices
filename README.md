@@ -16,6 +16,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Rents and gross yields.** "Rent for a 2-bed in JLT", "Rental yield for 1-beds in Dubai Marina", "Compare rents in JVC and Business Bay", "How have rents changed in JVC since 2020?" New and renewed contracts are shown separately, and sales answers show the rent and yield of similar ready homes beside them.
 - **Asking-price check.** "Is AED 1.2M fair for a 1-bed apartment in JVC?" shows where that price sits among past sales of similar homes, on a dial and a chart, with a share card. See [Asking prices](#asking-prices).
 - **Budget finder.** "Where can I buy a 1-bed under AED 1M?" lists the areas where most past sales fit, with the usual price, the share within the budget and the rental yield. Name a place, as in "1-bed in JVC under 1.2M", to see the share there. See [Budgets](#budgets).
+- **A page for every area.** [JVC](https://dubai.thealik.com/areas/jvc), [Dubai Marina](https://dubai.thealik.com/areas/dubai-marina) and [82 more](https://dubai.thealik.com/areas), in both languages: prices by bedroom, yearly trends, rents, yields and the projects that sell most. See [Area pages](#area-pages).
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
 - **English and Arabic.** Ask "كم سعر شقة غرفتين في دبي مارينا؟" and the answer, charts, share card and client report come back in Arabic, laid out from right to left. See [Arabic](#arabic).
 - **Built for agents.** A share card (square or story) for WhatsApp and Instagram, a printable client report, and a link that reopens the same answer.
@@ -130,6 +131,15 @@ Comparing every area means reading every sale, which is too much for the free Cl
 
 It shows past sales, not homes for sale now, because the official data has no listings.
 
+## Area pages
+
+Each area and community with at least 10 sales of one kind of home has a page, at `/areas/jvc` in English and `/ar/areas/jvc` in Arabic. `/areas` lists them all.
+
+- The figures come from the same tables and rules as the answers, and each row links to the question behind it.
+- When a community makes up at least 95% of an official area's sales, they share one page under the community's name. Damac Hills 2 and Madinat Hind 4 are an example.
+- `npm run cf:pages` writes each page as a finished HTML file with its figures inside, plus `sitemap.xml`. A visit reads no database rows and runs no Worker code, and search engines see the full page. `npm run cf:deploy` includes this step.
+- Locally the same pages come from `/api/areas`, which the public site doesn't have.
+
 ## Project layout
 
 ```text
@@ -148,6 +158,7 @@ server/
   rents.ts             rents and gross yields: the yield rule, answers and yearly lines
   priceCheck.ts        compares an asking price with similar past sales
   budget.ts            finds the areas where past sales fit a budget
+  areaPages.ts         the figures on each area page, in both languages
   answer.ts            plain-English answer from the numbers
   arabic/              reads Arabic questions, writes Arabic answers, and holds the place names
   snapshot.ts          latest-month panel: busiest places, like-for-like changes, sales surges

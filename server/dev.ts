@@ -3,6 +3,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import app from "./app";
+import { areaData } from "./areaData";
 import { getDb } from "./db";
 import { plannerMode } from "./ask";
 
@@ -13,6 +14,13 @@ if (existsSync(".env")) {
     if (m && !process.env[m[1]!]) process.env[m[1]!] = m[2]!.replace(/^["']|["']$/g, "");
   }
 }
+
+// The area pages. The live site has them as files instead (data/cfPages.tsx).
+app.get("/api/areas/:slug?", async (c) => {
+  const slug = c.req.param("slug");
+  const data = await areaData(slug ?? null, c.req.query("lang") === "ar" ? "ar" : "en");
+  return data ? c.json(data) : c.json({ error: "There's no page for this area." }, 404);
+});
 
 await getDb(); // build the sample database before the first request
 const port = Number(process.env.PORT ?? 8787);

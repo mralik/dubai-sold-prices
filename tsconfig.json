@@ -17,5 +17,5 @@
     "types": ["node", "vite/client"],
     "noEmit": true
   },
-  "include": ["server", "web/src", "evals", "tests", "vite.config.ts"]
+  "include": ["server", "web/src", "evals", "tests", "data/cfPages.tsx", "vite.config.ts"]
 }

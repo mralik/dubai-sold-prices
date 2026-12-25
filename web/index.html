@@ -64,7 +64,9 @@
         if (t !== "light" && t !== "dark") t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         document.documentElement.dataset.theme = t;
         // The same for the language: a link's own, then the visitor's last choice, then the browser's.
-        var l = new URLSearchParams(location.search).get("lang");
+        // An area page has the language in its address.
+        var area = /^(\/ar)?\/areas(\/|$)/.exec(location.pathname);
+        var l = area ? (area[1] ? "ar" : "en") : new URLSearchParams(location.search).get("lang");
         try { l = l || localStorage.getItem("language"); } catch (e) {}
         l = l || navigator.language || "en";
         if (l.slice(0, 2) === "ar") {
@@ -77,7 +79,7 @@
           m.name = "google";
           m.content = "notranslate";
           document.head.appendChild(m);
-          document.title = "أسعار بيع العقارات في دبي · اسأل بالعربية";
+          if (!area) document.title = "أسعار بيع العقارات في دبي · اسأل بالعربية";
         }
       })();
     </script>

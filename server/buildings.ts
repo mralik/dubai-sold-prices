@@ -121,6 +121,8 @@ const LONGEST_NAME = BUILDINGS.reduce((max, building) => Math.max(max, building.
 
 export const canonicalBuilding = (key: string): string | null => (byKey.has(key) ? key : null);
 
+export const buildingName = (key: string): string => byKey.get(key)?.name ?? key;
+
 export function buildingLabel(key: string): string {
   const building = byKey.get(key);
   if (!building) return key;

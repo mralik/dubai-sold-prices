@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import type { Meta } from "../api";
+import type { PageMeta } from "../api";
 import { dateShort, monthLong } from "../format";
 import { DLD_SOURCE_URL, NOT_AFFILIATED_LINE } from "../dataSource";
 import { Logo } from "./Header";
+import { areaPath } from "../areaRoute";
 import { ARABIC_NAME } from "../arabic";
-import { isArabic, t } from "../language";
+import { getLanguage, isArabic, t } from "../language";
 
 /** Source credit with a link to the original data, as the data.dubai licence asks. */
 export function SourceCredit({ linkClassName = "font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400" }: { linkClassName?: string }) {
@@ -30,7 +31,7 @@ function FooterLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-export function Footer({ meta }: { meta: Meta | null }) {
+export function Footer({ meta }: { meta: PageMeta | null }) {
   return (
     <footer className="relative border-t border-line/[0.06] bg-night-950/80 py-10 text-sm text-ink-400">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 sm:flex-row sm:justify-between sm:px-6">
@@ -61,6 +62,7 @@ export function Footer({ meta }: { meta: Meta | null }) {
           <p>{t("For information only, not a valuation, financial advice or investment advice.")}</p>
           <p>
             © {new Date().getFullYear()} {t("Built by")} <FooterLink href="https://thealik.com"><bdi>Ali Kalantari</bdi></FooterLink> ·{" "}
+            <a href={areaPath(null, getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Prices by area")}</a> ·{" "}
             <FooterLink href="https://thealik.com/work/dubai-sold-prices/">{t("Case study")}</FooterLink> ·{" "}
             <FooterLink href="https://github.com/mralik/dubai-sold-prices">{t("Source code")}</FooterLink>
           </p>

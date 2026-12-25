@@ -12,7 +12,7 @@ import { PALETTE } from "./TrendChart";
 const LINE_COLORS = { dark: ["#c98a1b", "#12a594"], light: ["#b8720a", "#008c7a"] } as const;
 
 /** Yearly prices or sales for the same places and filters as the answer. */
-export function HistoryChart({ result }: { result: AskResult }) {
+export function HistoryChart({ result }: { result: Pick<AskResult, "history"> }) {
   const { theme } = useTheme();
   const [showTable, setShowTable] = useState(false);
   const c = PALETTE[theme];

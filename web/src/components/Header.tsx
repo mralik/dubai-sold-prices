@@ -1,8 +1,9 @@
 import { BookOpenText, Building2, Database, Moon, Sun } from "lucide-react";
-import type { Meta } from "../api";
+import type { PageMeta } from "../api";
+import { areaPath } from "../areaRoute";
 import { useTheme } from "../theme";
 import { monthMedium } from "../format";
-import { t, useLanguage, type Language } from "../language";
+import { rememberLanguage, t, useLanguage, type Language } from "../language";
 
 function ThemeToggle() {
   const { theme, toggle } = useTheme();
@@ -22,18 +23,13 @@ function ThemeToggle() {
 }
 
 /** Named in the language it switches to, so the people who need it can read it. */
-function LanguageToggle({ onChange }: { onChange: (next: Language) => void }) {
+function LanguageToggle({ onChange, href }: { onChange?: (next: Language) => void; href?: string }) {
   const next: Language = useLanguage() === "ar" ? "en" : "ar";
-  return (
-    <button
-      type="button"
-      lang={next}
-      onClick={() => onChange(next)}
-      className="focus-ring inline-flex h-9 shrink-0 items-center rounded-full border border-line/10 bg-line/[0.03] px-3 text-sm font-semibold text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300"
-    >
-      {next === "ar" ? "العربية" : "English"}
-    </button>
-  );
+  const className = "focus-ring inline-flex h-9 shrink-0 items-center rounded-full border border-line/10 bg-line/[0.03] px-3 text-sm font-semibold text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300";
+  const name = next === "ar" ? "العربية" : "English";
+  // An area page has its own address in each language.
+  if (href) return <a href={href} lang={next} hrefLang={next} onClick={() => rememberLanguage(next)} className={className}>{name}</a>;
+  return <button type="button" lang={next} onClick={() => onChange?.(next)} className={className}>{name}</button>;
 }
 
 export function Logo() {
@@ -44,13 +40,14 @@ export function Logo() {
   );
 }
 
-export function Header({ meta, onLanguage }: { meta: Meta | null; onLanguage: (next: Language) => void }) {
+export function Header({ meta, onLanguage, languageHref, homeHref = "/" }: { meta: PageMeta | null; onLanguage?: (next: Language) => void; languageHref?: string; homeHref?: string }) {
+  const language = useLanguage();
   const month = monthMedium;
   const dataPeriod = meta ? (meta.dataFrom === meta.dataTo ? month(meta.dataTo) : `${month(meta.dataFrom)} – ${month(meta.dataTo)}`) : "";
   return (
     <header className="sticky top-0 z-30 border-b border-line/[0.06] bg-night-900/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <a href="/" className="focus-ring flex items-center gap-3 rounded-xl">
+        <a href={homeHref} className="focus-ring flex items-center gap-3 rounded-xl">
           <Logo />
           <span className="hidden leading-tight sm:block">
             <span className="block font-display text-[15px] font-bold whitespace-nowrap text-ink-100">{t("Dubai Sold Prices")}</span>
@@ -58,6 +55,7 @@ export function Header({ meta, onLanguage }: { meta: Meta | null; onLanguage: (n
           </span>
         </a>
         <div className="flex items-center gap-2 text-xs">
+          <a href={areaPath(null, language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 md:block">{t("Areas")}</a>
           {meta && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-line/[0.03] px-3 py-1.5 whitespace-nowrap text-ink-300">
               <Database className="size-3.5 text-ink-500" aria-hidden />
@@ -82,7 +80,7 @@ export function Header({ meta, onLanguage }: { meta: Meta | null; onLanguage: (n
               {meta.planner === "claude" ? "Claude" : t("Built-in reader")}
             </span>
           )}
-          <LanguageToggle onChange={onLanguage} />
+          <LanguageToggle onChange={onLanguage} href={languageHref} />
           <ThemeToggle />
         </div>
       </div>

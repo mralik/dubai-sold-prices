@@ -1,0 +1,19 @@
+// What one area page needs: its figures, and the coverage shown in the header and footer.
+
+import app from "./app";
+import { arabicAreaList, arabicAreaPage, areaList, getAreaPages } from "./areaPages";
+
+let meta: Promise<Record<string, unknown>> | null = null;
+/** /api/meta without the long lists, which these pages don't use. */
+const pageMeta = () => (meta ??= Promise.resolve(app.request("/api/meta")).then(async (response) => {
+  const { areas: _areas, examples: _examples, arabicExamples: _arabic, areaPages: _pages, ...rest } = await response.json() as Record<string, unknown>;
+  return rest;
+}));
+
+/** One area, or the whole list when there's no slug. Null when the area has no page. */
+export async function areaData(slug: string | null, language: "en" | "ar") {
+  const pages = await getAreaPages();
+  if (slug === null) return { meta: await pageMeta(), rows: language === "ar" ? arabicAreaList(areaList(pages)) : areaList(pages) };
+  const page = pages.find((item) => item.slug === slug);
+  return page ? { meta: await pageMeta(), page: language === "ar" ? arabicAreaPage(page) : page } : null;
+}

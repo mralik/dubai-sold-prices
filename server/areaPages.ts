@@ -1,0 +1,307 @@
+// A page for each area and community: /areas/jvc, or /ar/areas/jvc in Arabic.
+//
+// Everything on a page is worked out in advance from the same tables as the
+// answers. The live site serves the pages as ready-made files (data/cfPages.tsx),
+// so a visit reads no database rows and runs no Worker code. Locally they come
+// from /api/areas (server/dev.ts).
+
+import { percentile } from "./aggregate";
+import { AREAS } from "./areas";
+import { arabicHomes } from "./arabic/homes";
+import { hasArabic } from "./arabic/letters";
+import { arabicPlace, askablePlace } from "./arabic/names";
+import { readArabic } from "./arabic/read";
+import { arabicPeriod, arabicSentence } from "./arabic/write";
+import { askName } from "./budget";
+import { buildingKey, buildingName, canonicalBuilding } from "./buildings";
+import { COMMUNITIES } from "./communities";
+import { query } from "./database";
+import { DATA_INFO } from "./dataMode";
+import { demoPlan } from "./demoPlanner";
+import { displayName } from "./displayName";
+import { loadHistory, type History } from "./history";
+import { formatAsking } from "./priceCheck";
+import type { ResolvedPlace } from "./placeLabels";
+import type { QueryPlan } from "./plan";
+import { projectSubtitle, isBlankPlaceName } from "./projectLabel";
+import { homeName, rentsForSales, type RentResult } from "./rents";
+import type { SaleRecord } from "./sampleData";
+import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
+import { isUnusual } from "./unusual";
+
+/** A community holding at least this share of an area's sales gets the one page for both. */
+const SAME_PLACE_SHARE = 0.95;
+const MAX_PROJECTS = 8;
+const MAX_SIMILAR = 6;
+/** Homes offered in the yearly chart. */
+const MAX_TRENDS = 4;
+const TYPES = ["apartment", "townhouse", "villa"] as const;
+const ROOMS = ["studio", "1", "2", "3", "4", "5+"] as const;
+
+export interface AreaLink { slug: string; name: string; arabicName: string }
+
+export interface AreaSide { count: number; /** Null with fewer than 10 sales. */ median: number | null }
+
+export interface AreaHome {
+  /** "1-bed apartments" */
+  home: string;
+  type: string;
+  rooms: string;
+  all: AreaSide;
+  ready: AreaSide;
+  offPlan: AreaSide;
+  question: string;
+}
+
+export interface AreaProject {
+  name: string;
+  count: number;
+  offPlan: number;
+  medianPsf: number | null;
+  /** Null when the name alone could mean another building. */
+  question: string | null;
+}
+
+export interface AreaPage {
+  slug: string;
+  kind: "area" | "community";
+  /** The name in the data: an official area or a community. */
+  place: string;
+  name: string;
+  arabicName: string;
+  /** The long form of a short name, such as Jumeirah Village Circle. */
+  fullName: string | null;
+  /** "mostly Wasl Gate, Al Furjan", for official names few people use. */
+  subtitle: string | null;
+  /** Official areas, when the name isn't one. */
+  official: string[];
+  /** The larger area's page, and the pages of places inside this one. */
+  parent: AreaLink | null;
+  inside: AreaLink[];
+  /** Other places where the same home has the closest median price. */
+  similar: AreaLink[];
+  period: { from: string; to: string };
+  sales: number;
+  offPlan: number;
+  ready: number;
+  homes: AreaHome[];
+  /** Sales that are in no row: too few alike, or no bedroom count in the records. */
+  otherSales: number;
+  /** The home with the most sales. */
+  main: AreaHome | null;
+  mainYield: number | null;
+  trends: { home: string; history: History }[];
+  rent: RentResult | null;
+  projects: AreaProject[];
+  questions: string[];
+}
+
+/** One line of the list of areas. */
+export interface AreaListRow extends AreaLink {
+  fullName: string | null;
+  subtitle: string | null;
+  sales: number;
+  home: string | null;
+  median: number | null;
+  yield: number | null;
+}
+
+type PageSale = Pick<SaleRecord, "transaction_id" | "area_name_en" | "master_project" | "project_name" | "property_type" | "rooms" | "registration" | "price_aed" | "price_per_sqft">;
+
+export const slugFor = (name: string): string => name.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+const median = (values: number[]) => Math.round(percentile(values.sort((a, b) => a - b), 0.5)!);
+const side = (sales: PageSale[]): AreaSide => ({ count: sales.length, median: sales.length < LOW_SAMPLE_THRESHOLD ? null : median(sales.map((sale) => sale.price_aed)) });
+
+interface Place { kind: "area" | "community"; place: string; name: string; aliases: string[]; sales: PageSale[]; resolved: ResolvedPlace }
+
+/** Every area and community, most sales first. */
+function findPlaces(sales: PageSale[]): Place[] {
+  const byArea = new Map<string, PageSale[]>();
+  for (const sale of sales) {
+    const list = byArea.get(sale.area_name_en);
+    if (list) list.push(sale);
+    else byArea.set(sale.area_name_en, [sale]);
+  }
+  const communities = COMMUNITIES.map((community): Place => ({
+    kind: "community", place: community.name, name: community.name, aliases: community.aliases,
+    sales: sales.filter((sale) => community.values.includes(sale.master_project ?? "") || (community.projects ?? []).includes(sale.project_name)),
+    resolved: { kind: "community", name: community.name, label: community.name, index: 0, values: community.values, projects: community.projects ?? [] },
+  }));
+  const areas = [...byArea].map(([official, list]): Place => {
+    const aliases = AREAS.find((area) => area.name === official)?.aliases ?? [];
+    const name = askName(official, displayName(official, aliases));
+    return { kind: "area", place: official, name, aliases: name === official ? [] : aliases, sales: list, resolved: { kind: "area", name: official, label: name, index: 0, values: [official] } };
+  });
+  const covered = (area: Place) => communities.some((community) => community.sales.filter((sale) => sale.area_name_en === area.place).length >= area.sales.length * SAME_PLACE_SHARE);
+  return [...areas.filter((area) => !covered(area)), ...communities]
+    .sort((a, b) => b.sales.length - a.sales.length || a.name.localeCompare(b.name));
+}
+
+const planFor = (place: Place, type: string, rooms: string): QueryPlan => ({
+  status: "ok", unsupportedReason: "", areas: place.kind === "area" ? [place.place] : [], communities: place.kind === "community" ? [place.place] : [],
+  propertyType: type as QueryPlan["propertyType"], rooms: rooms as QueryPlan["rooms"], registration: "any",
+  dateFrom: DATA_INFO.from, dateTo: DATA_INFO.to, metric: "median_price", groupBy: "none",
+});
+
+/** Lower case where the name isn't first in a sentence: "studio apartments". */
+const homeText = (type: string, rooms: string) => homeName(type, rooms).replace(/^Studio/, "studio");
+
+function homesOf(place: Place): AreaHome[] {
+  return TYPES.flatMap((type) => ROOMS.map((rooms): AreaHome => {
+    const sales = place.sales.filter((sale) => sale.property_type === type && sale.rooms === rooms);
+    return {
+      home: homeText(type, rooms), type, rooms, all: side(sales),
+      ready: side(sales.filter((sale) => sale.registration === "ready")), offPlan: side(sales.filter((sale) => sale.registration === "off-plan")),
+      question: `${homeText(type, rooms)} in ${place.name}`,
+    };
+  })).filter((home) => home.all.count >= LOW_SAMPLE_THRESHOLD);
+}
+
+function projectsOf(place: Place): AreaProject[] {
+  const groups = new Map<string, PageSale[]>();
+  for (const sale of place.sales) {
+    if (isBlankPlaceName(sale.project_name)) continue;
+    const key = buildingKey(sale.project_name, sale.area_name_en);
+    const list = groups.get(key);
+    if (list) list.push(sale);
+    else groups.set(key, [sale]);
+  }
+  return [...groups].filter(([, sales]) => sales.length >= LOW_SAMPLE_THRESHOLD).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, MAX_PROJECTS).map(([key, sales]): AreaProject => {
+    const known = canonicalBuilding(key);
+    const name = known ? buildingName(known) : sales[0]!.project_name;
+    const question = [name, `${name} in ${place.name}`].find((text) => {
+      const plan = demoPlan(text);
+      return known !== null && plan.status === "ok" && plan.buildings?.length === 1 && plan.buildings[0] === known && plan.areas.length + plan.communities.length === 0 && plan.propertyType === "any" && plan.rooms === "any" && plan.registration === "any";
+    });
+    return { name, count: sales.length, offPlan: sales.filter((sale) => sale.registration === "off-plan").length, medianPsf: median(sales.map((sale) => sale.price_per_sqft)), question: question ?? null };
+  });
+}
+
+/** Questions to go on with, about the home that sells most here. */
+function questionsFor(place: Place, main: AreaHome | null, hasYield: boolean): string[] {
+  if (!main) return [];
+  const one = main.home.replace(/s$/, "");
+  const price = main.ready.median ?? main.offPlan.median ?? main.all.median!;
+  const asking = Number(price.toPrecision(2));
+  return [
+    `Is ${formatAsking(asking)} fair for a ${one} in ${place.name}?`,
+    ...(hasYield ? [`Rental yield for ${main.home} in ${place.name}`] : []),
+    ...(DATA_INFO.historyFrom ? [`How have ${place.name} ${main.rooms === "studio" ? "studio apartment" : main.rooms === "5+" ? "5+ bed" : `${main.rooms}-bed`} prices changed since ${Math.max(2020, Number(DATA_INFO.historyFrom))}?`] : []),
+    `${main.home} in ${place.name} under ${formatAsking(asking)}`,
+  ].filter((text) => {
+    const plan = demoPlan(text);
+    return plan.status === "ok" && !plan.buildings?.length && (place.kind === "area" ? plan.areas.join() === place.place && plan.communities.length === 0 : plan.communities.join() === place.place && plan.areas.length === 0);
+  });
+}
+
+export async function buildAreaPages(): Promise<AreaPage[]> {
+  const sales = (await query<PageSale>("SELECT transaction_id, area_name_en, master_project, project_name, property_type, rooms, registration, price_aed, price_per_sqft\nFROM sales")).filter((sale) => !isUnusual(sale.transaction_id));
+  // A place needs 10 sales of at least one kind of home. A handful of unlike sales isn't worth a page.
+  const places = findPlaces(sales).filter((place) => homesOf(place).length > 0);
+  // A community and the area around it can have the same Arabic name, as Dubai Maritime City does.
+  const arabicName = (place: Place): string => {
+    const name = arabicPlace(place.name);
+    return place.kind === "area" && places.some((other) => other !== place && arabicPlace(other.name) === name) ? `${name} (المنطقة الرسمية)` : name;
+  };
+  const link = (place: Place): AreaLink => ({ slug: slugFor(place.name), name: place.name, arabicName: arabicName(place) });
+  const pages: AreaPage[] = [];
+  for (const place of places) {
+    const homes = homesOf(place);
+    const [main = null] = [...homes].sort((a, b) => b.all.count - a.all.count);
+    const rent = await rentsForSales(planFor(place, "any", "any"), [place.resolved]);
+    const mainYield = rent?.rows.find((row) => row.type === main?.type && row.rooms === main.rooms)?.yield ?? null;
+    const trends: AreaPage["trends"] = [];
+    for (const home of [...homes].sort((a, b) => b.all.count - a.all.count).slice(0, MAX_TRENDS)) {
+      const found = await loadHistory(planFor(place, home.type, home.rooms), [place.resolved]);
+      if (found && found.history.lines.some((line) => line.points.filter((point) => point.value !== null).length >= 2)) trends.push({ home: home.home, history: found.history });
+    }
+    const areas = [...new Set(place.sales.map((sale) => sale.area_name_en))];
+    const parent = place.kind === "community" ? places.find((other) => other.kind === "area" && areas.length === 1 && other.place === areas[0]) : undefined;
+    const inside = place.kind === "area" ? places.filter((other) => other.kind === "community" && other.sales.some((sale) => sale.area_name_en === place.place)) : [];
+    const subtitle = place.kind === "area" && place.name === place.place ? projectSubtitle(place.sales.map((sale) => ({ master: sale.master_project ?? "", project: sale.project_name }))) : null;
+    const others = subtitle?.replace(/^mostly /, "").split(", ").filter((label) => label.toLowerCase() !== place.name.toLowerCase()) ?? [];
+    const isCode = /^[A-Z]{2,4}(?: \d)?$/.test(place.name);
+    const longName = isCode ? [...place.aliases].sort((a, b) => b.length - a.length)[0] : undefined;
+    const offPlan = place.sales.filter((sale) => sale.registration === "off-plan").length;
+    pages.push({
+      ...link(place), kind: place.kind, place: place.place,
+      fullName: longName && longName.length > place.name.length ? longName.replace(/\b\w/g, (letter) => letter.toUpperCase()) : null,
+      subtitle: others.length ? `mostly ${others.join(", ")}` : null,
+      official: areas.filter((area) => area !== place.name),
+      parent: parent ? link(parent) : null, inside: inside.map(link), similar: [],
+      period: { from: DATA_INFO.from, to: DATA_INFO.to },
+      sales: place.sales.length, offPlan, ready: place.sales.length - offPlan,
+      homes, otherSales: place.sales.length - homes.reduce((sum, home) => sum + home.all.count, 0),
+      main, mainYield, trends, rent, projects: projectsOf(place), questions: questionsFor(place, main, mainYield !== null),
+    });
+  }
+  for (const page of pages) {
+    const { main } = page;
+    const related = new Set([page.slug, page.parent?.slug, ...page.inside.map((item) => item.slug)]);
+    page.similar = !main ? [] : pages.flatMap((other) => {
+      const median = related.has(other.slug) ? null : other.homes.find((home) => home.type === main.type && home.rooms === main.rooms)?.all.median;
+      return median ? [{ slug: other.slug, name: other.name, arabicName: other.arabicName, gap: Math.abs(Math.log(median / main.all.median!)) }] : [];
+    }).sort((a, b) => a.gap - b.gap).slice(0, MAX_SIMILAR).map(({ slug, name, arabicName }) => ({ slug, name, arabicName }));
+  }
+  const slugs = new Set(pages.map((page) => page.slug));
+  if (slugs.size !== pages.length) throw new Error("Two area pages have the same address.");
+  return pages;
+}
+
+let built: Promise<AreaPage[]> | null = null;
+/** Built once, then kept. Not for the Cloudflare Worker: it reads every sale. */
+export function getAreaPages(): Promise<AreaPage[]> {
+  built ??= buildAreaPages().catch((err: unknown) => {
+    built = null;
+    throw err;
+  });
+  return built;
+}
+
+export const areaList = (pages: AreaPage[]): AreaListRow[] => pages.map(({ slug, name, arabicName, fullName, subtitle, sales, main, mainYield }) =>
+  ({ slug, name, arabicName, fullName, subtitle, sales, home: main?.home ?? null, median: main?.all.median ?? null, yield: mainYield }));
+
+/** For links to the pages. A community that shares its page with an area is found under both names. */
+export const areaDirectory = (pages: AreaPage[]) => pages.map((page) => ({
+  slug: page.slug, name: page.name, arabicName: page.arabicName,
+  // An official name that needs explaining isn't one people look for.
+  wellKnown: page.subtitle === null,
+  places: [`${page.kind}:${page.place}`, ...(page.kind === "community" ? page.official.filter((area) => !pages.some((other) => other.place === area)).map((area) => `area:${area}`) : [])],
+}));
+
+/** The question in Arabic, or in English when the Arabic would be read differently. The answer is in Arabic either way. */
+function arabicQuestion(question: string): string {
+  const arabic = arabicSentence(question) ?? askablePlace(question);
+  if (!arabic || !hasArabic(arabic)) return question;
+  const reading = readArabic(arabic);
+  return reading && JSON.stringify(demoPlan(reading.english)) === JSON.stringify(demoPlan(question)) ? arabic : question;
+}
+
+const arabicLabel = (text: string) => arabicHomes(text, false) ?? text;
+
+/** A page in Arabic, with the same figures. */
+export function arabicAreaPage(page: AreaPage): AreaPage {
+  const link = (item: AreaLink): AreaLink => ({ ...item, name: item.arabicName });
+  const home = (item: AreaHome): AreaHome => ({ ...item, home: arabicLabel(item.home), question: arabicQuestion(item.question) });
+  const lineNames: Record<string, string> = { Ready: "جاهز", "Off-plan": "على الخارطة" };
+  return {
+    ...page,
+    name: page.arabicName, fullName: null, subtitle: page.subtitle && arabicPlace(page.subtitle), official: page.official.map(arabicPlace),
+    parent: page.parent && link(page.parent), inside: page.inside.map(link), similar: page.similar.map(link),
+    homes: page.homes.map(home), main: page.main && home(page.main),
+    trends: page.trends.map((trend) => ({
+      home: arabicLabel(trend.home),
+      history: {
+        ...trend.history, lines: trend.history.lines.map((line) => ({ ...line, label: lineNames[line.label] ?? line.label })),
+        partial: trend.history.partial && { ...trend.history.partial, label: arabicPeriod(trend.history.partial.label) },
+      },
+    })),
+    rent: page.rent && { ...page.rent, period: arabicPeriod(page.rent.period), rows: page.rent.rows.map((row) => ({ ...row, place: arabicPlace(row.place), home: arabicLabel(row.home) })) },
+    projects: page.projects.map((project) => ({ ...project, name: arabicPlace(project.name), question: project.question && arabicQuestion(project.question) })),
+    questions: page.questions.map(arabicQuestion).filter(hasArabic),
+  };
+}
+
+export const arabicAreaList = (rows: AreaListRow[]): AreaListRow[] => rows.map((row) =>
+  ({ ...row, name: row.arabicName, fullName: null, subtitle: row.subtitle && arabicPlace(row.subtitle), home: row.home && arabicLabel(row.home) }));

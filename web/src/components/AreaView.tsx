@@ -1,0 +1,220 @@
+import { Building2, Check, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, MapPin, Percent, Table2 } from "lucide-react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
+import type { AreaHome, AreaPage, AreaSide } from "../../../server/areaPages";
+import type { PageMeta } from "../api";
+import { areaPath, askPath } from "../areaRoute";
+import { aed, dirhams, monthLong, salesCount } from "../format";
+import { getLanguage, t } from "../language";
+import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
+import { Footer } from "./Footer";
+import { Header } from "./Header";
+import { RentCard } from "./RentCard";
+
+const HistoryChart = lazy(() => import("./HistoryChart").then((module) => ({ default: module.HistoryChart })));
+
+const chip = "focus-ring inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-start text-sm text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300";
+
+export function AreaShell({ slug, meta, children }: { slug: string | null; meta: PageMeta | null; children: ReactNode }) {
+  const language = getLanguage();
+  return (
+    <div className="backdrop min-h-dvh overflow-x-clip">
+      <Header meta={meta} languageHref={areaPath(slug, language === "ar" ? "en" : "ar")} homeHref={askPath(null, language)} />
+      <main className="relative mx-auto flex max-w-5xl flex-col gap-5 px-4 pt-6 pb-20 sm:px-6 sm:pt-8">{children}</main>
+      <Footer meta={meta} />
+    </div>
+  );
+}
+
+export function Crumbs({ name }: { name?: string }) {
+  const language = getLanguage();
+  const link = "focus-ring rounded hover:text-gulf-300";
+  const arrow = <ChevronRight className="size-3 text-ink-500 rtl:-scale-x-100" aria-hidden />;
+  return (
+    <nav aria-label={t("You are here")} className="flex flex-wrap items-center gap-1.5 text-xs text-ink-400">
+      <a href={askPath(null, language)} className={link}>{t("Home page")}</a>{arrow}
+      {name ? <><a href={areaPath(null, language)} className={link}>{t("Areas")}</a>{arrow}<span aria-current="page" className="text-ink-300">{name}</span></> : <span aria-current="page" className="text-ink-300">{t("Areas")}</span>}
+    </nav>
+  );
+}
+
+function CopyLink() {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}`).then(() => {
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 2000);
+        }).catch(() => setCopied(false));
+      }}
+      className="focus-ring inline-flex shrink-0 items-center gap-2 rounded-xl border border-line/10 bg-night-850 px-4 py-2 text-sm font-semibold text-ink-100 hover:border-gulf-400/40"
+    >
+      {copied ? <Check className="size-4 text-gulf-300" aria-hidden /> : <Link2 className="size-4" aria-hidden />}
+      {copied ? t("Link copied") : t("Copy link")}
+    </button>
+  );
+}
+
+function Tiles({ page }: { page: AreaPage }) {
+  const { main } = page;
+  if (!main) return null;
+  const price = (side: AreaSide) => ({ value: aed(side.median), hint: side.median === null ? t("Too few sales") : t("Median, {sales}", { sales: salesCount(side.count) }) });
+  const tiles = [
+    { icon: Building2, label: t("Ready"), ...price(main.ready) },
+    { icon: Coins, label: t("Off-plan"), ...price(main.offPlan) },
+    { icon: KeyRound, label: t("New rent a year"), ...(() => {
+      const rent = page.rent?.rows.find((row) => row.type === main.type && row.rooms === main.rooms)?.new;
+      return { value: dirhams(rent?.rent), hint: rent?.rent ? t("Median of new contracts") : t("Too few contracts") };
+    })() },
+    { icon: Percent, label: t("Gross yield"), value: page.mainYield === null ? "–" : `${page.mainYield.toFixed(1)}%`, hint: page.mainYield === null ? t("Not enough similar homes") : t("Before charges and tax") },
+  ];
+  return (
+    <section aria-labelledby="main-heading">
+      <h2 id="main-heading" className="text-sm font-semibold text-ink-100">{t("Most sold here: {home}", { home: main.home })}</h2>
+      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {tiles.map(({ icon: Icon, label, value, hint }) => (
+          <div key={label} className="card px-4 py-4 sm:px-5">
+            <p className="flex items-center gap-2 text-xs font-medium text-ink-400"><Icon className="size-3.5 text-ink-500" aria-hidden />{label}</p>
+            <p className="mt-2 font-display text-lg font-bold tracking-tight text-gold-200 tabular-nums sm:text-2xl">{value}</p>
+            <p className="mt-1 text-xs text-ink-500">{hint}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Side({ side, label }: { side: AreaSide; label: string }) {
+  return (
+    <span className="min-w-0">
+      <span className="block text-xs text-ink-500 sm:hidden">{label}</span>
+      <span className="block font-semibold whitespace-nowrap text-ink-100 tabular-nums">{side.median === null ? "–" : aed(side.median)}</span>
+      <span className="block text-xs text-ink-500 tabular-nums">{side.count === 0 ? t("No sales") : salesCount(side.count)}</span>
+    </span>
+  );
+}
+
+const HOME_COLUMNS = "sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_1rem]";
+
+function HomeRow({ home }: { home: AreaHome }) {
+  return (
+    <a href={askPath(home.question, getLanguage())} className={`focus-ring grid grid-cols-2 items-center gap-x-4 gap-y-2 rounded-lg py-3 hover:bg-line/[0.03] ${HOME_COLUMNS}`}>
+      <span className="col-span-2 font-medium text-ink-100 first-letter:uppercase sm:col-span-1">{home.home}</span>
+      <Side side={home.ready} label={t("Ready")} />
+      <Side side={home.offPlan} label={t("Off-plan")} />
+      <ChevronRight className="hidden size-4 text-ink-500 sm:block rtl:-scale-x-100" aria-hidden />
+    </a>
+  );
+}
+
+function Homes({ page }: { page: AreaPage }) {
+  return (
+    <section className="card px-5 py-5 sm:px-7" aria-labelledby="homes-heading">
+      <h2 id="homes-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Table2 className="size-4 text-ink-500" aria-hidden />{t("Median prices by home")}</h2>
+      <p className="mt-1 text-xs text-ink-500">{t("Choose one to see the sales behind it.")}</p>
+      <div className={`mt-4 hidden gap-x-4 pb-2 text-xs text-ink-500 sm:grid ${HOME_COLUMNS}`} aria-hidden><span>{t("Home")}</span><span>{t("Ready")}</span><span>{t("Off-plan")}</span></div>
+      <ul className="mt-3 divide-y divide-line/[0.06] border-t border-line/[0.06] sm:mt-0">
+        {page.homes.map((home) => <li key={`${home.type}-${home.rooms}`}><HomeRow home={home} /></li>)}
+      </ul>
+      <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
+        {t("Half sold for more and half for less. A price needs at least {count} sales.", { count: LOW_SAMPLE_THRESHOLD })}
+        {page.otherSales > 0 && ` ${t("Not in the table: {sales} of homes with too few alike, or with no bedroom count in the records.", { sales: salesCount(page.otherSales) })}`}
+      </p>
+    </section>
+  );
+}
+
+function Trends({ page }: { page: AreaPage }) {
+  const [chosen, setChosen] = useState(0);
+  const trend = page.trends[chosen];
+  if (!trend) return null;
+  return (
+    <section aria-label={t("Prices by year")}>
+      <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t("Home")}>
+        {page.trends.map(({ home }, index) => (
+          <button key={home} type="button" aria-pressed={index === chosen} onClick={() => setChosen(index)}
+            className={`focus-ring rounded-full border px-3.5 py-1.5 text-sm first-letter:uppercase ${index === chosen ? "border-gulf-400/40 bg-gulf-400/10 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`}>
+            {home}
+          </button>
+        ))}
+      </div>
+      <Suspense fallback={<div className="card h-96 animate-pulse bg-line/[0.03]" aria-label={t("Loading chart")} />}><HistoryChart result={{ history: trend.history }} /></Suspense>
+    </section>
+  );
+}
+
+function Projects({ page }: { page: AreaPage }) {
+  if (page.projects.length === 0) return null;
+  return (
+    <section className="card px-5 py-5 sm:px-7" aria-labelledby="projects-heading">
+      <h2 id="projects-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Building2 className="size-4 text-ink-500" aria-hidden />{t("Projects with the most sales")}</h2>
+      <ol className="mt-3 grid sm:grid-cols-2 sm:gap-x-10">
+        {page.projects.map((project) => {
+          const share = project.offPlan / project.count;
+          const status = share === 1 ? t("Off-plan") : share === 0 ? t("Ready") : t("Off-plan and ready");
+          const content = (
+            <span className="flex w-full min-w-0 items-start justify-between gap-4 py-3">
+              <span className="min-w-0"><span className="block font-medium text-ink-100"><bdi>{project.name}</bdi></span><span className="block text-xs text-ink-500">{salesCount(project.count)} · {status}</span></span>
+              <span className="shrink-0 text-end"><span className="block font-semibold whitespace-nowrap text-ink-100 tabular-nums">{dirhams(project.medianPsf)}</span><span className="block text-xs text-ink-500">{t("Median per sq ft")}</span></span>
+            </span>
+          );
+          return <li key={project.name} className="border-t border-line/[0.06]">{project.question ? <a href={askPath(project.question, getLanguage())} className="focus-ring block rounded-lg hover:bg-line/[0.03]">{content}</a> : content}</li>;
+        })}
+      </ol>
+    </section>
+  );
+}
+
+export function AreaView({ page, meta }: { page: AreaPage; meta: PageMeta | null }) {
+  const language = getLanguage();
+  const places = [...(page.parent ? [page.parent] : []), ...page.inside];
+  const dates = { sales: salesCount(page.sales), from: monthLong(page.period.from), to: monthLong(page.period.to) };
+  const summary = page.offPlan === 0 ? t("{sales} from {from} to {to}, all of ready homes.", dates)
+    : page.ready === 0 ? t("{sales} from {from} to {to}, all off-plan.", dates)
+      : t("{sales} from {from} to {to}, {percent}% of them off-plan.", { ...dates, percent: Math.min(99, Math.max(1, Math.round((page.offPlan / page.sales) * 100))) });
+  return (
+    <AreaShell slug={page.slug} meta={meta}>
+      <Crumbs name={page.name} />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{page.name}{page.fullName && <span className="mt-1 block text-lg font-semibold tracking-normal text-ink-300 sm:text-2xl">{page.fullName}</span>}</h1>
+          <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">
+            {summary}
+          </p>
+          {(page.official.length > 0 || page.subtitle) && (
+            <p className="mt-1.5 flex items-start gap-1.5 text-sm text-ink-400"><MapPin className="mt-0.5 size-3.5 shrink-0 text-ink-500" aria-hidden />
+              <span>{[page.official.length ? t("Official area: {area}", { area: page.official.join(t(", ")) }) : "", page.subtitle ?? ""].filter(Boolean).join(" · ").replace(/^m/, "M")}</span></p>
+          )}
+        </div>
+        <CopyLink />
+      </div>
+      <Tiles page={page} />
+      <Homes page={page} />
+      <Trends key={page.slug} page={page} />
+      <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />
+      <Projects page={page} />
+      {page.questions.length > 0 && (
+        <section aria-labelledby="ask-heading">
+          <h2 id="ask-heading" className="text-sm font-semibold text-ink-100">{t("Ask more about {place}", { place: page.name })}</h2>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {page.questions.map((question) => <li key={question}><a href={askPath(question, language)} className={chip}><CornerDownRight className="size-3.5 shrink-0 text-ink-500 rtl:-scale-x-100" aria-hidden /><span className="first-letter:uppercase">{question}</span></a></li>)}
+          </ul>
+        </section>
+      )}
+      {places.length > 0 && (
+        <section aria-labelledby="near-heading">
+          <h2 id="near-heading" className="text-sm font-semibold text-ink-100">{t("In the same official area")}</h2>
+          <ul className="mt-3 flex flex-wrap gap-2">{places.map((place) => <li key={place.slug}><a href={areaPath(place.slug, language)} className={chip}>{place.name}</a></li>)}</ul>
+        </section>
+      )}
+      <section aria-labelledby="similar-heading">
+        <h2 id="similar-heading" className="text-sm font-semibold text-ink-100">{page.similar.length && page.main ? t("Closest median prices for {home}", { home: page.main.home }) : t("Other areas")}</h2>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {page.similar.map((place) => <li key={place.slug}><a href={areaPath(place.slug, language)} className={chip}>{place.name}</a></li>)}
+          <li><a href={areaPath(null, language)} className={`${chip} font-semibold text-gulf-300`}>{t("All areas")}</a></li>
+        </ul>
+      </section>
+    </AreaShell>
+  );
+}

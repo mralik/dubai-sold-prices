@@ -28,7 +28,7 @@ function Amount({ value, count }: { value: number | null; count: number }) {
 const yieldText = (row: RentRow) => (row.yield === null ? <span className="text-xs text-ink-500">{t(GAP_LABEL[row.gap!])}</span> : <span className="font-display text-base font-bold text-gold-200">{row.yield.toFixed(1)}%</span>);
 
 /** Rents and gross yields by home type and bedrooms. */
-export function RentCard({ result }: { result: AskResult }) {
+export function RentCard({ result }: { result: Pick<AskResult, "rent" | "dataAttribution"> }) {
   const rent = result.rent;
   if (!rent || rent.rows.length === 0) return null;
   const places = [...new Set(rent.rows.map((row) => row.place))];

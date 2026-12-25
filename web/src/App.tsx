@@ -6,6 +6,7 @@ import { SearchBox } from "./components/SearchBox";
 import { Examples } from "./components/Examples";
 import { AnswerCard } from "./components/AnswerCard";
 import { BudgetCard } from "./components/BudgetCard";
+import { AreaPageLink, BrowseAreas } from "./components/BrowseAreas";
 import { PriceCheckCard } from "./components/PriceCheckCard";
 import { RentCard } from "./components/RentCard";
 import { StatTiles } from "./components/StatTiles";
@@ -180,7 +181,8 @@ export default function App() {
       )}
 
       <main className="relative mx-auto max-w-5xl px-4 pb-20 sm:px-6">
-        <div ref={resultsRef} aria-live="polite" aria-busy={loading} className="mt-6 flex scroll-mt-24 flex-col gap-5">
+        {/* On the home page this loads right away, but shows once the part above it is complete, so nothing jumps. */}
+        <div ref={resultsRef} aria-live="polite" aria-busy={loading} className={`mt-6 flex scroll-mt-24 flex-col gap-5 ${meta || loading || result || error ? "" : "invisible"}`}>
           {!loading && !result && !error && (
             <div className="order-2">
               <Suspense fallback={<SnapshotSkeleton />}>
@@ -205,6 +207,7 @@ export default function App() {
                   ))}
                 </ul>
               )}
+              <div className="mt-8"><BrowseAreas areas={meta?.areaPages ?? []} /></div>
             </section>
           )}
           {loading && <LoadingState />}
@@ -221,6 +224,7 @@ export default function App() {
                 <AgentReport result={result} shareHref={shareHref} />
                 {result.summary && result.summary.count > 0 && <StatTiles result={result} />}
                 <RentCard result={result} />
+                <AreaPageLink result={result} areas={meta?.areaPages ?? []} />
                 <Interpretation result={result} />
                 {result.summary && result.summary.count > 0 && result.series.length >= 2 && (
                   <Suspense fallback={<ChartSkeleton />}><TrendChart result={result} /></Suspense>
