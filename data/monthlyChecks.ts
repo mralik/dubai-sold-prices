@@ -1,0 +1,132 @@
+// Compares a newly built month with the data that is live now, before anything is published.
+// "stop" means the new data looks broken, "warn" means a person should look, "info" is for the report.
+//
+// The limits come from real months: between the October and November 2026 exports, 0.01% of shared sales
+// disappeared. Since 2021 a new month had 57% to 178% of the usual number of sales, and a median price
+// per sq ft 6% below to 24% above the usual one. At most 1.7% of groups moved by over 15% in one month.
+
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { rows, sqlString, withDuckDb } from "./duckdb";
+
+export interface Finding { level: "stop" | "warn" | "info"; text: string }
+export interface SalesMeta { from: string; to: string; kept: number; dropped: Record<string, number>; areas: string[]; rents?: { windowFrom: string; windowTo: string } }
+
+const n = (value: number) => Math.round(value).toLocaleString("en-US");
+const pct = (share: number) => `${(share * 100).toFixed(share !== 0 && Math.abs(share) < 0.01 ? 2 : 0)}%`;
+const change = (ratio: number) => `${ratio >= 1 ? "+" : ""}${((ratio - 1) * 100).toFixed(1)}%`;
+const json = <T>(dir: string, file: string): T => JSON.parse(readFileSync(join(dir, file), "utf8")) as T;
+const total = (meta: { kept: number; dropped: Record<string, number> }) => meta.kept + Object.values(meta.dropped).reduce((sum, count) => sum + count, 0);
+const monthNumber = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7));
+
+/** Files of one export must be numbered 1, 2, 3... with none missing or empty. */
+export function missingParts(files: { name: string; size: number }[]): string[] {
+  const problems = files.filter((file) => file.size === 0).map((file) => `${file.name} is empty.`);
+  const numbers = files.map((file) => Number(/_(\d+)\.csv$/.exec(file.name)?.[1])).sort((a, b) => a - b);
+  for (let part = 1; part <= (numbers.at(-1) ?? 0); part++) {
+    if (!numbers.includes(part)) problems.push(`Part ${String(part).padStart(4, "0")} of ${files[0]!.name.replace(/_\d+\.csv$/, "")} is missing.`);
+  }
+  return problems;
+}
+
+/** `places` are the names behind nicknames such as JVC and JLT, which must keep matching. */
+export async function compareWithLive(live: string, next: string, places: string[] = []): Promise<Finding[]> {
+  const findings: Finding[] = [];
+  const add = (level: Finding["level"], text: string) => { findings.push({ level, text }); };
+  /** Stops outside the outer limits and warns outside the inner ones. */
+  const limit = (value: number, [stopLow, warnLow, warnHigh, stopHigh]: [number, number, number, number], text: string) =>
+    add(value < stopLow || value > stopHigh ? "stop" : value < warnLow || value > warnHigh ? "warn" : "info", text);
+
+  const before = json<SalesMeta>(live, "sales.parquet.meta.json");
+  const after = json<SalesMeta>(next, "sales.parquet.meta.json");
+  const steps = monthNumber(after.to) - monthNumber(before.to);
+  if (steps < 0) add("stop", `The new sales end in ${after.to}, before the live data (${before.to}).`);
+  else add(steps > 1 ? "warn" : "info", `Sales now cover ${after.from} to ${after.to} (live: ${before.from} to ${before.to})${steps > 1 ? `, ${steps} months at once` : steps === 0 ? ", so no new month" : ""}.`);
+  const exportSize = total(after) / total(before);
+  add(exportSize < 0.995 ? "stop" : "info", `The sales export has ${n(total(after))} rows (${change(exportSize)}).${exportSize < 0.995 ? " It should only grow, so a file is probably missing or cut short." : ""}`);
+
+  await withDuckDb(async (db) => {
+    const table = (dir: string, file: string) => `read_parquet(${sqlString(join(dir, file))})`;
+    const old = table(live, "sales.parquet");
+    const now = table(next, "sales.parquet");
+
+    const [shared] = await rows(db, `SELECT count(*) AS total, count(*) FILTER (WHERE c.transaction_id IS NULL) AS gone,
+        count(*) FILTER (WHERE c.transaction_id IS NOT NULL AND (c.price_aed, c.size_sqft, c.area_name_en, c.property_type, c.rooms, c.registration) IS DISTINCT FROM (p.price_aed, p.size_sqft, p.area_name_en, p.property_type, p.rooms, p.registration)) AS changed
+      FROM ${old} p LEFT JOIN ${now} c USING (transaction_id) WHERE substr(p.instance_date::VARCHAR, 1, 7) BETWEEN '${after.from}' AND '${after.to}'`);
+    if (Number(shared!.total)) {
+      const gone = Number(shared!.gone) / Number(shared!.total);
+      const changed = Number(shared!.changed) / Number(shared!.total);
+      limit(gone, [0, 0, 0.005, 0.02], `${n(Number(shared!.gone))} of ${n(Number(shared!.total))} sales in the shared months are gone (${pct(gone)}).`);
+      limit(changed, [0, 0, 0.01, 0.05], `${n(Number(shared!.changed))} sales in the shared months have new details (${pct(changed)}).`);
+    }
+
+    // Each new month against the usual month in the live data.
+    const byMonth = (source: string, where: string) => `SELECT substr(instance_date::VARCHAR, 1, 7) AS month, count(*) AS sales, median(price_per_sqft)::DOUBLE AS psf, avg((registration = 'off-plan')::INT) AS off_plan FROM ${source} WHERE ${where} GROUP BY 1`;
+    const [usual] = await rows(db, `SELECT median(sales) AS sales, median(psf) AS psf, median(off_plan) AS off_plan FROM (${byMonth(old, "true")})`);
+    for (const month of await rows(db, `${byMonth(now, `substr(instance_date::VARCHAR, 1, 7) > '${before.to}'`)} ORDER BY 1`)) {
+      const sales = Number(month.sales) / Number(usual!.sales);
+      const psf = Number(month.psf) / Number(usual!.psf);
+      const offPlan = Number(month.off_plan) - Number(usual!.off_plan);
+      limit(sales, [0.4, 0.65, 1.8, 3], `${month.month} has ${n(Number(month.sales))} sales, ${pct(sales)} of a usual month (${n(Number(usual!.sales))}).`);
+      limit(psf, [0.7, 0.9, 1.25, 1.5], `The median price per sq ft in ${month.month} is AED ${n(Number(month.psf))} (${change(psf)} against a usual month).`);
+      limit(Math.abs(offPlan), [0, 0, 0.15, 0.35], `Off-plan is ${pct(Number(month.off_plan))} of ${month.month} (usually ${pct(Number(usual!.off_plan))}).`);
+    }
+
+    // Medians people see: the same place, type, bedrooms and registration, one update apart.
+    const groups = (source: string) => `(SELECT area_name_en, property_type, rooms, registration, count(*) AS sales, median(price_aed)::DOUBLE AS price FROM ${source} GROUP BY ALL HAVING count(*) >= 30)`;
+    const moves = await rows(db, `SELECT area_name_en AS area, property_type AS type, rooms, registration, a.price AS old_price, b.price AS new_price FROM ${groups(old)} a JOIN ${groups(now)} b USING (area_name_en, property_type, rooms, registration) ORDER BY abs(b.price / a.price - 1) DESC, 1, 2, 3, 4`);
+    const moved = moves.filter((row) => Math.abs(Number(row.new_price) / Number(row.old_price) - 1) > 0.15);
+    // A few groups can always move, so a small set of groups never stops the update by itself.
+    add(moves.length && moved.length > 5 && moved.length / moves.length > 0.05 ? "stop" : "info", `${moved.length} of ${moves.length} median prices moved by more than 15%.`);
+    for (const row of moved.filter((move) => Math.abs(Number(move.new_price) / Number(move.old_price) - 1) > 0.25).slice(0, 10)) {
+      add("warn", `Large move: ${row.area}, ${row.type}, ${row.rooms === "studio" ? "studio" : `${row.rooms} bed`}, ${row.registration}: AED ${n(Number(row.old_price))} to AED ${n(Number(row.new_price))}.`);
+    }
+
+    // Renamed places would break nicknames, area pages and Arabic names.
+    const gonePlaces = await rows(db, `SELECT area_name_en AS place, count(*) AS sales FROM ${old} WHERE area_name_en NOT IN (SELECT area_name_en FROM ${now}) GROUP BY 1 ORDER BY 2 DESC`);
+    for (const row of gonePlaces) add(Number(row.sales) >= 30 ? "stop" : "warn", `${row.place} had ${n(Number(row.sales))} sales and now has none. It may have a new name in the export.`);
+    if (places.length) {
+      const names = (source: string) => `(SELECT DISTINCT unnest([area_name_en, master_project, project_name]) AS place FROM ${source})`;
+      const lost = await rows(db, `SELECT place FROM ${names(old)} WHERE place IN (${places.map(sqlString).join(", ")}) AND place NOT IN (SELECT place FROM ${names(now)}) ORDER BY 1`);
+      for (const row of lost.filter((name) => !gonePlaces.some((area) => area.place === name.place))) add("warn", `A nickname points to "${row.place}", which has no sales any more.`);
+    }
+
+    if (existsSync(join(live, "rents.parquet.meta.json")) && !existsSync(join(next, "rents.parquet.meta.json"))) add("stop", "The live data has rents, but the new data has none. Put the rent files in data/raw/.");
+    else if (existsSync(join(live, "rents.parquet.meta.json"))) {
+      const oldRents = json<{ kept: number; dropped: Record<string, number>; total: number; to: string }>(live, "rents.parquet.meta.json");
+      const newRents = json<typeof oldRents>(next, "rents.parquet.meta.json");
+      const rentSize = newRents.total / oldRents.total;
+      add(rentSize < 0.995 ? "stop" : "info", `The rent export has ${n(newRents.total)} rows (${change(rentSize)}).${rentSize < 0.995 ? " It should only grow, so a file is probably missing or cut short." : ""}`);
+      if (newRents.to < oldRents.to) add("stop", `The new rents end in ${newRents.to}, before the live rents (${oldRents.to}).`);
+      else if (newRents.to < after.to) add("warn", `Rents end in ${newRents.to} but sales end in ${after.to}. Download the newest rent export too, or publish with older rents.`);
+      const rentMonth = (dir: string, where: string) => `SELECT substr(start_date, 1, 7) AS month, kind, count(*) AS contracts, median(rent) AS rent FROM ${table(dir, "rents.parquet")} WHERE ${where} GROUP BY 1, 2`;
+      const usualRents = await rows(db, `SELECT kind, median(contracts) AS contracts, median(rent) AS rent FROM (${rentMonth(live, `substr(start_date, 1, 7) > '${Number(oldRents.to.slice(0, 4)) - 1}${oldRents.to.slice(4)}'`)}) GROUP BY 1`);
+      for (const month of await rows(db, `${rentMonth(next, `substr(start_date, 1, 7) > '${oldRents.to}'`)} ORDER BY 1, 2`)) {
+        const usualKind = usualRents.find((row) => row.kind === month.kind)!;
+        const contracts = Number(month.contracts) / Number(usualKind.contracts);
+        const rent = Number(month.rent) / Number(usualKind.rent);
+        limit(contracts, [0.3, 0.6, 1.75, 3], `${month.month} has ${n(Number(month.contracts))} ${month.kind} rent contracts, ${pct(contracts)} of a usual month.`);
+        limit(rent, [0.65, 0.8, 1.2, 1.5], `The median ${month.kind} rent in ${month.month} is AED ${n(Number(month.rent))} (${change(rent)}).`);
+      }
+    }
+  });
+
+  const count = (dir: string, file: string) => (existsSync(join(dir, file)) ? Object.keys(json<object>(dir, file)).length : 0);
+  for (const [file, label] of [["history.json", "places with yearly prices"], ["rentFigures.json", "places with rents"], ["buildings.index.json", "buildings and projects"]] as const) {
+    const was = count(live, file);
+    const is = count(next, file);
+    if (was) add(is < was * 0.95 ? "stop" : "info", `${n(is)} ${label} (live: ${n(was)}).`);
+  }
+  const arabic = json<{ areas: Record<string, string> }>(next, "arabicNames.json").areas;
+  for (const area of after.areas.filter((name) => !before.areas.includes(name))) add(arabic[area] ? "info" : "warn", `New area: ${area}${arabic[area] ? ` (${arabic[area]})` : ", which has no Arabic name in the export"}.`);
+  return findings;
+}
+
+/** A short Markdown report, with problems first. */
+export function reportText(findings: Finding[], title: string): string {
+  const section = (level: Finding["level"], heading: string) => {
+    const list = findings.filter((finding) => finding.level === level);
+    return list.length ? [`## ${heading}`, "", ...list.map((finding) => `- ${finding.text}`), ""] : [];
+  };
+  return [`# ${title}`, "", ...section("stop", "Problems: not safe to publish"), ...section("warn", "Please look at these"), ...section("info", "All figures")].join("\n");
+}

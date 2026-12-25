@@ -10,6 +10,10 @@ evals/reports/
 # Real DLD data: never commit
 data/raw/
 data/processed/
+data/live/
+data/live.tmp/
+data/processed.tmp/
+data/monthly-report.md
 
 # Cloudflare: generated from the DLD data, and wrangler's local state
 worker/generated/

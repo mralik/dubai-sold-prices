@@ -55,6 +55,8 @@ Without any setup, the app runs on a **synthetic sample** of about 24,000 sales,
 | `npm run data:update` | Imports the newest DLD export, validates it and runs the tests |
 | `npm run data:history` | Rebuilds only the yearly history and the building files (`data:update` includes this) |
 | `npm run data:arabic` | Rebuilds only the Arabic names of areas, projects and buildings (`data:update` includes this) |
+| `npm run data:monthly` | Builds a new month from `data/raw/` and checks it against the live data |
+| `npm run data:publish` | Shows what publishing that month would do; `-- --confirm` does it |
 | `npm run data:rents` | Imports the rent contracts and works out rents and yields (`data:update` includes this) |
 | `npm run data:inspect` | Lists the columns and row counts of the raw DLD CSV files |
 | `npm run data:import` | Imports the latest 12 complete months into `data/processed/sales.parquet` |
@@ -229,7 +231,7 @@ The rule is in `server/rents.ts` and the import in `data/rentImporter.ts`. `data
 
 Nicknames are in `server/areaAliases.json` and `server/communityAliases.json`. Each one must point to an area or master project that exists in the imported data.
 
-`data/raw/` and `data/processed/` are ignored by Git, so the CSV and Parquet files are never committed.
+`data/raw/`, `data/processed/` and `data/live/` are ignored by Git, so the CSV and Parquet files are never committed.
 
 ## Deploying to Cloudflare (free plan)
 
@@ -261,17 +263,24 @@ Set `TURNSTILE_SITE_KEY` under `vars` in `wrangler.jsonc`. To try the Worker loc
 
 ### Monthly data refresh
 
-data.dubai publishes a new export about once a month. A refresh loads only what changed: the month that leaves the 12-month window is deleted, and the new month and any corrections are added. That is usually 25,000–40,000 rows written. The building tables are replaced each time, which adds about 20,000 more, still within one day on the free plan.
+data.dubai publishes a new export about once a month. Download the newest [sales](https://data.dubai/en/l/470061) and [rent](https://data.dubai/en/l/468586) CSV files, put all of them in `data/raw/`, then:
 
 ```bash
-cp data/processed/sales.parquet data/processed/sales.previous.parquet   # keep the data that's live now
-# put the new export's CSV files in data/raw/
-npm run data:update                          # imports the newest export, validates it, runs the tests
-npm run d1:diff                              # writes data/d1/update.sql and reports the writes
-npm run d1:history                           # writes 2-history.sql, 3-buildings.sql and 4-rents.sql
-npx tsx data/d1Load.ts --remote update.sql 2-history.sql 3-buildings.sql 4-rents.sql   # loads the changes into the live database
-npm run cf:deploy                            # rebuilds the home-page snapshot and deploys
+npm run data:monthly                # builds and checks the new month; never changes the live site
+npm run data:publish                # shows what publishing would do; changes nothing
+npm run data:publish -- --confirm   # loads the live database, deploys and checks the site
 ```
+
+**`data:monthly`** takes about a minute. It builds everything from the newest files, then compares it with `data/live/`, a copy of the data that is live now. It also runs `data:validate`, the tests and the website build, and writes `data/monthly-report.md`.
+
+- **It stops** when the data looks broken: a missing file, an export that shrank, a month with under 40% of the usual sales, prices far from normal, shared sales that vanished or changed, a renamed area, or more database writes than the free plan allows in a day. The live data is then put back in `data/processed/`.
+- **It warns** about smaller things to look at, such as rents that end a month before sales, or a median that moved by more than 25%.
+- **The limits** are in `data/monthlyChecks.ts`. They come from how much real months have differed since 2021.
+- `npm run data:monthly -- --undo` puts the live data back if you decide not to publish.
+
+**`data:publish`** only accepts files that passed and haven't changed since. It needs the `main` branch with nothing uncommitted, because it also deploys the code. It first checks that the live database holds the data the update was made from. If it fails partway, run it again and it carries on. To try it on the local database, use `-- --local`.
+
+A refresh loads only what changed, about 50,000 written rows: the month that leaves the 12-month window is deleted, the new month and any corrections are added, and the history, building and rent tables are replaced.
 
 `data:validate` takes its date windows from the data, so it needs no edits after a refresh.
 

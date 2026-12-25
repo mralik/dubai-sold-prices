@@ -21,6 +21,8 @@
     "data:inspect": "tsx data/inspect.ts 'data/raw/transactions_*.csv'",
     "data:import": "tsx data/import.ts 'data/raw/transactions_*.csv' data/processed/sales.parquet",
     "data:update": "tsx data/update.ts && npm run data:validate && npm test",
+    "data:monthly": "tsx data/monthly.ts",
+    "data:publish": "tsx data/publish.ts",
     "data:history": "tsx data/history.ts",
     "data:rents": "DATA_MODE=dld tsx data/rents.ts",
     "data:arabic": "DATA_MODE=dld tsx data/arabicNames.ts",

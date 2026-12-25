@@ -1,0 +1,119 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sqlString, withDuckDb } from "../data/duckdb";
+import { fingerprint, replaceFolder } from "../data/liveCopy";
+import { compareWithLive, missingParts, reportText } from "../data/monthlyChecks";
+
+const root = mkdtempSync(join(tmpdir(), "monthly-"));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+interface Month { from: string; to: string; sales?: string; rents?: string; rentsTo?: string; exportRows?: number; rentRows?: number; places?: number; noRents?: boolean; arabic?: Record<string, string>; areas?: string[] }
+
+/** A small data folder: 40 sales and 40 rents a month in each of three areas, changed by `sales` and `rents` (SQL). */
+async function folder(name: string, month: Month): Promise<string> {
+  const dir = join(root, name);
+  mkdirSync(dir);
+  const months = "(SELECT strftime(m, '%Y-%m') AS month FROM generate_series(DATE '2025-01-01', DATE '2027-12-01', INTERVAL 1 MONTH) t(m))";
+  const cross = (to: string) => `FROM ${months}, (VALUES ('Alpha'), ('Beta'), ('Gamma')) a(area), range(40) r(i) WHERE month BETWEEN '${month.from}' AND '${to}'`;
+  await withDuckDb(async (db) => {
+    await db.run(`COPY (${month.sales ?? "SELECT * FROM base"}) TO ${sqlString(join(dir, "sales.parquet"))} (FORMAT PARQUET)`.replace("(", `(WITH base AS (SELECT month || area || i AS transaction_id, month || '-10' AS instance_date, area AS area_name_en, 'Master' AS master_project, 'Project' AS project_name,
+        'apartment' AS property_type, '1' AS rooms, CASE WHEN i % 2 = 0 THEN 'ready' ELSE 'off-plan' END AS registration, 700.0 AS size_sqft, 1000000 + i * 1000 AS price_aed, (1000000 + i * 1000) / 700.0 AS price_per_sqft ${cross(month.to)}) `));
+    if (!month.noRents) await db.run(`COPY (WITH base AS (SELECT month || '-05' AS start_date, CASE WHEN i % 2 = 0 THEN 'new' ELSE 'renewed' END AS kind, 70000.0 + i AS rent ${cross(month.rentsTo ?? month.to)}) ${month.rents ?? "SELECT * FROM base"}) TO ${sqlString(join(dir, "rents.parquet"))} (FORMAT PARQUET)`);
+  });
+  const save = (file: string, data: unknown) => writeFileSync(join(dir, file), JSON.stringify(data));
+  save("sales.parquet.meta.json", { from: month.from, to: month.to, kept: 1440, dropped: { not_sale: (month.exportRows ?? 10_000) - 1440 }, areas: month.areas ?? ["Alpha", "Beta", "Gamma"] });
+  if (!month.noRents) save("rents.parquet.meta.json", { total: month.rentRows ?? 50_000, kept: 1440, dropped: {}, to: month.rentsTo ?? month.to });
+  const list = Object.fromEntries(Array.from({ length: month.places ?? 100 }, (_, i) => [`place ${i}`, 1]));
+  save("history.json", list);
+  save("rentFigures.json", list);
+  save("buildings.index.json", list);
+  save("arabicNames.json", { areas: month.arabic ?? {} });
+  return dir;
+}
+
+const next: Month = { from: "2025-12", to: "2026-11", exportRows: 10_100, rentRows: 50_500 };
+let live = "";
+beforeAll(async () => { live = await folder("live", { from: "2025-11", to: "2026-10" }); });
+
+let made = 0;
+async function problems(month: Partial<Month>, places?: string[]) {
+  const findings = await compareWithLive(live, await folder(`next-${made++}`, { ...next, ...month }), places);
+  const of = (level: string) => findings.filter((finding) => finding.level === level).map((finding) => finding.text).join("\n");
+  return { stop: of("stop"), warn: of("warn"), info: of("info") };
+}
+
+describe("export files", () => {
+  const file = (part: number, size = 10) => ({ name: `transactions_2026-12-01_16-01-22_000${part}.csv`, size });
+  it("finds missing and empty parts", () => {
+    expect(missingParts([file(1), file(2)])).toEqual([]);
+    expect(missingParts([])).toEqual([]);
+    expect(missingParts([file(1), file(3)])).toEqual(["Part 0002 of transactions_2026-12-01_16-01-22 is missing."]);
+    expect(missingParts([file(1), file(2, 0)])).toEqual(["transactions_2026-12-01_16-01-22_0002.csv is empty."]);
+  });
+});
+
+describe("comparing a new month with the live data", () => {
+  it("passes an ordinary month", async () => {
+    const { stop, warn, info } = await problems({}, ["Alpha", "Master"]);
+    expect([stop, warn]).toEqual(["", ""]);
+    expect(info).toContain("Sales now cover 2025-12 to 2026-11 (live: 2025-11 to 2026-10).");
+    expect(info).toContain("0 of 1,320 sales in the shared months are gone (0%).");
+    expect(info).toContain("2026-11 has 120 sales, 100% of a usual month (120).");
+  });
+
+  it.each<[string, Partial<Month>, string]>([
+    ["a missing sales file", { exportRows: 6000 }, "a file is probably missing"],
+    ["a missing rent file", { rentRows: 45_000 }, "The rent export has 45,000 rows"],
+    ["no rent files", { noRents: true }, "the new data has none"],
+    ["older sales", { from: "2025-08", to: "2026-07" }, "before the live data"],
+    ["older rents", { rentsTo: "2026-08" }, "before the live rents"],
+    ["a half-empty month", { sales: "SELECT * FROM base WHERE instance_date < '2026-11' OR transaction_id LIKE '%Alpha1%'" }, "2026-11 has 11 sales"],
+    ["prices in the wrong unit", { sales: "SELECT * REPLACE (CASE WHEN instance_date >= '2026-11' THEN price_per_sqft * 10.76 ELSE price_per_sqft END AS price_per_sqft) FROM base" }, "median price per sq ft in 2026-11"],
+    ["rewritten prices", { sales: "SELECT * REPLACE (price_aed + 5 AS price_aed) FROM base" }, "have new details (100%)"],
+    ["sales that vanish", { sales: "SELECT * FROM base WHERE transaction_id NOT LIKE '%5'" }, "sales in the shared months are gone (10%)"],
+    ["a renamed area", { sales: "SELECT * REPLACE (CASE area_name_en WHEN 'Beta' THEN 'Beta New' ELSE area_name_en END AS area_name_en) FROM base" }, "Beta had 480 sales and now has none"],
+    ["rents in the wrong unit", { rents: "SELECT * REPLACE (CASE WHEN start_date >= '2026-11' THEN rent / 12 ELSE rent END AS rent) FROM base" }, "median new rent in 2026-11"],
+    ["lost places", { places: 80 }, "80 places with rents (live: 100)"],
+  ])("stops at %s", async (_, month, text) => expect((await problems(month)).stop).toContain(text));
+
+  it.each<[string, Partial<Month>, string]>([
+    ["rents a month behind", { rentsTo: "2026-10" }, "Rents end in 2026-10 but sales end in 2026-11"],
+    ["two months at once", { from: "2026-01", to: "2026-12" }, "2 months at once"],
+    ["a quiet month", { sales: "SELECT * FROM base WHERE instance_date < '2026-11' OR transaction_id NOT LIKE '%Alpha%' AND transaction_id NOT LIKE '%3_'" }, "of a usual month"],
+    ["a new area without an Arabic name", { areas: ["Alpha", "Beta", "Delta", "Gamma"] }, "New area: Delta, which has no Arabic name"],
+  ])("warns about %s", async (_, month, text) => {
+    const { stop, warn } = await problems(month);
+    expect(stop).toBe("");
+    expect(warn).toContain(text);
+  });
+
+  it("warns when a nickname's place has gone, and names the median that jumped", async () => {
+    expect((await problems({ sales: "SELECT * REPLACE ('Renamed' AS master_project) FROM base" }, ["Master", "Never there"])).warn).toBe("A nickname points to \"Master\", which has no sales any more.");
+    const jump = await problems({ sales: "SELECT * REPLACE (CASE WHEN area_name_en = 'Alpha' AND registration = 'ready' THEN price_aed * 2 ELSE price_aed END AS price_aed) FROM base" });
+    expect(jump.warn).toContain("Large move: Alpha, apartment, 1 bed, ready: AED 1,019,000 to AED 2,038,000.");
+  });
+
+  it("lists problems first in the report", () => {
+    const report = reportText([{ level: "info", text: "fine" }, { level: "stop", text: "broken" }], "Monthly update");
+    expect(report.indexOf("broken")).toBeLessThan(report.indexOf("fine"));
+    expect(report).not.toContain("Please look");
+  });
+});
+
+describe("the live copy", () => {
+  it("replaces a folder whole and notices any changed file", () => {
+    const [a, b, sql] = ["copy-a", "copy-b", "copy-sql"].map((name) => join(root, name)) as [string, string, string];
+    for (const dir of [a, b, sql]) mkdirSync(dir);
+    writeFileSync(join(a, "one.json"), "1");
+    writeFileSync(join(b, "old.json"), "old");
+    replaceFolder(a, b);
+    expect(readFileSync(join(b, "one.json"), "utf8")).toBe("1");
+    expect(() => readFileSync(join(b, "old.json"))).toThrow();
+    const before = fingerprint(b, sql);
+    expect(fingerprint(a, sql)).toBe(before);
+    writeFileSync(join(sql, "update.sql"), "DELETE");
+    expect(fingerprint(b, sql)).not.toBe(before);
+  });
+});
