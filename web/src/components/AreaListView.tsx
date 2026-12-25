@@ -1,9 +1,9 @@
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Map as MapIcon, Search } from "lucide-react";
 import { useState } from "react";
 import type { AreaListRow } from "../../../server/areaPages";
 import { matchKey } from "../../../server/arabic/letters";
 import type { PageMeta } from "../api";
-import { areaPath } from "../areaRoute";
+import { areaPath, mapPath } from "../areaRoute";
 import { aed, areasCount, monthLong, salesCount } from "../format";
 import { getLanguage, t } from "../language";
 import { AreaShell, Crumbs } from "./AreaView";
@@ -24,6 +24,7 @@ export function AreaListView({ rows, meta }: { rows: AreaListRow[]; meta: PageMe
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">
           {meta ? t("{areas}, ordered by home sales from {from} to {to}.", { areas: areasCount(rows.length), from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) }) : areasCount(rows.length)}
         </p>
+        <a href={mapPath(language)} className="focus-ring mt-4 inline-flex items-center gap-2 rounded-xl border border-gulf-400/40 bg-gulf-400/10 px-4 py-2 text-sm font-semibold text-gulf-300 hover:bg-gulf-400/20"><MapIcon className="size-4" aria-hidden />{t("See them on a map")}</a>
       </div>
       <label className="flex items-center gap-3 rounded-2xl border border-line/10 bg-night-850 px-4 focus-within:border-gulf-400/40">
         <Search className="size-4 shrink-0 text-ink-500" aria-hidden />

@@ -1,6 +1,6 @@
 import { BookOpenText, Building2, Database, Moon, Sun } from "lucide-react";
 import type { PageMeta } from "../api";
-import { areaPath } from "../areaRoute";
+import { areaPath, mapPath } from "../areaRoute";
 import { useTheme } from "../theme";
 import { monthMedium } from "../format";
 import { rememberLanguage, t, useLanguage, type Language } from "../language";
@@ -56,6 +56,7 @@ export function Header({ meta, onLanguage, languageHref, homeHref = "/" }: { met
         </a>
         <div className="flex items-center gap-2 text-xs">
           <a href={areaPath(null, language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 md:block">{t("Areas")}</a>
+          <a href={mapPath(language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 md:block">{t("Map")}</a>
           {meta && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-line/[0.03] px-3 py-1.5 whitespace-nowrap text-ink-300">
               <Database className="size-3.5 text-ink-500" aria-hidden />

@@ -18,6 +18,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Budget finder.** "Where can I buy a 1-bed under AED 1M?" lists the areas where most past sales fit, with the usual price, the share within the budget and the rental yield. Name a place, as in "1-bed in JVC under 1.2M", to see the share there. See [Budgets](#budgets).
 - **Rent check.** "Is AED 85K a fair rent for a 1-bed in JVC?" shows where that rent sits among new and renewed one-year contracts for similar homes. A monthly amount works too. See [Checking a rent](#checking-a-rent).
 - **A page for every area.** [JVC](https://dubai.thealik.com/areas/jvc), [Dubai Marina](https://dubai.thealik.com/areas/dubai-marina) and [82 more](https://dubai.thealik.com/areas), in both languages: prices by bedroom, yearly trends, rents, yields and the projects that sell most. See [Area pages](#area-pages).
+- **A map to compare places.** The same kind of home across Dubai, by price per sq ft, rent or gross yield. Tap a circle for its figures and page. See [Map](#map).
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
 - **English and Arabic.** Ask "كم سعر شقة غرفتين في دبي مارينا؟" and the answer, charts, share card and client report come back in Arabic, laid out from right to left. See [Arabic](#arabic).
 - **Built for agents.** A share card (square or story) for WhatsApp and Instagram, a printable client report, and a link that reopens the same answer.
@@ -153,6 +154,17 @@ Each area and community with at least 10 sales of one kind of home has a page, a
 - When a community makes up at least 95% of an official area's sales, they share one page under the community's name. Damac Hills 2 and Madinat Hind 4 are an example.
 - `npm run cf:pages` writes each page as a finished HTML file with its figures inside, plus `sitemap.xml`. A visit reads no database rows and runs no Worker code, and search engines see the full page. `npm run cf:deploy` includes this step.
 - Locally the same pages come from `/api/areas`, which the public site doesn't have.
+
+## Map
+
+`/areas/map` (`/ar/areas/map` in Arabic) shows one circle for every place with a page. Colour is the price per sq ft, yearly rent or gross yield of one kind of home, and size is how many of those homes sold.
+
+- **Same home everywhere.** Comparing all homes at once would mostly show where villas are, so you choose the home: studio to 3-bed apartments, or 3- and 4-bed villas. Places with fewer than 10 sales of it get a dashed outline and no figure.
+- **Points, not boundaries.** Each position is one point from OpenStreetMap, kept in `server/areaPoints.json` with its OpenStreetMap ID. Every official area's point was checked to lie within that area's extent. Sobha Sanctuary and LUNAYA aren't in OpenStreetMap, so they sit near the middle of the larger area, and the page says so.
+- **No outside map service.** The coast and main roads are drawn from `server/mapShapes.json`, made by `npx tsx data/mapShapes.ts`. The page loads nothing from other sites.
+- **A new place** without a point is listed under the map, and `npm run cf:pages` names it so its position can be added.
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). `server/areaPoints.json` and `server/mapShapes.json` are under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/), not this repository's licence.
 
 ## Project layout
 

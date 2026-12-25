@@ -53,6 +53,16 @@
   --gulf-300: #0b7468;
   --gulf-400: #129c8b;
   --gulf-500: #0e8c7f;
+  /* The area map: sea, land, roads, and five steps from low to high. */
+  --map-sea: #dce8ea;
+  --map-land: #f3ecdf;
+  --map-coast: #c9bfa8;
+  --map-road: #dccfb6;
+  --map-1: #52a99c;
+  --map-2: #349084;
+  --map-3: #1d766b;
+  --map-4: #0e5a51;
+  --map-5: #053d37;
   --glow-a: rgb(169 130 66 / 0.10);
   --glow-b: rgb(18 156 139 / 0.08);
   --glow-c: rgb(169 130 66 / 0.05);
@@ -86,6 +96,15 @@
   --gulf-300: #7ee8d8;
   --gulf-400: #3fd3bd;
   --gulf-500: #19b3a0;
+  --map-sea: #0a1020;
+  --map-land: #151d31;
+  --map-coast: #33405f;
+  --map-road: #28344f;
+  --map-1: #1c6b62;
+  --map-2: #278a7e;
+  --map-3: #3aab9c;
+  --map-4: #66cdbd;
+  --map-5: #aef0e4;
   --glow-a: rgb(25 179 160 / 0.10);
   --glow-b: rgb(184 148 82 / 0.09);
   --glow-c: rgb(63 80 160 / 0.10);

@@ -1,5 +1,6 @@
 // Titles and descriptions of the area pages, for browser tabs, search results and link previews.
 
+import type { AreaData } from "./AreaApp";
 import type { AreaPage } from "../../server/areaPages";
 import { monthLong, salesCount } from "./format";
 import { t } from "./language";
@@ -17,3 +18,10 @@ export const areaListMeta = (): { title: string; description: string } => ({
   title: `${t("Dubai property prices by area")} · ${t("Dubai Sold Prices")}`,
   description: t("Compare Dubai areas by past home sales, median price and gross rental yield, from official records."),
 });
+
+export const areaMapMeta = (): { title: string; description: string } => ({
+  title: `${t("Map of Dubai property prices, rents and yields")} · ${t("Dubai Sold Prices")}`,
+  description: t("Compare Dubai areas on a map by price per sq ft, rent and gross rental yield for the same kind of home, from official records."),
+});
+
+export const metaFor = (data: AreaData): { title: string; description: string } => ("page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : areaListMeta());

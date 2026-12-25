@@ -48,6 +48,8 @@ export interface AreaHome {
   type: string;
   rooms: string;
   all: AreaSide;
+  /** Median price per sq ft, ready and off-plan together. */
+  psf: number;
   ready: AreaSide;
   offPlan: AreaSide;
   question: string;
@@ -151,7 +153,7 @@ function homesOf(place: Place): AreaHome[] {
   return TYPES.flatMap((type) => ROOMS.map((rooms): AreaHome => {
     const sales = place.sales.filter((sale) => sale.property_type === type && sale.rooms === rooms);
     return {
-      home: homeText(type, rooms), type, rooms, all: side(sales),
+      home: homeText(type, rooms), type, rooms, all: side(sales), psf: sales.length ? median(sales.map((sale) => sale.price_per_sqft)) : 0,
       ready: side(sales.filter((sale) => sale.registration === "ready")), offPlan: side(sales.filter((sale) => sale.registration === "off-plan")),
       question: `${homeText(type, rooms)} in ${place.name}`,
     };
@@ -246,7 +248,7 @@ export async function buildAreaPages(): Promise<AreaPage[]> {
     }).sort((a, b) => a.gap - b.gap).slice(0, MAX_SIMILAR).map(({ slug, name, arabicName }) => ({ slug, name, arabicName }));
   }
   const slugs = new Set(pages.map((page) => page.slug));
-  if (slugs.size !== pages.length) throw new Error("Two area pages have the same address.");
+  if (slugs.size !== pages.length || slugs.has("map")) throw new Error("Two area pages have the same address.");
   return pages;
 }
 

@@ -1,4 +1,4 @@
-// Writes a ready-made file for every area page, in both languages, plus the
+// Writes a ready-made file for every area page and the map, in both languages, plus the
 // sitemap. Each file holds the finished page and its figures, so visitors and
 // search engines get it without any database reads or Worker time.
 //
@@ -8,9 +8,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import "../server/db";
 import { areaData } from "../server/areaData";
+import { MAP_SLUG, pointFor } from "../server/areaMap";
 import { getAreaPages } from "../server/areaPages";
 import { AreaContent, type AreaData } from "../web/src/AreaApp";
-import { areaListMeta, areaPageMeta } from "../web/src/areaMeta";
+import { metaFor } from "../web/src/areaMeta";
 import { areaPath } from "../web/src/areaRoute";
 import { setLanguage, type Language } from "../web/src/language";
 import { fillPage, sitemap } from "./pageFile";
@@ -21,7 +22,10 @@ delete process.env.ANTHROPIC_API_KEY;
 
 const dist = new URL("../dist/", import.meta.url);
 const template = readFileSync(new URL("index.html", dist), "utf8");
-const slugs = [null, ...(await getAreaPages()).map((page) => page.slug)];
+const pages = await getAreaPages();
+const slugs = [null, MAP_SLUG, ...pages.map((page) => page.slug)];
+const unplaced = pages.filter((page) => !pointFor(page)).map((page) => `${page.kind}:${page.place}`);
+if (unplaced.length) console.warn(`Not on the map until server/areaPoints.json has a position: ${unplaced.join(", ")}`);
 let bytes = 0;
 
 for (const language of ["en", "ar"] satisfies Language[]) {
@@ -30,7 +34,7 @@ for (const language of ["en", "ar"] satisfies Language[]) {
   for (const slug of slugs) {
     const data = JSON.parse(JSON.stringify(await areaData(slug, language))) as AreaData;
     const html = fillPage(template, {
-      ...("page" in data ? areaPageMeta(data.page) : areaListMeta()),
+      ...metaFor(data),
       language, path: areaPath(slug, language), englishPath: areaPath(slug, "en"), arabicPath: areaPath(slug, "ar"),
       body: renderToString(<AreaContent data={data} />), data,
     });
