@@ -4,7 +4,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 
 **[Try the live app](https://dubai.thealik.com)** · [Read the case study](https://thealik.com/work/dubai-sold-prices/)
 
-![Home page with the search box, the latest month's busiest places and like-for-like price changes](docs/screenshots/home-snapshot.jpg)
+![Home page with the search box, example questions and links to areas, buildings, the map and the calculator](docs/screenshots/home-snapshot.jpg)
 
 ## Features
 
@@ -29,6 +29,14 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 | Answer | Share card | Client report |
 |---|---|---|
 | ![Answer for 1-bed apartments in JVC](docs/screenshots/jvc-answer.jpg) | ![Share card comparing JLT and JVC](docs/screenshots/share-card.jpg) | ![Printable client report](docs/screenshots/client-report.jpg) |
+
+| Map | Asking-price check |
+|---|---|
+| ![Map of Dubai areas by price per sq ft for 1-bed apartments](docs/screenshots/map.jpg) | ![Dial and chart placing AED 1.2M among past sales of 1-bed apartments in JVC](docs/screenshots/price-check.jpg) |
+
+| Rent or buy | Building page |
+|---|---|
+| ![Calculator comparing five years of renting and buying a 1-bed in JVC](docs/screenshots/calculator.jpg) | ![Princess Tower page with prices, rent and yield](docs/screenshots/building.jpg) |
 
 | Rental yield | Arabic answer |
 |---|---|
