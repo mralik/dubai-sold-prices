@@ -4,7 +4,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 
 **[Try the live app](https://dubai.thealik.com)** · [Read the case study](https://thealik.com/work/dubai-sold-prices/)
 
-![Home page with the search box, example questions and links to areas, buildings, the map and the calculator](docs/screenshots/home-snapshot.jpg)
+![Home page with the search box beside a map of 1-bed prices, above cards for the main tools](docs/screenshots/home-snapshot.jpg)
 
 ## Features
 
