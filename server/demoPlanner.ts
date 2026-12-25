@@ -259,9 +259,36 @@ const toNumber = (text: string): number => {
   return Math.round(value * (/\d\s*(?:mn?|mil|millions?)\b/.test(text) ? 1_000_000 : /\d\s*(?:k|thousand)\b/.test(text) ? 1000 : 1));
 };
 
+/** Before or after a price, these make it the most to pay. */
+const UPPER_BEFORE = /\b(?:under|below|(?:less|cheaper|lower|(?:no|not) more) than|up to|max(?:imum)?(?: of)?|within|budget(?: of| is)?)[\s:]*$/;
+const UPPER_AFTER = /^\s*(?:or (?:less|under|below|cheaper)|max(?:imum)?|budget)\b/;
+/** Questions about what an amount can buy, where "for 1M" is a budget too. */
+const SPEND_WORDS = /\b(?:where|budget|what can (?:i|we)|can (?:i|we) (?:get|find|afford)|afford|options)\b/;
+const SPEND_BEFORE = /\b(?:for|with|in|around|about|have|spend)\s*$/;
+/** Words that only phrase a budget question. "Best areas" gets the same list, which says how it's ranked. */
+const BUDGET_FILLER = /\b(?:where should (?:i|we)|(?:best|top|good|right) (?:areas?|places?|communit(?:y|ies)|locations?)|buy|buying|purchas(?:e|ing)|afford(?:able)?|budgets?|options?|spend(?:ing)?|live|living|max(?:imum)?|under|below|within|up|less|least|locations?)\b/g;
+
+/** The most someone wants to pay, or null. `q` has its place names blanked out. */
+function readBudget(q: string): { price: number; /** The question with the budget blanked out. Same length. */ rest: string } | null {
+  if (rentTopic(q) || mentionsRent(q) || PSF_WORDS.test(q) || new RegExp(SIZE).test(q)) return null;
+  const prices = [...q.matchAll(new RegExp(MONEY, "g"))];
+  if (prices.length !== 1) return null;
+  const [price] = prices as [RegExpExecArray];
+  const before = q.slice(0, price.index);
+  const after = q.slice(price.index + price[0].length);
+  const isLimit = UPPER_BEFORE.test(before) || UPPER_AFTER.test(after);
+  if (!isLimit && !(SPEND_WORDS.test(q) && SPEND_BEFORE.test(before))) return null;
+  const amount = toNumber(price[0]);
+  if (!(amount > 0)) return null;
+  return { price: amount, rest: (before.replace(UPPER_BEFORE, blank).replace(SPEND_BEFORE, blank) + blank(price[0]) + after.replace(UPPER_AFTER, blank)).replace(BUDGET_FILLER, blank) };
+}
+
+/** True when a question gives a most to pay. Code reads these, not Claude. */
+export const asksWithinBudget = (question: string): boolean => readBudget(maskPlaceNames(tidyQuestion(question))) !== null;
+
 /** One price to compare with past sales, or null. `q` has its place names blanked out. */
 function readAsking(q: string): AskingPrice | null {
-  if (rentTopic(q) || mentionsRent(q) || COMPARISON.test(q) || /\b(?:how many|number of|since|trend|over time)\b/.test(q)) return null;
+  if (readBudget(q) || rentTopic(q) || mentionsRent(q) || COMPARISON.test(q) || /\b(?:how many|number of|since|trend|over time)\b/.test(q)) return null;
   const sizes = [...q.matchAll(new RegExp(`(?:\\b(?:around|about)\\s+)?${SIZE}`, "g"))];
   if (sizes.length > 1 || sizes.some((size) => LIMIT_BEFORE.test(q.slice(0, size.index)))) return null;
   let text = q;
@@ -301,7 +328,7 @@ const UNSUPPORTED_FILTERS: [RegExp, (phrase: string) => string][] = [
   [new RegExp(String.raw`\b(?:${LIMIT_WORD}\s+)?\d[\d,.]*\s*(?:sq\.?\s*(?:ft|feet|m|metres?|meters?)|sqft|sqm|square\s+(?:foot|feet|metres?|meters?))\b`),
     (phrase) => `I can't filter by size yet, so I can't use "${phrase}". Leave it out, or use a bedroom count instead.`],
   [new RegExp(String.raw`\b(?:${LIMIT_WORD}\s+)?(?:\d[\d,.]*\s*(?:and|to|-|–)\s*)?${MONEY}`),
-    (phrase) => `I can't filter by price yet, so I can't use "${phrase}". Leave it out to see the median and the usual range.`],
+    (phrase) => `I can only filter by a highest price for the whole home, such as "under AED 1.5M", so I can't use "${phrase}".`],
   [/\b(?:(?:most|least) expensive|most popular|cheapest|priciest|highest|lowest|biggest|largest|smallest|busiest|maximum|minimum|best|top(?:\s+\d+)?)\b/,
     (phrase) => `I can't rank sales or places yet, so I can't use "${phrase}". Leave it out to see the median and the usual range.`],
   [/\b(?:offices?|shops?|retail|warehouses?|commercial|land|plots?)\b/,
@@ -327,7 +354,10 @@ export function filterIntentUnsupportedReason(question: string, plan?: QueryPlan
   if (rentTopic(q) && amount && !LIMIT_BEFORE.test(q.slice(0, amount.index)) && new RegExp(ASKING_WORDS.source).test(q)) {
     return "I can only check asking prices for sales, not rents yet. Leave the amount out to see the usual rent.";
   }
-  const filterReason = unsupportedFilterReason(readAsking(q)?.rest ?? q);
+  const budget = readBudget(q);
+  if (budget && budget.price < LOWEST_PRICE) return "That's too low for the price of a home. If it's a yearly rent, ask about the rent in a place instead.";
+  if (rentTopic(q) && amount) return `I can't filter rents by price yet, so I can't use "${new RegExp(`\\b(?:${LIMIT_WORD}\\s+)?${MONEY}`).exec(q)?.[0] ?? amount[0]}". Leave it out to see the usual rent.`;
+  const filterReason = unsupportedFilterReason((budget ?? readAsking(q))?.rest ?? q);
   if (filterReason) return filterReason;
   if (types.length > 1) return propertyTypeMessage(types);
   if (rooms.length > 1) return bedroomMessage(rooms);
@@ -405,7 +435,7 @@ export function unusedPhrases(question: string): string[] {
 
 /** Words left after removing everything that goes into a plan, then the filler. */
 function leftoverWords(text: string, hasBuilding: boolean): Span[] {
-  let left = blankRentWords(readAsking(text)?.rest ?? text);
+  let left = blankRentWords((readBudget(text) ?? readAsking(text))?.rest ?? text);
   const dates = matchDates(left)?.text;
   if (dates) left = left.replace(dates, blank(dates));
   for (const used of [ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, PSF_WORDS, COUNT_WORDS, YEAR_WORDS, TREND_WORDS, ...(hasBuilding ? [BUILDING_WORDS] : [])]) {
@@ -557,10 +587,12 @@ export function demoPlan(question: string): QueryPlan {
     groupBy: "none" as const,
   };
 
+  const budget = readBudget(masked);
   const asking = readAsking(masked);
   for (const [re, reason] of UNSUPPORTED) {
     // "Buy" alone is fine with a price to check. "Should I" still asks for advice.
-    if (re.test(asking && !/\b(?:should i|invest\w*|good investment)\b/.test(q) ? q.replace(/\bbuy\b/g, "   ") : q)) return { status: "unsupported", unsupportedReason: reason, ...base };
+    // With a budget, "where should I buy" gets the same list of past sales.
+    if (re.test(budget ? q.replace(/\bwhere should i\b/g, blank).replace(/\bbuy\b/g, "   ") : asking && !/\b(?:should i|invest\w*|good investment)\b/.test(q) ? q.replace(/\bbuy\b/g, "   ") : q)) return { status: "unsupported", unsupportedReason: reason, ...base };
   }
   const topic = rentTopic(masked);
   if (topic || mentionsRent(masked)) {
@@ -608,6 +640,7 @@ export function demoPlan(question: string): QueryPlan {
     unsupportedReason: "",
     ...(topic ? { rentals: topic } : {}),
     ...(contracts ? { contracts } : {}),
+    ...(budget ? { budget: budget.price } : {}),
     ...(asking ? { asking: { price: asking.price, perSqft: asking.perSqft, sizeSqft: asking.sizeSqft } } : {}),
     areas,
     communities,

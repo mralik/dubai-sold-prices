@@ -6,6 +6,7 @@
 //   worker/generated/arabicNames.json  Arabic names of areas, projects and buildings
 //   worker/generated/buildings.json  building names and areas
 //   worker/generated/unusual.json  ids of sales left out of the figures
+//   worker/generated/budget.json  prices counted by area, for "where can I buy" questions
 //   worker/generated/communityAreas.json  the areas each community's sales fall in
 // Pre-building /api/meta and /api/snapshot means they cost no database reads per visit.
 //
@@ -45,6 +46,9 @@ for (const community of COMMUNITIES) {
     : [];
   communityAreas[community.name] = areas.map((row) => row.area);
 }
+const { buildBudgetTable } = await import("../server/budget");
+writeFileSync(new URL("budget.json", outDir), `${JSON.stringify(await buildBudgetTable())}\n`);
+
 // A new id on every build, so cached answers from an older version are never served.
 writeFileSync(new URL("build.json", outDir), `${JSON.stringify({ id: new Date().toISOString() })}\n`);
 writeFileSync(new URL("communityAreas.json", outDir), `${JSON.stringify(communityAreas, null, 2)}\n`);

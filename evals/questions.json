@@ -33,7 +33,7 @@
   { "q": "villas and townhouses in Arabian Ranches 3", "unsupported": true },
   { "q": "compare studios and 1 beds in JVC", "unsupported": true },
   { "q": "1 or 2 bed apartments in JVC", "unsupported": true },
-  { "q": "2 bed in dubai marina under 2 million", "unsupported": true },
+  { "q": "2 bed in dubai marina under 2 million", "expect": { "areas": ["Dubai Marina"], "rooms": "2", "budget": 2000000 } },
   { "q": "most expensive villa sold in Palm Jumeirah", "unsupported": true },
   { "q": "penthouse in Business Bay", "unsupported": true },
   { "q": "Binghatti Skyflame 1", "unsupported": true },
@@ -95,5 +95,9 @@
   {"q": "Is 6.5 million too much for a 4 bed villa in Dubai Hills?", "expect": {"areas": ["Dubai Hills Estate"], "propertyType": "villa", "rooms": "4", "asking": {"price": 6500000, "perSqft": false, "sizeSqft": null}}},
   {"q": "Is 1,500 per sq ft a good price for an off-plan 1-bed in Business Bay?", "expect": {"areas": ["Business Bay"], "rooms": "1", "registration": "off-plan", "asking": {"price": 1500, "perSqft": true, "sizeSqft": null}}},
   {"q": "Is 1.3M fair in JVC?", "unsupported": true},
-  {"q": "Is 90k a fair rent for a 1-bed in JLT?", "unsupported": true}
+  {"q": "Is 90k a fair rent for a 1-bed in JLT?", "unsupported": true},
+  {"q": "Where can I buy a 1-bed under AED 1M?", "expect": {"areas": [], "rooms": "1", "budget": 1000000}},
+  {"q": "What 3-bed villas can I afford with 4 million?", "expect": {"areas": [], "propertyType": "villa", "rooms": "3", "budget": 4000000}},
+  {"q": "off-plan studios up to 700k", "expect": {"areas": [], "rooms": "studio", "registration": "off-plan", "budget": 700000}},
+  {"q": "2-bed apartments over 3M", "unsupported": true}
 ]

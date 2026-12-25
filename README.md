@@ -15,6 +15,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Prices by year since 2015.** "How have JVC prices changed since 2020?" Off-plan and ready are separate lines, years with fewer than 10 sales are left out, and every answer about a place shows its yearly history.
 - **Rents and gross yields.** "Rent for a 2-bed in JLT", "Rental yield for 1-beds in Dubai Marina", "Compare rents in JVC and Business Bay", "How have rents changed in JVC since 2020?" New and renewed contracts are shown separately, and sales answers show the rent and yield of similar ready homes beside them.
 - **Asking-price check.** "Is AED 1.2M fair for a 1-bed apartment in JVC?" shows where that price sits among past sales of similar homes, on a dial and a chart, with a share card. See [Asking prices](#asking-prices).
+- **Budget finder.** "Where can I buy a 1-bed under AED 1M?" lists the areas where most past sales fit, with the usual price, the share within the budget and the rental yield. Name a place, as in "1-bed in JVC under 1.2M", to see the share there. See [Budgets](#budgets).
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
 - **English and Arabic.** Ask "كم سعر شقة غرفتين في دبي مارينا؟" and the answer, charts, share card and client report come back in Arabic, laid out from right to left. See [Arabic](#arabic).
 - **Built for agents.** A share card (square or story) for WhatsApp and Instagram, a printable client report, and a link that reopens the same answer.
@@ -116,6 +117,19 @@ These rules came from measuring 5,943 real sales. The typical gap between a home
 
 It isn't a valuation. The records don't show the floor, view or condition, and two similar homes can fairly sell for different prices.
 
+## Budgets
+
+Give the most you'd pay and the bedrooms or the type of home. The code in `server/budget.ts` ranks areas by how many of those homes sold within the budget over the last 12 months.
+
+- **An area is listed** when it has at least 10 such sales and at least a quarter of them fit. A few cheap sales don't make a place affordable. If no area qualifies, it says so and lists the areas with the lowest usual prices.
+- **The usual price** is the median of all those sales, not only the ones within the budget.
+- **Yield** is for ready homes. Without a home type, it's shown only where nearly all the sales are of one type.
+- **With a place named**, it gives the share of sales within the budget there and lists only those sales.
+
+Comparing every area means reading every sale, which is too much for the free Cloudflare plan. So prices are counted once, in steps of AED 10,000, when the data is prepared (`worker/generated/budget.json`). A question then only adds up counts and reads nothing from the database.
+
+It shows past sales, not homes for sale now, because the official data has no listings.
+
 ## Project layout
 
 ```text
@@ -133,6 +147,7 @@ server/
   history.ts           yearly medians since 2015: how they're built, read and worded
   rents.ts             rents and gross yields: the yield rule, answers and yearly lines
   priceCheck.ts        compares an asking price with similar past sales
+  budget.ts            finds the areas where past sales fit a budget
   answer.ts            plain-English answer from the numbers
   arabic/              reads Arabic questions, writes Arabic answers, and holds the place names
   snapshot.ts          latest-month panel: busiest places, like-for-like changes, sales surges
@@ -248,7 +263,7 @@ The application code is licensed under the [MIT License](LICENSE). The DLD data 
 
 - The built-in reader handles common wording only, and doesn't correct misspellings. See [Accuracy](#accuracy).
 - About 600 buildings have no usable Arabic name in the DLD files (missing, damaged or in Latin letters), so they show in English. The generated SQL and the Claude reader's own refusals also stay in English.
-- It can check one asking price, but it can't list homes under a budget, filter by size, rank sales, or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
+- It can check one asking price and use one highest price, but it can't use a lowest price or a price range, filter by size, filter rents by price, rank sales, or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
 - It compares up to two places at a time, and can't compare property types or bedroom counts in one question yet.
 - The public demo answers one area or community at a time, to stay within Cloudflare's free plan.
 - Yearly medians cover whatever sold that year, so part of a change can come from different buildings selling. They aren't a like-for-like price index.

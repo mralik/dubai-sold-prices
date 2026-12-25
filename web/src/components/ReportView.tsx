@@ -77,11 +77,11 @@ export default function ReportView({ result, agent, onClose }: Props) {
 
         <section className="report-block py-7">
           <h1 id="client-report-title" className="text-xl leading-tight font-bold sm:text-2xl">{title}</h1>
-          {result.priceCheck && result.answer && (
+          {(result.priceCheck || result.budget) && result.answer && (
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-              <p className="text-xs font-semibold text-slate-500">{t("Asking price against past sales")}</p>
+              <p className="text-xs font-semibold text-slate-500">{result.budget ? t("Sales within the budget") : t("Asking price against past sales")}</p>
               <p className="mt-1 font-semibold">{result.answer.headline}</p>
-              <p className="mt-1 text-sm text-slate-600">{result.answer.details.join(" ")}</p>
+              {result.priceCheck && <p className="mt-1 text-sm text-slate-600">{result.answer.details.join(" ")}</p>}
             </div>
           )}
           <div className={`mt-6 grid grid-cols-2 gap-3 ${summary.count < 5 ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
@@ -122,7 +122,7 @@ export default function ReportView({ result, agent, onClose }: Props) {
 
         <section className="mt-7">
           <h2 className="text-lg font-bold">{t("Comparable sales")}</h2>
-          <p className="mt-1 text-sm text-slate-500">{t("The ten most recent matching records available to this report.")}{result.unusual ? ` ${result.unusual.count === 1 ? t("1 matching sale registered at an unusually low price isn't counted in this report.") : t("{count} matching sales registered at an unusually low price aren't counted in this report.", { count: num(result.unusual.count) })}` : ""}</p>
+          <p className="mt-1 text-sm text-slate-500">{result.budget ? t("The ten most recent sales within the budget.") : t("The ten most recent matching records available to this report.")}{result.unusual ? ` ${result.unusual.count === 1 ? t("1 matching sale registered at an unusually low price isn't counted in this report.") : t("{count} matching sales registered at an unusually low price aren't counted in this report.", { count: num(result.unusual.count) })}` : ""}</p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[680px] text-start text-xs">
               <thead className="border-y border-slate-200 bg-slate-50 text-slate-500">

@@ -65,7 +65,7 @@ export const CARD_COLORS: Record<"light" | "dark", CardColors> = {
 };
 
 export function canShareCard(result: AskResult): boolean {
-  return result.unsupported === null && (result.summary?.count ?? 0) > 0;
+  return result.unsupported === null && ((result.summary?.count ?? 0) > 0 || result.budget?.scope === "city");
 }
 
 export function cardPlaceName(label: string): string {

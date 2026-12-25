@@ -5,6 +5,8 @@ const SHORT_CODE = /^(jvc|jvt|jlt)$/;
 const DLD_SUBDIVISION = /^(Al |Wadi |Madinat |Hadaeq |Me'|Jabal |Nad |Nadd |Saih |Um |Warsan |Zaabeel |Trade Center|Rega |Island |Bukadra|Hessyan|Marsa |Muhaisanah|Ras Al|Burj Khalifa$)/;
 
 function titleCase(value: string): string {
+  // "dip 2" is Dubai Investment Park 2.
+  if (/^[a-z]{2,4} \d+$/.test(value)) return value.toUpperCase();
   return value.split(/\s+/).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 

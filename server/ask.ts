@@ -7,17 +7,18 @@ import { byPlace, monthlySeries, summarize, trendChange, type AreaSummary, type 
 import { registrationSplit as buildRegistrationSplit, writeAnswer, type Answer, type RegistrationSplit } from "./answer";
 import { AREAS } from "./areas";
 import { claudePlan, CLAUDE_MODEL, estimateCostUsd, PlannerError } from "./claudePlanner";
+import { budgetInPlaces, findAreas, type BudgetResult } from "./budget";
 import { loadBuildingSales, mergeSales } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
-import { asksAboutPrice, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, rentQuestion, unusedPhrases } from "./demoPlanner";
+import { asksAboutPrice, asksWithinBudget, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, rentQuestion, unusedPhrases } from "./demoPlanner";
 import { loadHistory, writeHistoryAnswer, type History } from "./history";
 import { checkPrice, formatAsking, tooFewToCheck, type PriceCheck } from "./priceCheck";
 import { addMonths, describePlan, monthLabel, validatePlan, type QueryPlan } from "./plan";
 import { DATA_INFO } from "./dataMode";
 import type { SaleRecord } from "./sampleData";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
-import { resolvedPlacesForQuestion, type ResolvedPlace } from "./placeLabels";
+import { resolvedPlacesForQuestion, saleMatchesPlace, type ResolvedPlace } from "./placeLabels";
 import { projectSubtitle } from "./projectLabel";
 import { answerRents, rentsForSales, type RentResult } from "./rents";
 import { isUnusual, unusualNote } from "./unusual";
@@ -56,6 +57,8 @@ export interface AskResult {
   rent?: RentResult | null;
   /** Where an asking price sits among past sales. The other figures then cover only those sales. */
   priceCheck?: PriceCheck;
+  /** Where past sales fit a budget. */
+  budget?: BudgetResult;
   timingMs: number;
 }
 
@@ -135,8 +138,8 @@ async function answerQuestion(question: string): Promise<AskResult> {
   const comparisonReason = comparisonUnsupportedReason(question);
   if (comparisonReason) {
     rawPlan = { ...demoPlan("apartments in Dubai"), status: "unsupported", unsupportedReason: comparisonReason };
-  } else if (namesBuilding(question) || rentQuestion(question).asked || asksAboutPrice(question)) {
-    // There are thousands of building names, too many to list for Claude, so code reads these questions. It reads rent and asking-price questions too.
+  } else if (namesBuilding(question) || rentQuestion(question).asked || asksAboutPrice(question) || asksWithinBudget(question)) {
+    // There are thousands of building names, too many to list for Claude, so code reads these questions. It reads rent, asking-price and budget questions too.
     rawPlan = demoPlan(question);
   } else if (plannerMode() === "claude" && claudeAllowance()) {
     try {
@@ -197,6 +200,13 @@ async function answerQuestion(question: string): Promise<AskResult> {
     return { ...base, unsupported: null, sql: rents.sql, answer: rents.answer, history: rents.history, rent: rents.rent, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started };
   }
 
+  if (plan.budget && resolvedPlaces.length === 0) {
+    const found = await findAreas(plan);
+    if ("refusal" in found) return { ...refuse(found.refusal), ...(found.suggestions ? { suggestions: found.suggestions } : {}) };
+    warnings.push(...found.warnings);
+    return { ...base, unsupported: null, sql: found.sql, answer: found.answer, budget: found.budget, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started };
+  }
+
   // The yearly figures are extra to a normal answer, so a problem reading them never blocks one.
   const loadYearly = () => loadHistory(plan, resolvedPlaces).catch((err: unknown) => {
     console.error("price history failed:", err);
@@ -242,7 +252,8 @@ async function answerQuestion(question: string): Promise<AskResult> {
     warnings.push(...checked.warnings);
     yearly = await loadYearly();
   }
-  const records = latest(rows);
+  // With a budget, the figures cover every matching sale but the table lists only those within it.
+  const records = latest(plan.budget ? rows.filter((sale) => sale.price_aed <= plan.budget!) : rows);
 
   const summary = summarize(rows);
   const labels = resolvedPlaces.map((place) => placeLabel(place, rows));
@@ -255,7 +266,9 @@ async function answerQuestion(question: string): Promise<AskResult> {
     for (const key of keys) change[key] = enoughSales ? trendChange(series, key) : null;
   }
 
+  const budget = plan.budget ? budgetInPlaces(plan, resolvedPlaces, labels, resolvedPlaces.map((place) => (resolvedPlaces.length === 1 ? rows : rows.filter((sale) => saleMatchesPlace(sale, place))))) : null;
   const answer = checked?.answer ?? writeAnswer(plan, summary, areas, change, labels);
+  if (budget) Object.assign(answer, { headline: budget.answer.headline, details: [...budget.answer.details, answer.headline, ...answer.details] });
   if (unusual.length > 0 && !checked) answer.details.push(unusualNote(unusual.length));
   // Rents are extra to a sales answer, so a problem reading them never blocks one.
   const rent = await rentsForSales(plan, resolvedPlaces).catch((err: unknown) => {
@@ -268,6 +281,7 @@ async function answerQuestion(question: string): Promise<AskResult> {
     ...base,
     plan,
     ...(checked ? { priceCheck: checked.check } : {}),
+    ...(budget ? { budget: budget.budget } : {}),
     history: yearly?.history ?? null,
     rent,
     placeLabels: labels,
@@ -284,7 +298,7 @@ async function answerQuestion(question: string): Promise<AskResult> {
     seriesCounts: counts,
     records,
     ...(unusual.length > 0 && !checked ? { unusual: { count: unusual.length, records: latest(unusual) } } : {}),
-    truncated: rows.length > ROW_LIMIT,
+    truncated: (budget ? budget.budget.rows.reduce((sum, row) => sum + row.within, 0) : rows.length) > ROW_LIMIT,
     timingMs: Date.now() - started,
   };
 }

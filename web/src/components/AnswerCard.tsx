@@ -5,7 +5,7 @@ import { aed, perSqft, salesCount } from "../format";
 import { isArabic, t } from "../language";
 
 function primaryMetric(result: AskResult): string | null {
-  if (!result.summary || result.summary.count === 0 || result.areas.length === 2 || result.priceCheck) return null;
+  if (!result.summary || result.summary.count === 0 || result.areas.length === 2 || result.priceCheck || result.budget) return null;
   if (result.plan.metric === "count") return salesCount(result.summary.count);
   if (result.plan.metric === "median_price_per_sqft") return result.summary.medianPricePerSqft === null ? null : perSqft(result.summary.medianPricePerSqft);
   return aed(result.summary.medianPrice);

@@ -116,9 +116,8 @@ describe("ask (demo reader, sample data)", () => {
   });
 
   it.each([
-    ["2 bed in Dubai Marina under 2 million", "filter by price", "under 2 million"],
-    ["apartments in JVC between 1 and 1.5m", "filter by price", "between 1 and 1.5m"],
-    ["JVC flats below AED 900,000", "filter by price", "below aed 900,000"],
+    ["2 bed in Dubai Marina over 2 million", "highest price", "over 2 million"],
+    ["apartments in JVC between 1 and 1.5m", "highest price", "between 1 and 1.5m"],
     ["JLT apartments over 1,000 sq ft", "filter by size", "over 1,000 sq ft"],
     ["most expensive villa sold in Palm Jumeirah", "rank sales or places", "most expensive"],
     ["top 5 areas by sales", "rank sales or places", "top 5"],

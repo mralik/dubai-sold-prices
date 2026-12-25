@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import type { AskResult } from "../api";
 import type { AgentDetails } from "../report";
+import { canShareCard } from "../shareCard";
 import { ShareCardButton } from "./ShareCardButton";
 import { t } from "../language";
 
@@ -45,7 +46,9 @@ export function AgentReport({ result, shareHref }: { result: AskResult; shareHre
     };
   }, [reportOpen]);
 
-  if (!canReport) return null;
+  // A list of areas has no single set of sales to report on, but it can be shared.
+  const canShare = canShareCard(result);
+  if (!canReport && !canShare) return null;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -60,8 +63,8 @@ export function AgentReport({ result, shareHref }: { result: AskResult; shareHre
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="report-action-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="report-action-heading" className="text-sm font-semibold text-ink-100">{t("Share the evidence with a client")}</h2>
-          <p className="mt-1 text-xs text-ink-400">{t("Turn this answer into a branded, printable report.")}</p>
+          <h2 id="report-action-heading" className="text-sm font-semibold text-ink-100">{canReport ? t("Share the evidence with a client") : t("Share this list")}</h2>
+          <p className="mt-1 text-xs text-ink-400">{canReport ? t("Turn this answer into a branded, printable report.") : t("Send it as an image or a link.")}</p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
           <ShareCardButton result={result} />
@@ -80,7 +83,7 @@ export function AgentReport({ result, shareHref }: { result: AskResult; shareHre
               {copied ? t("Link copied") : t("Copy link")}
             </button>
           )}
-          <button
+          {canReport && <button
             type="button"
             onClick={() => setFormOpen((open) => !open)}
             aria-expanded={formOpen}
@@ -88,7 +91,7 @@ export function AgentReport({ result, shareHref }: { result: AskResult; shareHre
           >
             <FileText className="size-4" aria-hidden />
             {t("Create client report")}
-          </button>
+          </button>}
         </div>
       </div>
 

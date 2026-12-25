@@ -10,7 +10,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { readArabic } from "../server/arabic/read";
 import { claudePlan } from "../server/claudePlanner";
-import { asksAboutPrice, demoPlan, rentQuestion } from "../server/demoPlanner";
+import { asksAboutPrice, asksWithinBudget, demoPlan, rentQuestion } from "../server/demoPlanner";
 import { validatePlan, type QueryPlan } from "../server/plan";
 
 interface Case { q: string; expect?: Partial<QueryPlan>; unsupported?: boolean }
@@ -27,7 +27,7 @@ for (const c of cases) {
   let plan: QueryPlan;
   try {
     const question = readArabic(c.q)?.english ?? c.q;
-    const raw = useClaude && !rentQuestion(question).asked && !asksAboutPrice(question) ? (await claudePlan(question)).plan : demoPlan(question);
+    const raw = useClaude && !rentQuestion(question).asked && !asksAboutPrice(question) && !asksWithinBudget(question) ? (await claudePlan(question)).plan : demoPlan(question);
     plan = validatePlan(raw).plan;
   } catch (e) {
     lines.push(`FAIL  ${c.q}\n      error: ${(e as Error).message}`);

@@ -1,10 +1,10 @@
 // Home types and bedrooms in Arabic. Also used by the page.
 
 export const TYPES: Record<string, [the: string, a: string]> = {
-  properties: ["العقارات", "عقارات"], homes: ["المنازل", "منازل"], apartments: ["الشقق", "شقق"], apartment: ["الشقق", "شقق"], villas: ["الفلل", "فلل"], villa: ["الفلل", "فلل"], townhouses: ["منازل التاون هاوس", "منازل تاون هاوس"], townhouse: ["منازل التاون هاوس", "منازل تاون هاوس"],
+  properties: ["العقارات", "عقارات"], homes: ["المنازل", "منازل"], home: ["المنازل", "منازل"], apartments: ["الشقق", "شقق"], apartment: ["الشقق", "شقق"], villas: ["الفلل", "فلل"], villa: ["الفلل", "فلل"], townhouses: ["منازل التاون هاوس", "منازل تاون هاوس"], townhouse: ["منازل التاون هاوس", "منازل تاون هاوس"],
 };
 const ROOMS: Record<string, string> = { "1": "بغرفة نوم واحدة", "2": "بغرفتي نوم", "3": "بثلاث غرف نوم", "4": "بأربع غرف نوم", "5+": "بخمس غرف نوم أو أكثر" };
-const HOMES = /^(?:(off-plan|ready) )?(?:(studios?|Studio)|(?:([1-4]|5\+)[- ]bed(?:room)?))?(?:(?:^| |(?<= ))(properties|homes|apartments?|villas?|townhouses?))?$/;
+const HOMES = /^(?:(off-plan|ready) )?(?:(studios?|Studio)|(?:([1-4]|5\+)[- ]bed(?:room)?))?(?:(?:^| |(?<= ))(properties|homes?|apartments?|villas?|townhouses?))?$/;
 
 /** "ready 1-bedroom apartments" -> "الشقق الجاهزة بغرفة نوم واحدة", or without "the" when `definite` is false. */
 export function arabicHomes(text: string, definite = true): string | null {

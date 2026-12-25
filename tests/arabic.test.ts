@@ -45,7 +45,7 @@ describe("reading Arabic questions", () => {
   });
 
   it("quotes the visitor's own words in a refusal", async () => {
-    expect((await ask("شقق أقل من مليون درهم في دبي مارينا", "ar")).unsupported).toContain("«أقل من مليون»");
+    expect((await ask("شقق أكثر من مليون درهم في دبي مارينا", "ar")).unsupported).toContain("«أكثر من مليون»");
   });
 
   it("never quotes English back at an Arabic question", async () => {
@@ -63,7 +63,9 @@ describe("reading Arabic questions", () => {
 describe("writing Arabic answers", () => {
   const questions = [...load("questions"), ...load("holdout"), "Rental yield in JVC", "1-bed prices in JVC since 2024", "Villas in JLT in January 2025",
     "Is AED 1,325,000 fair for a 1-bed in JVC?", "Is 9M fair for a 1-bed in JVC?", "Is 100k ok for a 1-bed in JVC?", "Is 1,500 per sq ft good for a 1-bed in JVC?", "Is 1.2M ok for a 1-bed of 800 sq ft in JVC?", "Is 1.2M ok for a 1-bed of 9,000 sq ft in JVC?",
-    "Is 3M fair for a 3-bed in Dubai Hills?", "Is 1.3M fair for a 1 bed?", "Is 1M fair for a 1 bed in JVC and JLT", "Is AED 1,200 fair for a 1 bed in JVC", "Is 1M fair for a 5 bed villa in JLT"];
+    "Is 3M fair for a 3-bed in Dubai Hills?", "Is 1.3M fair for a 1 bed?", "Is 1M fair for a 1 bed in JVC and JLT", "Is AED 1,200 fair for a 1 bed in JVC", "Is 1M fair for a 5 bed villa in JLT",
+    "Where can I buy a 1-bed under AED 1M?", "ready 2-bed apartments under 1,234,567 last 3 months", "4-bed villas under 200k", "studio under 420k", "What can I get for 1M?", "1-bed under 40k", "5 bed townhouse under 300k",
+    "1-bed in JVC vs JLT under 1M", "1-bed price trend in JVC under 1M", "villas in Dubai Hills under 5M", "1-bed rent under 80k in JVC", "studio villas under 1M"];
 
   it("has Arabic for every sentence, with the same figures", async () => {
     for (const question of questions) {

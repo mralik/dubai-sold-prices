@@ -11,6 +11,7 @@ import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
 
 const SAMPLE_EXAMPLE_QUESTIONS = [
+  "Where can I buy a 1-bed apartment under AED 1M?",
   "What did 2-bed apartments in JVC sell for in the last 6 months?",
   "Price per sq ft in Dubai Marina month by month this year",
   "Compare Downtown and Business Bay 1-bed prices in 2025",
@@ -33,6 +34,7 @@ function dldExamples(topAreas: string[]): string[] {
   const third = labels.slice(2).find((label) => !/^(?:Al |Wadi |Madinat |Jabal |Me')/.test(label)) ?? second;
   return [
     "Is AED 1.2M fair for a 1-bed apartment in JVC?",
+    "Where can I buy a 1-bed apartment under AED 1M?",
     "How have JVC 1-bed prices changed since 2020?",
     DATA_INFO.rents ? "Rental yield for 1-bed apartments in Dubai Marina" : `Compare ${first} and ${second} 1-bed apartment prices`,
     canonicalBuilding(buildingKey("Princess Tower", "Marsa Dubai")) ? "2-bed apartments in Princess Tower" : `How many off-plan sales were recorded in ${third}?`,

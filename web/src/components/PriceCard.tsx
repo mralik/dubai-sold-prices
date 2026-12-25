@@ -5,6 +5,7 @@ import type { AskResult } from "../api";
 import { aed, dirhams, num, perSqft, salesCount } from "../format";
 import { isArabic, t } from "../language";
 import { APP_NAME, CARD_COLORS, cardFilters, cardPeriod, cardPlaceName, cardPlaces, cardSourceLines, comparisonCallout, showLowSample, trendSeries, type CardColors } from "../shareCard";
+import { budgetPrice, fitText, shareOf } from "../budget";
 import { askedPrice, cheaperShare, checkFigure, checkVerdict } from "../priceCheck";
 import { PriceDial } from "./PriceDial";
 import { Skyline } from "./Skyline";
@@ -118,11 +119,36 @@ function PriceCheckBlock({ check, story, colors }: { check: NonNullable<AskResul
   );
 }
 
+/** The first areas of a budget list, in place of the median. */
+function BudgetBlock({ budget, story, colors }: { budget: NonNullable<AskResult["budget"]>; story: boolean; colors: CardColors }) {
+  const rows = budget.rows.slice(0, story ? 6 : 3);
+  return (
+    <div style={{ marginTop: story ? 56 : 28 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 24, fontSize: 18, color: colors.muted }}>
+        <span>{t("Sales within the budget")}</span><span>{t("Usual price")}</span>
+      </div>
+      {rows.map((row) => (
+        <div key={row.name} data-budget-row="" style={{ marginTop: story ? 40 : 15 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 24 }}>
+            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: story ? 38 : 30, lineHeight: 1.3, fontWeight: 700, fontFamily: DISPLAY_FONT }}>{row.name}</span>
+            <span style={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: story ? 34 : 28, fontWeight: 700, fontFamily: DISPLAY_FONT }}>{aed(row.median)}</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 6 }}>
+            <div style={{ flex: 1, height: story ? 14 : 10, borderRadius: 8, overflow: "hidden", background: colors.dial }}><div style={{ width: `${row.pct}%`, height: "100%", borderRadius: 8, background: colors.gulf }} /></div>
+            <span style={{ flexShrink: 0, width: story ? 470 : 400, textAlign: "end", whiteSpace: "nowrap", fontSize: story ? 26 : 22, color: colors.soft }}><bdi dir="ltr">{shareOf(row)}</bdi> · {fitText(row)}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { result: AskResult; variant: CardVariant; colors?: CardColors }) {
   const story = variant === "story";
   const height = story ? 1920 : 1080;
   const summary = result.summary;
-  const places = cardPlaces(result);
+  const list = result.budget?.scope === "city" ? result.budget : null;
+  const places = list ? [t("Up to {price}", { price: budgetPrice(list.budget) })] : cardPlaces(result);
   const comparing = result.areas.length === 2;
   const callout = comparing ? comparisonCallout(result) : null;
   const series = trendSeries(result);
@@ -166,6 +192,11 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
           <>
             <PriceCheckBlock check={result.priceCheck} story={story} colors={colors} />
             <p style={{ margin: story ? "56px 0 0" : "26px 0 0", fontSize: story ? 24 : 20, color: colors.muted, textAlign: story ? "center" : "start" }}>{t("Compared with past sales. Not a valuation.")}</p>
+          </>
+        ) : list ? (
+          <>
+            <BudgetBlock budget={list} story={story} colors={colors} />
+            <p style={{ margin: story ? "52px 0 0" : "24px 0 0", fontSize: story ? 24 : 20, color: colors.muted }}>{t("Past sales in Dubai, not homes for sale now.")}</p>
           </>
         ) : comparing ? (
           <div style={{ marginTop: story ? 64 : 36 }}>

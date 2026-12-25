@@ -77,14 +77,16 @@ function Sales({ sales, notCounted = false }: { sales: Sale[]; notCounted?: bool
 }
 
 export function RecordsTable({ result }: { result: AskResult }) {
-  const total = result.summary?.count ?? 0;
+  // With a budget, only the sales within it are listed.
+  const total = result.budget ? result.budget.rows.reduce((sum, row) => sum + row.within, 0) : result.summary?.count ?? 0;
+  const title = result.budget ? t("Sales within the budget") : t("Sales behind this answer");
   const { records, unusual } = result;
   return (
-    <section className="card overflow-hidden" aria-label={t("Sales behind this answer")}>
+    <section className="card overflow-hidden" aria-label={title}>
       {records.length > 0 && <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 sm:px-7">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-100">
           <Receipt className="size-4 text-ink-500" aria-hidden />
-          {t("Sales behind this answer")}
+          {title}
         </h2>
         <p className="text-xs text-ink-400">{t("Latest {shown} of {total}", { shown: records.length, total: num(total) })}</p>
       </div>}
