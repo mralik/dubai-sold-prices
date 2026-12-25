@@ -6,7 +6,7 @@ import { arabicAreaList, arabicAreaPage, areaList, getAreaPages } from "./areaPa
 
 let meta: Promise<Record<string, unknown>> | null = null;
 /** /api/meta without the long lists, which these pages don't use. */
-const pageMeta = () => (meta ??= Promise.resolve(app.request("/api/meta")).then(async (response) => {
+export const pageMeta = () => (meta ??= Promise.resolve(app.request("/api/meta")).then(async (response) => {
   const { areas: _areas, examples: _examples, arabicExamples: _arabic, areaPages: _pages, ...rest } = await response.json() as Record<string, unknown>;
   return rest;
 }));

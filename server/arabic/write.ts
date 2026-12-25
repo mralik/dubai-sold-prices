@@ -272,7 +272,7 @@ const SENTENCES: [RegExp, Write][] = [
   rule("What did (.+) in (.+) sell for in (.+)\\?", (m) => `بكم بيعت ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)} في ${arabicPeriod(m[3]!)}؟`),
   rule("What did (.+) in (.+) sell for\\?", (m) => `بكم بيعت ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)}؟`),
   rule("How have (.+) (studio apartment|[1-4]-bed|5\\+ bed) prices changed since (\\d{4})\\?", (m) => `كيف تغيرت أسعار ${arabicHomes(m[2] === "studio apartment" ? "studio apartments" : `${m[2]} homes`)} في ${askablePlace(m[1]!)} منذ ${m[3]}؟`),
-  rule("(?:What's the r|R)ental yield for (.+) in (.+?)(?: since (\\d{4}))?\\??", (m) => `العائد الإيجاري ${forThe(arabicHomes(m[1]!)!)} في ${m[2]!.split(" and ").map(askablePlace).join(" و")}${m[3] ? ` منذ ${m[3]}` : ""}`),
+  rule("(?:What's the r|R)ental yield for (.+?) in (.+?)(?: since (\\d{4}))?\\??", (m) => `العائد الإيجاري ${forThe(arabicHomes(m[1]!)!)} في ${m[2]!.split(" and ").map(askablePlace).join(" و")}${m[3] ? ` منذ ${m[3]}` : ""}`),
   rule("Rent for (.+) in (.+)", (m) => `إيجار ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)}`),
   rule("((?:\\S+|5\\+ bed) (?:apartments|villas|townhouses)) in (.+)", (m) => `${arabicHomes(m[1]!, false)} في ${askablePlace(m[2]!)}`),
   rule("Compare (.+) and (.+) 1-bed (apartment )?prices(?: in (\\d{4}))?", (m) => `قارن بين أسعار ${m[3] ? "الشقق" : "المنازل"} بغرفة نوم واحدة في ${askablePlace(m[1]!)} و${askablePlace(m[2]!)}${m[4] ? ` في ${m[4]}` : ""}`),

@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { fillPage, sitemap } from "../data/pageFile";
 import app from "../server/app";
 import { areaData } from "../server/areaData";
-import { areaList, arabicAreaPage, getAreaPages, slugFor } from "../server/areaPages";
+import { areaList, arabicAreaPage, getAreaPages } from "../server/areaPages";
+import { slugFor } from "../server/slug";
 import { ask } from "../server/ask";
 import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import { areaPageMeta } from "../web/src/areaMeta";
@@ -29,10 +30,10 @@ describe("area page figures", () => {
     const page = await pageOf("jvc");
     expect(page).toMatchObject({ name: "JVC", place: "Jumeirah Village Circle", official: ["Jumeirah Village Circle"] });
     for (const home of page.homes) {
-      const result = await ask(home.question);
+      const result = await ask(home.question!);
       expect(result.summary).toMatchObject({ count: home.all.count, medianPrice: home.all.median });
     }
-    const rent = (await ask(page.main!.question)).rent!.rows[0]!;
+    const rent = (await ask(page.main!.question!)).rent!.rows[0]!;
     expect(page.mainYield).toBe(rent.yield);
   });
 
@@ -62,10 +63,10 @@ describe("area page figures", () => {
 
 describe("area page addresses", () => {
   it("reads the area and language from the address", () => {
-    expect(readAreaRoute("/areas")).toEqual({ language: "en", slug: null });
-    expect(readAreaRoute("/ar/areas/jvc/")).toEqual({ language: "ar", slug: "jvc" });
+    expect(readAreaRoute("/areas")).toEqual({ section: "areas", language: "en", slug: null });
+    expect(readAreaRoute("/ar/areas/jvc/")).toEqual({ section: "areas", language: "ar", slug: "jvc" });
     for (const path of ["/", "/ar", "/areasx", "/areas/jvc/more", "/areas/<b>"]) expect(readAreaRoute(path), path).toBeNull();
-    expect(readAreaRoute(areaPath("dip-1", "ar"))).toEqual({ language: "ar", slug: "dip-1" });
+    expect(readAreaRoute(areaPath("dip-1", "ar"))).toEqual({ section: "areas", language: "ar", slug: "dip-1" });
     expect(askPath("2-bed in JVC", "ar")).toBe("/?q=2-bed+in+JVC&lang=ar");
   });
 

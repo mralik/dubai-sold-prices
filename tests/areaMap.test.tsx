@@ -114,7 +114,7 @@ describe("how it is drawn", () => {
 describe("the map page", () => {
   it("has its own address and title in both languages", async () => {
     expect(mapPath("ar")).toBe("/ar/areas/map");
-    expect(readAreaRoute("/areas/map")).toEqual({ language: "en", slug: "map" });
+    expect(readAreaRoute("/areas/map")).toEqual({ section: "areas", language: "en", slug: "map" });
     const data = await areaData("map", "en") as AreaData;
     expect(metaFor(data).title).toBe("Map of Dubai property prices, rents and yields · Dubai Sold Prices");
   });

@@ -1,0 +1,108 @@
+import { Building2, ChevronRight, CornerDownRight, MapPin, ReceiptText, Scale } from "lucide-react";
+import type { BuildingPage } from "../../../server/buildingPages";
+import type { PageMeta } from "../api";
+import { areaPath, askPath, buildingPath } from "../areaRoute";
+import { aed, dateShort, dirhams, num, roomsLabel, salesCount, typeLabel } from "../format";
+import { getLanguage, t } from "../language";
+import { AreaShell, chip, CopyLink, Crumbs, Homes, salesSummary, Tiles, Trends } from "./AreaView";
+import { RentCard } from "./RentCard";
+
+function Comparison({ page }: { page: BuildingPage }) {
+  const found = page.comparison;
+  if (!found) return null;
+  const gap = Math.round((found.here / found.area - 1) * 100);
+  const values = { home: found.home, area: page.areaName, percent: num(Math.abs(gap)) };
+  const ready = found.registration === "ready";
+  const line = gap === 0 ? (ready ? t("Ready {home} here sold for about the same per sq ft as in the rest of {area}.", values) : t("Off-plan {home} here sold for about the same per sq ft as in the rest of {area}.", values))
+    : gap > 0 ? (ready ? t("Ready {home} here sold for {percent}% more per sq ft than in the rest of {area}.", values) : t("Off-plan {home} here sold for {percent}% more per sq ft than in the rest of {area}.", values))
+      : (ready ? t("Ready {home} here sold for {percent}% less per sq ft than in the rest of {area}.", values) : t("Off-plan {home} here sold for {percent}% less per sq ft than in the rest of {area}.", values));
+  const most = Math.max(found.here, found.area);
+  const bars = [
+    { key: "here", label: <bdi>{page.name}</bdi>, value: found.here, sales: found.hereSales, color: "bg-gulf-400" },
+    { key: "area", label: t("Rest of {area}", { area: page.areaName }), value: found.area, sales: found.areaSales, color: "bg-ink-500" },
+  ];
+  return (
+    <section className="card px-5 py-5 sm:px-7" aria-labelledby="compare-heading">
+      <h2 id="compare-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Scale className="size-4 text-ink-500" aria-hidden />{t("Compared with the area")}</h2>
+      <p className="mt-2 text-base text-ink-200">{line}</p>
+      <ul className="mt-4 space-y-3">
+        {bars.map((bar) => (
+          <li key={bar.key} className="text-sm">
+            <div className="flex items-baseline justify-between gap-3"><span className="min-w-0 truncate text-ink-300">{bar.label} <span className="text-xs text-ink-500">· {salesCount(bar.sales)}</span></span><span className="shrink-0 font-semibold whitespace-nowrap text-ink-100 tabular-nums">{dirhams(bar.value)}</span></div>
+            <div className="mt-1.5 h-2 rounded-full bg-line/[0.06]" aria-hidden><div className={`h-2 rounded-full ${bar.color}`} style={{ width: `${(bar.value / most) * 100}%` }} /></div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("Median price per sq ft. Age, view, floor and finish differ, so a gap doesn't mean a home is cheap or dear.")}</p>
+    </section>
+  );
+}
+
+function LatestSales({ page }: { page: BuildingPage }) {
+  const columns = "sm:grid-cols-[7rem_minmax(0,1fr)_6rem_7rem_7rem]";
+  return (
+    <section className="card px-5 py-5 sm:px-7" aria-labelledby="latest-heading">
+      <h2 id="latest-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><ReceiptText className="size-4 text-ink-500" aria-hidden />{t("Latest sales")}</h2>
+      <div className={`mt-4 hidden gap-x-4 pb-2 text-xs text-ink-500 sm:grid ${columns}`} aria-hidden><span>{t("Date")}</span><span>{t("Home")}</span><span className="text-end">{t("Size")}</span><span className="text-end">{t("Price")}</span><span className="text-end">{t("Per sq ft")}</span></div>
+      <ul className="mt-3 divide-y divide-line/[0.06] border-t border-line/[0.06] sm:mt-0">
+        {page.latest.map((sale) => (
+          <li key={sale.transaction_id} className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2.5 text-sm tabular-nums ${columns}`}>
+            <span className="order-3 text-xs text-ink-500 sm:order-none sm:text-sm sm:text-ink-400">{dateShort(sale.instance_date)}</span>
+            <span className="min-w-0 text-ink-200">{sale.rooms === "unknown" ? typeLabel(sale.property_type) : `${typeLabel(sale.property_type)} · ${roomsLabel(sale.rooms)}`}<span className="text-xs text-ink-500"> · {sale.registration === "ready" ? t("Ready") : t("Off-plan")}</span></span>
+            <span className="hidden text-end whitespace-nowrap text-ink-400 sm:block">{num(sale.size_sqft)} {t("sq ft")}</span>
+            <span className="order-2 text-end font-semibold whitespace-nowrap text-ink-100 sm:order-none">{aed(sale.price_aed)}</span>
+            <span className="order-4 text-end text-xs whitespace-nowrap text-ink-500 sm:order-none sm:text-sm sm:text-ink-400"><span className="sm:hidden">{num(sale.size_sqft)} {t("sq ft")} · </span>{dirhams(sale.price_per_sqft)}<span className="sm:hidden"> / {t("sq ft")}</span></span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function BuildingView({ page, meta }: { page: BuildingPage; meta: PageMeta | null }) {
+  const language = getLanguage();
+  return (
+    <AreaShell path={(to) => buildingPath(page.slug, to)} meta={meta}>
+      <Crumbs section="buildings" name={page.name} />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl"><bdi>{page.name}</bdi></h1>
+          <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{salesSummary(page)}</p>
+          <p className="mt-1.5 flex items-start gap-1.5 text-sm text-ink-400"><MapPin className="mt-0.5 size-3.5 shrink-0 text-ink-500" aria-hidden />
+            <span>{page.areaPage ? <a href={areaPath(page.areaPage.slug, language)} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{page.areaName}</a> : page.areaName}{page.official && ` · ${t("Official area: {area}", { area: page.official })}`}</span></p>
+        </div>
+        <CopyLink />
+      </div>
+      <Tiles page={page} />
+      <Homes page={page} />
+      <Comparison page={page} />
+      <LatestSales page={page} />
+      <Trends key={page.slug} page={page} />
+      <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />
+      {page.parts.length > 0 && (
+        <section className="card px-5 py-5 sm:px-7" aria-labelledby="parts-heading">
+          <h2 id="parts-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Building2 className="size-4 text-ink-500" aria-hidden />{t("Buildings in this project")}</h2>
+          <ul className="mt-3 grid text-sm sm:grid-cols-2 sm:gap-x-10">
+            {page.parts.map((part) => <li key={part.name} className="flex justify-between gap-4 border-t border-line/[0.06] py-2.5"><bdi className="min-w-0 text-ink-200">{part.name}</bdi><span className="shrink-0 whitespace-nowrap text-ink-400 tabular-nums">{salesCount(part.count)}</span></li>)}
+          </ul>
+          <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs text-ink-500">{t("Their sales are included in the figures on this page.")}</p>
+        </section>
+      )}
+      {page.questions.length > 0 && (
+        <section aria-labelledby="ask-heading">
+          <h2 id="ask-heading" className="text-sm font-semibold text-ink-100">{t("Ask more about this building")}</h2>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {page.questions.map((question) => <li key={question}><a href={askPath(question, language)} className={chip}><CornerDownRight className="size-3.5 shrink-0 text-ink-500 rtl:-scale-x-100" aria-hidden /><bdi>{question}</bdi></a></li>)}
+          </ul>
+        </section>
+      )}
+      <section aria-labelledby="others-heading">
+        <h2 id="others-heading" className="text-sm font-semibold text-ink-100">{page.others.length > 0 ? t("Similar prices in {area}", { area: page.areaName }) : t("Other buildings")}</h2>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {page.others.map((other) => <li key={other.slug}><a href={buildingPath(other.slug, language)} className={chip}><bdi>{other.name}</bdi></a></li>)}
+          <li><a href={buildingPath(null, language)} className={`${chip} font-semibold text-gulf-300`}>{t("All buildings")}<ChevronRight className="size-3.5 rtl:-scale-x-100" aria-hidden /></a></li>
+        </ul>
+      </section>
+    </AreaShell>
+  );
+}

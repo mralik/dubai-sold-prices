@@ -1,6 +1,7 @@
 // Titles and descriptions of the area pages, for browser tabs, search results and link previews.
 
 import type { AreaData } from "./AreaApp";
+import type { BuildingPage } from "../../server/buildingPages";
 import type { AreaPage } from "../../server/areaPages";
 import { monthLong, salesCount } from "./format";
 import { t } from "./language";
@@ -24,4 +25,16 @@ export const areaMapMeta = (): { title: string; description: string } => ({
   description: t("Compare Dubai areas on a map by price per sq ft, rent and gross rental yield for the same kind of home, from official records."),
 });
 
-export const metaFor = (data: AreaData): { title: string; description: string } => ("page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : areaListMeta());
+export const buildingPageMeta = (page: BuildingPage): { title: string; description: string } => ({
+  title: `${t("{place} sold prices, {area}", { place: page.name, area: page.areaName })} · ${t("Dubai Sold Prices")}`,
+  description: t("What homes in {place} sold for from {from} to {to}, from {sales}. Prices by bedroom, latest sales and how they compare with {area}, from official records.", {
+    place: page.name, area: page.areaName, from: monthLong(page.period.from), to: monthLong(page.period.to), sales: salesCount(page.sales),
+  }),
+});
+
+export const buildingListMeta = (): { title: string; description: string } => ({
+  title: `${t("Dubai sold prices by building")} · ${t("Dubai Sold Prices")}`,
+  description: t("Find a Dubai building or project and see what its homes sold for, from official records."),
+});
+
+export const metaFor = (data: AreaData): { title: string; description: string } => ("page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : areaListMeta());

@@ -2,9 +2,9 @@ import { Building2, Check, ChevronRight, Coins, CornerDownRight, KeyRound, Link2
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { AreaHome, AreaPage, AreaSide } from "../../../server/areaPages";
 import type { PageMeta } from "../api";
-import { areaPath, askPath } from "../areaRoute";
+import { areaPath, askPath, buildingPath } from "../areaRoute";
 import { aed, dirhams, monthLong, salesCount } from "../format";
-import { getLanguage, t } from "../language";
+import { getLanguage, t, type Language } from "../language";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
@@ -12,32 +12,34 @@ import { RentCard } from "./RentCard";
 
 const HistoryChart = lazy(() => import("./HistoryChart").then((module) => ({ default: module.HistoryChart })));
 
-const chip = "focus-ring inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-start text-sm text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300";
+export const chip = "focus-ring inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-start text-sm text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300";
 
-export function AreaShell({ slug, meta, children }: { slug: string | null; meta: PageMeta | null; children: ReactNode }) {
+export function AreaShell({ path, meta, children }: { /** This page's address in a language. */ path: (language: Language) => string; meta: PageMeta | null; children: ReactNode }) {
   const language = getLanguage();
   return (
     <div className="backdrop min-h-dvh overflow-x-clip">
-      <Header meta={meta} languageHref={areaPath(slug, language === "ar" ? "en" : "ar")} homeHref={askPath(null, language)} />
+      <Header meta={meta} languageHref={path(language === "ar" ? "en" : "ar")} homeHref={askPath(null, language)} />
       <main className="relative mx-auto flex max-w-5xl flex-col gap-5 px-4 pt-6 pb-20 sm:px-6 sm:pt-8">{children}</main>
       <Footer meta={meta} />
     </div>
   );
 }
 
-export function Crumbs({ name }: { name?: string }) {
+export function Crumbs({ name, section = "areas" }: { name?: string; section?: "areas" | "buildings" }) {
+  const list = section === "areas" ? t("Areas") : t("Buildings");
+  const listPath = section === "areas" ? areaPath : buildingPath;
   const language = getLanguage();
   const link = "focus-ring rounded hover:text-gulf-300";
   const arrow = <ChevronRight className="size-3 text-ink-500 rtl:-scale-x-100" aria-hidden />;
   return (
     <nav aria-label={t("You are here")} className="flex flex-wrap items-center gap-1.5 text-xs text-ink-400">
       <a href={askPath(null, language)} className={link}>{t("Home page")}</a>{arrow}
-      {name ? <><a href={areaPath(null, language)} className={link}>{t("Areas")}</a>{arrow}<span aria-current="page" className="text-ink-300">{name}</span></> : <span aria-current="page" className="text-ink-300">{t("Areas")}</span>}
+      {name ? <><a href={listPath(null, language)} className={link}>{list}</a>{arrow}<span aria-current="page" className="text-ink-300"><bdi>{name}</bdi></span></> : <span aria-current="page" className="text-ink-300">{list}</span>}
     </nav>
   );
 }
 
-function CopyLink() {
+export function CopyLink() {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -56,7 +58,7 @@ function CopyLink() {
   );
 }
 
-function Tiles({ page }: { page: AreaPage }) {
+export function Tiles({ page }: { page: Pick<AreaPage, "main" | "mainYield" | "rent"> }) {
   const { main } = page;
   if (!main) return null;
   const price = (side: AreaSide) => ({ value: aed(side.median), hint: side.median === null ? t("Too few sales") : t("Median, {sales}", { sales: salesCount(side.count) }) });
@@ -98,17 +100,19 @@ function Side({ side, label }: { side: AreaSide; label: string }) {
 const HOME_COLUMNS = "sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_1rem]";
 
 function HomeRow({ home }: { home: AreaHome }) {
-  return (
-    <a href={askPath(home.question, getLanguage())} className={`focus-ring grid grid-cols-2 items-center gap-x-4 gap-y-2 rounded-lg py-3 hover:bg-line/[0.03] ${HOME_COLUMNS}`}>
+  const row = `grid grid-cols-2 items-center gap-x-4 gap-y-2 py-3 ${HOME_COLUMNS}`;
+  const cells = (
+    <>
       <span className="col-span-2 font-medium text-ink-100 first-letter:uppercase sm:col-span-1">{home.home}</span>
       <Side side={home.ready} label={t("Ready")} />
       <Side side={home.offPlan} label={t("Off-plan")} />
-      <ChevronRight className="hidden size-4 text-ink-500 sm:block rtl:-scale-x-100" aria-hidden />
-    </a>
+    </>
   );
+  if (!home.question) return <div className={row}>{cells}</div>;
+  return <a href={askPath(home.question, getLanguage())} className={`focus-ring rounded-lg hover:bg-line/[0.03] ${row}`}>{cells}<ChevronRight className="hidden size-4 text-ink-500 sm:block rtl:-scale-x-100" aria-hidden /></a>;
 }
 
-function Homes({ page }: { page: AreaPage }) {
+export function Homes({ page }: { page: Pick<AreaPage, "homes" | "otherSales"> }) {
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="homes-heading">
       <h2 id="homes-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Table2 className="size-4 text-ink-500" aria-hidden />{t("Median prices by home")}</h2>
@@ -125,7 +129,7 @@ function Homes({ page }: { page: AreaPage }) {
   );
 }
 
-function Trends({ page }: { page: AreaPage }) {
+export function Trends({ page }: { page: Pick<AreaPage, "trends"> }) {
   const [chosen, setChosen] = useState(0);
   const trend = page.trends[chosen];
   if (!trend) return null;
@@ -159,28 +163,33 @@ function Projects({ page }: { page: AreaPage }) {
               <span className="shrink-0 text-end"><span className="block font-semibold whitespace-nowrap text-ink-100 tabular-nums">{dirhams(project.medianPsf)}</span><span className="block text-xs text-ink-500">{t("Median per sq ft")}</span></span>
             </span>
           );
-          return <li key={project.name} className="border-t border-line/[0.06]">{project.question ? <a href={askPath(project.question, getLanguage())} className="focus-ring block rounded-lg hover:bg-line/[0.03]">{content}</a> : content}</li>;
+          const href = project.page ? buildingPath(project.page, getLanguage()) : project.question && askPath(project.question, getLanguage());
+          return <li key={project.name} className="border-t border-line/[0.06]">{href ? <a href={href} className="focus-ring block rounded-lg hover:bg-line/[0.03]">{content}</a> : content}</li>;
         })}
       </ol>
     </section>
   );
 }
 
+/** "1,234 sales from December 2025 to November 2026, 40% of them off-plan." */
+export function salesSummary(page: Pick<AreaPage, "sales" | "offPlan" | "ready" | "period">): string {
+  const dates = { sales: salesCount(page.sales), from: monthLong(page.period.from), to: monthLong(page.period.to) };
+  return page.offPlan === 0 ? t("{sales} from {from} to {to}, all of ready homes.", dates)
+    : page.ready === 0 ? t("{sales} from {from} to {to}, all off-plan.", dates)
+      : t("{sales} from {from} to {to}, {percent}% of them off-plan.", { ...dates, percent: Math.min(99, Math.max(1, Math.round((page.offPlan / page.sales) * 100))) });
+}
+
 export function AreaView({ page, meta }: { page: AreaPage; meta: PageMeta | null }) {
   const language = getLanguage();
   const places = [...(page.parent ? [page.parent] : []), ...page.inside];
-  const dates = { sales: salesCount(page.sales), from: monthLong(page.period.from), to: monthLong(page.period.to) };
-  const summary = page.offPlan === 0 ? t("{sales} from {from} to {to}, all of ready homes.", dates)
-    : page.ready === 0 ? t("{sales} from {from} to {to}, all off-plan.", dates)
-      : t("{sales} from {from} to {to}, {percent}% of them off-plan.", { ...dates, percent: Math.min(99, Math.max(1, Math.round((page.offPlan / page.sales) * 100))) });
   return (
-    <AreaShell slug={page.slug} meta={meta}>
+    <AreaShell path={(to) => areaPath(page.slug, to)} meta={meta}>
       <Crumbs name={page.name} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{page.name}{page.fullName && <span className="mt-1 block text-lg font-semibold tracking-normal text-ink-300 sm:text-2xl">{page.fullName}</span>}</h1>
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">
-            {summary}
+            {salesSummary(page)}
           </p>
           {(page.official.length > 0 || page.subtitle) && (
             <p className="mt-1.5 flex items-start gap-1.5 text-sm text-ink-400"><MapPin className="mt-0.5 size-3.5 shrink-0 text-ink-500" aria-hidden />

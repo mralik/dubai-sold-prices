@@ -1,18 +1,20 @@
-// The area pages, the list of areas and the map. On the live site the figures are already
+// The area and building pages, their lists and the map. On the live site the figures are already
 // in the page (data/cfPages.tsx). Locally they come from the API.
 
 import { useEffect, useState } from "react";
 import type { AreaMap } from "../../server/areaMap";
 import type { AreaListRow, AreaPage } from "../../server/areaPages";
+import type { BuildingPage } from "../../server/buildingPages";
 import { readJson, type PageMeta } from "./api";
 import { metaFor } from "./areaMeta";
-import type { AreaRoute } from "./areaRoute";
+import { areaPath, buildingPath, type AreaRoute } from "./areaRoute";
 import { AreaMapView } from "./components/AreaMapView";
-import { AreaListView } from "./components/AreaListView";
+import { BuildingView } from "./components/BuildingView";
+import { AreaListView, type PlaceRow } from "./components/AreaListView";
 import { AreaShell, AreaView, Crumbs } from "./components/AreaView";
 import { ErrorState } from "./components/States";
 
-export type AreaData = { meta: PageMeta } & ({ page: AreaPage } | { rows: AreaListRow[] } | { map: AreaMap });
+export type AreaData = { meta: PageMeta } & ({ page: AreaPage } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage } | { buildings: PlaceRow[] });
 
 /** The figures written into the page, if there are any. */
 export function embeddedAreaData(): AreaData | null {
@@ -22,6 +24,8 @@ export function embeddedAreaData(): AreaData | null {
 
 export function AreaContent({ data }: { data: AreaData }) {
   if ("map" in data) return <AreaMapView map={data.map} meta={data.meta} />;
+  if ("building" in data) return <BuildingView page={data.building} meta={data.meta} />;
+  if ("buildings" in data) return <AreaListView kind="buildings" rows={data.buildings} meta={data.meta} />;
   return "page" in data ? <AreaView page={data.page} meta={data.meta} /> : <AreaListView rows={data.rows} meta={data.meta} />;
 }
 
@@ -31,7 +35,7 @@ export default function AreaApp({ route, initial }: { route: AreaRoute; initial:
 
   useEffect(() => {
     if (initial) return;
-    fetch(`/api/areas${route.slug ? `/${route.slug}` : ""}?lang=${route.language}`).then((response) => readJson<AreaData>(response)).then(setData).catch((reason: Error) => setError(reason.message));
+    fetch(`/api/${route.section}${route.slug ? `/${route.slug}` : ""}?lang=${route.language}`).then((response) => readJson<AreaData>(response)).then(setData).catch((reason: Error) => setError(reason.message));
   }, [initial, route]);
 
   useEffect(() => {
@@ -39,5 +43,5 @@ export default function AreaApp({ route, initial }: { route: AreaRoute; initial:
   }, [data]);
 
   if (data) return <AreaContent data={data} />;
-  return <AreaShell slug={route.slug} meta={null}><Crumbs />{error ? <ErrorState message={error} /> : <div className="card h-96 animate-pulse bg-line/[0.03]" />}</AreaShell>;
+  return <AreaShell path={(to) => (route.section === "buildings" ? buildingPath : areaPath)(route.slug, to)} meta={null}><Crumbs section={route.section} />{error ? <ErrorState message={error} /> : <div className="card h-96 animate-pulse bg-line/[0.03]" />}</AreaShell>;
 }

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode
 import type { AreaMap, MapFigures, MapPlace } from "../../../server/areaMap";
 import { MAP_HEIGHT, MAP_WIDTH } from "../../../server/mapFrame";
 import type { PageMeta } from "../api";
-import { areaPath } from "../areaRoute";
+import { areaPath, mapPath } from "../areaRoute";
 import { dirhams, monthLong, num, perSqft, salesCount } from "../format";
 import { chartText, getLanguage, t } from "../language";
 import { bandOf, fitLabels, limitsFor, radiusFor, spread, type MapMetric } from "../mapLayout";
@@ -178,7 +178,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
   const metricLabel = METRICS.find((item) => item.key === metric)!.label();
 
   return (
-    <AreaShell slug="map" meta={meta}>
+    <AreaShell path={mapPath} meta={meta}>
       <Crumbs name={t("Map")} />
       <div>
         <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("Dubai prices, rents and yields on a map")}</h1>

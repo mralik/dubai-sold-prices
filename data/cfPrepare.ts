@@ -5,6 +5,7 @@
 //   worker/generated/snapshot.ar.json  the same in Arabic
 //   worker/generated/arabicNames.json  Arabic names of areas, projects and buildings
 //   worker/generated/buildings.json  building names and areas
+//   worker/generated/buildingPages.json  the address of each building's page
 //   worker/generated/unusual.json  ids of sales left out of the figures
 //   worker/generated/budget.json  prices counted by area, for "where can I buy" questions
 //   worker/generated/communityAreas.json  the areas each community's sales fall in
@@ -48,6 +49,9 @@ for (const community of COMMUNITIES) {
 }
 const { buildBudgetTable } = await import("../server/budget");
 writeFileSync(new URL("budget.json", outDir), `${JSON.stringify(await buildBudgetTable())}\n`);
+
+const { buildingPageIndex } = await import("../server/buildingDirectory");
+writeFileSync(new URL("buildingPages.json", outDir), `${JSON.stringify(await buildingPageIndex())}\n`);
 
 // A new id on every build, so cached answers from an older version are never served.
 writeFileSync(new URL("build.json", outDir), `${JSON.stringify({ id: new Date().toISOString() })}\n`);

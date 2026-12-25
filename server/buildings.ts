@@ -123,6 +123,11 @@ export const canonicalBuilding = (key: string): string | null => (byKey.has(key)
 
 export const buildingName = (key: string): string => byKey.get(key)?.name ?? key;
 
+const slugNames = new Map<string, Set<string>>();
+for (const { key, norm } of BUILDINGS) slugNames.set(norm, (slugNames.get(norm) ?? new Set()).add(key));
+/** True when another area has a building of the same name, so an address needs the area too. */
+export const buildingSlugIsShared = (key: string): boolean => (slugNames.get(key.slice(0, key.indexOf("|")))?.size ?? 0) > 1;
+
 export function buildingLabel(key: string): string {
   const building = byKey.get(key);
   if (!building) return key;

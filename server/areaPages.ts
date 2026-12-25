@@ -14,6 +14,7 @@ import { readArabic } from "./arabic/read";
 import { arabicPeriod, arabicSentence } from "./arabic/write";
 import { askName } from "./budget";
 import { buildingKey, buildingName, canonicalBuilding } from "./buildings";
+import { buildingPageFor } from "./buildingDirectory";
 import { COMMUNITIES } from "./communities";
 import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
@@ -26,6 +27,7 @@ import type { QueryPlan } from "./plan";
 import { projectSubtitle, isBlankPlaceName } from "./projectLabel";
 import { homeName, rentsForSales, type RentResult } from "./rents";
 import type { SaleRecord } from "./sampleData";
+import { slugFor } from "./slug";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 import { isUnusual } from "./unusual";
 
@@ -52,7 +54,8 @@ export interface AreaHome {
   psf: number;
   ready: AreaSide;
   offPlan: AreaSide;
-  question: string;
+  /** Null when the reader would take the name for something else. */
+  question: string | null;
 }
 
 export interface AreaProject {
@@ -62,6 +65,8 @@ export interface AreaProject {
   medianPsf: number | null;
   /** Null when the name alone could mean another building. */
   question: string | null;
+  /** The project's own page, if it has one. */
+  page: string | null;
 }
 
 export interface AreaPage {
@@ -110,10 +115,8 @@ export interface AreaListRow extends AreaLink {
 
 type PageSale = Pick<SaleRecord, "transaction_id" | "area_name_en" | "master_project" | "project_name" | "property_type" | "rooms" | "registration" | "price_aed" | "price_per_sqft">;
 
-export const slugFor = (name: string): string => name.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-
-const median = (values: number[]) => Math.round(percentile(values.sort((a, b) => a - b), 0.5)!);
-const side = (sales: PageSale[]): AreaSide => ({ count: sales.length, median: sales.length < LOW_SAMPLE_THRESHOLD ? null : median(sales.map((sale) => sale.price_aed)) });
+export const medianOf = (values: number[]) => Math.round(percentile(values.sort((a, b) => a - b), 0.5)!);
+export const sideOf = (sales: Pick<PageSale, "price_aed">[]): AreaSide => ({ count: sales.length, median: sales.length < LOW_SAMPLE_THRESHOLD ? null : medianOf(sales.map((sale) => sale.price_aed)) });
 
 interface Place { kind: "area" | "community"; place: string; name: string; aliases: string[]; sales: PageSale[]; resolved: ResolvedPlace }
 
@@ -149,18 +152,35 @@ const planFor = (place: Place, type: string, rooms: string): QueryPlan => ({
 /** Lower case where the name isn't first in a sentence: "studio apartments". */
 const homeText = (type: string, rooms: string) => homeName(type, rooms).replace(/^Studio/, "studio");
 
-function homesOf(place: Place): AreaHome[] {
+const homesOf = (place: Place) => homesFrom(place.sales, (home) => `${home} in ${place.name}`);
+
+type HomeSale = Pick<PageSale, "property_type" | "rooms" | "registration" | "price_aed" | "price_per_sqft">;
+
+/** A row for each kind of home with at least 10 sales. */
+export function homesFrom(all: HomeSale[], questionFor: (home: string) => string | null): AreaHome[] {
   return TYPES.flatMap((type) => ROOMS.map((rooms): AreaHome => {
-    const sales = place.sales.filter((sale) => sale.property_type === type && sale.rooms === rooms);
+    const sales = all.filter((sale) => sale.property_type === type && sale.rooms === rooms);
     return {
-      home: homeText(type, rooms), type, rooms, all: side(sales), psf: sales.length ? median(sales.map((sale) => sale.price_per_sqft)) : 0,
-      ready: side(sales.filter((sale) => sale.registration === "ready")), offPlan: side(sales.filter((sale) => sale.registration === "off-plan")),
-      question: `${homeText(type, rooms)} in ${place.name}`,
+      home: homeText(type, rooms), type, rooms, all: sideOf(sales), psf: sales.length ? medianOf(sales.map((sale) => sale.price_per_sqft)) : 0,
+      ready: sideOf(sales.filter((sale) => sale.registration === "ready")), offPlan: sideOf(sales.filter((sale) => sale.registration === "off-plan")),
+      question: null,
     };
-  })).filter((home) => home.all.count >= LOW_SAMPLE_THRESHOLD);
+  })).filter((home) => home.all.count >= LOW_SAMPLE_THRESHOLD).map((home) => ({ ...home, question: questionFor(home.home) }));
 }
 
-function projectsOf(place: Place): AreaProject[] {
+export const latestFirst = <T extends { instance_date: string; transaction_id: string }>(sales: T[]): T[] => [...sales].sort((a, b) => b.instance_date.localeCompare(a.instance_date) || b.transaction_id.localeCompare(a.transaction_id));
+
+/** Yearly prices of the homes that sell most, where at least two years have a figure. */
+export async function trendsFor(homes: AreaHome[], planOf: (home: AreaHome) => QueryPlan, place: ResolvedPlace): Promise<AreaPage["trends"]> {
+  const trends: AreaPage["trends"] = [];
+  for (const home of [...homes].sort((a, b) => b.all.count - a.all.count).slice(0, MAX_TRENDS)) {
+    const found = await loadHistory(planOf(home), [place]);
+    if (found && found.history.lines.some((line) => line.points.filter((point) => point.value !== null).length >= 2)) trends.push({ home: home.home, history: found.history });
+  }
+  return trends;
+}
+
+async function projectsOf(place: Place): Promise<AreaProject[]> {
   const groups = new Map<string, PageSale[]>();
   for (const sale of place.sales) {
     if (isBlankPlaceName(sale.project_name)) continue;
@@ -169,15 +189,16 @@ function projectsOf(place: Place): AreaProject[] {
     if (list) list.push(sale);
     else groups.set(key, [sale]);
   }
-  return [...groups].filter(([, sales]) => sales.length >= LOW_SAMPLE_THRESHOLD).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, MAX_PROJECTS).map(([key, sales]): AreaProject => {
+  const top = [...groups].filter(([, sales]) => sales.length >= LOW_SAMPLE_THRESHOLD).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, MAX_PROJECTS);
+  return Promise.all(top.map(async ([key, sales]): Promise<AreaProject> => {
     const known = canonicalBuilding(key);
     const name = known ? buildingName(known) : sales[0]!.project_name;
     const question = [name, `${name} in ${place.name}`].find((text) => {
       const plan = demoPlan(text);
       return known !== null && plan.status === "ok" && plan.buildings?.length === 1 && plan.buildings[0] === known && plan.areas.length + plan.communities.length === 0 && plan.propertyType === "any" && plan.rooms === "any" && plan.registration === "any";
     });
-    return { name, count: sales.length, offPlan: sales.filter((sale) => sale.registration === "off-plan").length, medianPsf: median(sales.map((sale) => sale.price_per_sqft)), question: question ?? null };
-  });
+    return { name, count: sales.length, offPlan: sales.filter((sale) => sale.registration === "off-plan").length, medianPsf: medianOf(sales.map((sale) => sale.price_per_sqft)), question: question ?? null, page: (await buildingPageFor(key))?.slug ?? null };
+  }));
 }
 
 /** Questions to go on with, about the home that sells most here. */
@@ -214,11 +235,7 @@ export async function buildAreaPages(): Promise<AreaPage[]> {
     const [main = null] = [...homes].sort((a, b) => b.all.count - a.all.count);
     const rent = await rentsForSales(planFor(place, "any", "any"), [place.resolved]);
     const mainYield = rent?.rows.find((row) => row.type === main?.type && row.rooms === main.rooms)?.yield ?? null;
-    const trends: AreaPage["trends"] = [];
-    for (const home of [...homes].sort((a, b) => b.all.count - a.all.count).slice(0, MAX_TRENDS)) {
-      const found = await loadHistory(planFor(place, home.type, home.rooms), [place.resolved]);
-      if (found && found.history.lines.some((line) => line.points.filter((point) => point.value !== null).length >= 2)) trends.push({ home: home.home, history: found.history });
-    }
+    const trends = await trendsFor(homes, (home) => planFor(place, home.type, home.rooms), place.resolved);
     const areas = [...new Set(place.sales.map((sale) => sale.area_name_en))];
     const parent = place.kind === "community" ? places.find((other) => other.kind === "area" && areas.length === 1 && other.place === areas[0]) : undefined;
     const inside = place.kind === "area" ? places.filter((other) => other.kind === "community" && other.sales.some((sale) => sale.area_name_en === place.place)) : [];
@@ -236,7 +253,7 @@ export async function buildAreaPages(): Promise<AreaPage[]> {
       period: { from: DATA_INFO.from, to: DATA_INFO.to },
       sales: place.sales.length, offPlan, ready: place.sales.length - offPlan,
       homes, otherSales: place.sales.length - homes.reduce((sum, home) => sum + home.all.count, 0),
-      main, mainYield, trends, rent, projects: projectsOf(place), questions: questionsFor(place, main, mainYield !== null, rent?.rows.find((row) => row.type === main?.type && row.rooms === main?.rooms)?.new.rent ?? null),
+      main, mainYield, trends, rent, projects: await projectsOf(place), questions: questionsFor(place, main, mainYield !== null, rent?.rows.find((row) => row.type === main?.type && row.rooms === main?.rooms)?.new.rent ?? null),
     });
   }
   for (const page of pages) {
@@ -274,7 +291,7 @@ export const areaDirectory = (pages: AreaPage[]) => pages.map((page) => ({
 }));
 
 /** The question in Arabic, or in English when the Arabic would be read differently. The answer is in Arabic either way. */
-function arabicQuestion(question: string): string {
+export function arabicQuestion(question: string): string {
   const arabic = arabicSentence(question) ?? askablePlace(question);
   if (!arabic || !hasArabic(arabic)) return question;
   const reading = readArabic(arabic);
@@ -283,24 +300,27 @@ function arabicQuestion(question: string): string {
 
 const arabicLabel = (text: string) => arabicHomes(text, false) ?? text;
 
+export const arabicLink = <T extends AreaLink>(item: T): T => ({ ...item, name: item.arabicName });
+export const arabicHome = (item: AreaHome): AreaHome => ({ ...item, home: arabicLabel(item.home), question: item.question && arabicQuestion(item.question) });
+const LINE_NAMES: Record<string, string> = { Ready: "جاهز", "Off-plan": "على الخارطة" };
+export const arabicTrends = (trends: AreaPage["trends"]): AreaPage["trends"] => trends.map((trend) => ({
+  home: arabicLabel(trend.home),
+  history: {
+    ...trend.history, lines: trend.history.lines.map((line) => ({ ...line, label: LINE_NAMES[line.label] ?? line.label })),
+    partial: trend.history.partial && { ...trend.history.partial, label: arabicPeriod(trend.history.partial.label) },
+  },
+}));
+export const arabicRent = (rent: RentResult | null): RentResult | null =>
+  rent && { ...rent, period: arabicPeriod(rent.period), rows: rent.rows.map((row) => ({ ...row, place: arabicPlace(row.place), home: arabicLabel(row.home) })) };
+
 /** A page in Arabic, with the same figures. */
 export function arabicAreaPage(page: AreaPage): AreaPage {
-  const link = (item: AreaLink): AreaLink => ({ ...item, name: item.arabicName });
-  const home = (item: AreaHome): AreaHome => ({ ...item, home: arabicLabel(item.home), question: arabicQuestion(item.question) });
-  const lineNames: Record<string, string> = { Ready: "جاهز", "Off-plan": "على الخارطة" };
   return {
     ...page,
     name: page.arabicName, fullName: null, subtitle: page.subtitle && arabicPlace(page.subtitle), official: page.official.map(arabicPlace),
-    parent: page.parent && link(page.parent), inside: page.inside.map(link), similar: page.similar.map(link),
-    homes: page.homes.map(home), main: page.main && home(page.main),
-    trends: page.trends.map((trend) => ({
-      home: arabicLabel(trend.home),
-      history: {
-        ...trend.history, lines: trend.history.lines.map((line) => ({ ...line, label: lineNames[line.label] ?? line.label })),
-        partial: trend.history.partial && { ...trend.history.partial, label: arabicPeriod(trend.history.partial.label) },
-      },
-    })),
-    rent: page.rent && { ...page.rent, period: arabicPeriod(page.rent.period), rows: page.rent.rows.map((row) => ({ ...row, place: arabicPlace(row.place), home: arabicLabel(row.home) })) },
+    parent: page.parent && arabicLink(page.parent), inside: page.inside.map(arabicLink), similar: page.similar.map(arabicLink),
+    homes: page.homes.map(arabicHome), main: page.main && arabicHome(page.main),
+    trends: arabicTrends(page.trends), rent: arabicRent(page.rent),
     projects: page.projects.map((project) => ({ ...project, name: arabicPlace(project.name), question: project.question && arabicQuestion(project.question) })),
     questions: page.questions.map(arabicQuestion).filter(hasArabic),
   };

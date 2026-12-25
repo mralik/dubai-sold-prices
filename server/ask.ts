@@ -8,6 +8,7 @@ import { registrationSplit as buildRegistrationSplit, writeAnswer, type Answer, 
 import { AREAS } from "./areas";
 import { claudePlan, CLAUDE_MODEL, estimateCostUsd, PlannerError } from "./claudePlanner";
 import { budgetInPlaces, findAreas, type BudgetResult } from "./budget";
+import { buildingPageFor, type BuildingLink } from "./buildingDirectory";
 import { loadBuildingSales, mergeSales } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
@@ -60,6 +61,8 @@ export interface AskResult {
   priceCheck?: PriceCheck;
   /** Where a rent sits among past contracts. */
   rentCheck?: RentCheck;
+  /** The page about the building asked about, if it has one. */
+  buildingPage?: BuildingLink | null;
   /** Where past sales fit a budget. */
   budget?: BudgetResult;
   timingMs: number;
@@ -182,6 +185,7 @@ async function answerQuestion(question: string): Promise<AskResult> {
     question, planner, plan, warnings, dataAsOf: DATA_INFO.latestTransactionDate,
     dataSourceLabel: DATA_INFO.sourceLabel, dataAttribution: DATA_INFO.attribution,
     placeLabels, interpretation: describePlan(plan, placeLabels),
+    ...(plan.buildings?.length === 1 && resolvedPlaces.length === 1 ? { buildingPage: await buildingPageFor(plan.buildings[0]!) } : {}),
     registrationSplit: null,
     history: null as History | null,
     areas: [] as AreaSummary[], series: [] as SeriesPoint[], seriesKeys: [] as string[], seriesCounts: [] as Record<string, number>[], records: [] as SaleRecord[],

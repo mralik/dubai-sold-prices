@@ -3,6 +3,7 @@
 
 import arabicNames from "./generated/arabicNames.json";
 import budget from "./generated/budget.json";
+import buildingPages from "./generated/buildingPages.json";
 import buildings from "./generated/buildings.json";
 import communityAreas from "./generated/communityAreas.json";
 import metadata from "./generated/metadata.json";
@@ -12,6 +13,7 @@ import unusual from "./generated/unusual.json";
 (globalThis as { __BUDGET_TABLE__?: unknown }).__BUDGET_TABLE__ = budget;
 (globalThis as { __COMMUNITY_AREAS__?: unknown }).__COMMUNITY_AREAS__ = communityAreas;
 (globalThis as { __BUILDING_INDEX__?: unknown }).__BUILDING_INDEX__ = buildings;
+(globalThis as { __BUILDING_PAGES__?: unknown }).__BUILDING_PAGES__ = buildingPages;
 (globalThis as { __UNUSUAL_SALES__?: unknown }).__UNUSUAL_SALES__ = unusual;
 (globalThis as { __ARABIC_NAMES__?: unknown }).__ARABIC_NAMES__ = arabicNames;
 process.env.DATA_MODE = "dld";

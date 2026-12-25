@@ -25,6 +25,8 @@ export const salesCount = (n: number): string => (isArabic() ? arabicCount(n, "s
 export const contractsCount = (n: number): string => (isArabic() ? arabicCount(n, "contract", true) : `${num(n)} ${n === 1 ? "contract" : "contracts"}`);
 export const areasCount = (n: number): string => (isArabic() ? arabicCount(n, "area") : `${num(n)} areas`);
 
+export const buildingsCount = (n: number): string => (isArabic() ? t("{count} buildings and projects", { count: num(n) }) : `${num(n)} ${n === 1 ? "building" : "buildings and projects"}`);
+
 const inEnglish = (ym: string, options: Intl.DateTimeFormatOptions): string => {
   const [y, m] = ym.split("-").map(Number) as [number, number];
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-GB", { ...options, timeZone: "UTC" });

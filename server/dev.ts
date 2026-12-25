@@ -4,6 +4,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import app from "./app";
 import { areaData } from "./areaData";
+import { buildingData } from "./buildingData";
 import { getDb } from "./db";
 import { plannerMode } from "./ask";
 
@@ -20,6 +21,11 @@ app.get("/api/areas/:slug?", async (c) => {
   const slug = c.req.param("slug");
   const data = await areaData(slug ?? null, c.req.query("lang") === "ar" ? "ar" : "en");
   return data ? c.json(data) : c.json({ error: "There's no page for this area." }, 404);
+});
+
+app.get("/api/buildings/:slug?", async (c) => {
+  const data = await buildingData(c.req.param("slug") ?? null, c.req.query("lang") === "ar" ? "ar" : "en");
+  return data ? c.json(data) : c.json({ error: "There's no page for this building." }, 404);
 });
 
 await getDb(); // build the sample database before the first request

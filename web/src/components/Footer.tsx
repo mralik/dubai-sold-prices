@@ -3,7 +3,7 @@ import type { PageMeta } from "../api";
 import { dateShort, monthLong } from "../format";
 import { DLD_SOURCE_URL, NOT_AFFILIATED_LINE } from "../dataSource";
 import { Logo } from "./Header";
-import { areaPath, mapPath } from "../areaRoute";
+import { areaPath, buildingPath, mapPath } from "../areaRoute";
 import { ARABIC_NAME } from "../arabic";
 import { getLanguage, isArabic, t } from "../language";
 
@@ -63,6 +63,7 @@ export function Footer({ meta }: { meta: PageMeta | null }) {
           <p>
             © {new Date().getFullYear()} {t("Built by")} <FooterLink href="https://thealik.com"><bdi>Ali Kalantari</bdi></FooterLink> ·{" "}
             <a href={areaPath(null, getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Prices by area")}</a> ·{" "}
+            <a href={buildingPath(null, getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Prices by building")}</a> ·{" "}
             <a href={mapPath(getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Map")}</a> ·{" "}
             <FooterLink href="https://thealik.com/work/dubai-sold-prices/">{t("Case study")}</FooterLink> ·{" "}
             <FooterLink href="https://github.com/mralik/dubai-sold-prices">{t("Source code")}</FooterLink>
