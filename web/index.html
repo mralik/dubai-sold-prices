@@ -36,6 +36,8 @@
         if (l.slice(0, 2) === "ar") {
           document.documentElement.lang = "ar";
           document.documentElement.dir = "rtl";
+          // The site has its own English, and a browser's translation can change what the figures mean.
+          document.documentElement.translate = false;
           document.title = "أسعار بيع العقارات في دبي · اسأل بالعربية";
         }
       })();

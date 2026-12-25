@@ -21,6 +21,7 @@ export function setLanguage(next: Language): void {
   if (typeof document !== "undefined") {
     document.documentElement.lang = next;
     document.documentElement.dir = next === "ar" ? "rtl" : "ltr";
+    document.documentElement.translate = next !== "ar"; // see index.html
     document.title = next === "ar" ? `${ARABIC_NAME} · اسأل بالعربية` : "Dubai Sold Prices · Ask in plain English";
     try { localStorage.setItem("language", next); } catch { /* storage blocked */ }
   }
