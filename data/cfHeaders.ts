@@ -4,30 +4,12 @@
 //
 //   tsx data/cfHeaders.ts
 
-import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import { securityPolicy } from "./securityPolicy";
 
 const html = readFileSync(new URL("../dist/index.html", import.meta.url), "utf8");
-const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]!);
-const hashes = inlineScripts.map((script) => `'sha256-${createHash("sha256").update(script).digest("base64")}'`);
-
-const csp = [
-  "default-src 'self'",
-  // Cloudflare Turnstile, the human check, loads its script and frame from challenges.cloudflare.com.
-  `script-src 'self' ${hashes.join(" ")} https://challenges.cloudflare.com`,
-  "frame-src https://challenges.cloudflare.com",
-  // React sets some inline styles, and the share card is drawn with them.
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com data:",
-  // Share-card images are made in the browser as data: and blob: URLs.
-  "img-src 'self' data: blob:",
-  // html-to-image reads the font files to embed them in the card.
-  "connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-].join("; ");
+const csp = securityPolicy(html);
+const hashes = csp.match(/'sha256-/g) ?? [];
 
 const headers = `/*
   Strict-Transport-Security: max-age=31536000; includeSubDomains

@@ -166,6 +166,14 @@ Each area and community with at least 10 sales of one kind of home has a page, a
 - **Compared with the area.** Price per sq ft for the home sold most, against the same kind of home in the rest of the area, ready with ready or off-plan with off-plan. The building's own sales are left out of the area's side, and both sides need 10 sales.
 - **Same names.** When two areas have a building of the same name, the address includes the area.
 
+## Visitor counts
+
+Cloudflare Web Analytics counts page visits. Cloudflare adds its script to the live pages by itself, so there's no code for it here, only permission: `data/securityPolicy.ts` allows that one script. The figures are in the Cloudflare dashboard under Web Analytics.
+
+- **What it sends:** the page's address without anything after `?` or `#`, the previous page's address cut the same way, loading times, how much the layout moved, memory use, and the browser and its version. Cloudflare adds the country and type of device.
+- **What it doesn't send:** questions (`?q=`) and calculator numbers (`#price=`). This was checked in December 2026 by running the real script and reading what it sent. It set no cookies and stored nothing in the browser. Cloudflare can change its script, so check again now and then.
+- **To turn it off,** remove the `static.cloudflareinsights.com` entries and the footer's sentence, or disable it in the dashboard, which can also leave out visitors in the EU.
+
 ## Preview pictures
 
 A link to an area or building shows its own picture in WhatsApp, LinkedIn and similar apps: the name, the typical price of the home sold most, and its rent and yield where there are enough contracts. There is one per language, 1200 × 630 pixels and about 70 KB. Other pages keep the site's general picture.

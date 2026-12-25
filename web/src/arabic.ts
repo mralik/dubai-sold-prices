@@ -396,6 +396,9 @@ export const ARABIC: Record<string, string> = {
   "Places with too few to show: {count}.": "أماكن بياناتها غير كافية: {count}.",
   "Not on the map yet:": "ليست على الخريطة بعد:",
 
+  // Visitor counts
+  "Page visits are counted by Cloudflare, without cookies. Your questions and the numbers you type aren't part of the count.": "تعدّ كلاودفلير زيارات الصفحات دون ملفات تعريف الارتباط. لا يشمل العدّ أسئلتك ولا الأرقام التي تكتبها.",
+
   // Preview pictures
   "Median ready price": "وسيط سعر الجاهز",
   "Median off-plan price": "وسيط سعر على الخارطة",

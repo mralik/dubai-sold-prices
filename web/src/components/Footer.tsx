@@ -59,6 +59,7 @@ export function Footer({ meta }: { meta: PageMeta | null }) {
               <p><SourceCredit /></p>
             </>
           )}
+          {!meta?.sampleData && <p>{t("Page visits are counted by Cloudflare, without cookies. Your questions and the numbers you type aren't part of the count.")}</p>}
           <p>{t("For information only, not a valuation, financial advice or investment advice.")}</p>
           <p>
             © {new Date().getFullYear()} {t("Built by")} <FooterLink href="https://thealik.com"><bdi>Ali Kalantari</bdi></FooterLink> ·{" "}
