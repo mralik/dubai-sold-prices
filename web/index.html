@@ -38,6 +38,11 @@
           document.documentElement.dir = "rtl";
           // The site has its own English, and a browser's translation can change what the figures mean.
           document.documentElement.translate = false;
+          // Keeps Chrome's translator from starting at all. Otherwise it relabels the page as English.
+          var m = document.createElement("meta");
+          m.name = "google";
+          m.content = "notranslate";
+          document.head.appendChild(m);
           document.title = "أسعار بيع العقارات في دبي · اسأل بالعربية";
         }
       })();

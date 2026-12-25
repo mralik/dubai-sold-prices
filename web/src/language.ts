@@ -21,7 +21,10 @@ export function setLanguage(next: Language): void {
   if (typeof document !== "undefined") {
     document.documentElement.lang = next;
     document.documentElement.dir = next === "ar" ? "rtl" : "ltr";
-    document.documentElement.translate = next !== "ar"; // see index.html
+    // No browser translation of the Arabic page: see index.html.
+    document.documentElement.translate = next !== "ar";
+    document.querySelector('meta[name="google"]')?.remove();
+    if (next === "ar") document.head.append(Object.assign(document.createElement("meta"), { name: "google", content: "notranslate" }));
     document.title = next === "ar" ? `${ARABIC_NAME} · اسأل بالعربية` : "Dubai Sold Prices · Ask in plain English";
     try { localStorage.setItem("language", next); } catch { /* storage blocked */ }
   }
