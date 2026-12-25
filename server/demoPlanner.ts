@@ -2,12 +2,12 @@
 // It understands the common question shapes well enough for a demo and tests.
 // The Claude reader (claudePlanner.ts) handles wording this can't.
 
-import { AREAS, AREA_PATTERNS, isRentOnlyArea } from "./areas";
+import { AREAS, AREA_PATTERNS, EVERYDAY_NAMES, isRentOnlyArea } from "./areas";
 import { COMMUNITIES, COMMUNITY_PATTERNS } from "./communities";
 import { addMonths, defaultDateRange, monthLongLabel, type QueryPlan } from "./plan";
 import { DATA_INFO } from "./dataMode";
 import { displayName } from "./displayName";
-import { buildingLabel, findExactBuildings, findPartialBuilding, tidyName, type Building, type Span } from "./buildings";
+import { buildingLabel, buildingName, findExactBuildings, findPartialBuilding, tidyName, type Building, type Span } from "./buildings";
 
 const DATA_END = DATA_INFO.to;
 
@@ -20,6 +20,29 @@ const UNSUPPORTED: [RegExp, string][] = [
   [/\b(service charges?|maintenance (?:charges?|fees?)|fees?)\b/, "This data only covers sale prices and rents, not fees or charges."],
   [/\bwho\s+(?:bought|buys|sold|sells|owns?|is (?:buying|selling))\b/, "The sales records don't identify buyers, sellers or owners."],
 ];
+
+/** Topics that often come up next to a home or a place name. Checked with place names taken out. */
+const DECLINES: [RegExp, string | ((phrase: string) => string)][] = [
+  [/\b(?:outlook|crash(?:ing)?|bubble|projected|projections?|going forward|expected (?:price|rent|growth|increase|return)s?|(?:over|in|within) the (?:next|coming) (?:\w+ )?(?:months?|years?)|next (?:month|quarter|few|\d+|two|three|five|ten)\b|coming years?|what will\b|will (?:it|they|prices?|rents?|homes?|villas?|apartments?|flats?)\b)/, "I can only report past sales and rents, not predict the future."],
+  // "Changed in 5 years" looks back. "Cost in 5 years" doesn't.
+  [/^(?!.*\b(?:changed?|risen|rose|gone|moved|last|past|have|has|did|trend)\b).*\bin (?:\d+|two|three|four|five|ten) years?\b/, "I can only report past sales and rents, not predict the future."],
+  [/\b(?:good idea|good time|right time|worth (?:buying|investing)|better to (?:buy|sell|wait|invest)|wise to|smart to|recommend)\b/, "I can show past sale prices, but I can't give investment advice."],
+  [/\b(?:abu dhabi|sharjah|ajman|ras al khaimah|fujairah|umm al quwain|al ain|doha|qatar|riyadh|jeddah|saudi|bahrain|manama|kuwait|muscat|oman|london|paris|new york|istanbul|mumbai|india|uk)\b/, (phrase) => `This data only covers Dubai, so I can't answer about "${phrase}".`],
+  [/\b(?:per night|a night|nightly|airbnb|holiday (?:homes?|lets?|rentals?))\b/, "I can only answer about one-year rent contracts, not short stays."],
+  [/\bhow (?:do|can|to|should) (?:i |we |you )?(?:list|sell|register|transfer|apply|advertise|rent out|evict|negotiate)\b|\bhow long (?:do|does|did|will|would|to)\b/, "I can only show past sales and rents, not how to buy, sell or let a home."],
+  [/\b(?:dewa|electricity|water bills?|utilit(?:y|ies)|(?:district )?cooling (?:charges?|costs?|fees?|bills?|system)|chiller|internet|heat(?:ed|ing)|how (?:big|large|spacious)|(?:average|typical|usual) size|noise|noisy|snagging|process|paperwork|documents?|contractors?|lawyers?|legal|disputes?|complaints?|my agent|banks?|interest rates?|swimming|neighbou?rs?|pets?|dogs?|gold|when (?:will|is|does)|(?:monthly )?bills?|furnishing|furniture|renovat\w+|refurbish\w*|fit[\s-]?out|moving costs?|insurance|down ?payments?|deposits?|commissions?|tax(?:es)?|vat|golden visas?|visas?|residency|population|foreigners?|expats?|parking spaces?|parking|traffic|crime|safe|safety|weather|climate|restaurants?|cafes?|nightlife|hotels?(?! (?:apart|flat|unit))|jobs?|salar(?:y|ies)|developers?|builders?|who (?:builds?|built|developed)|schools?|nurser(?:y|ies)|hospitals?|clinics?|metro(?: stations?)?|bus(?:es)?|gyms?|pools?|malls?|supermarkets?)\b/, (phrase) => `This data only covers home sales and rents, so I can't answer about "${phrase}".`],
+];
+/** "A 1-bed near the metro" is still about a home. The reader says it left those words out. */
+const NEARBY = /\b(?:near(?:by)?|close to|next to|beside|opposite|by|with|without|walking distance (?:to|from|of)|minutes? (?:to|from))\s+(?:(?:a|an|the|its?|good|own|private|free|covered)\s+){0,2}(?:schools?|nurser(?:y|ies)|hospitals?|clinics?|metro(?: stations?)?|bus(?:es)?|gyms?|(?:swimming )?pools?|malls?|supermarkets?|parks?|parking(?: spaces?)?|restaurants?|cafes?|water)\b/g;
+
+function declineReason(masked: string): string | null {
+  const q = masked.replace(NEARBY, blank);
+  for (const [pattern, reason] of DECLINES) {
+    const match = pattern.exec(q);
+    if (match) return typeof reason === "string" ? reason : reason(match[0].trim());
+  }
+  return null;
+}
 
 const RENT_WORD = String.raw`(?:rents?|rentals?|rented|renting|leases?|leased|leasing|ejari|tenanc(?:y|ies)|tenants?)`;
 const RENT_TERMS = new RegExp(String.raw`\b(?:(?:yearly|annual|monthly)\s+)?${RENT_WORD}\b(?:\s+(?:contracts?|agreements?|prices?|rates?|values?|income)\b)?`, "g");
@@ -120,7 +143,7 @@ function findAreasAndCommunities(q: string) {
 
 const isCommonWord = (word: string) => FILLER.has(word) || MONTHS.includes(word)
   || [ROOM_WORDS, TYPE_WORDS, REGISTRATION_WORDS, TREND_WORDS, COUNT_WORDS, YEAR_WORDS, RENT_TERMS, YIELD_TERMS, RENT_EXTRAS].some((pattern) => new RegExp(`^(?:${pattern.source})$`).test(word))
-  || /^(?:beds?|bedrooms?|one|two|three|four|five|month|year|lofts?|penthouses?|land|villas?|luxury)$/.test(word);
+  || /^(?:beds?|bedrooms?|one|two|three|four|five|month|year|lofts?|penthouses?|land|villas?|houses?|luxury)$/.test(word);
 
 /** One building from the matches, or a question back to the visitor. */
 function chooseBuilding(options: Building[], areas: string[], words: string): { key: string } | { problem: string; names: string[] } {
@@ -242,7 +265,7 @@ function mentionedRegistrations(q: string): QueryPlan["registration"][] {
   return found;
 }
 
-const MONEY = String.raw`(?:(?:aed|dhs?)\s*\d[\d,.]*(?:\s*(?:k|mn?|mil|millions?|thousand)\b)?|\d[\d,.]*\s*(?:k|mn?|mil|millions?|thousand|aed|dhs?|dirhams?)\b|\d{1,3}(?:,\d{3})+\b|\d{5,}\b)`;
+export const MONEY = String.raw`(?:(?:aed|dhs?)\s*\d[\d,.]*(?:\s*(?:k|mn?|mil|millions?|thousand)\b)?|\d[\d,.]*\s*(?:k|mn?|mil|millions?|thousand|aed|dhs?|dirhams?)\b|\d{1,3}(?:,\d{3})+\b|\d{5,}\b)`;
 const LIMIT_WORD = String.raw`(?:under|below|less than|cheaper than|up to|max(?:imum)?(?: of)?|within|over|above|more than|at least|min(?:imum)?(?: of)?|from|between|around|about)`;
 
 const SIZE = String.raw`\d[\d,.]*\s*(?:sq\.?\s*(?:ft|feet|m|metres?|meters?)|sqft|sqm|square\s+(?:foot|feet|metres?|meters?))\b`;
@@ -267,7 +290,7 @@ const UPPER_AFTER = /^\s*(?:or (?:less|under|below|cheaper)|max(?:imum)?|budget)
 const SPEND_WORDS = /\b(?:where|budget|what can (?:i|we)|can (?:i|we) (?:get|find|afford)|afford|options)\b/;
 const SPEND_BEFORE = /\b(?:for|with|in|around|about|have|spend)\s*$/;
 /** Words that only phrase a budget question. "Best areas" gets the same list, which says how it's ranked. */
-const BUDGET_FILLER = /\b(?:where should (?:i|we)|(?:best|top|good|right) (?:areas?|places?|communit(?:y|ies)|locations?)|buy|buying|purchas(?:e|ing)|afford(?:able)?|budgets?|options?|spend(?:ing)?|live|living|max(?:imum)?|under|below|within|up|less|least|locations?)\b/g;
+const BUDGET_FILLER = /\b(?:where should (?:i|we)|(?:best|top|good|right) (?:areas?|places?|communit(?:y|ies)|locations?)|buy|buying|purchas(?:e|ing)|afford(?:able)?|cheap|budgets?|options?|spend(?:ing)?|live|living|max(?:imum)?|under|below|within|up|less|least|locations?)\b/g;
 
 /** The most someone wants to pay, or null. `q` has its place names blanked out. */
 function readBudget(q: string): { price: number; /** The question with the budget blanked out. Same length. */ rest: string } | null {
@@ -429,7 +452,7 @@ const bedroomMessage = (rooms: QueryPlan["rooms"][]) =>
 function friendlyPlace(name: string): string {
   if (name.includes("|")) return buildingLabel(name);
   const area = AREAS.find((candidate) => candidate.name === name);
-  return area ? displayName(area.name, area.aliases) : name;
+  return area ? displayName(area.name, area.aliases.length ? area.aliases : EVERYDAY_NAMES[area.name] ?? []) : name;
 }
 
 /** Reject comparison shapes the current query plan cannot represent without dropping intent. */
@@ -458,6 +481,11 @@ const FILLER = new Set(`
   home homes property properties residential place places area areas community communities district overall total all any every anywhere
   median average avg mean typical typically usual usually normal actual actually real
   data record records figure figures number numbers stats statistics evidence market history past
+  am i've we've ones one people folks someone anyone similar same guide ballpark rough roughly idea estimate thinking getting get considering interested
+  pricey pricier dear dearer costly need needed money cash difference more less as if so there here then too also about around within
+  day days week moment damage set back fetch fetching fetched charge sort kind kinds type types please thanks thank hey hi whereabouts let's lets
+  having comps comparables comparable averaging closed thoughts they them torn only bro rn atm pls plz wife husband colleague friend share got quote quoted reached was were
+  changed hands moved units buyers buyer owners sellers live living range ranges generally exactly nowadays
   latest current currently now today right recent recently lately dubai uae aed dirham dirhams so far just only also
 `.trim().split(/\s+/));
 
@@ -485,6 +513,73 @@ export function unusedPhrases(question: string): string[] {
     else phrases.push({ ...word });
   }
   return phrases.map(({ start, end }) => source.slice(start, end));
+}
+
+/** Well-known places the figures only cover as part of a bigger area: [names, how to say it, the area]. */
+const PARTS: [RegExp, string, string][] = [
+  [/\b(?:jbr|jumeirah beach residences?)\b/, "JBR", "Dubai Marina"],
+  [/\bbluewaters(?: island)?\b/, "Bluewaters", "Dubai Marina"],
+  [/\bdubai harbou?r\b/, "Dubai Harbour", "Dubai Marina"],
+  [/\bemaar beachfront\b/, "Emaar Beachfront", "Dubai Marina"],
+  [/\b(?:the )?springs\b/, "The Springs", "Emirates Living"],
+  [/\b(?:the )?meadows\b/, "The Meadows", "Emirates Living"],
+  [/\bcity walk\b/, "City Walk", "Al Wasl"],
+  [/\b(?:al )?barari\b/, "Al Barari", "Wadi Al Safa 3"],
+  [/\bdistrict (?:one|1)\b/, "District One", "Al Merkadh"],
+  [/\barabian ranches (?:2|ii|two)\b/, "Arabian Ranches 2", "Wadi Al Safa 7"],
+  [/\b(?:the )?valley\b/, "The Valley", "Al Yufrah 1"],
+];
+
+/** Set when a question is only about a place inside a bigger area. Building names are left to the building search. */
+export function partOfArea(question: string): { reason: string; question: string } | null {
+  const q = tidyQuestion(question);
+  const { matches } = findAreasAndCommunities(q);
+  if (matches.length > 0) return null;
+  for (const [pattern, label, area] of PARTS) {
+    const match = pattern.exec(q);
+    if (!match || findAreasAndCommunities(area.toLowerCase()).matches.length === 0) continue;
+    const without = q.replace(match[0], blank(match[0]));
+    const inName = findExactBuildings(q, [], [], isCommonWord).some((span) => span.end - span.start > match[0].length && span.start <= match.index && span.end >= match.index + match[0].length);
+    // "Bluewaters Bay" is a building, so any word left over belongs to a longer name.
+    if (inName || leftoverWords(without, false).length > 0) continue;
+    return { reason: `I can't show ${label} on its own yet. It's part of ${area}, which I can answer about.`, question: q.replace(match[0], area) };
+  }
+  return null;
+}
+
+/** Where a question names places and buildings. */
+export function placeSpans(question: string): Span[] {
+  const q = question.toLowerCase();
+  const masked = locate(q).masked.slice(2, -2);
+  const spans: Span[] = [];
+  for (let i = 0; i < q.length; i++) {
+    if (q[i] === " " || masked[i] !== " ") continue;
+    const previous = spans.at(-1);
+    if (previous && q.slice(previous.end, i).trim() === "") previous.end = i + 1;
+    else spans.push({ start: i, end: i + 1 });
+  }
+  return spans;
+}
+
+/** Single words the reader has no use for. `q` is lower case with single spaces. */
+export function unusedWords(q: string): Span[] {
+  const { masked, buildings } = locate(q);
+  return leftoverWords(masked.slice(2, -2), buildings.length > 0);
+}
+
+/** Answerable questions about the same home, for when the one asked can't be answered. */
+export function relatedQuestions(question: string): string[] {
+  const { names, areas, masked, problem } = locate(tidyQuestion(question));
+  const [name] = names;
+  if (problem || names.length !== 1 || !name) return [];
+  const [rooms, types] = [mentionedRooms(masked), mentionedPropertyTypes(masked)];
+  const room = rooms.length === 1 ? rooms[0]! : null;
+  const kind = room === "studio" ? "apartments" : types.length === 1 ? `${types[0]}s` : "homes";
+  const homes = `${room === "studio" ? "studio " : room ? `${room}-bed ` : ""}${kind}`;
+  const place = name.includes("|") ? buildingName(name) : friendlyPlace(name);
+  const rent = `Rent for ${homes} in ${place}`;
+  if (areas.some(isRentOnlyArea)) return [rent];
+  return [`What did ${homes} in ${place} sell for?`, rent, `Rental yield for ${homes} in ${place}`];
 }
 
 /** Words left after removing everything that goes into a plan, then the filler. */
@@ -640,6 +735,11 @@ export function demoPlan(question: string): QueryPlan {
     metric: "median_price" as const,
     groupBy: "none" as const,
   };
+
+  const part = partOfArea(question);
+  if (part && !declineReason(masked)) return { status: "unsupported", unsupportedReason: part.reason, ...base };
+  const declined = declineReason(masked);
+  if (declined) return { status: "unsupported", unsupportedReason: declined, ...base };
 
   const budget = readBudget(masked);
   const rentAsked = readRent(masked);

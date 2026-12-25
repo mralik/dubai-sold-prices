@@ -1,4 +1,4 @@
-import { AREAS, isRentOnlyArea } from "./areas";
+import { AREAS, EVERYDAY_NAMES, isRentOnlyArea } from "./areas";
 import { COMMUNITIES } from "./communities";
 import type { QueryPlan } from "./plan";
 import { buildingLabel, normalizeName, tidyName } from "./buildings";
@@ -33,7 +33,7 @@ function areaLabel(question: string, officialName: string): { label: string; ind
   const official = findText(question, officialName);
   if (official) return { label: officialName, index: official.index };
   const area = AREAS.find((candidate) => candidate.name === officialName);
-  for (const alias of area?.aliases ?? []) {
+  for (const alias of [...(area?.aliases ?? []), ...(EVERYDAY_NAMES[officialName] ?? [])]) {
     const matched = findText(question, alias);
     if (matched) {
       const friendly = officialName === "Marsa Dubai" ? displayName(officialName, area?.aliases ?? []) : canonicalAlias(alias);

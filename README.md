@@ -102,13 +102,15 @@ The built-in reader is scored on three question sets, by comparing the query pla
 
 | Question set | Built-in reader | What it tells you |
 |---|---|---|
-| Regression (`evals/questions.json`) | 95/97 (98%) | Known wording still works. The reader was tuned on these, and CI fails below 90%. |
-| Arabic (`evals/arabic.json`) | 48/48 (100%) | Known Arabic wording still works, including Gulf phrasing. Written by the same author as the reader, so new wording will score lower. CI fails below 90%. |
-| Held-out (`evals/holdout.json`) | **24/36 (67%)** | How it copes with new wording. The reader was not tuned on these. |
+| Regression (`evals/questions.json`) | 328/329 (99%) | Known wording still works. The reader was tuned on these, and CI fails below 90%. |
+| Arabic (`evals/arabic.json`) | 84/84 (100%) | Known Arabic wording still works, including Gulf phrasing. Written by the same author as the reader, so new wording will score lower. CI fails below 90%. |
+| Held-out (`evals/holdout.json`) | **45/60 (75%)** | How it copes with new wording. These questions were written after the rules, and scored once. The reader before these rules scored 32/60 (53%) on them. |
 
-Measured on 24 December 2026. The first held-out set scored 24/40 (60%) and exposed real mistakes: "not off-plan" was read as off-plan, and "Q2 2026" as the whole year. Those rules were fixed, that set moved into the regression questions, and a second set, written before the fixes, gave the 67%.
+Measured on 25 December 2026. Everyday wording is handled in `server/wording.ts`, which runs before the reader: it corrects spelling, and turns phrases such as "how busy was JVC" or "ppsf" into words the reader knows. Place names are set aside first, so no rule can change one, and the answer says when a misspelled place was corrected.
 
-Most remaining misses are misspellings, less common wording ("under construction", "total transactions") and out-of-scope questions that mention a home, such as utility bills. When the reader skips a word, the answer says so. The Claude reader has not been scored yet; `ANTHROPIC_API_KEY=... npm run eval:holdout` runs the same questions through it.
+Each earlier held-out set was moved into the regression questions once its misses had been studied. That matters: after the first round of rules, a set written at the same time as them scored 81/83, but one written afterwards scored only 32/52. The held-out figure is the first score. Two answers that misled ("off-plan excluded" read as off-plan, and "more sales" answered with prices) were fixed afterwards, so a new run shows 47/60.
+
+Most remaining misses are phrases the rules don't know. When the reader skips a word, the answer says so. When it can't answer, it suggests questions about the same home that it can. The Claude reader has not been scored yet; `ANTHROPIC_API_KEY=... npm run eval:holdout` runs the same questions through it.
 
 ## Arabic
 

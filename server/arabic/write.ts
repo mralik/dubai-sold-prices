@@ -239,6 +239,11 @@ const SENTENCES: [RegExp, Write][] = [
   rule("This data only covers sales transactions\\.", () => "تغطي هذه البيانات صفقات البيع فقط."),
   rule("I can show past sale prices, but I can't give investment advice\\.", () => "يمكنني عرض أسعار البيع السابقة، لكن لا يمكنني تقديم نصائح استثمارية."),
   rule("This data only covers sale prices and rents, not fees or charges\\.", () => "تغطي هذه البيانات أسعار البيع والإيجارات فقط، لا الرسوم."),
+  rule("This data only covers Dubai, so I can't answer about \"(.+)\"\\.", (m, { quote }) => `تغطي هذه البيانات دبي فقط، لذلك لا يمكنني الإجابة عن «${quote(m[1]!)}».`),
+  rule("I can only show past sales and rents, not how to buy, sell or let a home\\.", () => "أعرض المبيعات والإيجارات السابقة فقط، ولا أشرح خطوات الشراء أو البيع أو التأجير."),
+  rule("This data only covers home sales and rents, so I can't answer about \"(.+)\"\\.", (m, { quote }) => `تغطي هذه البيانات بيع المنازل وتأجيرها فقط، لذلك لا يمكنني الإجابة عن «${quote(m[1]!)}».`),
+  rule("I can't show (.+) on its own yet\\. It's part of (.+), which I can answer about\\.", (m) => `لا يمكنني عرض ${place(m[1]!)} وحدها بعد. هي جزء من ${place(m[2]!)}، ويمكنني الإجابة عنها.`),
+  rule("I read \"(.+)\" as (.+)\\.", (m, { quote }) => `قرأت «${quote(m[1]!)}» على أنها ${place(m[2]!)}.`),
   rule("The sales records don't identify buyers, sellers or owners\\.", () => "لا تذكر سجلات البيع أسماء المشترين أو البائعين أو الملاك."),
   rule("I can only answer about one-year rent contracts, not short stays\\.", () => "أجيب عن عقود الإيجار لمدة سنة فقط، لا عن الإقامات القصيرة."),
   rule("I can show what homes rented for, but not how much a rent may go up\\. .*", () => "يمكنني عرض قيمة الإيجارات، لا مقدار الزيادة المسموح بها. يجيب عن ذلك مؤشر الإيجارات لدى دائرة الأراضي والأملاك في دبي."),
@@ -341,7 +346,9 @@ export function arabicResult(result: AskResult, reading: ArabicReading | null): 
     interpretation: result.interpretation.map(arabicLabel),
     placeLabels: result.placeLabels.map(place),
     unsupported: result.unsupported && say(result.unsupported),
-    ...(result.suggestions ? { suggestions: result.suggestions.map(choice) } : {}),
+    ...(result.suggestions ? { suggestions: result.suggestions.map(choice)
+      // An Arabic question put into English words can't be offered back.
+      .filter((suggestion) => !(reading && result.suggestionsRelated) || hasArabic(suggestion)) } : {}),
     answer: result.answer && { headline: say(result.answer.headline), details: result.answer.details.map(say) },
     warnings: result.warnings.map(say),
     areas: result.areas.map((area) => ({ ...area, area: place(area.area) })),

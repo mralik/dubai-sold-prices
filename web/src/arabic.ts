@@ -72,6 +72,7 @@ export const ARABIC: Record<string, string> = {
   "Calculating from sale records": "الحساب من سجلات البيع",
   "Writing the answer": "كتابة الإجابة",
   "Try again": "إعادة المحاولة",
+  "Try one of these instead:": "جرّب أحد هذه الأسئلة بدلًا من ذلك:",
   "Which one do you mean?": "أيها تقصد؟",
   "I answer questions about past sale prices, sales volumes and rents. Try one of these:": "أجيب عن أسئلة أسعار البيع السابقة وعدد الصفقات والإيجارات. جرّب أحد هذه الأسئلة:",
   "Median 1-bed price in Dubai Marina last year": "السعر الوسيط للشقق بغرفة نوم واحدة في دبي مارينا العام الماضي",

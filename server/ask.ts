@@ -5,14 +5,15 @@ import { readArabic } from "./arabic/read";
 import { arabicResult } from "./arabic/write";
 import { byPlace, monthlySeries, summarize, trendChange, type AreaSummary, type SeriesPoint, type Summary } from "./aggregate";
 import { registrationSplit as buildRegistrationSplit, writeAnswer, type Answer, type RegistrationSplit } from "./answer";
-import { AREAS } from "./areas";
+import { AREAS, EVERYDAY_NAMES } from "./areas";
 import { claudePlan, CLAUDE_MODEL, estimateCostUsd, PlannerError } from "./claudePlanner";
 import { budgetInPlaces, findAreas, type BudgetResult } from "./budget";
 import { buildingPageFor, type BuildingLink } from "./buildingDirectory";
 import { loadBuildingSales, mergeSales } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
-import { asksAboutPrice, asksWithinBudget, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, rentQuestion, unusedPhrases } from "./demoPlanner";
+import { asksAboutPrice, asksWithinBudget, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, unusedPhrases } from "./demoPlanner";
+import { clarify, correctionNote, similarPlaces } from "./wording";
 import { loadHistory, writeHistoryAnswer, type History } from "./history";
 import { checkPrice, formatAsking, tooFewToCheck, type PriceCheck } from "./priceCheck";
 import { addMonths, describePlan, monthLabel, validatePlan, type QueryPlan } from "./plan";
@@ -36,6 +37,8 @@ export interface AskResult {
   unsupported: string | null;
   /** Questions to try instead, when a building name was unclear. */
   suggestions?: string[];
+  /** True when the suggestions are other questions, not choices for an unclear name. */
+  suggestionsRelated?: boolean;
   sql: string | null;
   answer: Answer | null;
   summary: Summary | null;
@@ -97,7 +100,7 @@ function claudeAllowance(): boolean {
 function placeLabel(place: ResolvedPlace, rows: SaleRecord[]): string {
   if (place.kind !== "area") return place.label;
   const aliases = AREAS.find((area) => area.name === place.name)?.aliases ?? [];
-  if (aliases.length > 0) return place.label;
+  if (aliases.length > 0 || (EVERYDAY_NAMES[place.name] && place.label !== place.name)) return place.label;
   const subtitle = projectSubtitle(rows.filter((row) => row.area_name_en === place.name).map((row) => ({ master: row.master_project ?? "", project: row.project_name })));
   if (!subtitle) return place.label;
   const labels = subtitle.replace(/^mostly /, "").split(", ").filter((label) => label.toLowerCase() !== place.label.toLowerCase() && label.toLowerCase() !== place.name.toLowerCase());
@@ -136,20 +139,21 @@ export async function ask(question: string, language: Language = "en"): Promise<
   return language === "ar" ? arabicResult(result, reading) : result;
 }
 
-async function answerQuestion(question: string): Promise<AskResult> {
+async function answerQuestion(original: string): Promise<AskResult> {
   const started = Date.now();
+  const { text: question, corrected } = clarify(original);
   let rawPlan: QueryPlan;
   let planner: AskResult["planner"] = { mode: "demo", model: null, costUsd: null, note: null };
 
   const comparisonReason = comparisonUnsupportedReason(question);
   if (comparisonReason) {
     rawPlan = { ...demoPlan("apartments in Dubai"), status: "unsupported", unsupportedReason: comparisonReason };
-  } else if (namesBuilding(question) || rentQuestion(question).asked || asksAboutPrice(question) || asksWithinBudget(question)) {
+  } else if (partOfArea(question) !== null || namesBuilding(question) || rentQuestion(question).asked || asksAboutPrice(question) || asksWithinBudget(question)) {
     // There are thousands of building names, too many to list for Claude, so code reads these questions. It reads rent, asking-price and budget questions too.
     rawPlan = demoPlan(question);
   } else if (plannerMode() === "claude" && claudeAllowance()) {
     try {
-      const result = await claudePlan(question);
+      const result = await claudePlan(original);
       rawPlan = result.plan;
       planner = { mode: "claude", model: result.model ?? CLAUDE_MODEL, costUsd: estimateCostUsd(result.usage), note: null };
     } catch (err) {
@@ -174,6 +178,7 @@ async function answerQuestion(question: string): Promise<AskResult> {
     plan.propertyType = "villa";
     warnings.push("DLD records townhouses as villas, so this includes both.");
   }
+  if (planner.mode === "demo") warnings.push(...corrected.map(correctionNote));
   // The built-in reader says which words it left out. Claude reads the whole question.
   if (planner.mode === "demo" && plan.status === "ok") {
     const unused = unusedPhrases(question);
@@ -193,8 +198,15 @@ async function answerQuestion(question: string): Promise<AskResult> {
 
   const refuse = (reason: string): AskResult => ({ ...base, unsupported: reason, sql: null, answer: null, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started });
   if (plan.status === "unsupported") {
+    const part = partOfArea(question);
+    if (part && plan.unsupportedReason === part.reason) return { ...refuse(part.reason), suggestions: [part.question, ...relatedQuestions(part.question)].slice(0, 3), suggestionsRelated: true };
     const choices = buildingChoices(question);
-    return { ...refuse(plan.unsupportedReason || "I can't answer that from sales data."), ...(choices.length ? { suggestions: choices } : {}) };
+    const refused = refuse(plan.unsupportedReason || "I can't answer that from sales data.");
+    if (choices.length) return { ...refused, suggestions: choices };
+    const similar = plan.unsupportedReason.startsWith("I don't recognise") ? similarPlaces(question) : [];
+    if (similar.length) return { ...refused, suggestions: similar };
+    const related = relatedQuestions(question);
+    return related.length ? { ...refused, suggestions: related, suggestionsRelated: true } : refused;
   }
 
   if (plan.rentCheck) {

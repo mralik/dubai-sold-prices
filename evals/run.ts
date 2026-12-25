@@ -10,7 +10,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { readArabic } from "../server/arabic/read";
 import { claudePlan } from "../server/claudePlanner";
-import { asksAboutPrice, asksWithinBudget, demoPlan, rentQuestion } from "../server/demoPlanner";
+import { asksAboutPrice, asksWithinBudget, demoPlan, rentQuestion, unusedPhrases } from "../server/demoPlanner";
+import { clarify } from "../server/wording";
 import { validatePlan, type QueryPlan } from "../server/plan";
 
 interface Case { q: string; expect?: Partial<QueryPlan>; unsupported?: boolean }
@@ -21,13 +22,15 @@ const set = holdout ? "holdout" : arabic ? "arabic" : "questions";
 const cases: Case[] = JSON.parse(readFileSync(new URL(`./${set}.json`, import.meta.url), "utf8"));
 const useClaude = Boolean(process.env.ANTHROPIC_API_KEY);
 
+const showSkipped = process.argv.includes("--skipped");
 const lines: string[] = [];
 let passed = 0;
 for (const c of cases) {
   let plan: QueryPlan;
   try {
-    const question = readArabic(c.q)?.english ?? c.q;
-    const raw = useClaude && !rentQuestion(question).asked && !asksAboutPrice(question) && !asksWithinBudget(question) ? (await claudePlan(question)).plan : demoPlan(question);
+    const original = readArabic(c.q)?.english ?? c.q;
+    const question = clarify(original).text;
+    const raw = useClaude && !rentQuestion(question).asked && !asksAboutPrice(question) && !asksWithinBudget(question) ? (await claudePlan(original)).plan : demoPlan(question);
     plan = validatePlan(raw).plan;
   } catch (e) {
     lines.push(`FAIL  ${c.q}\n      error: ${(e as Error).message}`);
@@ -44,6 +47,9 @@ for (const c of cases) {
     }
   }
   if (problems.length === 0) passed++;
+  // Words the answer would say it left out. Not a failure, but worth reading.
+  const skipped = showSkipped && !c.unsupported ? unusedPhrases(clarify(readArabic(c.q)?.english ?? c.q).text) : [];
+  if (skipped.length) lines.push(`      skipped: ${skipped.join(" | ")}`);
   lines.push(`${problems.length ? "FAIL" : "PASS"}  ${c.q}${problems.length ? `\n      ${problems.join("\n      ")}` : ""}`);
 }
 

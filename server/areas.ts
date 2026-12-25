@@ -76,7 +76,25 @@ export function canonicalArea(input: string): string | null {
   return null;
 }
 
+/**
+ * Everyday names for areas the land register files under another name. They're kept out of
+ * areaAliases.json, because those also name the area pages and their addresses.
+ */
+export const EVERYDAY_NAMES: Record<string, string[]> = {
+  "Hadaeq Sheikh Mohammed Bin Rashid": ["dubai hill"],
+  "Nadd Hessa": ["dubai silicon oasis", "silicon oasis", "dso"],
+  "Al Barshaa South Second": ["dubai science park", "science park"],
+  "Palm Deira": ["dubai islands", "dubai island"],
+  "Al Thanayah Fourth": ["emirates living"],
+  "Al Thanyah Third": ["the greens"],
+  "Al Thanyah First": ["barsha heights", "tecom"],
+  "Al Kheeran": ["dubai festival city", "festival city"],
+  "Jumeirah First": ["la mer", "port de la mer"],
+  "Me'Aisem First": ["production city"],
+  "Nad Al Shiba First": ["nad al sheba 1", "nad al sheba first"],
+};
+
 /** Every name and nickname, longest first, for matching inside free text. */
 export const AREA_PATTERNS: { pattern: string; name: string }[] = ALL_AREAS.flatMap((a) =>
-  [a.name, ...a.aliases].map((p) => ({ pattern: p.toLowerCase(), name: a.name })),
+  [a.name, ...a.aliases, ...(EVERYDAY_NAMES[a.name] ?? [])].map((p) => ({ pattern: p.toLowerCase(), name: a.name })),
 ).sort((x, y) => y.pattern.length - x.pattern.length);
