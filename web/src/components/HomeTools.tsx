@@ -1,0 +1,30 @@
+import { Building2, MapPin, Scale, Tag, type LucideIcon } from "lucide-react";
+import { areaPath, buildingPath, rentBuyPath } from "../areaRoute";
+import { t, useLanguage } from "../language";
+
+const CARD = "card focus-ring group flex h-full w-full flex-col items-start px-4 py-4 text-start transition hover:border-gulf-400/40 hover:bg-gulf-400/[0.04] sm:px-5";
+
+function Tool({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
+  return (
+    <>
+      <span className="grid size-9 place-items-center rounded-xl border border-gulf-400/30 bg-gulf-400/10 text-gulf-300"><Icon className="size-[18px]" aria-hidden /></span>
+      <span className="mt-3 font-semibold text-ink-100 group-hover:text-gulf-300">{title}</span>
+      <span className="mt-1 text-xs leading-relaxed text-ink-400 sm:text-sm">{text}</span>
+    </>
+  );
+}
+
+/** The site's main tools, for visitors who'd rather not start with a question. */
+export function HomeTools({ onCheckPrice }: { onCheckPrice: () => void }) {
+  const language = useLanguage();
+  return (
+    <nav aria-label={t("Where to start")}>
+      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <li><button type="button" onClick={onCheckPrice} className={CARD}><Tool icon={Tag} title={t("Check a price")} text={t("See how an asking price or rent compares with past deals.")} /></button></li>
+        <li><a href={rentBuyPath(language)} className={CARD}><Tool icon={Scale} title={t("Rent or buy?")} text={t("Compare what each would cost you over the years.")} /></a></li>
+        <li><a href={areaPath(null, language)} className={CARD}><Tool icon={MapPin} title={t("Prices by area")} text={t("Prices, rents and yields for each area.")} /></a></li>
+        <li><a href={buildingPath(null, language)} className={CARD}><Tool icon={Building2} title={t("Prices by building")} text={t("Typical prices and latest sales in busy buildings.")} /></a></li>
+      </ul>
+    </nav>
+  );
+}

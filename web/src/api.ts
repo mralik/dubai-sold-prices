@@ -23,7 +23,7 @@ export interface Meta {
   arabicExamples?: string[];
   sampleData: boolean;
   /** The area pages, most sales first. `places` are the areas and communities each one covers. */
-  areaPages?: { slug: string; name: string; arabicName: string; wellKnown: boolean; places: string[] }[];
+  areaPages?: { slug: string; name: string; arabicName: string; wellKnown: boolean; places: string[]; /** Its point on the home page's small map, with the sales and median price per sq ft of 1-bed apartments. */ spot?: { x: number; y: number; sales: number; psf: number } | null }[];
   /** Cloudflare Turnstile site key, when the server asks visitors to prove they're human. */
   turnstileSiteKey?: string | null;
 }

@@ -1,4 +1,4 @@
-import { BookOpenText, Building2, Database, Moon, Sun } from "lucide-react";
+import { Building2, Database, Moon, Sun } from "lucide-react";
 import type { PageMeta } from "../api";
 import { areaPath, buildingPath, mapPath, rentBuyPath } from "../areaRoute";
 import { useTheme } from "../theme";
@@ -70,17 +70,9 @@ export function Header({ meta, onLanguage, languageHref, homeHref = "/" }: { met
               )}
             </span>
           )}
-          {meta && (
-            <span
-              className={`hidden items-center gap-1.5 rounded-full px-3 py-1.5 font-medium whitespace-nowrap sm:inline-flex ${
-                meta.planner === "claude"
-                  ? "border border-gulf-400/40 bg-gulf-400/10 text-gulf-300"
-                  : "border border-line/10 bg-line/[0.03] text-ink-400"
-              }`}
-              title={meta.planner === "claude" ? t("Questions are read by {model}", { model: meta.model ?? "Claude" }) : t("Questions are read by the built-in reader")}
-            >
-              {meta.planner === "claude" ? <span className="size-1.5 rounded-full bg-gulf-400" /> : <BookOpenText className="size-3.5" aria-hidden />}
-              {meta.planner === "claude" ? "Claude" : t("Built-in reader")}
+          {meta?.planner === "claude" && (
+            <span className="hidden items-center gap-1.5 rounded-full border border-gulf-400/40 bg-gulf-400/10 px-3 py-1.5 font-medium whitespace-nowrap text-gulf-300 sm:inline-flex" title={t("Questions are read by {model}", { model: meta.model ?? "Claude" })}>
+              <span className="size-1.5 rounded-full bg-gulf-400" />Claude
             </span>
           )}
           <LanguageToggle onChange={onLanguage} href={languageHref} />

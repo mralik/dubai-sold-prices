@@ -24,6 +24,8 @@ import { loadHistory, type History } from "./history";
 import { formatAsking } from "./priceCheck";
 import type { ResolvedPlace } from "./placeLabels";
 import type { QueryPlan } from "./plan";
+import { toMap } from "./mapFrame";
+import { pointFor } from "./mapPoint";
 import { projectSubtitle, isBlankPlaceName } from "./projectLabel";
 import { homeName, rentsForSales, type RentResult } from "./rents";
 import type { SaleRecord } from "./sampleData";
@@ -283,10 +285,20 @@ export const areaList = (pages: AreaPage[]): AreaListRow[] => pages.map(({ slug,
   ({ slug, name, arabicName, fullName, subtitle, sales, home: main?.home ?? null, median: main?.all.median ?? null, yield: mainYield }));
 
 /** For links to the pages. A community that shares its page with an area is found under both names. */
+/** The small map on the home page shows this kind of home, which the most areas have. */
+const spotOf = (page: AreaPage) => {
+  const point = pointFor(page);
+  const home = page.homes.find((item) => item.type === "apartment" && item.rooms === "1");
+  if (!point || !home) return null;
+  const [x, y] = toMap(point.lat, point.lon);
+  return { x: Math.round(x), y: Math.round(y), sales: home.all.count, psf: home.psf };
+};
+
 export const areaDirectory = (pages: AreaPage[]) => pages.map((page) => ({
   slug: page.slug, name: page.name, arabicName: page.arabicName,
   // An official name that needs explaining isn't one people look for.
   wellKnown: page.subtitle === null,
+  spot: spotOf(page),
   places: [`${page.kind}:${page.place}`, ...(page.kind === "community" ? page.official.filter((area) => !pages.some((other) => other.place === area)).map((area) => `area:${area}`) : [])],
 }));
 

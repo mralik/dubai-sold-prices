@@ -14,6 +14,7 @@ import { StatTiles } from "./components/StatTiles";
 import { Interpretation } from "./components/Interpretation";
 import { RecordsTable } from "./components/RecordsTable";
 import { AgentReport } from "./components/AgentReport";
+import { HomeTools } from "./components/HomeTools";
 import { HowItWorks } from "./components/HowItWorks";
 import { Footer } from "./components/Footer";
 import { LoadingState, ErrorState, UnsupportedState } from "./components/States";
@@ -25,11 +26,15 @@ import { answerSearch, answerUrl, dataVersionsDiffer, readAnswerSearch } from ".
 
 const TrendChart = lazy(() => import("./components/TrendChart").then((module) => ({ default: module.TrendChart })));
 const HistoryChart = lazy(() => import("./components/HistoryChart").then((module) => ({ default: module.HistoryChart })));
+const HomeMap = lazy(() => import("./components/HomeMap"));
 const HomeSnapshot = lazy(() => import("./components/HomeSnapshot"));
 
 function ChartSkeleton() {
   return <div className="card h-80 animate-pulse bg-line/[0.03]" aria-label={t("Loading chart")} />;
 }
+
+/** Keeps the map's place while it loads, so nothing jumps. */
+const MAP_SPACE = <div className="card aspect-[1/1.21] animate-pulse bg-line/[0.03]" aria-hidden />;
 
 const homePath = (): string => `${window.location.pathname}${isArabic() ? "?lang=ar" : ""}`;
 
@@ -113,6 +118,8 @@ export default function App() {
     : [];
 
   const compactHero = Boolean(result) || loading;
+  const ready = Boolean(meta || loading || result || error);
+  const spots = (meta?.areaPages ?? []).filter((area) => area.spot);
   const onQuestionChange = (value: string) => {
     setQuestion(value);
     if (!value.trim()) {
@@ -123,6 +130,17 @@ export default function App() {
       setLinkData(null);
       window.history.replaceState(null, "", homePath());
     }
+  };
+  /** Puts a price question in the search box, with the price selected, ready to change. */
+  const startPriceCheck = () => {
+    const text = t("Is AED 1.2M fair for a 1-bed apartment in JVC?");
+    onQuestionChange(text);
+    requestAnimationFrame(() => {
+      const box = document.getElementById("question") as HTMLInputElement | null;
+      const amount = /\d[\d.]*(?:M| مليون)?/.exec(text);
+      box?.focus();
+      if (amount) box?.setSelectionRange(amount.index, amount.index + amount[0].length);
+    });
   };
   const newQuestion = () => {
     abortRef.current?.abort();
@@ -145,15 +163,33 @@ export default function App() {
       {!compactHero && (
         <section className="relative overflow-hidden">
           <div className="pattern pointer-events-none absolute inset-0 opacity-[0.035]" aria-hidden />
-          <div className="relative mx-auto max-w-5xl px-4 pt-8 pb-2 sm:px-6 sm:pt-10">
-            <p className="inline-flex items-center gap-2 rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-xs font-medium text-ink-300 backdrop-blur">
-              <span className="relative inline-flex size-2 rounded-full bg-gulf-400" />
-              {searchBadge} · {t("Dubai, UAE")}
-            </p>
-            <h1 className="mt-4 max-w-3xl text-3xl leading-[1.05] font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">
-              {t("What did Dubai homes")} <span className="text-gold-300">{t("actually sell for?")}</span>
-            </h1>
-            <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("Ask your own question, or start from a place below.")}</p>
+          <div className="relative mx-auto grid max-w-6xl gap-x-6 gap-y-6 px-4 pt-8 sm:px-6 sm:pt-10 md:grid-cols-[minmax(0,1fr)_19rem] lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-x-10">
+            <div className="min-w-0">
+              <h1 className="max-w-3xl text-3xl leading-[1.05] font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">
+                {t("What did Dubai homes")} <span className="text-gold-300">{t("actually sell for?")}</span>
+              </h1>
+              <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("See what homes sold and rented for. Ask a question, or explore the map.")}</p>
+              <div className={`mt-6 ${ready ? "" : "invisible"}`}>
+                <SearchBox value={question} onChange={onQuestionChange} onSubmit={(value) => void submit(value)} loading={loading} />
+                <Examples examples={((language === "ar" ? meta?.arabicExamples : null) ?? meta?.examples ?? []).slice(0, 4)} onPick={(q) => void submit(q)} disabled={loading} />
+                {facts.length > 0 && (
+                  <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-xs text-ink-400">
+                    {facts.map(({ icon: Icon, text }) => (
+                      <li key={text} className="inline-flex items-center gap-1.5">
+                        <Icon className="size-3.5 text-ink-500" aria-hidden />
+                        {text}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+            <div className={`md:col-span-2 md:row-start-2 ${ready ? "" : "invisible"}`}><HomeTools onCheckPrice={startPriceCheck} /></div>
+            {(!meta || spots.length > 0) && (
+              <div className={`sm:max-w-md md:col-start-2 md:row-start-1 md:max-w-none ${ready ? "" : "invisible md:visible"}`}>
+                <Suspense fallback={MAP_SPACE}>{meta ? <HomeMap areas={spots} /> : MAP_SPACE}</Suspense>
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -181,9 +217,9 @@ export default function App() {
         </section>
       )}
 
-      <main className="relative mx-auto max-w-5xl px-4 pb-20 sm:px-6">
+      <main className={`relative mx-auto min-h-dvh px-4 pb-20 sm:px-6 ${compactHero ? "max-w-5xl" : "max-w-6xl"} ${ready ? "" : "invisible"}`}>
         {/* On the home page this loads right away, but shows once the part above it is complete, so nothing jumps. */}
-        <div ref={resultsRef} aria-live="polite" aria-busy={loading} className={`mt-6 flex scroll-mt-24 flex-col gap-5 ${meta || loading || result || error ? "" : "invisible"}`}>
+        <div ref={resultsRef} aria-live="polite" aria-busy={loading} className="mt-6 flex scroll-mt-24 flex-col gap-5">
           {!loading && !result && !error && (
             <div className="order-2">
               <Suspense fallback={<SnapshotSkeleton />}>
@@ -191,26 +227,7 @@ export default function App() {
               </Suspense>
             </div>
           )}
-          {!compactHero && (
-            <section className="order-1" aria-labelledby="ask-heading">
-              <h2 id="ask-heading" className="text-sm font-semibold text-ink-100">{t("Ask about a place")}</h2>
-              <div className="mt-3">
-                <SearchBox value={question} onChange={onQuestionChange} onSubmit={(value) => void submit(value)} loading={loading} />
-                <Examples examples={((language === "ar" ? meta?.arabicExamples : null) ?? meta?.examples ?? []).slice(0, 6)} onPick={(q) => void submit(q)} disabled={loading} />
-              </div>
-              {facts.length > 0 && (
-                <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-ink-400">
-                  {facts.map(({ icon: Icon, text }) => (
-                    <li key={text} className="inline-flex items-center gap-1.5">
-                      <Icon className="size-3.5 text-ink-500" aria-hidden />
-                      {text}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="mt-8"><BrowseAreas areas={meta?.areaPages ?? []} /></div>
-            </section>
-          )}
+          {!compactHero && <div className="order-1"><BrowseAreas areas={meta?.areaPages ?? []} /></div>}
           {loading && <LoadingState />}
           {!loading && error && <div className="order-3"><ErrorState message={error} onRetry={question ? () => void submit(question) : undefined} /></div>}
           {!loading && !error && result && (

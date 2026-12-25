@@ -40,7 +40,8 @@ export function setLanguage(next: Language): void {
 export const useLanguage = (): Language => useSyncExternalStore(
   (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
   getLanguage,
-  () => "en",
+  // The same when the ready-made pages are written, so an Arabic page links to Arabic pages.
+  getLanguage,
 );
 
 /** The text in the page's language. {name} is replaced with a value. */

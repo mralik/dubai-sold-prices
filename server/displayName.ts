@@ -7,7 +7,7 @@ const DLD_SUBDIVISION = /^(Al |Wadi |Madinat |Hadaeq |Me'|Jabal |Nad |Nadd |Saih
 function titleCase(value: string): string {
   // "dip 2" is Dubai Investment Park 2.
   if (/^[a-z]{2,4} \d+$/.test(value)) return value.toUpperCase();
-  return value.split(/\s+/).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+  return value.split(/\s+/).map((word) => (word === "of" ? word : word.charAt(0).toUpperCase() + word.slice(1))).join(" ");
 }
 
 export function displayName(official: string, aliases: string[]): string {

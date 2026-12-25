@@ -396,6 +396,18 @@ export const ARABIC: Record<string, string> = {
   "Places with too few to show: {count}.": "أماكن بياناتها غير كافية: {count}.",
   "Not on the map yet:": "ليست على الخريطة بعد:",
 
+  // Home page
+  "See what homes sold and rented for. Ask a question, or explore the map.": "اعرف بكم بيعت المنازل وأُجّرت. اطرح سؤالاً أو استكشف الخريطة.",
+  "Is AED 1.2M fair for a 1-bed apartment in JVC?": "هل 1.2 مليون درهم سعر عادل لشقق بغرفة نوم واحدة في قرية جميرا الدائرية؟",
+  "Where to start": "من أين تبدأ",
+  "Check a price": "تحقق من سعر",
+  "See how an asking price or rent compares with past deals.": "قارن السعر المطلوب أو الإيجار بالصفقات السابقة.",
+  "Compare what each would cost you over the years.": "قارن تكلفة كل خيار عليك على مدى السنوات.",
+  "Prices, rents and yields for each area.": "الأسعار والإيجارات والعوائد لكل منطقة.",
+  "Typical prices and latest sales in busy buildings.": "الأسعار المعتادة وأحدث المبيعات في المباني النشطة.",
+  "1-bed price per sq ft across Dubai": "سعر القدم المربعة، شقق بغرفة نوم",
+  "Open the map": "افتح الخريطة",
+
   // Visitor counts
   "Page visits are counted by Cloudflare, without cookies. Your questions and the numbers you type aren't part of the count.": "تعدّ كلاودفلير زيارات الصفحات دون ملفات تعريف الارتباط. لا يشمل العدّ أسئلتك ولا الأرقام التي تكتبها.",
 

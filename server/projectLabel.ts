@@ -2,6 +2,7 @@
 // master_project is used when it is a real place. A blank value, or a zone
 // code such as DMCC-EZ2, falls back to the project name.
 
+import { tidyName } from "./buildings";
 import { COMMUNITIES } from "./communities";
 
 const masterToCommunity = new Map<string, string>();
@@ -28,7 +29,7 @@ export function salePlaceName(master: string, project: string): string | null {
   return null;
 }
 
-/** Top one or two place names, for example "mostly LUNAYA". */
+/** Top one or two place names, for example "mostly Lunaya". */
 export function projectSubtitle(rows: { master: string; project: string }[]): string | null {
   const counts = new Map<string, number>();
   for (const row of rows) {
@@ -38,7 +39,7 @@ export function projectSubtitle(rows: { master: string; project: string }[]): st
   }
   const top = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 2);
   if (top.length === 0) return null;
-  return `mostly ${top.map(([label]) => label).join(", ")}`;
+  return `mostly ${top.map(([label]) => tidyName(label)).join(", ")}`;
 }
 
 /** The project, or the community it belongs to, that accounts for the most sales. */

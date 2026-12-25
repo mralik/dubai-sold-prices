@@ -6,9 +6,11 @@
 
 import type { AreaPage } from "./areaPages";
 import { arabicHomes } from "./arabic/homes";
-import { onMap, toMap } from "./mapFrame";
-import points from "./areaPoints.json";
+import { toMap } from "./mapFrame";
+import { pointFor } from "./mapPoint";
 import shapes from "./mapShapes.json";
+
+export { pointFor };
 
 /** The map's address, /areas/map. No area page may use it. */
 export const MAP_SLUG = "map";
@@ -41,21 +43,6 @@ export interface AreaMap {
   /** Places with a page but no known position. */
   missing: { slug: string; name: string }[];
   shapes: { land: string; roads: string };
-}
-
-type AreaPoint = { lat: number; lon: number; osm: string; near?: boolean };
-const POINTS = points.points as Record<string, AreaPoint>;
-
-/** The sample data uses everyday names where the official data has others. */
-const SAMPLE_PLACES: Record<string, string> = {
-  "Downtown Dubai": "area:Burj Khalifa", "Dubai Marina": "area:Marsa Dubai", "Jumeirah Village Circle": "area:Al Barsha South Fourth", "Jumeirah Lake Towers": "community:JLT",
-  "Dubai Hills Estate": "area:Hadaeq Sheikh Mohammed Bin Rashid", "Dubai Creek Harbour": "area:Al Khairan First", "Arabian Ranches": "area:Wadi Al Safa 6", "DAMAC Hills 2": "community:Damac Hills 2",
-  "International City": "area:Al Warsan First", "Al Barsha": "area:Al Barsha First", "Mohammed Bin Rashid City": "area:Al Merkadh", "Dubai South": "area:Madinat Al Mataar",
-};
-
-export function pointFor(page: Pick<AreaPage, "kind" | "place">): AreaPoint | null {
-  const point = POINTS[`${page.kind}:${page.place}`] ?? POINTS[SAMPLE_PLACES[page.place] ?? ""];
-  return point && onMap(point.lat, point.lon) ? point : null;
 }
 
 const labelOf = (page: AreaPage, key: string) => page.homes.find((home) => `${home.type}:${home.rooms}` === key)?.home;

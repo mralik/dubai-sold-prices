@@ -7,6 +7,7 @@ import { AREAS } from "./areas";
 import { COMMUNITIES, communityProjects, communityValues } from "./communities";
 import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
+import { tidyName } from "./buildings";
 import { displayName } from "./displayName";
 import { addMonths, monthLongLabel } from "./plan";
 import { projectSubtitle, dominantProject, isBlankPlaceName, salePlaceName } from "./projectLabel";
@@ -300,7 +301,7 @@ export function likeForLikeChange(recent: MixSale[], prior: MixSale[], placeName
     return a === b || a.startsWith(b) || b.startsWith(a);
   });
   const single = segments!.length === 1 && first.unit && !sameAsPlace(first.unit) ? first.unit : null;
-  const label = segments!.length > 1 ? `${homes}, ${segments!.length} projects compared` : single ? `${homes} in ${single}` : homes;
+  const label = segments!.length > 1 ? `${homes}, ${segments!.length} projects compared` : single ? `${homes} in ${tidyName(single)}` : homes;
   return {
     changePct: Math.round(weighted((x) => x.changePct) * 10) / 10,
     segmentsUsed: price.length,
@@ -627,7 +628,7 @@ function collectLaunches(areas: PlaceSpec[], isRecent: (point: Point) => boolean
       const asked = known && project ? project : questionName(place.kind, place.officialName, place.name);
       const homes = segmentHomes(launch.registration, launch.propertyType, launch.rooms, false);
       rows.push({
-        name: project || place.name,
+        name: project ? tidyName(project) : place.name,
         detail: `${launch.recentSales.toLocaleString("en-US")} ${homes} sales`,
         sales: launch.recentSales,
         question: segmentQuestion(asked, homes, "launch"),
