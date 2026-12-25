@@ -23,6 +23,40 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <script>
+      // Just after a deploy, a new file can be "not found" for a few seconds, which would leave a blank page.
+      // Reload up to 3 times in a minute, waiting longer each time, then say what to do.
+      (function () {
+        var waiting = false;
+        function retry() {
+          if (waiting) return;
+          var tries = null;
+          try {
+            var saved = JSON.parse(sessionStorage.getItem("reloads") || "null");
+            tries = saved && Date.now() - saved.at < 60000 ? saved.tries : 0;
+            if (tries < 3) sessionStorage.setItem("reloads", JSON.stringify({ tries: tries + 1, at: Date.now() }));
+          } catch (e) { tries = null; }
+          // Without storage the tries can't be counted, so it never reloads by itself.
+          if (tries !== null && tries < 3) {
+            waiting = true;
+            setTimeout(function () { location.reload(); }, [1500, 4000, 8000][tries]);
+            return;
+          }
+          var root = document.getElementById("root");
+          if (root && !root.firstChild) {
+            root.style.cssText = "padding:4rem 1.5rem;text-align:center;font-family:system-ui,sans-serif";
+            root.textContent = document.documentElement.lang === "ar" ? "تعذر تحميل الصفحة. أعد تحميلها بعد قليل." : "The page didn't load. Please reload it in a moment.";
+          }
+        }
+        // Errors loading a file don't bubble, so listen on the way down.
+        addEventListener("error", function (event) {
+          var file = event.target;
+          if (file && (file.tagName === "SCRIPT" || (file.tagName === "LINK" && file.rel === "stylesheet")) && /\/static\//.test(file.src || file.href)) retry();
+        }, true);
+        // The same for parts of the page that load later, such as the charts.
+        addEventListener("vite:preloadError", retry);
+      })();
+    </script>
+    <script>
       // Apply the saved or system theme before the page paints, so there's no flash.
       (function () {
         var t = null;
