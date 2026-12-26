@@ -17,6 +17,7 @@ import { applyFilters, filterChoices } from "./applyFilters";
 import { hasFilters, type FilterChoices, type Filters } from "./filters";
 import { assist, ASSIST_MODEL, assistantReady, isUnsure } from "./assist";
 import { clarify, correctionNote, similarPlaces } from "./wording";
+import { initialSalesNote } from "./initialSales";
 import { loadHistory, writeHistoryAnswer, type History } from "./history";
 import { checkPrice, formatAsking, tooFewToCheck, type PriceCheck } from "./priceCheck";
 import { addMonths, describePlan, monthLabel, priceLimits, validatePlan, type QueryPlan } from "./plan";
@@ -337,6 +338,17 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
   const budget = limits ? budgetInPlaces(plan, resolvedPlaces, labels, resolvedPlaces.map((place) => (resolvedPlaces.length === 1 ? rows : rows.filter((sale) => saleMatchesPlace(sale, place))))) : null;
   const answer = checked?.answer ?? writeAnswer(plan, summary, areas, change, labels);
   if (budget) Object.assign(answer, { headline: budget.answer.headline, details: [...budget.answer.details, answer.headline, ...answer.details] });
+  const split = buildRegistrationSplit(rows, plan);
+  // Across different homes, the median would move because the mix does.
+  const oneHome = plan.propertyType !== "any" && (plan.rooms !== "any" || Boolean(plan.compareRooms));
+  if (oneHome && (plan.metric !== "count" || checked)) {
+    const perSqft = checked ? checked.check.basis === "psf" : plan.metric === "median_price_per_sqft";
+    const ready = plan.registration === "ready" || split !== null;
+    const sides = resolvedPlaces.length > 1
+      ? resolvedPlaces.map((place, i) => ({ sales: rows.filter((sale) => saleMatchesPlace(sale, place)), side: labels[i], building: place.kind === "building" }))
+      : [{ sales: split ? rows.filter((sale) => sale.registration === "ready") : rows, side: undefined, building: resolvedPlaces[0]?.kind === "building" }];
+    answer.details.push(...sides.flatMap(({ sales, ...side }) => initialSalesNote(sales, { ready, perSqft, ...side }) ?? []));
+  }
   if (unusual.length > 0 && !checked) answer.details.push(unusualNote(unusual.length));
   // Rents are extra to a sales answer, so a problem reading them never blocks one.
   const rent = plan.size ? null : await rentsForSales(plan, resolvedPlaces).catch((err: unknown) => {
@@ -354,7 +366,7 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     rent,
     placeLabels: labels,
     interpretation: describePlan(plan, labels),
-    registrationSplit: buildRegistrationSplit(rows, plan),
+    registrationSplit: split,
     unsupported: null,
     sql,
     answer,

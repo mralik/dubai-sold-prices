@@ -449,6 +449,7 @@ The application code is licensed under the [MIT License](LICENSE). The DLD data 
 - The public demo answers one area or community at a time, to stay within Cloudflare's free plan.
 - Yearly medians cover whatever sold that year, so part of a change can come from different buildings selling. They aren't a like-for-like price index.
 - Unusually low prices can only be spotted in buildings with at least 10 similar sales in the period. A few may remain elsewhere.
+- About 1 in 8 ready sales are recorded as "initial sales" (بيع مبدئي, "Delayed Sell" in the English files). They sell at the same prices as other ready homes in the same project, so they're counted. They're often in newer buildings, so where leaving them out would move a median by more than 5%, the answer and the area or building page say so (for one kind of home, such as 3-bed apartments). Yields and yearly figures count them without a note. DLD publishes no definition of the term.
 - Many one-word building names are ordinary words ("Waterfront"). They count as a building only when no place is named, or when the building is in the area named.
 - With `ANTHROPIC_API_KEY` set, questions that name a building, a rent or an asking price still use the built-in reader, because there are too many building names to list for Claude, and code reads the amounts.
 - Rents cover 12 months or whole years, not single months or quarters. The rent export may be refreshed only once a year. When it's older than the sales, rents and yields both use the last 12 months it covers.

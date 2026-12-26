@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { AskResult } from "../api";
 import { aed, dateShort, dirhams, monthLong, num, perSqft, roomsLabel, today, typeLabel } from "../format";
 import { isArabic, t } from "../language";
-import { buildReportTitle, buildWhatsAppSummary, forClient, hasYears, reportDetails, reportKind, reportSources, selectComparables, type AgentDetails } from "../report";
+import { buildReportTitle, buildWhatsAppSummary, forClient, hasYears, initialSalesLines, reportDetails, reportKind, reportSources, selectComparables, type AgentDetails } from "../report";
 import { withinLabel } from "../budget";
 import { isDldData } from "../dataSource";
 import { SourceCredit } from "./Footer";
@@ -126,6 +126,7 @@ export default function ReportView({ result, agent, onClose }: Props) {
               </div>
             ))}
           </div>)}
+          {summary && !result.priceCheck && !comparing && initialSalesLines(result).map((line) => <p key={line} className="mt-3 text-sm text-slate-600">{line}</p>)}
           {summary && result.lowSample && (
             <div className="mt-5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-950" role="note">
               <p className="flex items-start gap-2 font-semibold"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{t(LOW_SAMPLE_WARNING)}</p>

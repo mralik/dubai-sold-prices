@@ -1,0 +1,72 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { hasArabic } from "../server/arabic/letters";
+import { homesFrom } from "../server/areaPages";
+import { initialSalesIn, initialSalesNote, isInitialSale } from "../server/initialSales";
+import type { AskResult } from "../server/ask";
+import { initialSalesLines } from "../web/src/report";
+import { Homes } from "../web/src/components/AreaView";
+import { setLanguage } from "../web/src/language";
+
+const sales = (count: number, price: number, type: number) => Array.from({ length: count }, (_, i) => ({
+  transaction_id: `1-${type}-2026-${price}${i}`, property_type: "apartment" as const, rooms: "3" as const, registration: "ready" as const, price_aed: price, price_per_sqft: price / 1000,
+}));
+
+describe("initial sales", () => {
+  afterEach(() => { setLanguage("en"); vi.unstubAllGlobals(); vi.resetModules(); });
+
+  it("are known by the sale type in the id", () => {
+    for (const id of ["1-41-2026-8515", "1-715-2026-3", "1-95-2026-3", "1-93-2026-3"]) expect(isInitialSale(id)).toBe(true);
+    for (const id of ["1-11-2026-41", "1-102-2026-41", "1-411-2026-8", "S-000041"]) expect(isInitialSale(id)).toBe(false);
+  });
+
+  it("are mentioned only when they clearly move the median", () => {
+    const usual = sales(14, 2_000_000, 11);
+    expect(initialSalesIn([...usual, ...sales(16, 3_000_000, 41)])).toEqual({ count: 16, total: 30, without: 2_000_000 });
+    expect(initialSalesIn([...usual, ...sales(16, 2_050_000, 41)])).toBeNull(); // moves it by 2.5%
+    expect(initialSalesIn([...sales(5, 2_000_000, 11), ...sales(9, 3_000_000, 41)])).toBeNull(); // too few of them
+    expect(initialSalesIn([...sales(9, 2_000_000, 11), ...sales(16, 3_000_000, 41)])).toBeNull(); // too few others
+  });
+
+  it("are described with the measure and the place asked about", () => {
+    const mixed = [...sales(14, 2_000_000, 11), ...sales(16, 3_000_000, 41)];
+    expect(initialSalesNote(mixed, { ready: true, perSqft: false })).toBe("16 of these 30 ready sales are recorded as initial sales, often in newer buildings. Without them, the ready median would be AED 2M.");
+    expect(initialSalesNote(mixed, { ready: false, perSqft: true, side: "JVC" })).toBe("For JVC, 16 of the 30 sales are recorded as initial sales, often in newer buildings. Without them, the median would be AED 2,000 per sq ft.");
+  });
+
+  it("aren't put down to newer buildings within one building", () => {
+    const mixed = [...sales(14, 2_000_000, 11), ...sales(16, 3_000_000, 41)];
+    expect(initialSalesNote(mixed, { ready: true, perSqft: false, building: true })).toBe("16 of these 30 ready sales are recorded as initial sales. Without them, the ready median would be AED 2M.");
+    expect(renderToStaticMarkup(<Homes building page={{ homes: homesFrom(mixed, () => null), otherSales: 0 }} />)).not.toContain("newer buildings");
+  });
+
+  it("stay in the figures of a page, with a note in both languages", () => {
+    const homes = homesFrom([...sales(14, 2_000_000, 11), ...sales(16, 3_000_000, 41)], () => null);
+    expect(homes[0]!.ready).toEqual({ count: 30, median: 3_000_000 });
+    const page = () => renderToStaticMarkup(<Homes page={{ homes, otherSales: 0 }} />);
+    expect(page()).toContain("16 of the 30 ready sales are recorded as initial sales");
+    setLanguage("ar");
+    expect(page()).toContain("«بيع مبدئي»");
+    expect(page()).not.toContain("initial sales");
+    setLanguage("en");
+    expect(renderToStaticMarkup(<Homes page={{ homes: homesFrom(sales(14, 2_000_000, 11), () => null), otherSales: 0 }} />)).not.toContain("initial sales");
+  });
+
+  it("are mentioned in a client report, next to the median they move", () => {
+    const line = initialSalesNote([...sales(14, 2_000_000, 11), ...sales(16, 3_000_000, 41)], { ready: true, perSqft: false })!;
+    const result = (split: object | null) => ({ answer: { headline: "", details: ["The middle half of sales were between AED 1M and AED 2M.", line] }, registrationSplit: split }) as unknown as AskResult;
+    expect(initialSalesLines(result(null))).toEqual([line]);
+    expect(initialSalesLines(result({}))).toEqual([]); // the report doesn't show the ready median on its own
+  });
+
+  it("are explained in Arabic answers", async () => {
+    const { arabicSentence } = await import("../server/arabic/write");
+    const mixed = [...sales(14, 2_000_000, 11), ...sales(16, 3_000_000, 41)];
+    for (const options of [{ ready: true, perSqft: false }, { ready: true, perSqft: false, building: true }, { ready: true, perSqft: true, side: "JVC" }, { ready: false, perSqft: false, side: "3-bed in JVC" }]) {
+      const text = arabicSentence(initialSalesNote(mixed, options)!)!;
+      expect(hasArabic(text)).toBe(true);
+      expect(text).toContain("«بيع مبدئي»");
+      expect(text).not.toMatch(/[A-Za-z]/);
+    }
+  });
+});

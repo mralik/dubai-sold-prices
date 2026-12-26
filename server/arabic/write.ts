@@ -158,6 +158,8 @@ const SENTENCES: [RegExp, Write][] = [
   rule("(.+) is the highest, (\\d+)% above (.+), the lowest\\.", (m) => `الأعلى: ${place(m[1]!)}، بنسبة ${m[2]}% فوق الأدنى: ${place(m[3]!)}.`),
   rule(`(Over this period|(?:In|For) (.+)), the latest month was (up|down) (${PCT}) from the previous month\\.`, (m) => `${m[2] ? (readSide(m[2]) ? `${place(m[2])}:` : `في ${place(m[2])}،`) : "خلال هذه الفترة،"} سجل آخر شهر ${m[3] === "up" ? "ارتفاعًا" : "انخفاضًا"} بنسبة ${m[4]} عن الشهر السابق.`),
   rule(`(Off-plan|Ready) · (${MONEY}(?: per sq ft)?) · (${N}) sales`, (m) => `${m[1] === "Ready" ? "جاهز" : "على الخارطة"} · ${figure(m[2]!)} · ${count(m[3]!, "sale", true)}`),
+  rule(`(?:For (.+), )?(${N}) of (?:these|the) (${N}) (ready )?sales are recorded as initial sales(, often in newer buildings)?\\. Without them, the (?:ready )?median would be (${MONEY})( per sq ft)?\\.`, (m) =>
+    `${m[1] ? `${place(m[1])}: ` : ""}من أصل ${m[3]} من صفقات ${m[4] ? "العقارات الجاهزة" : "البيع"}، سُجلت ${m[2]} على أنها «بيع مبدئي»${m[5] ? "، وغالبًا في مبانٍ أحدث" : ""}. من دونها يصبح السعر الوسيط ${m[4] ? "للجاهز " : ""}${arabicMoney(m[6]!)}${m[7] ? " للقدم المربعة" : ""}.`),
   rule("1 sale at an unusually low price isn't counted\\. It's listed separately\\.", () => "لم نحتسب صفقة واحدة مسجلة بسعر منخفض على غير المعتاد، وهي مدرجة على حدة."),
   rule(`(${N}) sales at unusually low prices aren't counted\\. They're listed separately\\.`, (m) => `لم نحتسب ${count(m[1]!, "sale")} بأسعار منخفضة على غير المعتاد، ${m[1] === "2" ? "وهما مدرجتان" : "وهي مدرجة"} على حدة.`),
 

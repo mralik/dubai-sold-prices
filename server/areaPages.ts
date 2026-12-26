@@ -19,6 +19,7 @@ import { COMMUNITIES } from "./communities";
 import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
 import { demoPlan } from "./demoPlanner";
+import { initialSalesIn, type InitialSales } from "./initialSales";
 import { displayName } from "./displayName";
 import { loadHistory, type History } from "./history";
 import { formatAsking } from "./priceCheck";
@@ -56,6 +57,8 @@ export interface AreaHome {
   psf: number;
   ready: AreaSide;
   offPlan: AreaSide;
+  /** Set when the "initial sales" among the ready ones clearly move their median. */
+  initial?: InitialSales;
   /** Null when the reader would take the name for something else. */
   question: string | null;
 }
@@ -156,16 +159,17 @@ const homeText = (type: string, rooms: string) => homeName(type, rooms).replace(
 
 const homesOf = (place: Place) => homesFrom(place.sales, (home) => `${home} in ${place.name}`);
 
-type HomeSale = Pick<PageSale, "property_type" | "rooms" | "registration" | "price_aed" | "price_per_sqft">;
+type HomeSale = Pick<PageSale, "transaction_id" | "property_type" | "rooms" | "registration" | "price_aed" | "price_per_sqft">;
 
 /** A row for each kind of home with at least 10 sales. */
 export function homesFrom(all: HomeSale[], questionFor: (home: string) => string | null): AreaHome[] {
   return TYPES.flatMap((type) => ROOMS.map((rooms): AreaHome => {
     const sales = all.filter((sale) => sale.property_type === type && sale.rooms === rooms);
+    const initial = initialSalesIn(sales.filter((sale) => sale.registration === "ready"));
     return {
       home: homeText(type, rooms), type, rooms, all: sideOf(sales), psf: sales.length ? medianOf(sales.map((sale) => sale.price_per_sqft)) : 0,
       ready: sideOf(sales.filter((sale) => sale.registration === "ready")), offPlan: sideOf(sales.filter((sale) => sale.registration === "off-plan")),
-      question: null,
+      ...(initial ? { initial } : {}), question: null,
     };
   })).filter((home) => home.all.count >= LOW_SAMPLE_THRESHOLD).map((home) => ({ ...home, question: questionFor(home.home) }));
 }

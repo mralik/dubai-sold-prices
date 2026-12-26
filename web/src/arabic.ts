@@ -104,6 +104,8 @@ export const ARABIC: Record<string, string> = {
   "Price ÷ size": "السعر ÷ المساحة",
   "sq ft": "قدم²",
   "Sales": "الصفقات",
+  "{home}: {count} of the {total} ready sales are recorded as initial sales, often in newer buildings. Without them, the ready median would be {price}.": "{home}: من أصل {total} من صفقات العقارات الجاهزة، سُجلت {count} على أنها «بيع مبدئي»، وغالبًا في مبانٍ أحدث. من دونها يصبح السعر الوسيط للجاهز {price}.",
+  "{home}: {count} of the {total} ready sales are recorded as initial sales. Without them, the ready median would be {price}.": "{home}: من أصل {total} من صفقات العقارات الجاهزة، سُجلت {count} على أنها «بيع مبدئي». من دونها يصبح السعر الوسيط للجاهز {price}.",
   "Unusually low prices left out": "دون الأسعار المنخفضة على غير المعتاد",
   "All matching transactions": "كل الصفقات المطابقة",
   "Middle half": "النصف الأوسط",

@@ -88,7 +88,7 @@ export function BuildingView({ page, rentBuy, standing, closest, meta }: { page:
       {standing.length === 0 && mainHome && closest[mainHome] && (
         <ToolLink icon={ArrowLeftRight} href={compareBuildingsPath(language, [page.slug, ...closest[mainHome]], mainHome)}>{t("Compare with similar buildings")}</ToolLink>
       )}
-      <Homes page={page} />
+      <Homes page={page} building />
       <LatestSales page={page} />
       <Trends key={page.slug} page={page} />
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />

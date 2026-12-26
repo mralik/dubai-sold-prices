@@ -6,7 +6,7 @@ import type { HomeStanding } from "../../../server/areaStanding";
 import type { PageMeta } from "../api";
 import { areaPath, askPath, buildingPath, rentBuyPath } from "../areaRoute";
 import type { AreaRoute } from "../areaRoute";
-import { aed, dirhams, monthLong, salesCount } from "../format";
+import { aed, dirhams, monthLong, num, salesCount } from "../format";
 import { getLanguage, t, type Language } from "../language";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { Footer } from "./Footer";
@@ -136,7 +136,8 @@ function HomeRow({ home }: { home: AreaHome }) {
   return <a href={askPath(home.question, getLanguage())} className={`focus-ring rounded-lg hover:bg-line/[0.03] ${row}`}>{cells}<ChevronRight className="hidden size-4 text-ink-500 sm:block rtl:-scale-x-100" aria-hidden /></a>;
 }
 
-export function Homes({ page }: { page: Pick<AreaPage, "homes" | "otherSales"> }) {
+/** `building`: the page is about one building, so "often in newer buildings" would say nothing. */
+export function Homes({ page, building = false }: { page: Pick<AreaPage, "homes" | "otherSales">; building?: boolean }) {
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="homes-heading">
       <h2 id="homes-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Table2 className="size-4 text-ink-500" aria-hidden />{t("Median prices by home")}</h2>
@@ -145,6 +146,11 @@ export function Homes({ page }: { page: Pick<AreaPage, "homes" | "otherSales"> }
       <ul className="mt-3 divide-y divide-line/[0.06] border-t border-line/[0.06] sm:mt-0">
         {page.homes.map((home) => <li key={`${home.type}-${home.rooms}`}><HomeRow home={home} /></li>)}
       </ul>
+      {page.homes.map(({ home, initial }) => initial && (
+        <p key={home} className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-400">
+          {t(building ? "{home}: {count} of the {total} ready sales are recorded as initial sales. Without them, the ready median would be {price}." : "{home}: {count} of the {total} ready sales are recorded as initial sales, often in newer buildings. Without them, the ready median would be {price}.", { home: home[0]!.toUpperCase() + home.slice(1), count: num(initial.count), total: num(initial.total), price: aed(initial.without) })}
+        </p>
+      ))}
       <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
         {t("Half sold for more and half for less. A price needs at least {count} sales.", { count: LOW_SAMPLE_THRESHOLD })}
         {page.otherSales > 0 && ` ${t("Not in the table: {sales} of homes with too few alike, or with no bedroom count in the records.", { sales: salesCount(page.otherSales) })}`}

@@ -35,6 +35,15 @@ async function main() {
   });
   const { combos: candidates, earliest, latest } = data;
 
+  // The note about "initial sales" reads the sale type from the id. The raw files must agree.
+  const { isInitialSale } = await import("../server/initialSales");
+  const types = await withDuckDb((db) => rows(db, `SELECT split_part(s.transaction_id, '-', 2) AS code, r.name, min(s.transaction_id) AS example, count(*) AS count
+    FROM ${everySale} s JOIN (SELECT DISTINCT transaction_id, procedure_name_en AS name FROM read_csv(${sqlString(resolve("data/raw/transactions_*.csv"))}, all_varchar = true, union_by_name = true, ignore_errors = true) WHERE trans_group_en = 'Sales') r USING (transaction_id)
+    WHERE s.registration = 'ready' GROUP BY 1, 2`));
+  const wrongTypes = types.filter((type) => isInitialSale(String(type.example)) !== /delayed/i.test(String(type.name)));
+  if (types.length === 0 || wrongTypes.length) throw new Error(`Sale types no longer match their ids: ${wrongTypes.map((type) => `${type.code} ${type.name}`).join(", ") || "no raw sales found"}. Update server/initialSales.ts.`);
+  console.log(`Initial sales: ${types.filter((type) => isInitialSale(String(type.example))).reduce((sum, type) => sum + Number(type.count), 0)} ready sales, matching the raw files`);
+
   // Sales at unusually low prices are in no figure. The rule in server/unusual.ts is worked out again
   // here in SQL, so the check doesn't rely on the app's own list.
   const { MAX_PRICE_SHARE, MAX_PSF_SHARE, MIN_BUILDING_SALES, MIN_ROOMS_SALES, isUnusual } = await import("../server/unusual");

@@ -42,6 +42,8 @@ export const forClient = (text: string): string => text
   .replace(/ (?:It's|They're) listed separately\.$|، وهي مدرجة على حدة(?=\.$)/, "");
 /** The answer's other sentences, as a client should read them. */
 export const reportDetails = (result: AskResult): string[] => (result.answer?.details ?? []).map(forClient).filter(Boolean);
+/** The note about "initial sales" (server/initialSales.ts), which a client needs next to the median. Left out when it's about the ready part only, as a report doesn't show that median. */
+export const initialSalesLines = (result: AskResult): string[] => (result.registrationSplit ? [] : reportDetails(result)).filter((line) => /recorded as initial sales|«بيع مبدئي»/.test(line));
 
 const TITLES = {
   sales: ["Sales evidence: {homes} in {place}, {period}", "Sales evidence: {place}, {period}"],
@@ -103,6 +105,7 @@ export function buildWhatsAppSummary(result: AskResult, agent: Pick<AgentDetails
       t("Median per sq ft: {value}", { value: dirhams(summary.medianPricePerSqft) }),
       t("Sales: {value}", { value: num(summary.count) }),
     ]),
+    ...initialSalesLines(result),
     ...closing,
   ].join("\n");
 }
