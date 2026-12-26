@@ -22,7 +22,7 @@ import { aed, dateShort, roomsLabel, salesCount } from "../web/src/format";
 import { setLanguage, t } from "../web/src/language";
 import { buildReportTitle, buildWhatsAppSummary } from "../web/src/report";
 import { cardFilters, comparisonCallout } from "../web/src/shareCard";
-import { answerSearch } from "../web/src/shareLink";
+import { answerPath } from "../web/src/shareLink";
 
 const src = new URL("../web/src/", import.meta.url);
 const sources = [...readdirSync(src), ...readdirSync(new URL("components/", src)).map((name) => `components/${name}`)]
@@ -95,10 +95,10 @@ describe("the Arabic page", () => {
   });
 
   it("keeps the language in links, and goes back to English", () => {
-    expect(answerSearch("Villas in JVC", "2026-10", "ar")).toContain("lang=ar");
+    expect(answerPath("Villas in JVC", "2026-10", "ar")).toBe("/ar?q=Villas+in+JVC&data=2026-10");
     setLanguage("en");
     expect(t("Median price")).toBe("Median price");
-    expect(answerSearch("Villas in JVC", "2026-10")).not.toContain("lang");
-    expect(answerSearch("فلل", "2026-10")).toContain("lang=en");
+    expect(answerPath("Villas in JVC", "2026-10")).not.toContain("lang");
+    expect(answerPath("فلل", "2026-10")).toContain("lang=en");
   });
 });

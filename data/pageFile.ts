@@ -1,6 +1,9 @@
 // Turns the built index.html into the file for one area page, and writes the sitemap.
 
+import { ARABIC, ARABIC_NAME } from "../web/src/arabic";
+
 export const SITE = "https://dubai.thealik.com";
+const ARABIC_IMAGE = { url: `${SITE}/og-ar.png`, alt: ARABIC["Dubai Sold Prices: what did Dubai homes actually sell for?"]! };
 
 const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -11,16 +14,19 @@ export interface PageFile {
   path: string;
   englishPath: string;
   arabicPath: string;
-  /** The page's own preview picture. Without one, the site's stays. */
+  /** For link previews, when it differs from the title. */
+  socialTitle?: string;
+  /** The page's own preview picture. Without one, the site's is used, in the page's language. */
   image?: { url: string; alt: string };
-  body: string;
-  data: unknown;
+  /** Left out for the home page, which draws itself. */
+  body?: string;
+  data?: unknown;
   /** False keeps the page out of search engines. */
   listed?: boolean;
 }
 
 export function fillPage(template: string, page: PageFile): string {
-  let html = template;
+  let html = template.replace(/\s*<link rel="alternate" hreflang[^>]*>/g, "");
   // Written as functions, so a "$" in the text isn't taken as a pattern. A tag that's missing stops the build.
   const put = (pattern: RegExp, text: string) => {
     if (!pattern.test(html)) throw new Error(`index.html has nothing matching ${pattern}`);
@@ -37,27 +43,31 @@ export function fillPage(template: string, page: PageFile): string {
   ].join("\n    "));
   meta('name="description"', page.description);
   meta('property="og:url"', `${SITE}${page.path}`);
-  meta('property="og:title"', page.title);
+  meta('property="og:title"', page.socialTitle ?? page.title);
   meta('property="og:description"', page.description);
-  if (page.image) {
-    meta('property="og:image"', page.image.url);
-    meta('property="og:image:alt"', page.image.alt);
+  const image = page.image ?? (page.language === "ar" ? ARABIC_IMAGE : null);
+  if (image) {
+    meta('property="og:image"', image.url);
+    meta('property="og:image:alt"', image.alt);
   }
+  if (page.language === "ar") meta('property="og:site_name"', ARABIC_NAME);
+  if (page.body === undefined) return html;
   // "<" is escaped, so nothing in the data can close the script.
   const data = JSON.stringify(page.data).replace(/</g, "\\u003c");
   put(/<div id="root"><\/div>/, `<div id="root">${page.body}</div>\n    <script type="application/json" id="area-data">${data}</script>`);
   return html;
 }
 
-export function sitemap(pages: { en: string; ar: string }[]): string {
-  const urls = pages.flatMap(({ en, ar }) => [en, ar].map((path) => `  <url>
+/** Each page's date is the day its figures last changed. */
+export function sitemap(pages: { en: string; ar: string; date: string }[]): string {
+  const urls = pages.flatMap(({ en, ar, date }) => [en, ar].map((path) => `  <url>
     <loc>${SITE}${path}</loc>
+    <lastmod>${date}</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="${SITE}${en}" />
     <xhtml:link rel="alternate" hreflang="ar" href="${SITE}${ar}" />
   </url>`));
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  <url><loc>${SITE}/</loc></url>
 ${urls.join("\n")}
 </urlset>
 `;

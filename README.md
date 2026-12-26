@@ -1,5 +1,7 @@
 # Dubai Sold Prices
 
+[![CI](https://github.com/mralik/dubai-sold-prices/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mralik/dubai-sold-prices/actions/workflows/ci.yml)
+
 Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer comes from Dubai Land Department sales records: the median price, the middle range, the number of sales, a monthly chart and the sales behind it.
 
 **[Try the live app](https://dubai.thealik.com)** · [Read the case study](https://thealik.com/work/dubai-sold-prices/)
@@ -240,11 +242,13 @@ A link to an area or building shows its own picture in WhatsApp, LinkedIn and si
 
 `/find` (`/ar/find` in Arabic) sorts areas for a goal, a kind of home and a budget. The page holds every area's figures, so choices need no request to the server, read no database rows and never leave the browser.
 
-- **An area fits** when its median price or rent for that home is within the budget, from at least 20 deals in the last 12 months. Buying to rent out uses ready homes only, and needs a yield.
+- **An area fits** when its median price or rent for that home is within the budget, from at least 20 deals in the last 12 months. Buying to rent out also needs a yield.
+- **Ready or off-plan**, for both kinds of buying. An off-plan home earns nothing until handover, so its yield divides today's rents for finished homes in the area by the off-plan price, with the same safeguards as any other yield. The card shows the ready price and yield beside it.
 - **One order at a time.** The visitor picks it: most deals within the budget, highest yield, lowest price or rent, or largest home (apartments only, because a villa's recorded size can be its plot). There is no combined score, because its weights would be a guess.
 - **Past growth never affects the order.** For studios, 1-beds and 2-beds from 2021 to 2026, an area's yield ranking carried over to the next year (rank correlation 0.68 to 0.91). Its price growth ranking mostly didn't (−0.38 to 0.67, and 0.04 to 0.26 in the latest year). Growth is shown as history.
 - **No double entries.** Where a community and its official area share sales, only the first in the order is listed.
 - **Share within the budget** is read from 21 evenly spaced prices, so it's shown to the nearest 5%.
+- **Off-plan against ready, by handover year.** Choosing off-plan also shows how the same apartments' price per sq ft changed from their first year on sale to their first year after handover, beside ready homes over the same time. For handovers in 2018 to 2020 the usual price was lower after handover. In 2023 to 2026 off-plan and ready homes moved within 3 points of each other, so the gains came from the market. The rule is in `server/offPlanHistory.ts`, and `data:validate` works it out again in SQL. The records have no handover dates, so a project's fifth ready sale stands in. Unfinished and cancelled projects aren't in it.
 - **It isn't advice.** The page says what the records leave out: building quality, service charges, schools, transport and views.
 
 ## Comparing areas and buildings
@@ -418,7 +422,7 @@ The application code is licensed under the [MIT License](LICENSE). The DLD data 
 
 ## Known limits
 
-- The built-in reader handles common wording only, and doesn't correct misspellings. See [Accuracy](#accuracy).
+- The built-in reader handles common wording only. It corrects common misspellings and those of place names, but not every typo. See [Accuracy](#accuracy).
 - About 600 buildings have no usable Arabic name in the DLD files (missing, damaged or in Latin letters), so they show in English. The generated SQL and the Claude reader's own refusals also stay in English.
 - It can check one asking price and use one highest price, but it can't use a lowest price or a price range, filter by size, filter rents by a limit such as "under 100K", rank sales, or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
 - It compares up to two places at a time, and can't compare property types or bedroom counts in one question yet.

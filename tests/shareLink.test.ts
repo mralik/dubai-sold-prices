@@ -2,18 +2,18 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { StaleDataNotice } from "../web/src/components/StaleDataNotice";
-import { answerSearch, answerUrl, dataVersionsDiffer, readAnswerSearch, staleDataMessage } from "../web/src/shareLink";
+import { answerPath, answerUrl, dataVersionsDiffer, readAnswerSearch, staleDataMessage } from "../web/src/shareLink";
 
 describe("share link", () => {
   it("keeps the question and the data version", () => {
-    const search = answerSearch("What did 1-bed apartments in JVC sell for?", "2026-10");
+    const search = answerPath("What did 1-bed apartments in JVC sell for?", "2026-10");
     expect(search).toContain("data=2026-10");
-    expect(readAnswerSearch(search)).toEqual({
+    expect(readAnswerSearch(search.slice(1))).toEqual({
       question: "What did 1-bed apartments in JVC sell for?",
       data: "2026-10",
     });
     expect(answerUrl("http://localhost:5173", "What did 1-bed apartments in JVC sell for?", "2026-10")).toBe(
-      `http://localhost:5173/${search}`,
+      `http://localhost:5173${search}`,
     );
   });
 

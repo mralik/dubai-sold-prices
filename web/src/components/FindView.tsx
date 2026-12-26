@@ -1,12 +1,14 @@
 import { ArrowLeftRight, Check, ChevronDown, ChevronRight, History, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { FindPlace } from "../../../server/findArea";
+import type { OffPlanHistory } from "../../../server/offPlanHistory";
 import type { PageMeta } from "../api";
 import { areaPath, comparePath, findPath } from "../areaRoute";
-import { findMatches, lowestBudget, ordersFor, parseBudget, sideFor, usualBudget, usualYield, type Goal, type Match, type Order, type Status, type Wish } from "../findArea";
+import { findMatches, lowestBudget, ordersFor, parseBudget, sideFor, usualBudget, usualYield, yieldFor, type Goal, type Match, type Order, type Status, type Wish } from "../findArea";
 import { aed, contractsCount, dirhams, monthLong, num, salesCount, signedPercent } from "../format";
 import { getLanguage, t } from "../language";
 import { AreaShell, CopyLink, Crumbs } from "./AreaView";
+import { OffPlanCard } from "./OffPlanCard";
 import { FIELD } from "./PlacePicker";
 
 const FIRST_ROWS = 6;
@@ -26,7 +28,7 @@ const orderHint = (order: Order, goal: Goal) => (order === "choice" ? (goal === 
 
 export function homesFor(places: FindPlace[], wish: Pick<Wish, "goal" | "status">): { id: string; label: string }[] {
   return HOME_ORDER.flatMap((id) => {
-    const having = places.flatMap((place) => { const home = place.homes.find((item) => item.id === id); return home && sideFor(home, wish) && (wish.goal !== "let" || home.yield !== null) ? [home] : []; });
+    const having = places.flatMap((place) => { const home = place.homes.find((item) => item.id === id); return home && sideFor(home, wish) && (wish.goal !== "let" || yieldFor(home, wish.status) !== null) ? [home] : []; });
     return having.length >= MIN_PLACES ? [{ id, label: having[0]!.home }] : [];
   });
 }
@@ -35,7 +37,7 @@ export function homesFor(places: FindPlace[], wish: Pick<Wish, "goal" | "status"
 export function readFindAddress(hash: string, places: FindPlace[]): Wish & { ownBudget: boolean } {
   const params = new URLSearchParams(hash.replace(/^#/, "").replace(/\+/g, "%2B"));
   const goal = GOALS.find((item) => item === params.get("goal")) ?? "live";
-  const status: Status = goal === "live" && params.get("prices") === "off-plan" ? "offPlan" : "ready";
+  const status: Status = goal !== "rent" && params.get("prices") === "off-plan" ? "offPlan" : "ready";
   const homes = homesFor(places, { goal, status });
   const home = homes.find((item) => item.id === params.get("home"))?.id ?? homes.find((item) => item.id === "apartment-1")?.id ?? homes[0]?.id ?? "apartment-1";
   const budget = parseBudget(params.get("budget") ?? "");
@@ -44,19 +46,22 @@ export function readFindAddress(hash: string, places: FindPlace[]): Wish & { own
 }
 
 /** Why an area is on the list, and what to keep in mind. Each line is a figure from the records. */
-export function explain({ place, home, side, share }: Match, goal: Goal, usual: number | null): { reasons: string[]; history: string[]; cautions: string[] } {
+export function explain({ place, home, side, share }: Match, goal: Goal, usual: number | null, status: Status = "ready"): { reasons: string[]; history: string[]; cautions: string[] } {
   const deals = goal === "rent" ? contractsCount(side.count) : salesCount(side.count);
   const percent = Math.min(95, Math.round(share * 20) * 5);
+  const own = yieldFor(home, status);
   const reasons = [share === 1 ? t("Within your budget: all of {deals}.", { deals }) : t("Within your budget: about {percent}% of {deals}.", { percent, deals })];
-  if (goal === "let" && home.yield !== null && usual !== null) {
+  if (goal === "let" && own !== null && usual !== null) {
     const values = { usual: usual.toFixed(1) };
-    if (home.yield - usual >= 0.25) reasons.push(t("The yield is higher than usual for this home ({usual}%).", values));
-    else if (usual - home.yield < 0.25) reasons.push(t("The yield is about usual for this home ({usual}%).", values));
+    if (own - usual >= 0.25) reasons.push(t("The yield is higher than usual for this home ({usual}%).", values));
+    else if (usual - own < 0.25) reasons.push(t("The yield is about usual for this home ({usual}%).", values));
   }
   // History, not a reason for or against: past growth says little about the next year.
   const history = goal === "rent" || home.change === null ? [] : [Math.abs(home.change) >= 2 ? t("Price per sq ft in the same projects: {change} on a year earlier.", { change: signedPercent(home.change) }) : t("Prices in the same projects are about the same as a year earlier.")];
+  // What the same money question looks like for a home that can be let now.
+  if (goal === "let" && status === "offPlan" && home.ready && home.yield !== null) history.unshift(t("Ready homes here: {price}, with a {yield}% yield.", { price: aed(home.ready.median), yield: home.yield.toFixed(1) }));
   const cautions: string[] = [];
-  if (goal === "let" && home.yield !== null && usual !== null && usual - home.yield >= 0.25) cautions.push(t("The yield is lower than usual for this home ({usual}%).", { usual: usual.toFixed(1) }));
+  if (goal === "let" && own !== null && usual !== null && usual - own >= 0.25) cautions.push(t("The yield is lower than usual for this home ({usual}%).", { usual: usual.toFixed(1) }));
   if (share < 0.6) cautions.push(goal === "rent" ? t("Your budget is close to the usual rent here, so many homes will cost more.") : t("Your budget is close to the usual price here, so many homes will cost more."));
   if (side.count < FEW_DEALS) cautions.push(t("Based on only {deals}, so the figures could shift.", { deals }));
   const offPlan = Math.round((place.offPlan / place.sales) * 100);
@@ -82,10 +87,10 @@ function Buttons<T extends string>({ label, options, value, onChange }: { label:
 
 function AreaCard({ match, rank, wish, usual }: { match: Match; rank: number; wish: Wish; usual: number | null }) {
   const { place, home, side } = match;
-  const { reasons, history, cautions } = explain(match, wish.goal, usual);
+  const { reasons, history, cautions } = explain(match, wish.goal, usual, wish.status);
   const size = home.id.startsWith("apartment") ? [[t("Usual size"), `${num(side.size)} ${t("sq ft")}`] as const] : [];
   const figures = wish.goal === "rent" ? [[t("Usual rent a year"), dirhams(side.median)] as const, ...size]
-    : wish.goal === "let" ? [[t("Usual price"), aed(side.median)] as const, ...(home.rent ? [[t("New rent a year"), dirhams(home.rent.median)] as const] : []), [t("Gross yield"), `${home.yield!.toFixed(1)}%`] as const]
+    : wish.goal === "let" ? [[t("Usual price"), aed(side.median)] as const, ...(home.rent ? [[t("New rent a year"), dirhams(home.rent.median)] as const] : []), [wish.status === "offPlan" ? t("Yield at today's rents") : t("Gross yield"), `${yieldFor(home, wish.status)!.toFixed(1)}%`] as const]
       : [[t("Usual price"), aed(side.median)] as const, ...size];
   return (
     <li className="card px-5 py-5 sm:px-6">
@@ -108,7 +113,7 @@ function AreaCard({ match, rank, wish, usual }: { match: Match; rank: number; wi
   );
 }
 
-export function FindView({ places, meta }: { places: FindPlace[]; meta: PageMeta | null }) {
+export function FindView({ places, history, meta }: { places: FindPlace[]; history: OffPlanHistory | null; meta: PageMeta | null }) {
   const language = getLanguage();
   const [start] = useState(() => readFindAddress(typeof window === "undefined" ? "" : window.location.hash, places));
   const [goal, setGoal] = useState(start.goal);
@@ -119,7 +124,7 @@ export function FindView({ places, meta }: { places: FindPlace[]; meta: PageMeta
   const [typed, setTyped] = useState<string | null>(start.ownBudget ? num(start.budget) : null);
   const [all, setAll] = useState(false);
 
-  const status: Status = goal === "live" ? chosenStatus : "ready";
+  const status: Status = goal === "rent" ? "ready" : chosenStatus;
   const homes = homesFor(places, { goal, status });
   const home = homes.some((item) => item.id === chosenHome) ? chosenHome : homes[0]?.id ?? chosenHome;
   const homeName = homes.find((item) => item.id === home)?.label ?? "";
@@ -131,7 +136,7 @@ export function FindView({ places, meta }: { places: FindPlace[]; meta: PageMeta
   const wish: Wish = { goal, home, status, order, budget };
 
   const matches = invalid ? [] : findMatches(places, wish);
-  const usual = goal === "let" ? usualYield(places, home) : null;
+  const usual = goal === "let" ? usualYield(places, home, status) : null;
   const lowest = matches.length || invalid ? null : lowestBudget(places, wish);
   const shown = all ? matches : matches.slice(0, FIRST_ROWS);
   const query = `#${new URLSearchParams({ goal, home, ...(invalid ? {} : { budget: String(budget) }), sort: order, ...(status === "offPlan" ? { prices: "off-plan" } : {}) })}`;
@@ -184,7 +189,14 @@ export function FindView({ places, meta }: { places: FindPlace[]; meta: PageMeta
             {invalid && <p id="find-budget-error" className="mt-1 text-xs text-ink-300">{t("Enter an amount, such as {example}.", { example: goal === "rent" ? "90,000" : "1,200,000" })}</p>}
           </div>
         </div>
-        {goal === "live" && <Buttons label={t("Ready or off-plan")} options={[{ key: "ready", label: t("Ready") }, { key: "offPlan", label: t("Off-plan") }]} value={status} onChange={(next) => { setStatus(next); setAll(false); }} />}
+        {goal !== "rent" && <div>
+          <Buttons label={t("Ready or off-plan")} options={[{ key: "ready", label: t("Ready") }, { key: "offPlan", label: t("Off-plan") }]} value={status} onChange={(next) => { setStatus(next); setAll(false); }} />
+          {goal === "let" && status === "offPlan" && <p className="mt-2 max-w-2xl text-xs leading-relaxed text-ink-400">{t("An off-plan home earns no rent until it's handed over. This yield compares today's rents for finished homes in the area with the off-plan price. Rents may differ by handover, and a new home may rent for more or less.")}</p>}
+          {status === "offPlan" && history && (
+            // Not a "#" link: the choices are kept there.
+            <button type="button" onClick={() => document.getElementById("off-plan-history")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })} className="focus-ring mt-2 inline-flex items-center gap-1.5 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400"><History className="size-4" aria-hidden />{t("Off-plan or ready: what happened before")}</button>
+          )}
+        </div>}
         <div>
           <Buttons label={t("What matters most")} options={orders.map((key) => ({ key, label: orderName(key, goal) }))} value={order} onChange={setOrder} />
           <p className="mt-2 text-xs text-ink-500">{orderHint(order, goal)}</p>
@@ -211,6 +223,8 @@ export function FindView({ places, meta }: { places: FindPlace[]; meta: PageMeta
         </ol>
         {matches.length > FIRST_ROWS && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="focus-ring mt-4 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400">{all ? t("Show fewer") : t("Show all {count}", { count: matches.length })}</button>}
       </section>
+
+      {status === "offPlan" && history && <OffPlanCard history={history} dataTo={meta?.dataTo ?? null} />}
 
       <section className="card space-y-2 px-5 py-5 text-sm leading-relaxed text-ink-400 sm:px-7" aria-labelledby="how-heading">
         <h2 id="how-heading" className="text-sm font-semibold text-ink-100">{t("How this works")}</h2>

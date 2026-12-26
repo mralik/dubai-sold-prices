@@ -7,7 +7,7 @@ import { useAssistant } from "../server/assist";
 import { AnswerFilters } from "../web/src/components/AnswerFilters";
 import { AnswerCard } from "../web/src/components/AnswerCard";
 import { setLanguage } from "../web/src/language";
-import { answerSearch, readAnswerSearch, readFilterSearch } from "../web/src/shareLink";
+import { answerPath, readAnswerSearch, readFilterSearch } from "../web/src/shareLink";
 
 // Sample data runs from January 2024 to October 2026.
 afterEach(() => { setLanguage("en"); useAssistant(null); });
@@ -124,7 +124,7 @@ describe("filters on the page", () => {
   });
 
   it("stay in a link", () => {
-    const search = answerSearch(Q, "2026-10", "ar", { beds: "5+", show: "rent" });
+    const search = answerPath(Q, "2026-10", "ar", { beds: "5+", show: "rent" }).slice("/ar".length);
     expect(readFilterSearch(search)).toEqual({ beds: "5+", show: "rent" });
     expect(readAnswerSearch(search).question).toBe(Q);
     expect(readFilterSearch("?q=x&beds=99&lang=ar")).toEqual({});

@@ -19,5 +19,6 @@ data/monthly-report.md
 worker/generated/
 data/d1/
 data/cards/
+data/page-dates.json
 .wrangler/
 .dev.vars

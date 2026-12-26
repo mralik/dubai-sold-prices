@@ -57,6 +57,13 @@ export const findMeta = (): { title: string; description: string } => ({
   description: t("Choose whether to buy, rent out or rent, a home and a budget, and see which Dubai areas match past deals and why, from official records."),
 });
 
+/** The home page's, which index.html already has in English. */
+export const homeMeta = (): { title: string; description: string; socialTitle: string } => ({
+  title: `${t("Dubai Sold Prices")} · ${t("Ask in plain English")}`,
+  description: t("Ask what Dubai homes actually sold for, in plain English. Built on Dubai Land Department open data."),
+  socialTitle: `${t("What did Dubai homes")} ${t("actually sell for?")}`,
+});
+
 export const notFoundMeta = (): { title: string; description: string } => ({
   title: `${t("Page not found")} · ${t("Dubai Sold Prices")}`,
   description: t("This page doesn't exist."),

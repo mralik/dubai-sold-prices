@@ -4,7 +4,7 @@
 //
 //   DATA_MODE=dld tsx data/cfPages.tsx     (after vite build)
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import "../server/db";
@@ -19,11 +19,12 @@ import { getBuildingPages } from "../server/buildingPages";
 import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import { PlaceCard } from "../web/src/components/PlaceCard";
 import { placeCard } from "../web/src/placeCard";
-import { metaFor } from "../web/src/areaMeta";
-import { areaPath, askPath, buildingPath, compareBuildingsPath, comparePath, findPath, rentBuyPath } from "../web/src/areaRoute";
+import { homeMeta, metaFor } from "../web/src/areaMeta";
+import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, rentBuyPath } from "../web/src/areaRoute";
 import { setLanguage, type Language } from "../web/src/language";
 import { cardKey, drawCards, type CardJob } from "./drawCards";
 import { fillPage, SITE, sitemap } from "./pageFile";
+import { datePage, type PageDates } from "./pageDates";
 import { checkPage, renderPage } from "./renderPage";
 
 if (process.env.DATA_MODE !== "dld") throw new Error("Run with DATA_MODE=dld.");
@@ -45,6 +46,10 @@ const sets = [
   { slugs: [null], path: (_slug: string | null, language: Language) => findPath(language), load: (_slug: string | null, language: Language) => findData(language) },
 ];
 let bytes = 0;
+const DATES = new URL("page-dates.json", import.meta.url);
+const datesBefore: PageDates = existsSync(DATES) ? JSON.parse(readFileSync(DATES, "utf8")) as PageDates : {};
+const dates: PageDates = {};
+const today = new Date().toISOString().slice(0, 10);
 const cards: CardJob[] = [];
 
 /** The preview picture of an area or building. Its address changes with it, because apps keep the pictures they have seen. */
@@ -64,6 +69,7 @@ for (const language of ["en", "ar"] satisfies Language[]) {
     mkdirSync(new URL(`.${path(null, language)}/`, dist), { recursive: true });
     for (const slug of names) {
       const data = JSON.parse(JSON.stringify(await load(slug, language))) as AreaData;
+      datePage(datesBefore, dates, path(slug, language), data, today);
       const html = fillPage(template, {
         ...metaFor(data),
         language, path: path(slug, language), englishPath: path(slug, "en"), arabicPath: path(slug, "ar"),
@@ -75,14 +81,23 @@ for (const language of ["en", "ar"] satisfies Language[]) {
       writeFileSync(new URL(`.${path(slug, language)}.html`, dist), html);
     }
   }
+  // The Arabic home page has its own address. The English one is index.html as built.
+  if (language === "ar") writeFileSync(new URL("ar.html", dist), fillPage(template, { ...homeMeta(), language, path: "/ar", englishPath: "/", arabicPath: "/ar" }));
   // For addresses the site doesn't have. The Worker sends it (worker/pages.ts).
   const missing = JSON.parse(JSON.stringify({ meta: await pageMeta(), notFound: true })) as AreaData;
-  const html = fillPage(template, { ...metaFor(missing), language, path: askPath(null, language), englishPath: "/", arabicPath: askPath(null, "ar"), body: await renderPage(<AreaContent data={missing} />), data: missing, listed: false });
+  const html = fillPage(template, { ...metaFor(missing), language, path: "/", englishPath: "/", arabicPath: "/ar", body: await renderPage(<AreaContent data={missing} />), data: missing, listed: false });
   checkPage(html, "404");
   writeFileSync(new URL(language === "ar" ? "ar/404.html" : "404.html", dist), html);
 }
-const addresses = sets.flatMap(({ slugs: names, path }) => names.map((slug) => ({ en: path(slug, "en"), ar: path(slug, "ar") })));
+// The home page shows the newest month, so its date is the data's.
+const homeDate = datePage(datesBefore, dates, "/", await pageMeta(), today);
+const addresses = [{ en: "/", ar: "/ar", date: homeDate }, ...sets.flatMap(({ slugs: names, path }) => names.map((slug) => {
+  const [en, ar] = [path(slug, "en"), path(slug, "ar")];
+  return { en, ar, date: dates[en]!.date > dates[ar]!.date ? dates[en]!.date : dates[ar]!.date };
+}))];
 writeFileSync(new URL("sitemap.xml", dist), sitemap(addresses));
+writeFileSync(DATES, JSON.stringify(dates));
+console.log(`${Object.keys(dates).filter((path) => dates[path]!.hash !== datesBefore[path]?.hash).length} of ${Object.keys(dates).length} pages have new figures since the last build.`);
 console.log(`Wrote ${slugs.length * 2} area pages and ${buildingSlugs.length * 2} building pages, the calculator, the comparisons and the finder (${Math.round(bytes / addresses.length / 2 / 1024)} KB each on average) and sitemap.xml.`);
 
 const pictures = await drawCards(cards);

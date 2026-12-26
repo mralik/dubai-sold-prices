@@ -14,8 +14,9 @@ import { COMMUNITIES } from "./communities";
 import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
 import { placeKey } from "./history";
+import { loadOffPlanHistory } from "./offPlanHistory";
 import { loadPriceChanges, type PriceChanges } from "./priceChange";
-import { RECENT, type RentPlace } from "./rents";
+import { grossYield, RECENT, type RentPlace } from "./rents";
 import type { SaleRecord } from "./sampleData";
 import { isUnusual } from "./unusual";
 
@@ -35,6 +36,8 @@ export interface FindHome {
   /** New one-year contracts. */
   rent: FindSide | null;
   yield: number | null;
+  /** Today's rents for finished homes here against the off-plan price. An off-plan home earns nothing until it's handed over. */
+  offPlanYield: number | null;
   /** Price per sq ft on a year earlier, in percent. */
   change: number | null;
 }
@@ -56,6 +59,14 @@ function sideFrom(sales: FindSale[]): FindSide | null {
   return { count: sales.length, median: Math.round(percentile(inOrder(prices), 0.5)!), size: Math.round(percentile(inOrder(sales.map((sale) => sale.size_sqft)), 0.5)!), points: spreadOf(prices) };
 }
 
+/** The same rule and safeguards as a ready home's yield, with the off-plan price. */
+function offPlanYield(sales: FindSale[], rents: RentPlace | undefined, key: string): number | null {
+  if (sales.length < MIN_DEALS) return null;
+  const middle = (of: (sale: FindSale) => number) => percentile(inOrder(sales.map(of)), 0.5)!;
+  const result = grossYield(rents?.rents[`${key}|new`]?.[RECENT], [sales.length, middle((sale) => sale.price_aed), middle((sale) => sale.size_sqft), middle((sale) => sale.price_aed / sale.size_sqft)]);
+  return "value" in result ? result.value : null;
+}
+
 function rentFrom(rents: RentPlace | undefined, key: string): FindSide | null {
   const [count = 0, median = 0, , size = 0] = rents?.rents[key]?.[RECENT] ?? [];
   const all = rents?.spread?.[key];
@@ -67,11 +78,13 @@ function placeFrom(page: AreaPage, sales: FindSale[], rents: RentPlace | undefin
     slug: page.slug, name: page.name, detail: page.fullName ?? page.subtitle, sales: page.sales, offPlan: page.offPlan, overlaps,
     homes: page.homes.flatMap(({ type, rooms, home }) => {
       const alike = sales.filter((sale) => sale.property_type === type && sale.rooms === rooms);
+      const offPlan = alike.filter((sale) => sale.registration === "off-plan");
       const found: FindHome = {
         id: `${type}-${rooms}`, home,
-        ready: sideFrom(alike.filter((sale) => sale.registration === "ready")), offPlan: sideFrom(alike.filter((sale) => sale.registration === "off-plan")),
+        ready: sideFrom(alike.filter((sale) => sale.registration === "ready")), offPlan: sideFrom(offPlan),
         rent: rentFrom(rents, `${type}|${rooms}|new`),
         yield: page.rent?.rows.find((row) => row.type === type && row.rooms === rooms)?.yield ?? null,
+        offPlanYield: offPlanYield(offPlan, rents, `${type}|${rooms}`),
         change: changes[`${page.kind}:${page.place}`]?.[`${type}:${rooms}`]?.change ?? null,
       };
       return found.ready || found.offPlan || found.rent ? [found] : [];
@@ -103,10 +116,10 @@ const getPlaces = () => (built ??= build().catch((err: unknown) => {
 
 export async function findData(language: "en" | "ar") {
   const { places, arabicNames, subtitles } = await getPlaces();
-  if (language === "en") return { meta: await pageMeta(), find: places };
+  if (language === "en") return { meta: await pageMeta(), find: places, offPlanHistory: loadOffPlanHistory() };
   const find = places.map((place): FindPlace => {
     const subtitle = subtitles.get(place.slug);
     return { ...place, name: arabicNames.get(place.slug)!, detail: subtitle ? arabicPlace(subtitle) : null, homes: place.homes.map((home) => ({ ...home, home: arabicHomes(home.home, false) ?? home.home })) };
   });
-  return { meta: await pageMeta(), find };
+  return { meta: await pageMeta(), find, offPlanHistory: loadOffPlanHistory() };
 }

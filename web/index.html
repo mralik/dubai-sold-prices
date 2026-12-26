@@ -6,6 +6,9 @@
     <title>Dubai Sold Prices · Ask in plain English</title>
     <meta name="description" content="Ask what Dubai homes actually sold for, in plain English. Built on Dubai Land Department open data." />
     <link rel="canonical" href="https://dubai.thealik.com/" />
+    <link rel="alternate" hreflang="en" href="https://dubai.thealik.com/" />
+    <link rel="alternate" hreflang="ar" href="https://dubai.thealik.com/ar" />
+    <link rel="alternate" hreflang="x-default" href="https://dubai.thealik.com/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Dubai Sold Prices" />
     <meta property="og:url" content="https://dubai.thealik.com/" />
@@ -66,7 +69,7 @@
         // The same for the language: a link's own, then the visitor's last choice, then the browser's.
         // These pages have the language in their address, as in areaRoute.ts.
         var area = /^(\/ar)?\/(?:areas|buildings|rent-or-buy|compare|find)(\/|$)/.exec(location.pathname);
-        var l = area ? (area[1] ? "ar" : "en") : new URLSearchParams(location.search).get("lang");
+        var l = area ? (area[1] ? "ar" : "en") : /^\/ar\/?$/.test(location.pathname) ? "ar" : new URLSearchParams(location.search).get("lang");
         try { l = l || localStorage.getItem("language"); } catch (e) {}
         l = l || navigator.language || "en";
         if (l.slice(0, 2) === "ar") {

@@ -4,18 +4,19 @@ import { hasArabic, t, type Language } from "./language";
 
 const DATA_VERSION = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-export function answerSearch(question: string, dataVersion: string, language: Language = "en", filters: Filters = {}): string {
+/** The address of an answer on this site. The Arabic home page is /ar. */
+export function answerPath(question: string, dataVersion: string, language: Language = "en", filters: Filters = {}): string {
   const params = new URLSearchParams();
   params.set("q", question);
   params.set("data", dataVersion);
   // An Arabic question opens in Arabic, unless its link says otherwise.
-  if (language === "ar" || hasArabic(question)) params.set("lang", language);
+  if (language === "en" && hasArabic(question)) params.set("lang", language);
   for (const key of FILTER_KEYS) if (filters[key]) params.set(key, filters[key]);
-  return `?${params.toString()}`;
+  return `${language === "ar" ? "/ar" : "/"}?${params.toString()}`;
 }
 
 export function answerUrl(origin: string, question: string, dataVersion: string, language: Language = "en", filters: Filters = {}): string {
-  return `${origin.replace(/\/$/, "")}/${answerSearch(question, dataVersion, language, filters)}`;
+  return `${origin.replace(/\/$/, "")}${answerPath(question, dataVersion, language, filters)}`;
 }
 
 export function readAnswerSearch(search: string): { question: string; data: string | null } {

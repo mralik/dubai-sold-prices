@@ -22,9 +22,9 @@ let client: Anthropic | null = null;
 const getClient = () => (client ??= new Anthropic());
 
 // Kept identical across requests so prompt caching can reuse it.
-const SYSTEM_PROMPT = `You turn questions about Dubai property SALES into a query plan.
+export const SYSTEM_PROMPT = `You turn questions about Dubai property SALES into a query plan.
 
-The dataset holds residential sales from ${DATA_START} to ${DATA_END} (YYYY-MM). There is no rental, mortgage, valuation, or forecast data.${DATA_INFO.historyFrom ? `
+The dataset holds residential sales from ${DATA_START} to ${DATA_END} (YYYY-MM). ${DATA_INFO.rents ? "The app also has registered rents and gross yields, but it answers those questions before they reach you, so this plan covers past sales only." : "There is no rental data."} There is no mortgage, valuation, or forecast data.${DATA_INFO.historyFrom ? `
 Yearly figures go back to ${DATA_INFO.historyFrom}-01. Questions about whole years before ${DATA_START} are fine: keep the years as asked.` : ""}
 
 Areas you may use (official name: nicknames):
@@ -34,7 +34,8 @@ Communities you may use (community name: nicknames):
 ${COMMUNITIES.length ? COMMUNITIES.map((community) => `- ${community.name}: ${community.aliases.join(", ")}`).join("\n") : "- None in this data mode"}
 
 Rules:
-- Use status "unsupported" with a short, friendly unsupportedReason when the data can't answer: rents, forecasts or predictions, mortgages, investment advice, areas not in the list, or anything that isn't about past sales. Otherwise status "ok" and unsupportedReason "".
+- Use status "unsupported" with a short, friendly unsupportedReason when this plan can't answer: forecasts or predictions, mortgages, investment advice, areas not in the list, or anything that isn't about past sales. Otherwise status "ok" and unsupportedReason "".
+${DATA_INFO.rents ? `- If a rent or yield question still reaches you, use status "unsupported" and say: "I didn't follow that rent question. Try: Rent for a 1-bed in JVC, or Rental yield for 1-beds in Dubai Marina."` : `- Rent and yield questions are "unsupported": say there is no rental data.`}
 - areas: at most 2, using official names only. Empty list means all areas.
 - communities: at most 2, using community names from the list only. A community is more precise than an area; when both could match the same words, use the community and leave areas empty.
 - If the question names a place that is not in either list, use status "unsupported" and say: "I don't recognise '<place>' yet. Try one of: <3–5 valid suggestions>." Never silently answer for all areas.

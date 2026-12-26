@@ -1,6 +1,7 @@
 // Builds the yearly price history from the full DLD export:
 //   data/processed/history.json   one entry per place (see server/history.ts)
 //   data/processed/priceChanges.json   yearly price changes for the map (see data/priceChanges.ts)
+//   data/processed/offPlanHistory.json   off-plan prices against those after handover (see data/offPlanHistory.ts)
 //   data/processed/unusual.json   ids of recent sales left out of every figure (see server/unusual.ts)
 // and the building files (see data/buildings.ts).
 // It goes through the same importer as the monthly data, so the cleaning rules match.
@@ -16,6 +17,7 @@ import { findUnusualSales } from "../server/unusual";
 import { writeBuildingFiles } from "./buildings";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 import { importDldCsv } from "./importer";
+import { writeOffPlanHistory } from "./offPlanHistory";
 import { writePriceChanges } from "./priceChanges";
 import { newestExportGlob } from "./rawFiles";
 
@@ -40,6 +42,7 @@ export async function buildHistoryFile(input: string): Promise<void> {
   };
   await save("history.json", history);
   await writePriceChanges(counted, meta.from);
+  await writeOffPlanHistory(counted, `${HISTORY_FROM}-01`);
   // Single sales are only shown for the recent months, so only those ids are needed.
   const recentUnusual = sales.filter((sale) => unusual.has(sale.transaction_id) && sale.instance_date >= `${meta.from}-01`).map((sale) => sale.transaction_id);
   await save("unusual.json", recentUnusual);

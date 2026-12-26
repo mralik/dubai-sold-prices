@@ -15,7 +15,7 @@ const id = "apartment-1";
 const side = (median: number, count = 100, size = 700) => ({ count, median, size, points: spreadOf([median * 0.5, median, median * 1.5]) });
 const place = (slug: string, home: Partial<FindHome>, more: Partial<FindPlace> = {}): FindPlace => ({
   slug, name: slug.toUpperCase(), detail: null, sales: 1000, offPlan: 100, overlaps: [],
-  homes: [{ id, home: "1-bed apartments", ready: null, offPlan: null, rent: null, yield: null, change: null, ...home }], ...more,
+  homes: [{ id, home: "1-bed apartments", ready: null, offPlan: null, rent: null, yield: null, offPlanYield: null, change: null, ...home }], ...more,
 });
 const wish = (more: Partial<Wish> = {}): Wish => ({ goal: "live", home: id, budget: 1_000_000, order: "choice", status: "ready", ...more });
 const names = (places: FindPlace[], more: Partial<Wish> = {}) => findMatches(places, wish(more)).map((match) => match.place.slug);
@@ -75,6 +75,23 @@ describe("the order", () => {
     // Buying to rent out needs a yield.
     expect(names(places, { goal: "let", order: "yield" })).toEqual(["busy", "cheap"]);
     expect(names(places, { goal: "rent", order: "price", budget: 75_000 })).toEqual(["cheap", "busy"]);
+  });
+
+  it("uses off-plan prices and yields when a buyer to let asks for them", () => {
+    const both = [
+      place("a", { ready: side(800_000), offPlan: side(1_000_000), yield: 8, offPlanYield: 5 }),
+      place("b", { ready: side(900_000), offPlan: side(950_000), yield: 6, offPlanYield: 5.7 }),
+      place("ready-only", { ready: side(700_000), yield: 9 }),
+      place("no-rents", { offPlan: side(600_000) }),
+    ];
+    expect(names(both, { goal: "let", order: "yield" })).toEqual(["ready-only", "a", "b"]);
+    expect(names(both, { goal: "let", order: "yield", status: "offPlan" })).toEqual(["b", "a"]);
+    expect(usualYield(both, id, "offPlan")).toBe(5);
+    expect(lowestBudget(both, wish({ goal: "let", status: "offPlan", budget: 1 }))).toBe(950_000);
+    const first = findMatches(both, wish({ goal: "let", order: "yield", status: "offPlan" }))[0]!;
+    expect(explain(first, "let", 5, "offPlan").history).toContain("Ready homes here: AED 900K, with a 6.0% yield.");
+    expect(readFindAddress("#goal=let&prices=off-plan", [])).toMatchObject({ goal: "let", status: "offPlan" });
+    expect(readFindAddress("#goal=rent&prices=off-plan", [])).toMatchObject({ goal: "rent", status: "ready" });
   });
 
   it("never follows past price growth", () => {

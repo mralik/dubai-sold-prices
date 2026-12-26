@@ -20,11 +20,12 @@ import { HowItWorks } from "./components/HowItWorks";
 import { Footer } from "./components/Footer";
 import { LoadingState, ErrorState, UnsupportedState } from "./components/States";
 import { SnapshotSkeleton } from "./components/SnapshotSkeleton";
+import { SkipLink } from "./components/SkipLink";
 import { StaleDataNotice } from "./components/StaleDataNotice";
 import { areasCount, monthShort, salesCount } from "./format";
 import { hasArabic, isArabic, setLanguage, t, useLanguage, type Language } from "./language";
 import type { Filters } from "../../server/filters";
-import { answerSearch, answerUrl, dataVersionsDiffer, readAnswerSearch, readFilterSearch } from "./shareLink";
+import { answerPath, answerUrl, dataVersionsDiffer, readAnswerSearch, readFilterSearch } from "./shareLink";
 
 const TrendChart = lazy(() => import("./components/TrendChart").then((module) => ({ default: module.TrendChart })));
 const HistoryChart = lazy(() => import("./components/HistoryChart").then((module) => ({ default: module.HistoryChart })));
@@ -38,7 +39,7 @@ function ChartSkeleton() {
 /** Keeps the map's place while it loads, so nothing jumps. */
 const MAP_SPACE = <div className="card aspect-[1/1.21] animate-pulse bg-line/[0.03]" aria-hidden />;
 
-const homePath = (): string => `${window.location.pathname}${isArabic() ? "?lang=ar" : ""}`;
+const homePath = (): string => (isArabic() ? "/ar" : "/");
 
 export default function App() {
   const language = useLanguage();
@@ -115,8 +116,8 @@ export default function App() {
 
   useEffect(() => {
     if (!result || !meta || loading || refreshing || dataVersionsDiffer(linkData, meta.dataTo)) return;
-    const next = answerSearch(result.question, meta.dataTo, language, filters);
-    if (`${window.location.pathname}${window.location.search}` !== `/${next}`) {
+    const next = answerPath(result.question, meta.dataTo, language, filters);
+    if (`${window.location.pathname}${window.location.search}` !== next) {
       window.history.replaceState(null, "", next);
     }
   }, [result, meta, loading, refreshing, filters, linkData, language]);
@@ -175,10 +176,11 @@ export default function App() {
 
   return (
     <div className="backdrop min-h-dvh overflow-x-clip">
-      <Header meta={meta} onLanguage={changeLanguage} />
+      <SkipLink />
+      <Header meta={meta} homeHref={homePath()} onLanguage={changeLanguage} />
 
       {!compactHero && (
-        <section className="relative overflow-hidden">
+        <section id="main" tabIndex={-1} className="relative overflow-hidden outline-none">
           <div className="pattern pointer-events-none absolute inset-0 opacity-[0.035]" aria-hidden />
           <div className="relative mx-auto grid max-w-6xl gap-x-6 gap-y-6 px-4 pt-8 sm:px-6 sm:pt-10 md:grid-cols-[minmax(0,1fr)_19rem] lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-x-10">
             <div className="min-w-0">
@@ -234,7 +236,7 @@ export default function App() {
         </section>
       )}
 
-      <main className={`relative mx-auto min-h-dvh px-4 pb-20 sm:px-6 ${compactHero ? "max-w-5xl" : "max-w-6xl"} ${ready ? "" : "invisible"}`}>
+      <main id={compactHero ? "main" : undefined} tabIndex={-1} className={`relative mx-auto min-h-dvh scroll-mt-20 outline-none px-4 pb-20 sm:px-6 ${compactHero ? "max-w-5xl" : "max-w-6xl"} ${ready ? "" : "invisible"}`}>
         {/* On the home page this loads right away, but shows once the part above it is complete, so nothing jumps. */}
         <div ref={resultsRef} aria-live="polite" aria-busy={loading} className="mt-6 flex scroll-mt-24 flex-col gap-5">
           {!loading && !result && !error && (

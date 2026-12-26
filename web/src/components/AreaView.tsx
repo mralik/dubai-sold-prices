@@ -11,6 +11,7 @@ import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
 import { RentCard } from "./RentCard";
+import { SkipLink } from "./SkipLink";
 import { StandingCard } from "./StandingCard";
 
 const HistoryChart = lazy(() => import("./HistoryChart").then((module) => ({ default: module.HistoryChart })));
@@ -21,8 +22,9 @@ export function AreaShell({ path, meta, children }: { /** This page's address in
   const language = getLanguage();
   return (
     <div className="backdrop min-h-dvh overflow-x-clip">
+      <SkipLink />
       <Header meta={meta} languageHref={path(language === "ar" ? "en" : "ar")} homeHref={askPath(null, language)} />
-      <main className="relative mx-auto flex max-w-5xl flex-col gap-5 px-4 pt-6 pb-20 sm:px-6 sm:pt-8">{children}</main>
+      <main id="main" tabIndex={-1} className="scroll-mt-20 outline-none relative mx-auto flex max-w-5xl flex-col gap-5 px-4 pt-6 pb-20 sm:px-6 sm:pt-8">{children}</main>
       <Footer meta={meta} />
     </div>
   );

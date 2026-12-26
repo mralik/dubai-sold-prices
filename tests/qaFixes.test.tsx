@@ -30,12 +30,6 @@ describe("an address with no file", () => {
   const assets = { fetch: async (request: Request) => new Response(`page ${new URL(request.url).pathname}`, { headers: { "content-type": "text/html", "x-frame-options": "DENY" } }) };
   const open = (path: string, init: RequestInit = { headers: { accept: "text/html,*/*" } }) => missingPage(new Request(`https://dubai.thealik.com${path}`, init), assets);
 
-  it("sends /ar to the Arabic home page, with its question", async () => {
-    for (const path of ["/ar", "/ar/"]) expect((await open(path))!.headers.get("location")).toBe("/?lang=ar");
-    expect((await open("/ar?q=JVC"))!.status).toBe(302);
-    expect((await open("/ar?q=JVC&lang=en"))!.headers.get("location")).toBe("/?q=JVC&lang=ar");
-  });
-
   it("shows the page in the address's language, still as a 404", async () => {
     const english = (await open("/areas/nowhere"))!;
     expect([english.status, await english.text(), english.headers.get("x-frame-options")]).toEqual([404, "page /404", "DENY"]);

@@ -67,7 +67,7 @@ describe("area page addresses", () => {
     expect(readAreaRoute("/ar/areas/jvc/")).toEqual({ section: "areas", language: "ar", slug: "jvc" });
     for (const path of ["/", "/ar", "/areasx", "/areas/jvc/more", "/areas/<b>"]) expect(readAreaRoute(path), path).toBeNull();
     expect(readAreaRoute(areaPath("dip-1", "ar"))).toEqual({ section: "areas", language: "ar", slug: "dip-1" });
-    expect(askPath("2-bed in JVC", "ar")).toBe("/?q=2-bed+in+JVC&lang=ar");
+    expect(askPath("2-bed in JVC", "ar")).toBe("/ar?q=2-bed+in+JVC");
   });
 
   it("gives every page its own name in both languages", async () => {
@@ -117,8 +117,9 @@ describe("the page itself", () => {
   });
 
   it("puts both languages in the sitemap", () => {
-    const xml = sitemap([{ en: "/areas/jvc", ar: "/ar/areas/jvc" }]);
-    expect(xml.match(/<loc>/g)).toHaveLength(3);
+    const xml = sitemap([{ en: "/", ar: "/ar", date: "2026-12-01" }, { en: "/areas/jvc", ar: "/ar/areas/jvc", date: "2026-12-26" }]);
+    expect(xml.match(/<loc>/g)).toHaveLength(4);
+    expect(xml).toContain("<loc>https://dubai.thealik.com/ar</loc>\n    <lastmod>2026-12-01</lastmod>");
     expect(xml).toContain("<loc>https://dubai.thealik.com/ar/areas/jvc</loc>");
   });
 

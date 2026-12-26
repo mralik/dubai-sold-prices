@@ -40,4 +40,4 @@ export const mapPath = (language: Language): string => areaPath("map", language)
 
 /** The search page, in the language being read, with a question to answer. */
 export const askPath = (question: string | null, language: Language): string =>
-  `/?${new URLSearchParams({ ...(question ? { q: question } : {}), lang: language }).toString()}`;
+  language === "ar" ? `/ar${question ? `?${new URLSearchParams({ q: question })}` : ""}` : `/?${new URLSearchParams({ ...(question ? { q: question } : {}), lang: language })}`;

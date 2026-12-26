@@ -270,8 +270,26 @@ async function main() {
     comparisons.push({ question: `Price change, ${home.join(" ")}, ${place}`, expected_count: direct?.sales, app_count: found?.sales, ok });
     if (!ok) throw new Error(`Price change validation failed for ${place}: ${JSON.stringify(found)}, SQL says ${JSON.stringify(direct)}. Run npm run data:history.`);
   }
+  // Off-plan history on the Find page: the rule in server/offPlanHistory.ts, written out again in SQL.
+  const { HANDOVER_SALE, loadOffPlanHistory, MIN_HALF, MIN_OFF_PLAN, MIN_PROJECTS, MIN_SIDE, MIN_WAIT } = await import("../server/offPlanHistory");
+  const offPlanHistory = loadOffPlanHistory();
+  const handovers = await withDuckDb((db) => rows(db, `WITH s AS (SELECT lower(trim(project_name)) AS project, rooms, registration, instance_date::DATE AS d, size_sqft, price_per_sqft AS psf, year(instance_date::DATE) * 2 + (month(instance_date::DATE) > 6)::INT AS half
+        FROM ${yearly} WHERE property_type='apartment' AND trim(project_name) NOT IN ('', '-') AND project_name NOT ILIKE 'unspecified%'),
+      cell AS (SELECT project, rooms, half, median(psf) AS psf FROM s WHERE registration='ready' GROUP BY ALL HAVING count(*) >= ${MIN_HALF}),
+      step AS (SELECT b.half, median(b.psf / a.psf) AS step FROM cell a JOIN cell b ON a.project=b.project AND a.rooms=b.rooms AND b.half=a.half+1 GROUP BY 1),
+      level AS (SELECT half, exp(sum(ln(step)) OVER (ORDER BY half)) AS level FROM step UNION ALL SELECT min(half) - 1, 1 FROM step),
+      launched AS (SELECT project, min(d) AS launch FROM s WHERE registration='off-plan' GROUP BY 1 HAVING count(*) >= ${MIN_OFF_PLAN} AND min(d) >= '2015-03-01'),
+      handed AS (SELECT project, launch, d AS handover FROM s JOIN launched USING (project) WHERE registration='ready' AND d > launch QUALIFY row_number() OVER (PARTITION BY project ORDER BY d) = ${HANDOVER_SALE}),
+      bought AS (SELECT project, rooms, median(psf) AS psf, median(size_sqft) AS size, median(level) AS level FROM s JOIN handed USING (project) JOIN level USING (half) WHERE registration='off-plan' AND d < launch + INTERVAL 12 MONTH AND d < handover - INTERVAL ${MIN_WAIT} MONTH GROUP BY ALL HAVING count(*) >= ${MIN_SIDE}),
+      after AS (SELECT project, rooms, year(handover) AS year, median(psf) AS psf, median(size_sqft) AS size, median(level) AS level FROM s JOIN handed USING (project) JOIN level USING (half) WHERE registration='ready' AND d >= handover AND d < handover + INTERVAL 12 MONTH GROUP BY ALL HAVING count(*) >= ${MIN_SIDE})
+    SELECT year::INT AS year, count(DISTINCT project)::INT AS projects, count(*)::INT AS cases, (median(after.psf / bought.psf - 1) * 100)::DOUBLE AS change, (median(after.level / bought.level - 1) * 100)::DOUBLE AS ready, (avg((after.psf < bought.psf)::INT) * 100)::DOUBLE AS lower
+      FROM bought JOIN after USING (project, rooms) WHERE greatest(after.size, bought.size) / least(after.size, bought.size) <= ${1 + MAX_SIZE_GAP} GROUP BY 1 HAVING count(DISTINCT project) >= ${MIN_PROJECTS} ORDER BY 1`));
+  const near = (a: number, b: unknown) => Math.abs(a - Number(b)) <= 1;
+  if (offPlanHistory?.years.length !== handovers.length || !offPlanHistory.years.every((year, i) => { const row = handovers[i]!; return year.year === Number(row.year) && Math.abs(year.cases - Number(row.cases)) <= 1 && near(year.projects, row.projects) && near(year.change, row.change) && near(year.ready, row.ready) && near(year.lower, row.lower); })) {
+    throw new Error(`Off-plan history validation failed: ${JSON.stringify(offPlanHistory?.years)}, SQL says ${JSON.stringify(handovers)}. Run npm run data:history.`);
+  }
   console.table(comparisons);
-  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + historyChecked + ", and " + rentsChecked + ".");
+  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, " + historyChecked + ", and " + rentsChecked + ".");
 }
 
 main().catch((error: unknown) => {

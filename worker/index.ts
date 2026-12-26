@@ -118,11 +118,15 @@ export default {
     useDatabase(d1Backend(env.DB));
     useAssistant(env.AI ? (model, input) => cachedRun(env.AI!, model, input, ctx) : null);
     const { pathname, searchParams } = new URL(request.url);
-    if (request.method === "GET" && pathname === "/api/meta") {
-      return withHeaders(json({ ...meta, turnstileSiteKey: humanCheckOn(env) ? env.TURNSTILE_SITE_KEY : null }, 300));
-    }
+    // Monitors and link checkers ask with HEAD, which gets the same headers without the content.
+    const reading = request.method === "GET" || request.method === "HEAD";
+    const ready = (body: unknown) => {
+      const response = json(body, 300);
+      return withHeaders(request.method === "HEAD" ? new Response(null, response) : response);
+    };
+    if (reading && pathname === "/api/meta") return ready({ ...meta, turnstileSiteKey: humanCheckOn(env) ? env.TURNSTILE_SITE_KEY : null });
     // Short browser cache, so a redeploy shows up within minutes.
-    if (request.method === "GET" && pathname === "/api/snapshot") return withHeaders(json(searchParams.get("lang") === "ar" ? arabicSnapshot : snapshot, 300));
+    if (reading && pathname === "/api/snapshot") return ready(searchParams.get("lang") === "ar" ? arabicSnapshot : snapshot);
     if (pathname === "/api/human" || pathname === "/api/ask") {
       if (humanCheckBroken(env)) {
         console.error("TURNSTILE_SECRET_KEY is missing or empty, so questions are refused until it is set.");

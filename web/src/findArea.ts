@@ -8,7 +8,7 @@ export type Goal = "live" | "let" | "rent";
 export type Order = "choice" | "yield" | "price" | "space";
 export type Status = "ready" | "offPlan";
 
-export interface Wish { goal: Goal; home: string; budget: number; order: Order; /** Only for buying to live in. A home to let has to be ready. */ status: Status }
+export interface Wish { goal: Goal; home: string; budget: number; order: Order; /** For buying. A home to rent is always ready. */ status: Status }
 
 /** The orders each goal offers, the usual one first. */
 export const ORDERS: Record<Goal, Order[]> = { live: ["choice", "price", "space"], let: ["yield", "price", "choice"], rent: ["choice", "price", "space"] };
@@ -17,7 +17,10 @@ export const ordersFor = (goal: Goal, home: string): Order[] => ORDERS[goal].fil
 
 /** The deals a goal looks at. */
 export const sideFor = (home: FindHome, { goal, status }: Pick<Wish, "goal" | "status">): FindSide | null =>
-  goal === "rent" ? home.rent : goal === "let" ? home.ready : home[status];
+  goal === "rent" ? home.rent : home[status];
+
+/** The yield for the kind of home asked for. */
+export const yieldFor = (home: FindHome, status: Status): number | null => (status === "offPlan" ? home.offPlanYield : home.yield);
 
 /** The share of deals at or under the budget, 0 to 1, read between the evenly spaced points. */
 export function shareWithin(points: number[], budget: number): number {
@@ -36,11 +39,11 @@ export function findMatches(places: FindPlace[], wish: Wish): Match[] {
   const all = places.flatMap((place): Match[] => {
     const home = place.homes.find((item) => item.id === wish.home);
     const side = home && sideFor(home, wish);
-    if (!side || side.median > wish.budget || (wish.goal === "let" && home.yield === null)) return [];
+    if (!side || side.median > wish.budget || (wish.goal === "let" && yieldFor(home, wish.status) === null)) return [];
     const share = shareWithin(side.points, wish.budget);
     return [{ place, home, side, share, within: Math.round(share * side.count) }];
   });
-  const value: Record<Order, (match: Match) => number> = { choice: (match) => match.within, yield: (match) => match.home.yield ?? 0, price: (match) => -match.side.median, space: (match) => match.side.size };
+  const value: Record<Order, (match: Match) => number> = { choice: (match) => match.within, yield: (match) => yieldFor(match.home, wish.status) ?? 0, price: (match) => -match.side.median, space: (match) => match.side.size };
   const sorted = all.sort((a, b) => value[wish.order](b) - value[wish.order](a) || b.within - a.within
     // The same sales under two names: the smaller place is the one people know.
     || a.place.sales - b.place.sales || a.place.name.localeCompare(b.place.name));
@@ -51,7 +54,8 @@ export function findMatches(places: FindPlace[], wish: Wish): Match[] {
 const middle = (values: number[]): number | null => (values.length ? [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) / 2)]! : null);
 
 /** The middle of all areas' yields for a home, to judge one against. */
-export const usualYield = (places: FindPlace[], home: string): number | null => middle(places.flatMap((place) => place.homes.find((item) => item.id === home)?.yield ?? []));
+export const usualYield = (places: FindPlace[], home: string, status: Status = "ready"): number | null =>
+  middle(places.flatMap((place) => { const found = place.homes.find((item) => item.id === home); return (found && yieldFor(found, status)) ?? []; }));
 
 /** A budget to start with: about the middle of all areas, rounded up. */
 export function usualBudget(places: FindPlace[], wish: Pick<Wish, "goal" | "home" | "status">): number {

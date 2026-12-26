@@ -117,6 +117,8 @@ export async function compareWithLive(live: string, next: string, places: string
     const is = count(next, file);
     if (was) add(is < was * 0.95 ? "stop" : "info", `${n(is)} ${label} (live: ${n(was)}).`);
   }
+  const handovers = (dir: string) => (existsSync(join(dir, "offPlanHistory.json")) ? json<{ years: unknown[] } | null>(dir, "offPlanHistory.json")?.years.length ?? 0 : 0);
+  if (handovers(live)) add(handovers(next) < handovers(live) ? "stop" : "info", `${handovers(next)} handover years in the off-plan history (live: ${handovers(live)}).`);
   const arabic = json<{ areas: Record<string, string> }>(next, "arabicNames.json").areas;
   for (const area of after.areas.filter((name) => !before.areas.includes(name))) add(arabic[area] ? "info" : "warn", `New area: ${area}${arabic[area] ? ` (${arabic[area]})` : ", which has no Arabic name in the export"}.`);
   return findings;
