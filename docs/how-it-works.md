@@ -5,7 +5,8 @@ How a question becomes an answer, how accurately questions are read, and where t
 ## From question to answer
 
 ```text
-question ──► reader (Claude or built-in) ──► query plan ──► checked ──► SQL with placeholders ──► SQLite ──► statistics ──► answer
+question → reader (built-in or Claude) → query plan → checks
+         → SQL with placeholders → SQLite → statistics → answer
 ```
 
 1. **Read the question.** The reader fills in a fixed **query plan**: places, property type, bedrooms, off-plan or ready, date range, measure and grouping. With Claude, the plan comes back as structured output that must match a Zod schema (`server/plan.ts`).

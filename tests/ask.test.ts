@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ask } from "../server/ask";
 import { filterIntentUnsupportedReason, unusedPhrases } from "../server/demoPlanner";
 import { query } from "../server/db";
-import { placeLabelsForQuestion } from "../server/placeLabels";
+import { resolvedPlacesForQuestion } from "../server/placeLabels";
 import type { QueryPlan } from "../server/plan";
 import { displayName } from "../server/displayName";
 
@@ -58,7 +58,7 @@ describe("ask (demo reader, sample data)", () => {
 
   it("uses canonical capitalization for community labels", async () => {
     const plan: QueryPlan = { status: "ok", unsupportedReason: "", areas: [], communities: ["Discovery Gardens"], propertyType: "apartment", rooms: "studio", registration: "any", dateFrom: "2026-01", dateTo: "2026-10", metric: "median_price", groupBy: "none" };
-    expect(placeLabelsForQuestion("studios in discovery gardens", plan)).toEqual(["Discovery Gardens"]);
+    expect(resolvedPlacesForQuestion("studios in discovery gardens", plan).map((place) => place.label)).toEqual(["Discovery Gardens"]);
   });
 
   it("calculates an all-areas median from more than 20,000 matching rows", async () => {

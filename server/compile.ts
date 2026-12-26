@@ -12,7 +12,6 @@ export const ROW_LIMIT = 25;
 
 export interface CompiledQuery {
   sql: string;
-  recordsSql: string;
   params: SqlValue[];
 }
 
@@ -80,14 +79,12 @@ export function compilePlan(plan: QueryPlan): CompiledQuery {
     params.push(plan.registration);
   }
 
-  const baseSql = [
+  const sql = [
     "SELECT transaction_id, instance_date, area_name_en, master_project, project_name, property_type,",
     "       rooms, registration, size_sqft, price_aed, price_per_sqft",
     "FROM sales",
     `WHERE ${where.join("\n  AND ")}`,
   ].join("\n");
-  const sql = baseSql;
-  const recordsSql = `${baseSql}\nORDER BY instance_date DESC\nLIMIT ${ROW_LIMIT}`;
 
-  return { sql, recordsSql, params };
+  return { sql, params };
 }

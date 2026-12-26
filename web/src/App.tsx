@@ -153,7 +153,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
 
   const facts = meta
     ? [
-        { icon: Building2, text: areasCount(meta.areas.length) },
+        { icon: Building2, text: areasCount(meta.areaPages?.length ?? meta.areas.length) },
         { icon: BadgeCheck, text: salesCount(meta.totalSales) },
         { icon: CalendarRange, text: `${monthShort(meta.dataFrom)} – ${monthShort(meta.dataTo)}` },
         { icon: Zap, text: t("Answers in under a second") },

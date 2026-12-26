@@ -28,7 +28,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 ## How it works
 
 ```text
-question ──► reader ──► query plan ──► checked ──► SQL with placeholders ──► database ──► statistics ──► answer
+question → reader → query plan → checks → SQL → figures → answer
 ```
 
 1. A rule-based **reader** turns the question into a typed **query plan**: places, home type, bedrooms, dates and measure.
