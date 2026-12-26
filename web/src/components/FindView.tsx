@@ -1,0 +1,223 @@
+import { ArrowLeftRight, Check, ChevronDown, ChevronRight, History, TriangleAlert } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { FindPlace } from "../../../server/findArea";
+import type { PageMeta } from "../api";
+import { areaPath, comparePath, findPath } from "../areaRoute";
+import { findMatches, lowestBudget, ordersFor, parseBudget, sideFor, usualBudget, usualYield, type Goal, type Match, type Order, type Status, type Wish } from "../findArea";
+import { aed, contractsCount, dirhams, monthLong, num, salesCount, signedPercent } from "../format";
+import { getLanguage, t } from "../language";
+import { AreaShell, CopyLink, Crumbs } from "./AreaView";
+import { FIELD } from "./PlacePicker";
+
+const FIRST_ROWS = 6;
+/** Below this many deals, the card says the figures could shift. */
+const FEW_DEALS = 50;
+const HOME_ORDER = ["apartment", "townhouse", "villa"].flatMap((type) => ["studio", "1", "2", "3", "4", "5+"].map((rooms) => `${type}-${rooms}`));
+/** A home is offered when this many areas have figures for it. */
+const MIN_PLACES = 3;
+const GOALS: Goal[] = ["live", "let", "rent"];
+
+const goalName = (goal: Goal) => (goal === "live" ? t("Buy to live in") : goal === "let" ? t("Buy to rent out") : t("Rent a home"));
+const orderName = (order: Order, goal: Goal) => (order === "choice" ? t("Most choice") : order === "yield" ? t("Highest yield") : order === "space" ? t("Most space") : goal === "rent" ? t("Lowest rent") : t("Lowest price"));
+const orderHint = (order: Order, goal: Goal) => (order === "choice" ? (goal === "rent" ? t("Areas with the most rentals within your budget come first.") : t("Areas with the most sales within your budget come first."))
+  : order === "yield" ? t("Areas where a year's rent is the largest share of the price come first.")
+    : order === "space" ? t("Areas where the usual home is largest come first.")
+      : goal === "rent" ? t("Areas with the lowest usual rent come first.") : t("Areas with the lowest usual price come first."));
+
+export function homesFor(places: FindPlace[], wish: Pick<Wish, "goal" | "status">): { id: string; label: string }[] {
+  return HOME_ORDER.flatMap((id) => {
+    const having = places.flatMap((place) => { const home = place.homes.find((item) => item.id === id); return home && sideFor(home, wish) && (wish.goal !== "let" || home.yield !== null) ? [home] : []; });
+    return having.length >= MIN_PLACES ? [{ id, label: having[0]!.home }] : [];
+  });
+}
+
+/** What the address asks for: #goal=let&home=apartment-1&budget=1200000&sort=price */
+export function readFindAddress(hash: string, places: FindPlace[]): Wish & { ownBudget: boolean } {
+  const params = new URLSearchParams(hash.replace(/^#/, "").replace(/\+/g, "%2B"));
+  const goal = GOALS.find((item) => item === params.get("goal")) ?? "live";
+  const status: Status = goal === "live" && params.get("prices") === "off-plan" ? "offPlan" : "ready";
+  const homes = homesFor(places, { goal, status });
+  const home = homes.find((item) => item.id === params.get("home"))?.id ?? homes.find((item) => item.id === "apartment-1")?.id ?? homes[0]?.id ?? "apartment-1";
+  const budget = parseBudget(params.get("budget") ?? "");
+  const order = ordersFor(goal, home).find((item) => item === params.get("sort")) ?? ordersFor(goal, home)[0]!;
+  return { goal, status, home, order, budget: budget ?? usualBudget(places, { goal, home, status }), ownBudget: budget !== null };
+}
+
+/** Why an area is on the list, and what to keep in mind. Each line is a figure from the records. */
+export function explain({ place, home, side, share }: Match, goal: Goal, usual: number | null): { reasons: string[]; history: string[]; cautions: string[] } {
+  const deals = goal === "rent" ? contractsCount(side.count) : salesCount(side.count);
+  const percent = Math.min(95, Math.round(share * 20) * 5);
+  const reasons = [share === 1 ? t("Within your budget: all of {deals}.", { deals }) : t("Within your budget: about {percent}% of {deals}.", { percent, deals })];
+  if (goal === "let" && home.yield !== null && usual !== null) {
+    const values = { usual: usual.toFixed(1) };
+    if (home.yield - usual >= 0.25) reasons.push(t("The yield is higher than usual for this home ({usual}%).", values));
+    else if (usual - home.yield < 0.25) reasons.push(t("The yield is about usual for this home ({usual}%).", values));
+  }
+  // History, not a reason for or against: past growth says little about the next year.
+  const history = goal === "rent" || home.change === null ? [] : [Math.abs(home.change) >= 2 ? t("Price per sq ft in the same projects: {change} on a year earlier.", { change: signedPercent(home.change) }) : t("Prices in the same projects are about the same as a year earlier.")];
+  const cautions: string[] = [];
+  if (goal === "let" && home.yield !== null && usual !== null && usual - home.yield >= 0.25) cautions.push(t("The yield is lower than usual for this home ({usual}%).", { usual: usual.toFixed(1) }));
+  if (share < 0.6) cautions.push(goal === "rent" ? t("Your budget is close to the usual rent here, so many homes will cost more.") : t("Your budget is close to the usual price here, so many homes will cost more."));
+  if (side.count < FEW_DEALS) cautions.push(t("Based on only {deals}, so the figures could shift.", { deals }));
+  const offPlan = Math.round((place.offPlan / place.sales) * 100);
+  if (goal !== "rent" && offPlan >= 60) cautions.push(t("{percent}% of all home sales here were off-plan, so more new homes are on the way.", { percent: offPlan }));
+  return { reasons, history, cautions };
+}
+
+function Buttons<T extends string>({ label, options, value, onChange }: { label: string; options: { key: T; label: string }[]; value: T; onChange: (key: T) => void }) {
+  return (
+    <div>
+      <p className="text-xs font-medium text-ink-400" aria-hidden>{label}</p>
+      <div role="group" aria-label={label} className="mt-1.5 flex flex-wrap gap-2">
+        {options.map((option) => (
+          <button key={option.key} type="button" aria-pressed={option.key === value} onClick={() => onChange(option.key)}
+            className={`focus-ring rounded-full border px-3.5 py-1.5 text-sm transition ${option.key === value ? "border-gulf-400/50 bg-gulf-400/15 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40 hover:text-gulf-300"}`}>
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AreaCard({ match, rank, wish, usual }: { match: Match; rank: number; wish: Wish; usual: number | null }) {
+  const { place, home, side } = match;
+  const { reasons, history, cautions } = explain(match, wish.goal, usual);
+  const size = home.id.startsWith("apartment") ? [[t("Usual size"), `${num(side.size)} ${t("sq ft")}`] as const] : [];
+  const figures = wish.goal === "rent" ? [[t("Usual rent a year"), dirhams(side.median)] as const, ...size]
+    : wish.goal === "let" ? [[t("Usual price"), aed(side.median)] as const, ...(home.rent ? [[t("New rent a year"), dirhams(home.rent.median)] as const] : []), [t("Gross yield"), `${home.yield!.toFixed(1)}%`] as const]
+      : [[t("Usual price"), aed(side.median)] as const, ...size];
+  return (
+    <li className="card px-5 py-5 sm:px-6">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-line/10 bg-line/[0.04] text-xs font-semibold text-ink-300 tabular-nums" aria-hidden>{rank}</span>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-lg leading-snug font-bold text-ink-100"><a href={areaPath(place.slug, getLanguage())} className="focus-ring inline-flex items-center gap-1 rounded hover:text-gulf-300"><bdi>{place.name}</bdi><ChevronRight className="size-4 shrink-0 text-ink-500 rtl:-scale-x-100" aria-hidden /></a></h3>
+          {place.detail && <p className="text-xs text-ink-500"><span className="inline-block first-letter:uppercase">{place.detail}</span></p>}
+        </div>
+      </div>
+      <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
+        {figures.map(([label, value]) => <div key={label}><dt className="text-xs text-ink-400">{label}</dt><dd className="mt-0.5 text-lg font-bold whitespace-nowrap text-ink-100 tabular-nums"><bdi>{value}</bdi></dd></div>)}
+      </dl>
+      <ul className="mt-4 space-y-1.5 border-t border-line/[0.06] pt-4 text-sm leading-relaxed text-ink-300">
+        {reasons.map((text) => <li key={text} className="flex gap-2"><Check className="mt-1 size-4 shrink-0 text-gulf-300" aria-hidden />{text}</li>)}
+        {history.map((text) => <li key={text} className="flex gap-2"><History className="mt-1 size-4 shrink-0 text-ink-500" aria-hidden />{text}</li>)}
+        {cautions.map((text) => <li key={text} className="flex gap-2"><TriangleAlert className="mt-1 size-4 shrink-0 text-gold-300" aria-hidden /><span><span className="sr-only">{t("Keep in mind:")} </span>{text}</span></li>)}
+      </ul>
+    </li>
+  );
+}
+
+export function FindView({ places, meta }: { places: FindPlace[]; meta: PageMeta | null }) {
+  const language = getLanguage();
+  const [start] = useState(() => readFindAddress(typeof window === "undefined" ? "" : window.location.hash, places));
+  const [goal, setGoal] = useState(start.goal);
+  const [chosenStatus, setStatus] = useState(start.status);
+  const [chosenHome, setHome] = useState(start.home);
+  const [chosenOrder, setOrder] = useState<Order | null>(start.order);
+  /** What the visitor typed. Null until then, so the starting budget follows the goal and the home. */
+  const [typed, setTyped] = useState<string | null>(start.ownBudget ? num(start.budget) : null);
+  const [all, setAll] = useState(false);
+
+  const status: Status = goal === "live" ? chosenStatus : "ready";
+  const homes = homesFor(places, { goal, status });
+  const home = homes.some((item) => item.id === chosenHome) ? chosenHome : homes[0]?.id ?? chosenHome;
+  const homeName = homes.find((item) => item.id === home)?.label ?? "";
+  const orders = ordersFor(goal, home);
+  const order = chosenOrder && orders.includes(chosenOrder) ? chosenOrder : orders[0]!;
+  const read = typed === null ? null : parseBudget(typed);
+  const invalid = typed !== null && read === null;
+  const budget = read ?? usualBudget(places, { goal, home, status });
+  const wish: Wish = { goal, home, status, order, budget };
+
+  const matches = invalid ? [] : findMatches(places, wish);
+  const usual = goal === "let" ? usualYield(places, home) : null;
+  const lowest = matches.length || invalid ? null : lowestBudget(places, wish);
+  const shown = all ? matches : matches.slice(0, FIRST_ROWS);
+  const query = `#${new URLSearchParams({ goal, home, ...(invalid ? {} : { budget: String(budget) }), sort: order, ...(status === "offPlan" ? { prices: "off-plan" } : {}) })}`;
+  // Keeps the choice when the visitor opens an area and comes back. It never reaches the server.
+  useEffect(() => { window.history.replaceState(null, "", query); }, [query]);
+  useEffect(() => {
+    const reload = () => window.location.reload();
+    window.addEventListener("hashchange", reload);
+    return () => window.removeEventListener("hashchange", reload);
+  }, []);
+
+  const chooseGoal = (next: Goal) => {
+    // A budget for buying makes no sense as a yearly rent.
+    if ((next === "rent") !== (goal === "rent")) setTyped(null);
+    setGoal(next);
+    setOrder(null);
+    setAll(false);
+  };
+
+  return (
+    <AreaShell path={(to) => findPath(to) + query} meta={meta}>
+      <Crumbs section="find" />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("Find areas that fit you")}</h1>
+          <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("Say what you want and what you can spend. See where past deals match, and why.")}{meta && ` ${t("Sales from {from} to {to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) })}`}</p>
+        </div>
+        <CopyLink query={query} />
+      </div>
+
+      <section className="card space-y-5 px-5 py-5 sm:px-7" aria-label={t("Your choices")}>
+        <Buttons label={t("I want to")} options={GOALS.map((key) => ({ key, label: goalName(key) }))} value={goal} onChange={chooseGoal} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="find-home" className="text-xs font-medium text-ink-400">{t("Home")}</label>
+            <div className="relative mt-1">
+              <select id="find-home" value={home} onChange={(event) => { setHome(event.target.value); setAll(false); }} className={`${FIELD} appearance-none border-line/10 pe-9`}>
+                {homes.map((item) => <option key={item.id} value={item.id}>{item.label.replace(/^./, (letter) => letter.toUpperCase())}</option>)}
+              </select>
+              <ChevronDown className="pointer-events-none absolute end-3 top-3.5 size-4 text-ink-500" aria-hidden />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="find-budget" className="text-xs font-medium text-ink-400">{goal === "rent" ? t("Most you'd pay a year") : t("Most you'd pay")}</label>
+            <div className="relative mt-1" dir="ltr">
+              <input id="find-budget" type="text" inputMode="decimal" autoComplete="off" value={typed ?? num(budget)} onChange={(event) => { setTyped(event.target.value); setAll(false); }} onBlur={() => { if (read !== null) setTyped(num(read)); }}
+                aria-invalid={invalid} aria-describedby={invalid ? "find-budget-error" : undefined} className={`${FIELD} pe-14 ${invalid ? "border-red-400" : "border-line/10"}`} />
+              <span className="pointer-events-none absolute top-3 right-3 text-sm text-ink-500" aria-hidden>{t("AED")}</span>
+            </div>
+            {invalid && <p id="find-budget-error" className="mt-1 text-xs text-ink-300">{t("Enter an amount, such as {example}.", { example: goal === "rent" ? "90,000" : "1,200,000" })}</p>}
+          </div>
+        </div>
+        {goal === "live" && <Buttons label={t("Ready or off-plan")} options={[{ key: "ready", label: t("Ready") }, { key: "offPlan", label: t("Off-plan") }]} value={status} onChange={(next) => { setStatus(next); setAll(false); }} />}
+        <div>
+          <Buttons label={t("What matters most")} options={orders.map((key) => ({ key, label: orderName(key, goal) }))} value={order} onChange={setOrder} />
+          <p className="mt-2 text-xs text-ink-500">{orderHint(order, goal)}</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="matches-heading">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="matches-heading" role="status" className="text-base font-semibold text-ink-100">
+            {invalid ? t("Areas that fit") : t("Areas that fit: {count}", { count: matches.length })}{homeName && <span className="font-normal text-ink-400"> · {homeName}</span>}
+          </h2>
+          {matches.length > 1 && <a href={comparePath(language, matches.slice(0, 4).map(({ place }) => place.slug), home) + (status === "offPlan" ? "&prices=off-plan" : "")} className="focus-ring inline-flex items-center gap-2 rounded-xl bg-gulf-300 px-4 py-2 text-sm font-semibold text-night-850 hover:opacity-90"><ArrowLeftRight className="size-4" aria-hidden />{matches.length > 4 ? t("Compare the first four") : t("Compare these")}</a>}
+        </div>
+        {!invalid && matches.length === 0 && (
+          <div className="card mt-3 px-5 py-5 text-sm leading-relaxed text-ink-300">
+            {lowest === null ? t("Too few past deals for this home to suggest an area.") : <>
+              <p>{goal === "rent" ? t("No area's usual rent for this home is within your budget. The lowest is about {price}.", { price: dirhams(lowest) }) : t("No area's usual price for this home is within your budget. The lowest is about {price}.", { price: aed(lowest) })}</p>
+              <button type="button" onClick={() => setTyped(num(lowest))} className="focus-ring mt-3 rounded-xl border border-line/10 px-4 py-2 font-semibold text-gulf-300 hover:border-gulf-400/40">{t("Use {price}", { price: dirhams(lowest) })}</button>
+            </>}
+          </div>
+        )}
+        <ol className="mt-3 grid gap-3 lg:grid-cols-2 lg:gap-4">
+          {shown.map((match, i) => <AreaCard key={match.place.slug} match={match} rank={i + 1} wish={wish} usual={usual} />)}
+        </ol>
+        {matches.length > FIRST_ROWS && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="focus-ring mt-4 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400">{all ? t("Show fewer") : t("Show all {count}", { count: matches.length })}</button>}
+      </section>
+
+      <section className="card space-y-2 px-5 py-5 text-sm leading-relaxed text-ink-400 sm:px-7" aria-labelledby="how-heading">
+        <h2 id="how-heading" className="text-sm font-semibold text-ink-100">{t("How this works")}</h2>
+        <p>{t("An area fits when its usual (median) price or rent for this home is within your budget, from at least 20 deals in the last 12 months. The order follows only what you chose. There is no hidden score.")}</p>
+        <p>{t("Yields are before service charges, empty months, fees and tax. Past price changes don't tell you what happens next, so they never affect the order.")}</p>
+        <p>{t("This sorts official records. It isn't advice to buy or rent. The records don't show building quality, service charges, schools, transport or views, so check those before you decide.")}</p>
+      </section>
+    </AreaShell>
+  );
+}

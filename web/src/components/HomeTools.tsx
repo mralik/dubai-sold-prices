@@ -1,5 +1,5 @@
-import { ArrowLeftRight, Building2, MapPin, Scale, Tag, type LucideIcon } from "lucide-react";
-import { areaPath, buildingPath, comparePath, rentBuyPath } from "../areaRoute";
+import { ArrowLeftRight, Building2, MapPin, Scale, SearchCheck, Tag, type LucideIcon } from "lucide-react";
+import { areaPath, buildingPath, comparePath, findPath, rentBuyPath } from "../areaRoute";
 import { t, useLanguage } from "../language";
 
 const CARD = "card focus-ring group flex h-full w-full flex-col items-start px-4 py-4 text-start transition hover:border-gulf-400/40 hover:bg-gulf-400/[0.04] sm:px-5";
@@ -19,12 +19,13 @@ export function HomeTools({ onCheckPrice }: { onCheckPrice: () => void }) {
   const language = useLanguage();
   return (
     <nav aria-label={t("Where to start")}>
-      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
+      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
+        <li><a href={findPath(language)} className={CARD}><Tool icon={SearchCheck} title={t("Find areas")} text={t("Say what you want and your budget, and see what fits.")} /></a></li>
         <li><button type="button" onClick={onCheckPrice} className={CARD}><Tool icon={Tag} title={t("Check a price")} text={t("See how an asking price or rent compares with past deals.")} /></button></li>
         <li><a href={rentBuyPath(language)} className={CARD}><Tool icon={Scale} title={t("Rent or buy?")} text={t("Compare what each would cost you over the years.")} /></a></li>
         <li><a href={comparePath(language)} className={CARD}><Tool icon={ArrowLeftRight} title={t("Compare areas")} text={t("Up to four side by side, for the same kind of home.")} /></a></li>
         <li><a href={areaPath(null, language)} className={CARD}><Tool icon={MapPin} title={t("Prices by area")} text={t("Prices, rents and yields for each area.")} /></a></li>
-        <li className="col-span-2 lg:col-span-1"><a href={buildingPath(null, language)} className={CARD}><Tool icon={Building2} title={t("Prices by building")} text={t("Typical prices and latest sales in busy buildings.")} /></a></li>
+        <li><a href={buildingPath(null, language)} className={CARD}><Tool icon={Building2} title={t("Prices by building")} text={t("Typical prices and latest sales in busy buildings.")} /></a></li>
       </ul>
     </nav>
   );

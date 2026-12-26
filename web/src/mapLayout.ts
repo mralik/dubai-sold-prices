@@ -1,12 +1,15 @@
 // Works out how the area map is drawn: colour steps, circle sizes, circles that
 // would hide each other, and which names fit.
 
-export type MapMetric = "psf" | "rent" | "yield";
-const STEP: Record<MapMetric, number> = { psf: 50, rent: 5_000, yield: 0.5 };
+export type MapMetric = "psf" | "rent" | "yield" | "change";
+const STEP: Record<Exclude<MapMetric, "change">, number> = { psf: 50, rent: 5_000, yield: 0.5 };
 export const BANDS = 5;
+/** Price changes in percent. The same for every home, with "about the same" in the middle. */
+export const CHANGE_LIMITS = [-5, -2, 2, 5];
 
 /** Up to four round limits that split the values into five groups of about the same size. */
 export function limitsFor(values: number[], metric: MapMetric): number[] {
+  if (metric === "change") return CHANGE_LIMITS;
   const sorted = [...values].sort((a, b) => a - b);
   if (sorted.length < 2) return [];
   const step = STEP[metric];

@@ -4,12 +4,12 @@ import type { AreaMap, MapFigures, MapPlace } from "../../../server/areaMap";
 import { MAP_HEIGHT, MAP_WIDTH } from "../../../server/mapFrame";
 import type { PageMeta } from "../api";
 import { areaPath, mapPath } from "../areaRoute";
-import { dirhams, monthLong, num, perSqft, salesCount } from "../format";
+import { dirhams, monthLong, num, perSqft, salesCount, signedPercent } from "../format";
 import { chartText, getLanguage, t } from "../language";
 import { bandOf, fitLabels, limitsFor, radiusFor, spread, type MapMetric } from "../mapLayout";
 import { AreaShell, Crumbs } from "./AreaView";
 
-const METRICS: { key: MapMetric; label: () => string }[] = [{ key: "psf", label: () => t("Price per sq ft") }, { key: "rent", label: () => t("Rent") }, { key: "yield", label: () => t("Yield") }];
+const METRICS: { key: MapMetric; label: () => string }[] = [{ key: "psf", label: () => t("Price per sq ft") }, { key: "rent", label: () => t("Rent") }, { key: "yield", label: () => t("Yield") }, { key: "change", label: () => t("Price change") }];
 const MAX_ZOOM = 6;
 const FIRST_ROWS = 10;
 /** A tap this close to a circle, in pixels, counts as a tap on it. */
@@ -18,8 +18,10 @@ const REACH = 22;
 const BUTTONS = { left: 0, right: 56, top: 0, bottom: 100 };
 const OSM_LINK = "font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 hover:text-gold-400";
 
-const show = (value: number | null, metric: MapMetric): string => (value === null ? "–" : metric === "yield" ? `${value.toFixed(1)}%` : metric === "psf" ? perSqft(value) : dirhams(value));
-const short = (value: number, metric: MapMetric): string => (metric === "yield" ? `${value}%` : num(value));
+const show = (value: number | null, metric: MapMetric): string => (value === null ? "–" : metric === "change" ? signedPercent(value) : metric === "yield" ? `${value.toFixed(1)}%` : metric === "psf" ? perSqft(value) : dirhams(value));
+const short = (value: number, metric: MapMetric): string => (metric === "change" ? signedPercent(value, 0) : metric === "yield" ? `${value}%` : num(value));
+/** Rises and falls have two colours that meet in grey. The rest run from light to dark. */
+const colour = (band: number, metric: MapMetric): string => `var(--map-${metric === "change" ? "change-" : ""}${band})`;
 
 interface View { x: number; y: number; zoom: number }
 const WHOLE: View = { x: 0, y: 0, zoom: 1 };
@@ -44,18 +46,18 @@ function Choice({ label, options, value, onChange }: { label: string; options: {
 }
 
 function Legend({ limits, metric, home }: { limits: number[]; metric: MapMetric; home: string }) {
-  const title = metric === "psf" ? t("AED per sq ft, {home}", { home }) : metric === "rent" ? t("AED a year, {home}", { home }) : t("Gross yield, {home}", { home });
+  const title = metric === "psf" ? t("AED per sq ft, {home}", { home }) : metric === "rent" ? t("AED a year, {home}", { home }) : metric === "change" ? t("Price change in a year, {home}", { home }) : t("Gross yield, {home}", { home });
   const range = (text: string) => <bdi dir="ltr">{text}</bdi>;
   const rows: [number, ReactNode][] = limits.length === 0 ? [] : [
-    [bandOf(-1, limits), t("Under {value}", { value: short(limits[0]!, metric) })],
-    ...limits.slice(1).map((limit, i): [number, ReactNode] => [bandOf(limits[i]!, limits), range(`${short(limits[i]!, metric)}–${short(limit, metric)}`)]),
+    [bandOf(-Infinity, limits), t("Under {value}", { value: short(limits[0]!, metric) })],
+    ...limits.slice(1).map((limit, i): [number, ReactNode] => [bandOf(limits[i]!, limits), metric === "change" ? t("{from} to {to}", { from: short(limits[i]!, metric), to: short(limit, metric) }) : range(`${short(limits[i]!, metric)}–${short(limit, metric)}`)]),
     [bandOf(limits.at(-1)!, limits), t("{value} or more", { value: short(limits.at(-1)!, metric) })],
   ];
   return (
     <div>
       <h2 className="text-sm font-semibold text-ink-100">{title}</h2>
       <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-ink-300 tabular-nums lg:grid-cols-1">
-        {rows.map(([band, text]) => <li key={band} className="flex items-center gap-2"><span className="size-3 shrink-0 rounded-full" style={{ background: `var(--map-${band})` }} aria-hidden />{text}</li>)}
+        {rows.map(([band, text]) => <li key={band} className="flex items-center gap-2"><span className="size-3 shrink-0 rounded-full" style={{ background: colour(band, metric) }} aria-hidden />{text}</li>)}
         <li className="flex items-center gap-2"><span className="size-3 shrink-0 rounded-full border border-dashed border-ink-500" aria-hidden />{t("Too few to show")}</li>
       </ul>
       <p className="mt-2 text-xs leading-relaxed text-ink-500">{t("A larger circle means more sales of this home.")}</p>
@@ -63,7 +65,7 @@ function Legend({ limits, metric, home }: { limits: number[]; metric: MapMetric;
   );
 }
 
-function Details({ place, home, metric }: { place: MapPlace | null; home: { key: string; label: string }; metric: MapMetric }) {
+function Details({ place, home, metric, changes }: { place: MapPlace | null; home: { key: string; label: string }; metric: MapMetric; changes: boolean }) {
   if (!place) return <p className="text-sm leading-relaxed text-ink-400">{t("Point at a circle, or tap it, to see its figures.")}</p>;
   const figures = place.homes[home.key];
   return (
@@ -73,7 +75,7 @@ function Details({ place, home, metric }: { place: MapPlace | null; home: { key:
       <p className="mt-1 text-xs text-ink-400 first-letter:uppercase">{home.label}{figures && <> · {salesCount(figures.sales)}</>}</p>
       {figures ? (
         <dl className="mt-3 space-y-1.5 text-sm">
-          {([["psf", t("Price per sq ft")], ["rent", t("New rent a year")], ["yield", t("Gross yield")]] as const).map(([key, label]) => (
+          {([["psf", t("Price per sq ft")], ["rent", t("New rent a year")], ["yield", t("Gross yield")], ...(changes ? [["change", t("Price change in a year")] as const] : [])] as const).map(([key, label]) => (
             <div key={key} className="flex items-baseline justify-between gap-3">
               <dt className="text-ink-400">{label}</dt>
               <dd className={`whitespace-nowrap tabular-nums ${key === metric ? "font-bold text-ink-100" : "text-ink-300"}`}>{show(figures[key], key)}</dd>
@@ -81,6 +83,9 @@ function Details({ place, home, metric }: { place: MapPlace | null; home: { key:
           ))}
         </dl>
       ) : <p className="mt-3 text-sm text-ink-400">{t("Fewer than 10 sales of this home here.")}</p>}
+      {metric === "change" && figures && <p className="mt-3 text-xs leading-relaxed text-ink-500">{figures.compared
+        ? <>{t("Compares {now} with {before} a year earlier.", { now: salesCount(figures.compared.sales), before: salesCount(figures.compared.before) })} {t("Projects compared: {count}.", { count: figures.compared.projects })}</>
+        : t("Too few similar sales in both years to give a reliable change.")}</p>}
       {place.inside.length > 0 && <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("Also counts {places}, shown separately.", { places: place.inside.join(getLanguage() === "ar" ? "، " : ", ") })}</p>}
       {place.near && <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("Placed near the middle of its larger area. Its exact position isn't in OpenStreetMap.")}</p>}
       <a href={areaPath(place.slug, getLanguage())} className="focus-ring mt-4 inline-flex items-center gap-2 rounded-xl bg-gulf-300 px-4 py-2 text-sm font-semibold text-night-850 hover:opacity-90">{t("Open the page")}<ArrowRight className="size-4 rtl:-scale-x-100" aria-hidden /></a>
@@ -90,6 +95,7 @@ function Details({ place, home, metric }: { place: MapPlace | null; home: { key:
 
 export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null }) {
   const language = getLanguage();
+  const changes = useMemo(() => map.places.some((place) => Object.values(place.homes).some((figures) => figures.change !== null)), [map]);
   const [metric, setMetric] = useState<MapMetric>("psf");
   const [homeKey, setHomeKey] = useState(() => (map.homes.find((home) => home.key === "apartment:1") ?? map.homes[0])?.key ?? "");
   const [view, setView] = useState(WHOLE);
@@ -187,7 +193,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
         </p>
       </div>
       <div className="space-y-3">
-        <Choice label={t("What to show")} options={METRICS.map((item) => ({ key: item.key, label: item.label() }))} value={metric} onChange={(key) => setMetric(key as MapMetric)} />
+        <Choice label={t("What to show")} options={METRICS.filter((item) => item.key !== "change" || changes).map((item) => ({ key: item.key, label: item.label() }))} value={metric} onChange={(key) => setMetric(key as MapMetric)} />
         <Choice label={t("Kind of home")} options={map.homes} value={homeKey} onChange={setHomeKey} />
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
@@ -220,7 +226,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
                 <a key={dot.place.slug} href={areaPath(dot.place.slug, language)} onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setActive(dot.place.slug); }} className="cursor-pointer outline-none"
                   aria-label={`${dot.name}: ${dot.value === null ? t("Too few to show") : `${metricLabel} ${show(dot.value, metric)}`}`}>
                   <circle cx={dot.x * px} cy={dot.y * px} r={dot.r * px}
-                    fill={dot.value === null ? "var(--map-land)" : `var(--map-${bandOf(dot.value, limits)})`}
+                    fill={dot.value === null ? "var(--map-land)" : colour(bandOf(dot.value, limits), metric)}
                     stroke={on ? "var(--ink-100)" : dot.value === null ? "var(--ink-500)" : "var(--map-land)"} strokeWidth={(on ? 2.5 : dot.value === null ? 1 : 1.5) * px} strokeDasharray={dot.value === null && !on ? `${2 * px} ${1.5 * px}` : undefined} />
                 </a>
               );
@@ -250,7 +256,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
           <p className="absolute right-0 bottom-0 rounded-tl-lg bg-night-850/85 px-2 py-1 text-[11px] text-ink-400" dir="auto">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" lang="en" className={OSM_LINK}>OpenStreetMap contributors</a></p>
         </section>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1">
-          <section className="card px-5 py-5 lg:min-h-60" aria-label={t("Chosen place")} aria-live="polite"><Details place={activeDot?.place ?? null} home={home} metric={metric} /></section>
+          <section className="card px-5 py-5 lg:min-h-60" aria-label={t("Chosen place")} aria-live="polite"><Details place={activeDot?.place ?? null} home={home} metric={metric} changes={changes} /></section>
           <section className="card px-5 py-5"><Legend limits={limits} metric={metric} home={home.label} /></section>
         </div>
       </div>
@@ -272,6 +278,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
         <div className="mt-4 space-y-1.5 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
           <p>{t("Each circle marks roughly where a place is, not its boundary. Circles that would cover each other are moved slightly apart.")}</p>
           <p>{t("Medians, from at least 10 sales or contracts.")} {t("Prices put ready and off-plan sales together. Rent is what new contracts cost a year.")} {t("Yield is the gross rental yield of ready homes, before charges, empty months, fees and tax.")}</p>
+          {changes && <p>{t("Price change is in price per sq ft, from the 12 months before to the latest 12. Each project is compared only with itself, ready and off-plan apart, so a change in which buildings sold doesn't count. New launches have no earlier price to compare. Figures that could be off by more than 5 points are left out. It describes past sales and isn't a forecast.")}</p>}
           {without > 0 && <p>{t("Places with too few to show: {count}.", { count: without })}</p>}
           {map.missing.length > 0 && <p>{t("Not on the map yet:")} {map.missing.map((place, i) => <span key={place.slug}>{i > 0 && " · "}<a href={areaPath(place.slug, language)} className={OSM_LINK}>{place.name}</a></span>)}</p>}
         </div>

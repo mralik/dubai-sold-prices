@@ -112,7 +112,7 @@ export async function compareWithLive(live: string, next: string, places: string
   });
 
   const count = (dir: string, file: string) => (existsSync(join(dir, file)) ? Object.keys(json<object>(dir, file)).length : 0);
-  for (const [file, label] of [["history.json", "places with yearly prices"], ["rentFigures.json", "places with rents"], ["buildings.index.json", "buildings and projects"]] as const) {
+  for (const [file, label] of [["history.json", "places with yearly prices"], ["priceChanges.json", "places with a yearly price change"], ["rentFigures.json", "places with rents"], ["buildings.index.json", "buildings and projects"]] as const) {
     const was = count(live, file);
     const is = count(next, file);
     if (was) add(is < was * 0.95 ? "stop" : "info", `${n(is)} ${label} (live: ${n(was)}).`);

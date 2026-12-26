@@ -22,7 +22,7 @@ export const areaListMeta = (): { title: string; description: string } => ({
 
 export const areaMapMeta = (): { title: string; description: string } => ({
   title: `${t("Map of Dubai property prices, rents and yields")} · ${t("Dubai Sold Prices")}`,
-  description: t("Compare Dubai areas on a map by price per sq ft, rent and gross rental yield for the same kind of home, from official records."),
+  description: t("Compare Dubai areas on a map by price per sq ft, rent, gross rental yield and yearly price change for the same kind of home, from official records."),
 });
 
 export const buildingPageMeta = (page: BuildingPage): { title: string; description: string } => ({
@@ -47,4 +47,9 @@ export const compareMeta = (): { title: string; description: string } => ({
   description: t("Compare 2 to 4 Dubai areas side by side: sold prices, rents, gross yields and price history for the same kind of home, from official records."),
 });
 
-export const metaFor = (data: AreaData): { title: string; description: string } => ("page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? compareMeta() : areaListMeta());
+export const findMeta = (): { title: string; description: string } => ({
+  title: `${t("Find a Dubai area for your budget")} · ${t("Dubai Sold Prices")}`,
+  description: t("Choose whether to buy, rent out or rent, a home and a budget, and see which Dubai areas match past deals and why, from official records."),
+});
+
+export const metaFor = (data: AreaData): { title: string; description: string } => ("page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? compareMeta() : "find" in data ? findMeta() : areaListMeta());

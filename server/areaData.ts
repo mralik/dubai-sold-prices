@@ -2,6 +2,7 @@
 
 import app from "./app";
 import { areaMap, MAP_SLUG } from "./areaMap";
+import { loadPriceChanges } from "./priceChange";
 import { rentBuyHome } from "./rentOrBuy";
 import { arabicAreaList, arabicAreaPage, areaList, getAreaPages } from "./areaPages";
 
@@ -16,7 +17,7 @@ export const pageMeta = () => (meta ??= Promise.resolve(app.request("/api/meta")
 export async function areaData(slug: string | null, language: "en" | "ar") {
   const pages = await getAreaPages();
   if (slug === null) return { meta: await pageMeta(), rows: language === "ar" ? arabicAreaList(areaList(pages)) : areaList(pages) };
-  if (slug === MAP_SLUG) return { meta: await pageMeta(), map: areaMap(pages, language) };
+  if (slug === MAP_SLUG) return { meta: await pageMeta(), map: areaMap(pages, language, await loadPriceChanges()) };
   const page = pages.find((item) => item.slug === slug);
   return page ? { meta: await pageMeta(), page: language === "ar" ? arabicAreaPage(page) : page, rentBuy: await rentBuyHome(`area:${page.slug}`) } : null;
 }

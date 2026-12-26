@@ -1,6 +1,6 @@
 import { Building2, Database, Moon, Sun } from "lucide-react";
 import type { PageMeta } from "../api";
-import { areaPath, buildingPath, comparePath, mapPath, rentBuyPath } from "../areaRoute";
+import { areaPath, buildingPath, comparePath, findPath, mapPath, rentBuyPath } from "../areaRoute";
 import { useTheme } from "../theme";
 import { monthMedium } from "../format";
 import { rememberLanguage, t, useLanguage, type Language } from "../language";
@@ -55,8 +55,10 @@ export function Header({ meta, onLanguage, languageHref, homeHref = "/" }: { met
           </span>
         </a>
         <div className="flex items-center gap-2 text-xs">
+          <a href={findPath(language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 lg:block">{t("Find")}</a>
           <a href={areaPath(null, language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 md:block">{t("Areas")}</a>
-          <a href={buildingPath(null, language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 lg:block">{t("Buildings")}</a>
+          {/* The Arabic menu is wider, so this link waits for more room. */}
+          <a href={buildingPath(null, language)} className={`focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 ${language === "ar" ? "xl:block" : "lg:block"}`}>{t("Buildings")}</a>
           <a href={mapPath(language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 md:block">{t("Map")}</a>
           <a href={comparePath(language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 lg:block">{t("Compare")}</a>
           <a href={rentBuyPath(language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 whitespace-nowrap lg:block">{t("Rent or buy")}</a>

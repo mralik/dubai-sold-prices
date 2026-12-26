@@ -63,6 +63,11 @@
   --map-3: #1d766b;
   --map-4: #0e5a51;
   --map-5: #053d37;
+  --map-change-1: #b04e00;
+  --map-change-2: #d08a34;
+  --map-change-3: #a9acb0;
+  --map-change-4: #26857a;
+  --map-change-5: #04473f;
   --glow-a: rgb(169 130 66 / 0.10);
   --glow-b: rgb(18 156 139 / 0.08);
   --glow-c: rgb(169 130 66 / 0.05);
@@ -105,6 +110,11 @@
   --map-3: #3aab9c;
   --map-4: #66cdbd;
   --map-5: #aef0e4;
+  --map-change-1: #f2b84b;
+  --map-change-2: #a8792c;
+  --map-change-3: #5f6a83;
+  --map-change-4: #2b9486;
+  --map-change-5: #8df0e1;
   --glow-a: rgb(25 179 160 / 0.10);
   --glow-b: rgb(184 148 82 / 0.09);
   --glow-c: rgb(63 80 160 / 0.10);

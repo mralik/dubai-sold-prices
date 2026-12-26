@@ -1,5 +1,6 @@
 // Builds the yearly price history from the full DLD export:
 //   data/processed/history.json   one entry per place (see server/history.ts)
+//   data/processed/priceChanges.json   yearly price changes for the map (see data/priceChanges.ts)
 //   data/processed/unusual.json   ids of recent sales left out of every figure (see server/unusual.ts)
 // and the building files (see data/buildings.ts).
 // It goes through the same importer as the monthly data, so the cleaning rules match.
@@ -15,6 +16,7 @@ import { findUnusualSales } from "../server/unusual";
 import { writeBuildingFiles } from "./buildings";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 import { importDldCsv } from "./importer";
+import { writePriceChanges } from "./priceChanges";
 import { newestExportGlob } from "./rawFiles";
 
 /** Earlier years have fewer sales and patchier records. */
@@ -29,13 +31,15 @@ export async function buildHistoryFile(input: string): Promise<void> {
   const sales = await withDuckDb((db) => rows(db, `SELECT * REPLACE (price_aed::DOUBLE AS price_aed, price_per_sqft::DOUBLE AS price_per_sqft, size_sqft::DOUBLE AS size_sqft)
     FROM read_parquet(${sqlString(parquet)}) ORDER BY instance_date DESC, transaction_id DESC`)) as unknown as (SaleRecord & { building_name: string })[];
   const unusual = findUnusualSales(sales, meta.from);
-  const history = buildHistory(sales.filter((sale) => !unusual.has(sale.transaction_id)));
+  const counted = sales.filter((sale) => !unusual.has(sale.transaction_id));
+  const history = buildHistory(counted);
   const save = async (name: string, data: unknown) => {
     const out = resolve("data/processed", name);
     await writeFile(`${out}.tmp`, JSON.stringify(data), "utf8");
     await rename(`${out}.tmp`, out);
   };
   await save("history.json", history);
+  await writePriceChanges(counted, meta.from);
   // Single sales are only shown for the recent months, so only those ids are needed.
   const recentUnusual = sales.filter((sale) => unusual.has(sale.transaction_id) && sale.instance_date >= `${meta.from}-01`).map((sale) => sale.transaction_id);
   await save("unusual.json", recentUnusual);

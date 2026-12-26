@@ -4,7 +4,7 @@ import type { AreaComparison, CompareHome, ComparePlace } from "../../../server/
 import type { History } from "../../../server/history";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import type { PageMeta } from "../api";
-import { areaPath, comparePath } from "../areaRoute";
+import { areaPath, comparePath, findPath } from "../areaRoute";
 import { aed, contractsCount, dirhams, monthLong, salesCount } from "../format";
 import { getLanguage, t } from "../language";
 import { useTheme } from "../theme";
@@ -171,6 +171,7 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
             </li>
           ))}
         </ul>
+        <p className="mt-3 text-sm text-ink-400">{t("Not sure which areas?")} <a href={findPath(language)} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Find some that fit your budget")}</a></p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           {chosen.length < MAX_AREAS
             ? <PlacePicker places={others} value="" label={t("Add an area")} placeholder={t("Find an area")} nothing={t("No area with that name.")} onPick={({ place }) => setSlots((all) => all.map((item, slot) => (slot === all.indexOf(null) ? place : item)))} />

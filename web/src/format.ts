@@ -21,6 +21,12 @@ export const dirhams = (n: number | null | undefined): string =>
 
 export const perSqft = (n: number | null | undefined): string => (n === null || n === undefined ? "–" : `${dirhams(n)} / ${t("sq ft")}`);
 
+/** +2.4% or −1.2%. In Arabic text the sign would otherwise move to the other side. */
+export const signedPercent = (n: number, digits = 1): string => {
+  const text = `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(digits)}%`;
+  return isArabic() ? `\u2066${text}\u2069` : text;
+};
+
 export const salesCount = (n: number): string => (isArabic() ? arabicCount(n, "sale", true) : `${num(n)} ${n === 1 ? "sale" : "sales"}`);
 export const contractsCount = (n: number): string => (isArabic() ? arabicCount(n, "contract", true) : `${num(n)} ${n === 1 ? "contract" : "contracts"}`);
 export const areasCount = (n: number): string => (isArabic() ? arabicCount(n, "area") : `${num(n)} areas`);

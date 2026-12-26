@@ -250,8 +250,28 @@ async function main() {
     if (imported.kept + Object.values(imported.dropped).reduce((sum, count) => sum + count, 0) !== imported.total) throw new Error("The rent import doesn't account for every row.");
     rentsChecked = "5 rents and 1 yield against the raw contract files";
   }
+  // Price changes on the map: the rule in server/priceChange.ts, written out again in SQL.
+  const { loadPriceChanges, MAX_SIZE_GAP, MIN_PROJECT_SALES } = await import("../server/priceChange");
+  const changes = await loadPriceChanges();
+  const yearly = counted(historyFile);
+  for (const { place, where, home } of [
+    { place: "area:Al Barsha South Fourth", where: "area_name_en='Al Barsha South Fourth'", home: ["apartment", "1"] },
+    { place: "area:Business Bay", where: "area_name_en='Business Bay'", home: ["apartment", "2"] },
+    { place: "community:JLT", where: "master_project='DMCC Master Community'", home: ["apartment", "studio"] },
+    { place: "area:Al Yufrah 1", where: "area_name_en='Al Yufrah 1'", home: ["villa", "3"] },
+  ] as const) {
+    const side = (name: string, from: string, to: string) => `${name} AS (SELECT registration, lower(trim(project_name)) AS project, count(*) AS n, median(price_per_sqft) AS psf, median(size_sqft) AS size
+      FROM ${yearly} WHERE ${where} AND property_type='${home[0]}' AND rooms='${home[1]}' AND ${between(from, to)} AND trim(project_name) NOT IN ('', '-') AND project_name NOT ILIKE 'unspecified%' GROUP BY 1, 2 HAVING count(*) >= ${MIN_PROJECT_SALES})`;
+    const [direct] = await withDuckDb((db) => rows(db, `WITH ${side("a", earliest, latest)}, ${side("b", addMonths(earliest, -12), addMonths(earliest, -1))}
+      SELECT sum(a.n)::INT AS sales, sum(b.n)::INT AS before, sum(least(a.n, b.n) * (a.psf / b.psf - 1)) / sum(least(a.n, b.n)) * 100 AS change
+      FROM a JOIN b USING (registration, project) WHERE greatest(a.size, b.size) / least(a.size, b.size) <= ${1 + MAX_SIZE_GAP}`));
+    const found = changes[place]?.[home.join(":")];
+    const ok = found?.sales === Number(direct?.sales) && found.before === Number(direct?.before) && Math.abs(found.change - Number(direct?.change)) <= 0.051;
+    comparisons.push({ question: `Price change, ${home.join(" ")}, ${place}`, expected_count: direct?.sales, app_count: found?.sales, ok });
+    if (!ok) throw new Error(`Price change validation failed for ${place}: ${JSON.stringify(found)}, SQL says ${JSON.stringify(direct)}. Run npm run data:history.`);
+  }
   console.table(comparisons);
-  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: " + historyChecked + ", and " + rentsChecked + ".");
+  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + historyChecked + ", and " + rentsChecked + ".");
 }
 
 main().catch((error: unknown) => {

@@ -3,10 +3,10 @@
 
 import type { Language } from "./language";
 
-export interface AreaRoute { section: "areas" | "buildings" | "rent-or-buy" | "compare"; language: Language; /** Null for the list. */ slug: string | null }
+export interface AreaRoute { section: "areas" | "buildings" | "rent-or-buy" | "compare" | "find"; language: Language; /** Null for the list. */ slug: string | null }
 
 export function readAreaRoute(pathname: string): AreaRoute | null {
-  const single = /^(\/ar)?\/(rent-or-buy|compare)\/?$/.exec(pathname);
+  const single = /^(\/ar)?\/(rent-or-buy|compare|find)\/?$/.exec(pathname);
   if (single) return { section: single[2] as AreaRoute["section"], language: single[1] ? "ar" : "en", slug: null };
   const match = /^(\/ar)?\/(areas|buildings)(?:\/([a-z0-9-]+))?\/?$/.exec(pathname);
   return match && { language: match[1] ? "ar" : "en", section: match[2] as AreaRoute["section"], slug: match[3] ?? null };
@@ -23,6 +23,9 @@ export const rentBuyPath = (language: Language, place?: string, home?: string): 
 /** The page that compares areas, opened with some of them and a home such as "apartment-1". */
 export const comparePath = (language: Language, slugs: string[] = [], home?: string): string =>
   `${language === "ar" ? "/ar" : ""}/compare${slugs.length ? `#areas=${slugs.join(",")}${home ? `&home=${encodeURIComponent(home)}` : ""}` : ""}`;
+
+/** The page that finds areas for a goal, a home and a budget. What follows # stays in the browser. */
+export const findPath = (language: Language): string => `${language === "ar" ? "/ar" : ""}/find`;
 
 /** The map of all areas. */
 export const mapPath = (language: Language): string => areaPath("map", language);

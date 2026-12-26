@@ -22,6 +22,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **A page for busy buildings.** Each building or project with at least 30 sales in the last 12 months has its own page, such as [Princess Tower](https://dubai.thealik.com/buildings/princess-tower): prices by bedroom, latest sales, how it compares with its area, and rents where there are enough contracts. See [Building pages](#building-pages).
 - **Rent or buy.** [A calculator](https://dubai.thealik.com/rent-or-buy) that compares what renting and buying the same home would cost, starting from the prices and rents of an area or building. See [Rent or buy](#rent-or-buy).
 - **A map to compare places.** The same kind of home across Dubai, by price per sq ft, rent or gross yield. Tap a circle for its figures and page. See [Map](#map).
+- **Find areas that fit.** [Say what you want](https://dubai.thealik.com/find): buy to live in, buy to rent out, or rent, with a home and a budget. It lists the areas that match past deals, with the reason for each and what to watch for. See [Finding areas](#finding-areas).
 - **Areas side by side.** [Compare](https://dubai.thealik.com/compare) two to four areas for the same kind of home: ready and off-plan prices, rent, gross yield, sales and yearly prices. A link keeps the choice. See [Comparing areas](#comparing-areas).
 - **Everything from the home page.** The search box sits beside a small map of 1-bed prices, above shortcuts to the price check, the calculator, the comparison, and the area and building pages.
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
@@ -223,6 +224,17 @@ A link to an area or building shows its own picture in WhatsApp, LinkedIn and si
 - **Assumptions.** Fees are typical published ones, checked in December 2026. The mortgage rate, service charge, repairs, selling fee and savings rate are starting points, labelled as such, and can all be changed. They need a look now and then: `DEFAULTS` and the fees are at the top of `web/src/rentBuy.ts`, and the December 2026 dates are in the page text.
 - **Left out:** the 5% housing fee (tenants and owners both pay it), moving, furniture, insurance, and rate changes after a mortgage's fixed years.
 
+## Finding areas
+
+`/find` (`/ar/find` in Arabic) sorts areas for a goal, a kind of home and a budget. The page holds every area's figures, so choices need no request to the server, read no database rows and never leave the browser.
+
+- **An area fits** when its median price or rent for that home is within the budget, from at least 20 deals in the last 12 months. Buying to rent out uses ready homes only, and needs a yield.
+- **One order at a time.** The visitor picks it: most deals within the budget, highest yield, lowest price or rent, or largest home (apartments only, because a villa's recorded size can be its plot). There is no combined score, because its weights would be a guess.
+- **Past growth never affects the order.** For studios, 1-beds and 2-beds from 2021 to 2026, an area's yield ranking carried over to the next year (rank correlation 0.68 to 0.91). Its price growth ranking mostly didn't (−0.38 to 0.67, and 0.04 to 0.26 in the latest year). Growth is shown as history.
+- **No double entries.** Where a community and its official area share sales, only the first in the order is listed.
+- **Share within the budget** is read from 21 evenly spaced prices, so it's shown to the nearest 5%.
+- **It isn't advice.** The page says what the records leave out: building quality, service charges, schools, transport and views.
+
 ## Comparing areas
 
 `/compare` (`/ar/compare` in Arabic) shows the same kind of home in up to four areas. The page holds the figures of every area, so choosing another needs no request to the server and reads no database rows.
@@ -234,9 +246,10 @@ A link to an area or building shows its own picture in WhatsApp, LinkedIn and si
 
 ## Map
 
-`/areas/map` (`/ar/areas/map` in Arabic) shows one circle for every place with a page. Colour is the price per sq ft, yearly rent or gross yield of one kind of home, and size is how many of those homes sold.
+`/areas/map` (`/ar/areas/map` in Arabic) shows one circle for every place with a page. Colour is the price per sq ft, yearly rent, gross yield or yearly price change of one kind of home, and size is how many of those homes sold.
 
 - **Same home everywhere.** Comparing all homes at once would mostly show where villas are, so you choose the home: studio to 3-bed apartments, or 3- and 4-bed villas. Places with fewer than 10 sales of it get a dashed outline and no figure.
+- **Price change** compares price per sq ft in the latest 12 months with the 12 before. The median of all sales moves whenever different buildings sell, so each project is compared only with itself, ready and off-plan apart, and the figure is the average of those changes, weighted by sales. A project needs 5 sales in each year, with median sizes within 15%, and a place needs 20 in each. Sales with no project name are left out: in one area they alone made 2-bed prices look 58% higher. A figure is also left out when re-drawing its sales at random shows it could be off by more than 5 points (a 90% range). New launches have no earlier price, so they don't count. See `server/priceChange.ts`.
 - **Points, not boundaries.** Each position is one point from OpenStreetMap, kept in `server/areaPoints.json` with its OpenStreetMap ID. Every official area's point was checked to lie within that area's extent. Sobha Sanctuary, LUNAYA and Jaddaf Waterfront aren't in OpenStreetMap, so they sit near the middle of the larger area, and the page says so.
 - **No outside map service.** The coast and main roads are drawn from `server/mapShapes.json`, made by `npx tsx data/mapShapes.ts`. The page loads nothing from other sites.
 - **A new place** without a point is listed under the map, and `npm run cf:pages` names it so its position can be added.
@@ -265,6 +278,8 @@ server/
   rentCheck.ts         compares a rent with similar past contracts
   budget.ts            finds the areas where past sales fit a budget
   areaPages.ts         the figures on each area page, in both languages
+  priceChange.ts       yearly price changes for the map, each project against itself
+  findArea.ts          figures for the page that finds areas (sorted in web/src/findArea.ts)
   compareAreas.ts      the same figures for the page that compares areas
   answer.ts            plain-English answer from the numbers
   arabic/              reads Arabic questions, writes Arabic answers, and holds the place names

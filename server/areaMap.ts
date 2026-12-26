@@ -6,20 +6,22 @@
 
 import type { AreaPage } from "./areaPages";
 import { arabicHomes } from "./arabic/homes";
+import { arabicPlace } from "./arabic/names";
 import { toMap } from "./mapFrame";
+import { MAP_HOMES } from "./mapHomes";
 import { pointFor } from "./mapPoint";
 import shapes from "./mapShapes.json";
+import type { PriceChange, PriceChanges } from "./priceChange";
 
 export { pointFor };
 
 /** The map's address, /areas/map. No area page may use it. */
 export const MAP_SLUG = "map";
 
-const MAP_HOMES = [["apartment", "studio"], ["apartment", "1"], ["apartment", "2"], ["apartment", "3"], ["villa", "3"], ["villa", "4"]] as const;
 /** A kind of home needs prices in this many places to be offered. */
 const MIN_PLACES = 5;
 
-export interface MapFigures { /** Sales of this kind of home. */ sales: number; psf: number; rent: number | null; yield: number | null }
+export interface MapFigures { /** Sales of this kind of home. */ sales: number; psf: number; rent: number | null; yield: number | null; /** Percent, on a year earlier. */ change: number | null; /** What the change compares. */ compared: Omit<PriceChange, "change"> | null }
 
 export interface MapPlace {
   slug: string;
@@ -47,7 +49,7 @@ export interface AreaMap {
 
 const labelOf = (page: AreaPage, key: string) => page.homes.find((home) => `${home.type}:${home.rooms}` === key)?.home;
 
-export function areaMap(pages: AreaPage[], language: "en" | "ar"): AreaMap {
+export function areaMap(pages: AreaPage[], language: "en" | "ar", changes: PriceChanges = {}): AreaMap {
   const arabic = language === "ar";
   const nameOf = (item: { name: string; arabicName: string }) => (arabic ? item.arabicName : item.name);
   const keys = MAP_HOMES.map(([type, rooms]) => `${type}:${rooms}`);
@@ -57,10 +59,11 @@ export function areaMap(pages: AreaPage[], language: "en" | "ar"): AreaMap {
     const [x, y] = toMap(point.lat, point.lon);
     const homes = page.homes.filter((home) => keys.includes(`${home.type}:${home.rooms}`)).map((home): [string, MapFigures] => {
       const rent = page.rent?.rows.find((row) => row.type === home.type && row.rooms === home.rooms);
-      return [`${home.type}:${home.rooms}`, { sales: home.all.count, psf: home.psf, rent: rent?.new.rent ?? null, yield: rent?.yield ?? null }];
+      const found = changes[`${page.kind}:${page.place}`]?.[`${home.type}:${home.rooms}`];
+      return [`${home.type}:${home.rooms}`, { sales: home.all.count, psf: home.psf, rent: rent?.new.rent ?? null, yield: rent?.yield ?? null, change: found?.change ?? null, compared: found ? { sales: found.sales, before: found.before, projects: found.projects } : null }];
     });
     return [{
-      slug: page.slug, name: nameOf(page), subtitle: page.fullName ?? page.subtitle, known: page.subtitle === null, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10,
+      slug: page.slug, name: nameOf(page), subtitle: arabic ? page.subtitle && arabicPlace(page.subtitle) : page.fullName ?? page.subtitle, known: page.subtitle === null, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10,
       near: point.near ?? false, inside: page.inside.map(nameOf), homes: Object.fromEntries(homes),
     }];
   });
