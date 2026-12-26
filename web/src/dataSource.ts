@@ -7,7 +7,6 @@ import { t } from "./language";
 export const DLD_SOURCE_LINE = "Source: Dubai Land Department, via data.dubai (Open Data License)";
 export const DLD_SOURCE_URL = "https://data.dubai/en/l/470061";
 export const RENT_SOURCE_URL = "https://data.dubai/en/l/468586";
-export const DLD_SOURCE_URL_SHORT = "data.dubai/en/l/470061";
 export const NOT_AFFILIATED_LINE = "Not affiliated with or endorsed by Dubai Land Department.";
 
 /** True when the figures come from the real DLD data, not the synthetic sample. */

@@ -34,6 +34,24 @@ describe("share card", () => {
     expect(html).toContain(NOT_AFFILIATED_LINE);
   });
 
+  it.each([
+    ["2-bed rent in JVC", true, false],
+    ["is 85k a fair rent for a 1-bed apartment in JVC", true, false],
+    ["rents in JVC for 1 beds year by year", true, false],
+    ["where can I rent a studio for less than 4,000 a month", true, false],
+    ["rental yield for 1-bed apartments in Dubai Marina", true, true],
+    ["is 1.2M a fair price for a 1-bed apartment in JVC", false, true],
+    ["JVC 1-bed prices year by year", false, true],
+    ["where can I buy a 1-bed under 1M", false, true],
+  ])("credits the data behind the figures: %s", async (question, rents, sales) => {
+    const result = { ...(await ask(question)), dataAttribution: DLD_SOURCE_LINE };
+    expect(canShareCard(result)).toBe(true);
+    for (const variant of ["square", "story"] as const) {
+      const html = renderToStaticMarkup(createElement(PriceCard, { result, variant }));
+      expect([html.includes("data.dubai/en/l/468586"), html.includes("data.dubai/en/l/470061")]).toEqual([rents, sales]);
+    }
+  });
+
   it("shows the same ready and off-plan split as the answer", async () => {
     const result = await ask("What did 1-bed apartments in JVC sell for?");
     expect(result.registrationSplit).toBeTruthy();
