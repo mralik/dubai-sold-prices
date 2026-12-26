@@ -20,7 +20,7 @@ import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import { PlaceCard } from "../web/src/components/PlaceCard";
 import { placeCard } from "../web/src/placeCard";
 import { metaFor } from "../web/src/areaMeta";
-import { areaPath, buildingPath, comparePath, findPath, rentBuyPath } from "../web/src/areaRoute";
+import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, rentBuyPath } from "../web/src/areaRoute";
 import { setLanguage, type Language } from "../web/src/language";
 import { cardKey, drawCards, type CardJob } from "./drawCards";
 import { fillPage, SITE, sitemap } from "./pageFile";
@@ -40,7 +40,7 @@ const sets = [
   { slugs, path: areaPath, load: areaData },
   { slugs: buildingSlugs, path: buildingPath, load: buildingData },
   { slugs: [null], path: (_slug: string | null, language: Language) => rentBuyPath(language), load: (_slug: string | null, language: Language) => rentBuyData(language) },
-  { slugs: [null], path: (_slug: string | null, language: Language) => comparePath(language), load: (_slug: string | null, language: Language) => compareData(language) },
+  { slugs: [null, "buildings"], path: (slug: string | null, language: Language) => (slug ? compareBuildingsPath : comparePath)(language), load: (slug: string | null, language: Language) => compareData(language, slug ? "buildings" : "areas") },
   { slugs: [null], path: (_slug: string | null, language: Language) => findPath(language), load: (_slug: string | null, language: Language) => findData(language) },
 ];
 let bytes = 0;
@@ -76,7 +76,7 @@ for (const language of ["en", "ar"] satisfies Language[]) {
 }
 const addresses = sets.flatMap(({ slugs: names, path }) => names.map((slug) => ({ en: path(slug, "en"), ar: path(slug, "ar") })));
 writeFileSync(new URL("sitemap.xml", dist), sitemap(addresses));
-console.log(`Wrote ${slugs.length * 2} area pages and ${buildingSlugs.length * 2} building pages, the calculator, the comparison and the finder (${Math.round(bytes / addresses.length / 2 / 1024)} KB each on average) and sitemap.xml.`);
+console.log(`Wrote ${slugs.length * 2} area pages and ${buildingSlugs.length * 2} building pages, the calculator, the comparisons and the finder (${Math.round(bytes / addresses.length / 2 / 1024)} KB each on average) and sitemap.xml.`);
 
 const pictures = await drawCards(cards);
 console.log(`Wrote ${cards.length} preview pictures (${Math.round(pictures.bytes / cards.length / 1024)} KB each on average), ${pictures.drawn} of them newly drawn.`);

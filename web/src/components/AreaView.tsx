@@ -28,8 +28,8 @@ export function AreaShell({ path, meta, children }: { /** This page's address in
   );
 }
 
-export function Crumbs({ name, section = "areas" }: { name?: string; section?: AreaRoute["section"] }) {
-  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : section === "find" ? t("Find areas") : t("Rent or buy");
+export function Crumbs({ name, section = "areas" }: { name?: string; section?: AreaRoute["section"] | "compare-buildings" }) {
+  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : section === "compare-buildings" ? t("Compare buildings") : section === "find" ? t("Find areas") : t("Rent or buy");
   const listPath = section === "areas" ? areaPath : buildingPath;
   const language = getLanguage();
   const link = "focus-ring rounded hover:text-gulf-300";
@@ -61,7 +61,7 @@ export function CopyLink({ query = "" }: { query?: string }) {
   );
 }
 
-function ToolLink({ icon: Icon, href, children }: { icon: LucideIcon; href: string; children: ReactNode }) {
+export function ToolLink({ icon: Icon, href, children }: { icon: LucideIcon; href: string; children: ReactNode }) {
   return (
     <a href={href} className="card focus-ring flex items-center justify-between gap-3 px-5 py-4 text-sm font-semibold text-gulf-300 hover:border-gulf-400/40 sm:px-7">
       <span className="flex items-center gap-2"><Icon className="size-4 shrink-0" aria-hidden />{children}</span>

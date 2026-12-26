@@ -38,9 +38,26 @@ export function comparedBuilding(place: Pick<BuildingPlace, "area" | "sales">, p
   return { slug: page.slug, name: page.name, arabicName: page.arabicName, area: place.area, ids: new Set(place.sales.map((sale) => sale.transaction_id)), homes };
 }
 
+const othersInArea = (own: ComparedBuilding, all: ComparedBuilding[]) => all.filter((other) => other.slug !== own.slug && other.area === own.area && ![...own.ids].some((id) => other.ids.has(id)));
+
+/** For each kind of home, the two other buildings in the area closest in price per sq ft, ready with ready or off-plan with off-plan. */
+export function closestBuildings(own: ComparedBuilding, all: ComparedBuilding[]): Record<string, string[]> {
+  const others = othersInArea(own, all);
+  return Object.fromEntries(own.homes.flatMap(({ id, figures }) => {
+    const [measure] = (["readyPsf", "offPlanPsf"] as const).filter((item) => figures[item]).sort((a, b) => figures[b]!.count - figures[a]!.count);
+    if (!measure) return [];
+    const gap = (value: number) => Math.abs(value - figures[measure]!.value);
+    const found = others.flatMap((other) => {
+      const value = other.homes.find((item) => item.id === id)?.figures[measure]?.value;
+      return value === undefined ? [] : [{ slug: other.slug, gap: gap(value) }];
+    }).sort((a, b) => a.gap - b.gap).slice(0, 2);
+    return found.length ? [[id, found.map((other) => other.slug)]] : [];
+  }));
+}
+
 /** One entry for each kind of home that can be compared, the most sold first. */
 export function standingAmong(own: ComparedBuilding, all: ComparedBuilding[], language: "en" | "ar"): HomeStanding[] {
-  const others = all.filter((other) => other.slug !== own.slug && other.area === own.area && ![...own.ids].some((id) => other.ids.has(id)));
+  const others = othersInArea(own, all);
   return own.homes.flatMap(({ id, home, figures }): HomeStanding[] => {
     const standings = BUILDING_MEASURES.flatMap((measure): Standing[] => {
       const figure = figures[measure];
@@ -65,8 +82,8 @@ const getCompared = () => (built ??= Promise.all([getBuildings(), getBuildingPag
   throw err;
 }));
 
-export async function buildingStanding(slug: string, language: "en" | "ar"): Promise<HomeStanding[]> {
+export async function buildingStanding(slug: string, language: "en" | "ar"): Promise<{ standing: HomeStanding[]; closest: Record<string, string[]> }> {
   const all = await getCompared();
   const own = all.find((item) => item.slug === slug);
-  return own ? standingAmong(own, all, language) : [];
+  return own ? { standing: standingAmong(own, all, language), closest: closestBuildings(own, all) } : { standing: [], closest: {} };
 }

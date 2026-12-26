@@ -23,7 +23,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Rent or buy.** [A calculator](https://dubai.thealik.com/rent-or-buy) that compares what renting and buying the same home would cost, starting from the prices and rents of an area or building. See [Rent or buy](#rent-or-buy).
 - **A map to compare places.** The same kind of home across Dubai, by price per sq ft, rent, gross yield or price change in a year. Tap a circle for its figures and page. See [Map](#map).
 - **Find areas that fit.** [Say what you want](https://dubai.thealik.com/find): buy to live in, buy to rent out, or rent, with a home and a budget. It lists the areas that match past deals, with the reason for each and what to watch for. See [Finding areas](#finding-areas).
-- **Areas side by side.** [Compare](https://dubai.thealik.com/compare) two to four areas for the same kind of home: ready and off-plan prices, rent, gross yield, sales and yearly prices. A link keeps the choice. See [Comparing areas](#comparing-areas).
+- **Areas side by side.** [Compare](https://dubai.thealik.com/compare) two to four areas for the same kind of home: ready and off-plan prices, rent, gross yield, sales and yearly prices. A link keeps the choice. [Buildings](https://dubai.thealik.com/compare/buildings) can be compared the same way. See [Comparing areas and buildings](#comparing-areas-and-buildings).
 - **Everything from the home page.** The search box sits beside a small map of 1-bed prices, above shortcuts to the area finder, the price check, the calculator, the comparison, and the area and building pages.
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
 - **English and Arabic.** Ask "كم سعر شقة غرفتين في دبي مارينا؟" and the answer, charts, share card and client report come back in Arabic, laid out from right to left. See [Arabic](#arabic).
@@ -247,7 +247,7 @@ A link to an area or building shows its own picture in WhatsApp, LinkedIn and si
 - **Share within the budget** is read from 21 evenly spaced prices, so it's shown to the nearest 5%.
 - **It isn't advice.** The page says what the records leave out: building quality, service charges, schools, transport and views.
 
-## Comparing areas
+## Comparing areas and buildings
 
 `/compare` (`/ar/compare` in Arabic) shows the same kind of home in up to four areas. The page holds the figures of every area, so choosing another needs no request to the server and reads no database rows.
 
@@ -255,6 +255,7 @@ A link to an area or building shows its own picture in WhatsApp, LinkedIn and si
 - **Too few is said, not guessed.** A price needs 10 sales, and a yield needs homes sold and rented that are alike enough. Without them the card shows a dash and the reason.
 - **An area keeps its colour** when another is removed. The four colours were checked against each other for the common kinds of colour blindness, and each line also has its own dash pattern.
 - **Links.** The areas, home and chart choice follow a `#`, as in `/compare#areas=jvc,dubai-marina&home=apartment-1`. Area pages link to a comparison with the two places closest in price.
+- **Buildings.** `/compare/buildings` (`/ar/compare/buildings`) works the same way for every building or project that has a page, with links such as `/compare/buildings#buildings=princess-tower,torch-tower&home=apartment-1`. A building page links to a comparison with the two buildings in its area whose price per sq ft is closest for the same kind of home.
 
 ## Map
 
@@ -294,7 +295,7 @@ server/
   buildingStanding.ts  where a building stands among the others in its area
   areaStanding.ts      where an area stands among the others, on its own page
   findArea.ts          figures for the page that finds areas (sorted in web/src/findArea.ts)
-  compareAreas.ts      the same figures for the page that compares areas
+  compareAreas.ts      the same figures for the pages that compare areas or buildings
   answer.ts            plain-English answer from the numbers
   arabic/              reads Arabic questions, writes Arabic answers, and holds the place names
   snapshot.ts          latest-month panel: busiest places, like-for-like changes, sales surges

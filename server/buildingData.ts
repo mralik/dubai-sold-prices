@@ -10,5 +10,5 @@ export async function buildingData(slug: string | null, language: "en" | "ar") {
   const pages = await getBuildingPages();
   if (slug === null) return { meta: await pageMeta(), buildings: buildingList(pages, language === "ar") };
   const building = pages.find((item) => item.slug === slug);
-  return building ? { meta: await pageMeta(), building: language === "ar" ? arabicBuildingPage(building) : building, rentBuy: await rentBuyHome(`building:${building.slug}`), standing: await buildingStanding(building.slug, language) } : null;
+  return building ? { meta: await pageMeta(), building: language === "ar" ? arabicBuildingPage(building) : building, rentBuy: await rentBuyHome(`building:${building.slug}`), ...await buildingStanding(building.slug, language) } : null;
 }

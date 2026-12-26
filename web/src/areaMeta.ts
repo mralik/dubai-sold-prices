@@ -47,9 +47,14 @@ export const compareMeta = (): { title: string; description: string } => ({
   description: t("Compare 2 to 4 Dubai areas side by side: sold prices, rents, gross yields and price history for the same kind of home, from official records."),
 });
 
+export const compareBuildingsMeta = (): { title: string; description: string } => ({
+  title: `${t("Compare Dubai buildings: prices, rents and yields")} · ${t("Dubai Sold Prices")}`,
+  description: t("Compare 2 to 4 Dubai buildings or projects side by side: sold prices, rents, gross yields and price history for the same kind of home, from official records."),
+});
+
 export const findMeta = (): { title: string; description: string } => ({
   title: `${t("Find a Dubai area for your budget")} · ${t("Dubai Sold Prices")}`,
   description: t("Choose whether to buy, rent out or rent, a home and a budget, and see which Dubai areas match past deals and why, from official records."),
 });
 
-export const metaFor = (data: AreaData): { title: string; description: string } => ("page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? compareMeta() : "find" in data ? findMeta() : areaListMeta());
+export const metaFor = (data: AreaData): { title: string; description: string } => ("page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? (data.compare.kind === "buildings" ? compareBuildingsMeta() : compareMeta()) : "find" in data ? findMeta() : areaListMeta());

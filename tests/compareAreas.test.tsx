@@ -14,7 +14,7 @@ afterEach(() => setLanguage("en"));
 const all = async () => (await compareData("en")).compare;
 const side = (median: number | null) => ({ count: median === null ? 3 : 20, median });
 const place = (name: string, homes: { id: string; sales?: number; ready?: number | null; offPlan?: number | null; yield?: number }[]): ComparePlace => ({
-  slug: name.toLowerCase(), name, fullName: null, sales: 100, offPlan: 40,
+  slug: name.toLowerCase(), name, detail: null, sales: 100, offPlan: 40,
   homes: homes.map((home) => ({ id: home.id, home: home.id, sales: home.sales ?? 20, psf: 1000, ready: side(home.ready ?? null), offPlan: side(home.offPlan ?? null), rent: null, yield: home.yield ?? null, years: {} })),
 });
 

@@ -1,11 +1,11 @@
-import { Building2, ChevronRight, CornerDownRight, MapPin, ReceiptText, Scale } from "lucide-react";
+import { ArrowLeftRight, Building2, ChevronRight, CornerDownRight, MapPin, ReceiptText, Scale } from "lucide-react";
 import type { HomeStanding } from "../../../server/areaStanding";
 import type { BuildingPage } from "../../../server/buildingPages";
 import type { PageMeta } from "../api";
-import { areaPath, askPath, buildingPath } from "../areaRoute";
+import { areaPath, askPath, buildingPath, compareBuildingsPath } from "../areaRoute";
 import { aed, dateShort, dirhams, num, roomsLabel, salesCount, typeLabel } from "../format";
 import { getLanguage, t } from "../language";
-import { AreaShell, chip, CopyLink, Crumbs, Homes, RentBuyLink, salesSummary, Tiles, Trends } from "./AreaView";
+import { AreaShell, chip, CopyLink, Crumbs, Homes, RentBuyLink, salesSummary, Tiles, ToolLink, Trends } from "./AreaView";
 import { RentCard } from "./RentCard";
 import { BuildingStandingCard } from "./StandingCard";
 
@@ -67,9 +67,10 @@ function LatestSales({ page }: { page: BuildingPage }) {
   );
 }
 
-export function BuildingView({ page, rentBuy, standing, meta }: { page: BuildingPage; rentBuy: string | null; standing: HomeStanding[]; meta: PageMeta | null }) {
+export function BuildingView({ page, rentBuy, standing, closest, meta }: { page: BuildingPage; rentBuy: string | null; standing: HomeStanding[]; closest: Record<string, string[]>; meta: PageMeta | null }) {
   const language = getLanguage();
   const line = comparisonLine(page);
+  const mainHome = page.main && `${page.main.type}-${page.main.rooms}`;
   return (
     <AreaShell path={(to) => buildingPath(page.slug, to)} meta={meta}>
       <Crumbs section="buildings" name={page.name} />
@@ -83,7 +84,10 @@ export function BuildingView({ page, rentBuy, standing, meta }: { page: Building
         <CopyLink />
       </div>
       <Tiles page={page} />
-      {standing.length > 0 ? <BuildingStandingCard key={`standing-${page.slug}`} name={page.name} area={page.areaName} line={line && page.main ? { home: `${page.main.type}-${page.main.rooms}`, text: line } : null} homes={standing} /> : <Comparison page={page} />}
+      {standing.length > 0 ? <BuildingStandingCard key={`standing-${page.slug}`} slug={page.slug} name={page.name} area={page.areaName} closest={closest} line={line && mainHome ? { home: mainHome, text: line } : null} homes={standing} /> : <Comparison page={page} />}
+      {standing.length === 0 && mainHome && closest[mainHome] && (
+        <ToolLink icon={ArrowLeftRight} href={compareBuildingsPath(language, [page.slug, ...closest[mainHome]], mainHome)}>{t("Compare with similar buildings")}</ToolLink>
+      )}
       <Homes page={page} />
       <LatestSales page={page} />
       <Trends key={page.slug} page={page} />

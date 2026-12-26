@@ -2,7 +2,7 @@ import { ArrowLeftRight, ChartNoAxesColumn, ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { AreaLink } from "../../../server/areaPages";
 import type { HomeStanding, Measure, Standing } from "../../../server/areaStanding";
-import { areaPath, buildingPath, comparePath, mapPath } from "../areaRoute";
+import { areaPath, buildingPath, compareBuildingsPath, comparePath, mapPath } from "../areaRoute";
 import { contractsCount, dirhams, salesCount, signedPercent } from "../format";
 import { getLanguage, t } from "../language";
 
@@ -115,10 +115,15 @@ export function StandingCard({ slug, name, similar, homes }: { slug: string; nam
 }
 
 /** The same for a building, among the others in its area. `line` compares one kind of home with the area as a whole. */
-export function BuildingStandingCard({ name, area, line, homes }: { name: string; area: string; line: { home: string; text: string } | null; homes: HomeStanding[] }) {
+export function BuildingStandingCard({ slug, name, area, closest, line, homes }: { slug: string; name: string; area: string; closest: Record<string, string[]>; line: { home: string; text: string } | null; homes: HomeStanding[] }) {
   return (
     <Card kind="building" name={name} homes={homes}
       about={t("The same kind of home in other buildings and projects in {area}.", { area })} line={line}
+      links={(home) => closest[home] && (
+        <div className="border-t border-line/[0.06] pt-4">
+          <a href={compareBuildingsPath(getLanguage(), [slug, ...closest[home]], home)} className="focus-ring inline-flex items-center gap-1.5 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400"><ArrowLeftRight className="size-4" aria-hidden />{t("Compare with similar buildings")}</a>
+        </div>
+      )}
       note={t("Higher isn't better or worse. Age, view, floor and finish differ, so a gap doesn't mean a home is cheap or dear. Only buildings with their own page are included, with at least 10 sales or new contracts for this home. Yields are before charges and tax.")} />
   );
 }

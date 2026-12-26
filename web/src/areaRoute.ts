@@ -3,9 +3,11 @@
 
 import type { Language } from "./language";
 
-export interface AreaRoute { section: "areas" | "buildings" | "rent-or-buy" | "compare" | "find"; language: Language; /** Null for the list. */ slug: string | null }
+export interface AreaRoute { section: "areas" | "buildings" | "rent-or-buy" | "compare" | "find"; language: Language; /** Null for the list. "buildings" for the page that compares those. */ slug: string | null }
 
 export function readAreaRoute(pathname: string): AreaRoute | null {
+  const buildings = /^(\/ar)?\/compare\/buildings\/?$/.exec(pathname);
+  if (buildings) return { section: "compare", language: buildings[1] ? "ar" : "en", slug: "buildings" };
   const single = /^(\/ar)?\/(rent-or-buy|compare|find)\/?$/.exec(pathname);
   if (single) return { section: single[2] as AreaRoute["section"], language: single[1] ? "ar" : "en", slug: null };
   const match = /^(\/ar)?\/(areas|buildings)(?:\/([a-z0-9-]+))?\/?$/.exec(pathname);
@@ -20,9 +22,15 @@ export const buildingPath = (slug: string | null, language: Language): string =>
 export const rentBuyPath = (language: Language, place?: string, home?: string): string =>
   `${language === "ar" ? "/ar" : ""}/rent-or-buy${place && home ? `#${new URLSearchParams({ place, home })}` : ""}`;
 
+const chosen = (key: string, slugs: string[], home?: string) => (slugs.length ? `#${key}=${slugs.join(",")}${home ? `&home=${encodeURIComponent(home)}` : ""}` : "");
+
 /** The page that compares areas, opened with some of them and a home such as "apartment-1". */
 export const comparePath = (language: Language, slugs: string[] = [], home?: string): string =>
-  `${language === "ar" ? "/ar" : ""}/compare${slugs.length ? `#areas=${slugs.join(",")}${home ? `&home=${encodeURIComponent(home)}` : ""}` : ""}`;
+  `${language === "ar" ? "/ar" : ""}/compare${chosen("areas", slugs, home)}`;
+
+/** The same page for buildings. */
+export const compareBuildingsPath = (language: Language, slugs: string[] = [], home?: string): string =>
+  `${language === "ar" ? "/ar" : ""}/compare/buildings${chosen("buildings", slugs, home)}`;
 
 /** The page that finds areas for a goal, a home and a budget. What follows # stays in the browser. */
 export const findPath = (language: Language): string => `${language === "ar" ? "/ar" : ""}/find`;

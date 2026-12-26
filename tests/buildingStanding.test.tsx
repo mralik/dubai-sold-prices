@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { AreaHome } from "../server/areaPages";
 import type { BuildingSale } from "../server/buildingDirectory";
 import type { BuildingPage } from "../server/buildingPages";
-import { comparedBuilding, MIN_OTHER_BUILDINGS, standingAmong } from "../server/buildingStanding";
+import { closestBuildings, comparedBuilding, MIN_OTHER_BUILDINGS, standingAmong } from "../server/buildingStanding";
 import type { HomeStanding } from "../server/areaStanding";
 import { BuildingStandingCard, standingText } from "../web/src/components/StandingCard";
 import { setLanguage } from "../web/src/language";
@@ -53,7 +53,7 @@ describe("where a building stands", () => {
 describe("the section on a building page", () => {
   const card = (language: "en" | "ar", lineHome = "apartment-1") => {
     const own = building("own", 1250);
-    return renderToStaticMarkup(<BuildingStandingCard name="Own" area={language === "ar" ? "المارينا" : "Marina"} line={{ home: lineHome, text: language === "ar" ? "سطر" : "A line." }} homes={standingAmong(own, [own, ...others(6)], language)} />);
+    return renderToStaticMarkup(<BuildingStandingCard slug="own" closest={closestBuildings(own, [own, ...others(6)])} name="Own" area={language === "ar" ? "المارينا" : "Marina"} line={{ home: lineHome, text: language === "ar" ? "سطر" : "A line." }} homes={standingAmong(own, [own, ...others(6)], language)} />);
   };
   it("links to the lowest and highest building, and warns about few sales", () => {
     const html = card("en");
@@ -62,6 +62,13 @@ describe("the section on a building page", () => {
     expect(html).toContain('href="/buildings/b0"');
     expect(html).toContain('href="/buildings/b5"');
     expect(html).toContain("Based on only 12 sales");
+  });
+
+  it("opens a comparison with the two buildings closest in price", () => {
+    const own = building("own", 1250);
+    const closest = closestBuildings(own, [own, ...others(6, { offPlan: 0 }), building("far", 1250, { area: "Deira" })])["apartment-1"]!;
+    expect([...closest].sort()).toEqual(["b2", "b3"]);
+    expect(card("en")).toContain("/compare/buildings#buildings=own,b2,b3&amp;home=apartment-1");
   });
 
   it("compares with the area only for the home that sentence is about", () => {

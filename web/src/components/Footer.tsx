@@ -3,7 +3,7 @@ import type { PageMeta } from "../api";
 import { dateShort, monthLong } from "../format";
 import { DLD_SOURCE_URL, NOT_AFFILIATED_LINE } from "../dataSource";
 import { Logo } from "./Header";
-import { areaPath, buildingPath, comparePath, findPath, mapPath, rentBuyPath } from "../areaRoute";
+import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, mapPath, rentBuyPath } from "../areaRoute";
 import { ARABIC_NAME } from "../arabic";
 import { getLanguage, isArabic, t } from "../language";
 
@@ -68,6 +68,7 @@ export function Footer({ meta }: { meta: PageMeta | null }) {
             <a href={mapPath(getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Map")}</a> ·{" "}
             <a href={findPath(getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Find areas")}</a> ·{" "}
             <a href={comparePath(getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Compare areas")}</a> ·{" "}
+            <a href={compareBuildingsPath(getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Compare buildings")}</a> ·{" "}
             <a href={rentBuyPath(getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Rent or buy")}</a> ·{" "}
             <FooterLink href="https://thealik.com/work/dubai-sold-prices/">{t("Case study")}</FooterLink> ·{" "}
             <FooterLink href="https://github.com/mralik/dubai-sold-prices">{t("Source code")}</FooterLink>

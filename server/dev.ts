@@ -34,7 +34,7 @@ app.get("/api/buildings/:slug?", async (c) => {
 app.get("/api/rent-or-buy", async (c) => c.json(await rentBuyData(c.req.query("lang") === "ar" ? "ar" : "en")));
 
 app.get("/api/find", async (c) => c.json(await findData(c.req.query("lang") === "ar" ? "ar" : "en")));
-app.get("/api/compare", async (c) => c.json(await compareData(c.req.query("lang") === "ar" ? "ar" : "en")));
+app.get("/api/compare/:kind{buildings}?", async (c) => c.json(await compareData(c.req.query("lang") === "ar" ? "ar" : "en", c.req.param("kind") ? "buildings" : "areas")));
 
 await getDb(); // build the sample database before the first request
 const port = Number(process.env.PORT ?? 8787);

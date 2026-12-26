@@ -1,11 +1,13 @@
-// The figures behind the page that compares areas: one kind of home, in 2 to 4 places.
+// The figures behind the pages that compare areas, or buildings: one kind of home, in 2 to 4 places.
 //
-// They're the same figures as on each area's own page, so the two always agree.
+// They're the same figures as on each place's own page, so the two always agree.
 
 import { pageMeta } from "./areaData";
 import { arabicHomes } from "./arabic/homes";
 import { arabicPeriod } from "./arabic/write";
-import { getAreaPages, type AreaPage, type AreaSide } from "./areaPages";
+import { getAreaPages, type AreaHome, type AreaPage, type AreaSide } from "./areaPages";
+import { getBuildings } from "./buildingDirectory";
+import { getBuildingPages } from "./buildingPages";
 import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
 import { partialYear, placeKey, yearsBetween, type History, type PlaceHistory } from "./history";
@@ -30,9 +32,11 @@ export interface CompareHome {
   years: { ready?: CompareYear[]; offPlan?: CompareYear[] };
 }
 
-export interface ComparePlace { slug: string; name: string; fullName: string | null; sales: number; offPlan: number; homes: CompareHome[] }
+export interface ComparePlace { slug: string; name: string; /** The long form of an area's short name, or the area a building is in. */ detail: string | null; sales: number; offPlan: number; homes: CompareHome[] }
 
-export interface AreaComparison { years: string[]; partial: History["partial"]; places: ComparePlace[] }
+export type CompareKind = "areas" | "buildings";
+
+export interface AreaComparison { kind: CompareKind; years: string[]; partial: History["partial"]; places: ComparePlace[] }
 
 const homeId = (home: { type: string; rooms: string }) => `${home.type}-${home.rooms}`;
 
@@ -45,9 +49,11 @@ function yearlyPrices(history: PlaceHistory | undefined, key: string, years: str
   return line.some(([, price]) => price !== null) ? line : undefined;
 }
 
-function placeFrom(page: AreaPage, history: PlaceHistory | undefined, years: string[]): ComparePlace {
+type Page = Pick<AreaPage, "slug" | "name" | "sales" | "offPlan" | "rent"> & { homes: AreaHome[]; detail: string | null };
+
+function placeFrom(page: Page, history: PlaceHistory | undefined, years: string[]): ComparePlace {
   return {
-    slug: page.slug, name: page.name, fullName: page.fullName, sales: page.sales, offPlan: page.offPlan,
+    slug: page.slug, name: page.name, detail: page.detail, sales: page.sales, offPlan: page.offPlan,
     homes: page.homes.map(({ type, rooms, home, all, psf, ready, offPlan }) => {
       const row = page.rent?.rows.find((item) => item.type === type && item.rooms === rooms);
       return {
@@ -59,32 +65,43 @@ function placeFrom(page: AreaPage, history: PlaceHistory | undefined, years: str
   };
 }
 
-async function build(): Promise<AreaComparison & { arabicNames: Map<string, string> }> {
-  const pages = await getAreaPages();
+type Names = Map<string, { name: string; detail: string | null }>;
+
+async function build(kind: CompareKind): Promise<AreaComparison & { arabic: Names }> {
   const { historyFrom, to } = DATA_INFO;
   const years = historyFrom ? yearsBetween(historyFrom, to.slice(0, 4)) : [];
-  const rows = historyFrom ? await query<{ place: string; data: string }>("SELECT place, data FROM price_history WHERE place NOT LIKE 'building:%'") : [];
+  const rows = historyFrom ? await query<{ place: string; data: string }>(`SELECT place, data FROM price_history WHERE place ${kind === "areas" ? "NOT LIKE" : "LIKE"} 'building:%'`) : [];
   const history = new Map(rows.map((row) => [row.place, JSON.parse(row.data) as PlaceHistory]));
+  const common = { kind, years, partial: partialYear(to) };
+  if (kind === "areas") {
+    const pages = await getAreaPages();
+    return {
+      ...common, arabic: new Map(pages.map((page) => [page.slug, { name: page.arabicName, detail: null }])),
+      places: pages.map((page) => placeFrom({ ...page, detail: page.fullName }, history.get(placeKey({ kind: page.kind, name: page.place })), years)),
+    };
+  }
+  const pages = await getBuildingPages();
+  const keys = new Map((await getBuildings()).map((building) => [building.slug, building.key]));
   return {
-    years, partial: partialYear(to), arabicNames: new Map(pages.map((page) => [page.slug, page.arabicName])),
-    places: pages.map((page) => placeFrom(page, history.get(placeKey({ kind: page.kind, name: page.place })), years)),
+    ...common, arabic: new Map(pages.map((page) => [page.slug, { name: page.arabicName, detail: page.arabicAreaName }])),
+    places: pages.map((page) => placeFrom({ ...page, detail: page.areaName }, history.get(placeKey({ kind: "building", name: keys.get(page.slug)! })), years)),
   };
 }
 
-let built: ReturnType<typeof build> | null = null;
+const built: Partial<Record<CompareKind, ReturnType<typeof build>>> = {};
 /** Built once, then kept. Not for the Cloudflare Worker: it reads every sale. */
-const getComparison = () => (built ??= build().catch((err: unknown) => {
-  built = null;
+const getComparison = (kind: CompareKind) => (built[kind] ??= build(kind).catch((err: unknown) => {
+  delete built[kind];
   throw err;
 }));
 
-export async function compareData(language: "en" | "ar") {
-  const { arabicNames, ...all } = await getComparison();
+export async function compareData(language: "en" | "ar", kind: CompareKind = "areas") {
+  const { arabic, ...all } = await getComparison(kind);
   if (language === "en") return { meta: await pageMeta(), compare: all };
   const compare: AreaComparison = {
     ...all, partial: all.partial && { ...all.partial, label: arabicPeriod(all.partial.label) },
     places: all.places.map((place) => ({
-      ...place, name: arabicNames.get(place.slug)!, fullName: null,
+      ...place, ...arabic.get(place.slug)!,
       homes: place.homes.map((home) => ({ ...home, home: arabicHomes(home.home, false) ?? home.home })),
     })),
   };
