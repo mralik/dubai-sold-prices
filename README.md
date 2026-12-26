@@ -92,6 +92,8 @@ Source: Dubai Land Department, via [data.dubai](https://data.dubai/en/l/470061) 
 
 This project is not affiliated with or endorsed by Dubai Land Department or the Dubai Government. Figures are for information only, not a valuation or financial or investment advice.
 
+The fonts (Inter, Plus Jakarta Sans and IBM Plex Sans Arabic) are under the [SIL Open Font License 1.1](https://openfontlicense.org).
+
 The application code is licensed under the [MIT License](LICENSE). The DLD data is licensed separately under the data.dubai Open Data License. `server/areaPoints.json` and `server/mapShapes.json` come from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and are under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
 ## Author

@@ -50,7 +50,8 @@ export function Header({ meta, onLanguage, languageHref, homeHref = "/" }: { met
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <a href={homeHref} className="focus-ring tap flex items-center gap-3 rounded-xl">
           <Logo />
-          <span className="hidden leading-tight sm:block">
+          {/* On a phone only the logo shows, so the name is kept for screen readers. */}
+          <span className="sr-only leading-tight sm:not-sr-only sm:block">
             <span className="block font-display text-[15px] font-bold whitespace-nowrap text-ink-100">{t("Dubai Sold Prices")}</span>
             <span className="hidden text-[11px] tracking-wide text-ink-400 sm:block">{t("Dubai sales evidence")}</span>
           </span>

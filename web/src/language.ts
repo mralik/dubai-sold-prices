@@ -20,7 +20,8 @@ export function rememberLanguage(next: Language): void {
   try { localStorage.setItem("language", next); } catch { /* storage blocked */ }
 }
 
-export function setLanguage(next: Language): void {
+/** Pass false when the visitor didn't choose the language themselves, such as by opening a link. */
+export function setLanguage(next: Language, remember = true): void {
   if (next === current) return;
   current = next;
   if (typeof document !== "undefined") {
@@ -31,7 +32,7 @@ export function setLanguage(next: Language): void {
     document.querySelector('meta[name="google"]')?.remove();
     if (next === "ar") document.head.append(Object.assign(document.createElement("meta"), { name: "google", content: "notranslate" }));
     document.title = next === "ar" ? `${ARABIC_NAME} · اسأل بالعربية` : "Dubai Sold Prices · Ask in plain English";
-    rememberLanguage(next);
+    if (remember) rememberLanguage(next);
   }
   for (const listener of listeners) listener();
 }

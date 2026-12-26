@@ -209,9 +209,9 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
 
       <section aria-labelledby="matches-heading">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="matches-heading" role="status" className="text-base font-semibold text-ink-100">
+          <h2 id="matches-heading" className="text-base font-semibold text-ink-100"><span role="status">
             {invalid ? t("Areas that fit") : t("Areas that fit: {count}", { count: matches.length })}{homeName && <span className="font-normal text-ink-400"> · {homeName}</span>}
-          </h2>
+          </span></h2>
           {matches.length > 1 && <a href={comparePath(language, matches.slice(0, 4).map(({ place }) => place.slug), home) + (status === "offPlan" ? "&prices=off-plan" : "")} className="focus-ring inline-flex items-center gap-2 rounded-xl bg-gulf-300 px-4 py-2 text-sm font-semibold text-night-850 hover:opacity-90"><ArrowLeftRight className="size-4" aria-hidden />{matches.length > 4 ? t("Compare the first four") : t("Compare these")}</a>}
         </div>
         {!invalid && matches.length === 0 && (

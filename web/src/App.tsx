@@ -139,7 +139,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
   useEffect(() => {
     const { question: questionFromLink, filters: linkFilters } = openedFromLink.current;
     if (questionFromLink.length < 3) return;
-    if (hasArabic(questionFromLink) && !new URLSearchParams(window.location.search).has("lang")) setLanguage("ar");
+    if (hasArabic(questionFromLink) && !new URLSearchParams(window.location.search).has("lang")) setLanguage("ar", false);
     void submit(questionFromLink, "link", linkFilters);
   }, [submit]);
 

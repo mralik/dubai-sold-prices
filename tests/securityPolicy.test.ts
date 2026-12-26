@@ -15,8 +15,9 @@ describe("the security policy", () => {
     expect(policy["script-src"]!.filter((value) => value.startsWith("'sha256-"))).toHaveLength(2);
   });
 
-  it("lets pages report only to the site itself and the font service", () => {
-    expect(policy["connect-src"]).toEqual(["'self'", "https://fonts.googleapis.com", "https://fonts.gstatic.com"]);
+  it("lets pages report only to the site itself", () => {
+    expect(policy["connect-src"]).toEqual(["'self'"]);
+    expect(policy["font-src"]).toEqual(["'self'", "data:"]);
     expect(policy["default-src"]).toEqual(["'self'"]);
     expect(policy["object-src"]).toEqual(["'none'"]);
   });

@@ -55,9 +55,10 @@ export function ShareCardButton({ result, tone = "gold" }: { result: AskResult; 
     setBusy(true);
     setNote("");
     try {
-      const { toPng } = await import("html-to-image");
+      const { toBlob } = await import("html-to-image");
       const height = variant === "square" ? 1080 : 1920;
-      const dataUrl = await toPng(node, {
+      // Straight to a file. Reading a data: address with fetch() is blocked by the security policy.
+      const blob = await toBlob(node, {
         pixelRatio: 1,
         width: 1080,
         height,
@@ -65,7 +66,7 @@ export function ShareCardButton({ result, tone = "gold" }: { result: AskResult; 
         canvasHeight: height,
         style: { transform: "none" },
       });
-      const blob = await (await fetch(dataUrl)).blob();
+      if (!blob) throw new Error("The browser made no image.");
       const file = new File([blob], fileName(result.question, variant), { type: "image/png" });
       const payload = { files: [file], title: t(APP_NAME), text: result.filtered ? result.answer?.headline ?? result.question : result.question };
       const canUseShare = typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare(payload);
@@ -79,9 +80,10 @@ export function ShareCardButton({ result, tone = "gold" }: { result: AskResult; 
         }
       }
       const link = document.createElement("a");
-      link.href = dataUrl;
+      link.href = URL.createObjectURL(blob);
       link.download = file.name;
       link.click();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
       setNote("Image saved.");
     } catch {
       setNote("Could not create the image. Try again.");

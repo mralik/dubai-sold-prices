@@ -1,6 +1,7 @@
 // Turns the built index.html into the file for one area page, and writes the sitemap.
 
 import { ARABIC, ARABIC_NAME } from "../web/src/arabic";
+import { keepPreloads } from "./fontPreloads";
 
 export const SITE = "https://dubai.thealik.com";
 const ARABIC_IMAGE = { url: `${SITE}/og-ar.png`, alt: ARABIC["Dubai Sold Prices: what did Dubai homes actually sell for?"]! };
@@ -27,7 +28,7 @@ export interface PageFile {
 }
 
 export function fillPage(template: string, page: PageFile): string {
-  let html = template.replace(/\s*<link rel="alternate" hreflang[^>]*>/g, "");
+  let html = keepPreloads(template.replace(/\s*<link rel="alternate" hreflang[^>]*>/g, ""), page.language);
   // Written as functions, so a "$" in the text isn't taken as a pattern. A tag that's missing stops the build.
   const put = (pattern: RegExp, text: string) => {
     if (!pattern.test(html)) throw new Error(`index.html has nothing matching ${pattern}`);

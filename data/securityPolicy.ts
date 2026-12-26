@@ -15,12 +15,12 @@ export function securityPolicy(html: string): string {
     `script-src 'self' ${hashes.join(" ")} https://challenges.cloudflare.com https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/`,
     "frame-src https://challenges.cloudflare.com",
     // React sets some inline styles, and the share card is drawn with them.
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com data:",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
     // Share-card images are made in the browser as data: and blob: URLs.
     "img-src 'self' data: blob:",
     // html-to-image reads the font files to embed them in the card.
-    "connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com",
+    "connect-src 'self'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
