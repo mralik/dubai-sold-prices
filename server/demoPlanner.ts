@@ -1,6 +1,6 @@
-// A free, rule-based question reader used when no Claude API key is set.
-// It understands the common question shapes well enough for a demo and tests.
-// The Claude reader (claudePlanner.ts) handles wording this can't.
+// The built-in question reader: free, rule-based, and the one the live site uses.
+// When it's unsure of the wording, the live site asks an AI model for help (assist.ts).
+// With a Claude API key set, Claude reads most questions instead (claudePlanner.ts).
 
 import { AREAS, AREA_PATTERNS, EVERYDAY_NAMES, isRentOnlyArea } from "./areas";
 import { COMMUNITIES, COMMUNITY_PATTERNS } from "./communities";

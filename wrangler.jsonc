@@ -1,4 +1,4 @@
-// Cloudflare Worker for https://dubai.thealik.com. See "Deploy to Cloudflare" in the README.
+// Cloudflare Worker for https://dubai.thealik.com. See docs/data-and-deploy.md.
 // The account is picked at login (or with CLOUDFLARE_ACCOUNT_ID), so no account ID is stored here.
 {
   "$schema": "node_modules/wrangler/config-schema.json",

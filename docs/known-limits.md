@@ -1,0 +1,21 @@
+# Known limits
+
+What the site can't do, and what the records leave out.
+
+- The built-in reader handles common wording only. It corrects common misspellings and those of place names, but not every typo. See [Accuracy](how-it-works.md#accuracy).
+- About 600 buildings have no usable Arabic name in the DLD files (missing, damaged or in Latin letters), so they show in English. The generated SQL and the Claude reader's own refusals also stay in English.
+- It can use one price range, one range of sizes and one rent limit in a question. Sizes work for sales in a named place over the last 12 months, not for rents or yearly figures. It can't rank sales or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
+- Rent limits count new one-year contracts. Where a place has many, the count is read from 41 evenly spaced rents, so it's a close estimate and the answer says "about".
+- It compares up to four places, bedroom counts or both together in one question, but not property types.
+- Parking, metro and freehold filters are left out on purpose. The records list parking for almost every apartment and never for villas, more than half have no metro station, and only the rent files say whether a home is freehold.
+- The public demo answers one area or community at a time, to stay within Cloudflare's free plan.
+- Yearly medians cover whatever sold that year, so part of a change can come from different buildings selling. They aren't a like-for-like price index.
+- Unusually low prices can only be spotted in buildings with at least 10 similar sales in the period. A few may remain elsewhere.
+- About 1 in 8 ready sales are recorded as "initial sales" (بيع مبدئي, "Delayed Sell" in the English files). They sell at the same prices as other ready homes in the same project, so they're counted. They're often in newer buildings, so where leaving them out would move a median by more than 5%, the answer and the area or building page say so (for one kind of home, such as 3-bed apartments). Yields get the same note, worked out with the same rents. Yearly figures, the map, the comparisons, the finder and the rent-or-buy calculator count them without a note. DLD publishes no definition of the term.
+- Many one-word building names are ordinary words ("Waterfront"). They count as a building only when no place is named, or when the building is in the area named.
+- With `ANTHROPIC_API_KEY` set, questions that name a building, a rent or an asking price still use the built-in reader, because there are too many building names to list for Claude, and code reads the amounts.
+- Rents cover 12 months or whole years, not single months or quarters. The rent export may be refreshed only once a year. When it's older than the sales, rents and yields both use the last 12 months it covers.
+- Rent records name the project, not the building, so a tower inside a larger project may have no rents of its own. They also don't say whether a home is furnished.
+- Yields are gross. The data has no service charges, so a net yield can't be worked out.
+- A list of areas, such as "where can I buy a 1-bed under 1M", has no client report. It can be shared as an image or a link.
+- Sales counts for the most recent months may rise as late registrations are added.

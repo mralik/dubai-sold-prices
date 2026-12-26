@@ -1,4 +1,4 @@
-// HTTP API, built with Hono so it can move to Cloudflare Workers later.
+// HTTP API, built with Hono. Runs on Cloudflare (worker/index.ts) and locally (dev.ts).
 
 import { Hono } from "hono";
 import { areaDirectory, getAreaPages } from "./areaPages";

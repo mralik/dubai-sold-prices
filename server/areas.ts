@@ -1,6 +1,6 @@
-// Areas in the sample dataset, with the nicknames people actually type.
+// The areas of the data in use, sample or DLD, with the nicknames people actually type.
 //
-// The price levels below are rough, made-up values used only to generate
+// The price levels in SAMPLE_AREAS are rough, made-up values used only to generate
 // realistic-looking sample data. They are NOT real Dubai Land Department figures.
 
 export type PropertyType = "apartment" | "villa" | "townhouse";

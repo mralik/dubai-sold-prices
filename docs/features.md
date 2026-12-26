@@ -1,0 +1,187 @@
+# Features
+
+What each part of the site does, and the rules behind its figures. The [README](../README.md) has the short version.
+
+## All features
+
+- **Plain-English questions.** "What did 1-bed apartments in JVC sell for?", "Compare JLT and JVC", "Villas in Arabian Ranches 3 last year". Nicknames like JVC, JLT and Downtown map to the official DLD area or community.
+- **Evidence, not guesses.** The headline, median, middle half and sale count are calculated in code from matching sales, and each sale is listed below the answer.
+- **Off-plan and ready shown separately,** so one median doesn't mix two different markets.
+- **Building and project answers.** "2-bed apartments in Princess Tower", "Compare Forte and Il Primo". It knows about 5,500 names, finds one from part of its name ("Marina Gate 1"), and asks which you mean when a name is unclear.
+- **Filters on every answer.** Change the bedrooms, property type, off-plan or ready, period, or what is shown (price, price per sq ft, number of sales, rent or yield) with a tap, without retyping the question. A link keeps the changes. See [Filters](#filters).
+- **Prices by year since 2015.** "How have JVC prices changed since 2020?" Off-plan and ready are separate lines, years with fewer than 10 sales are left out, and every answer about a place shows its yearly history.
+- **Rents and gross yields.** "Rent for a 2-bed in JLT", "Rental yield for 1-beds in Dubai Marina", "Compare rents in JVC and Business Bay", "How have rents changed in JVC since 2020?" New and renewed contracts are shown separately, and sales answers show the rent and yield of similar ready homes beside them.
+- **Asking-price check.** "Is AED 1.2M fair for a 1-bed apartment in JVC?" shows where that price sits among past sales of similar homes, on a dial and a chart, with a share card. See [Asking prices](#asking-prices).
+- **Budget finder.** "Where can I buy a 1-bed under AED 1M?" lists the areas where most past sales fit, with the usual price, the share within the budget and the rental yield. Name a place, as in "1-bed in JVC under 1.2M", to see the share there. See [Budgets](#budgets).
+- **Ranges and limits.** "1-bed in JVC between 800K and 1.2M", "2-beds over 2M", "apartments over 1,000 sq ft in Dubai Marina", "1-bed rent under 80K". It says how many past sales or new contracts were in the range.
+- **Up to four things in one question.** "Compare JVC, JLT and Business Bay", "studios vs 1-beds in JVC", or two places with two bedroom counts, for prices, rents, yields and yearly figures.
+- **Rent check.** "Is AED 85K a fair rent for a 1-bed in JVC?" shows where that rent sits among new and renewed one-year contracts for similar homes. A monthly amount works too. See [Checking a rent](#checking-a-rent).
+- **A page for every area.** [JVC](https://dubai.thealik.com/areas/jvc), [Dubai Marina](https://dubai.thealik.com/areas/dubai-marina) and [98 more](https://dubai.thealik.com/areas), in both languages: prices by bedroom, yearly trends, rents, yields, the projects that sell most, and where the area stands among the others. See [Area pages](#area-pages).
+- **A page for busy buildings.** Each building or project with at least 30 sales in the last 12 months has its own page, such as [Princess Tower](https://dubai.thealik.com/buildings/princess-tower): prices by bedroom, latest sales, how it compares with its area and the other buildings there, and rents where there are enough contracts. See [Building pages](#building-pages).
+- **Rent or buy.** [A calculator](https://dubai.thealik.com/rent-or-buy) that compares what renting and buying the same home would cost, starting from the prices and rents of an area or building. See [Rent or buy](#rent-or-buy).
+- **A map to compare places.** The same kind of home across Dubai, by price per sq ft, rent, gross yield or price change in a year. Tap a circle for its figures and page. See [Map](#map).
+- **Find areas that fit.** [Say what you want](https://dubai.thealik.com/find): buy to live in, buy to rent out, or rent, with a home and a budget. It lists the areas that match past deals, with the reason for each and what to watch for. See [Finding areas](#finding-areas).
+- **Off-plan or ready.** Buyers can choose either, to live in or to rent out. Choosing off-plan shows how prices changed from launch to after handover in 437 finished projects, beside ready homes over the same time. See [Finding areas](#finding-areas).
+- **Homes on the way.** Each area page counts the off-plan sales in projects that aren't handed over yet, with the area's yearly rent contracts for scale. See [Area pages](#area-pages).
+- **Areas side by side.** [Compare](https://dubai.thealik.com/compare) two to four areas for the same kind of home: ready and off-plan prices, rent, gross yield, sales and yearly prices. A link keeps the choice. [Buildings](https://dubai.thealik.com/compare/buildings) can be compared the same way. See [Comparing areas and buildings](#comparing-areas-and-buildings).
+- **Everything from the home page.** The search box sits beside a small map of 1-bed prices, above shortcuts to the area finder, the price check, the calculator, the comparison, and the area and building pages.
+- **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
+- **English and Arabic.** Ask "كم سعر شقة غرفتين في دبي مارينا؟" and the answer, charts, share card and client report come back in Arabic, laid out from right to left. See [Arabic](how-it-works.md#arabic).
+- **Built for agents.** A share card (square or story) for every answer, ready for WhatsApp and Instagram, a printable client report, and a link that reopens the same answer.
+- **Honest limits.** Past sales and rents only: it refuses forecast, net-yield and investment questions, warns when there are fewer than 10 sales, and says when it doesn't recognise a place instead of guessing.
+
+## Screenshots
+
+| Answer | Share card | Client report |
+|---|---|---|
+| ![Answer for 1-bed apartments in JVC](screenshots/jvc-answer.jpg) | ![Share card comparing JLT and JVC](screenshots/share-card.jpg) | ![Printable client report](screenshots/client-report.jpg) |
+
+| Find areas | Compare areas | Compare buildings |
+|---|---|---|
+| ![Areas that fit an AED 1.1M budget for a ready 1-bed to rent out, each with its price, rent, yield, reasons and cautions](screenshots/find-areas.jpg) | ![JVC, Business Bay and Dubai Marina side by side for 1-bed apartments, with ready and off-plan prices and price per sq ft as bars](screenshots/compare.jpg) | ![Princess Tower, Torch Tower and Elite Residence side by side for 1-bed apartments, with prices, rent, yield and sales as bars](screenshots/compare-buildings.jpg) |
+
+| Off-plan or ready | Homes on the way |
+|---|---|
+| ![Price changes from launch to after handover for homes handed over from 2018 to 2026, beside ready homes over the same time](screenshots/off-plan-history.jpg) | ![JVC page showing 23,644 off-plan sales in 131 projects that aren't handed over yet, by launch year, with the largest projects](screenshots/homes-on-the-way.jpg) |
+
+| Map | Price change in a year |
+|---|---|
+| ![Map of Dubai areas by price per sq ft for 1-bed apartments](screenshots/map.jpg) | ![Map of Dubai areas coloured by price change in a year for 1-bed apartments, with JVC selected at +0.8%](screenshots/price-change.jpg) |
+
+| Asking-price check | Rent or buy |
+|---|---|
+| ![Dial and chart placing AED 1.2M among past sales of 1-bed apartments in JVC](screenshots/price-check.jpg) | ![Calculator comparing five years of renting and buying a 1-bed in JVC](screenshots/calculator.jpg) |
+
+| Area page | Building page |
+|---|---|
+| ![JVC page showing where its 1-bed prices, rent, yield and price change stand among other areas](screenshots/area-page.jpg) | ![Princess Tower page showing where its 1-bed price, rent and yield stand among other buildings in Dubai Marina](screenshots/building.jpg) |
+
+| Rental yield | Arabic answer |
+|---|---|
+| ![Gross rental yield for 1-bed apartments in Dubai Marina](screenshots/rental-yield.jpg) | ![Arabic answer for 2-bed apartments in Dubai Marina, laid out right to left](screenshots/arabic-answer.jpg) |
+
+## Filters
+
+Each answer has a row of filters built from its query plan. A change is applied to the plan by code (`server/applyFilters.ts`), then checked and answered like any other, so no wording is involved. Only changes that fit are offered: a rent has no off-plan choice, and a price check always needs a bedroom count or a size. The link keeps them, as in `/?q=1-bed in JVC&beds=2&show=rent`. The AI backup's reading of a question is kept for a day, so changing a filter doesn't ask it again.
+
+## Asking prices
+
+Name the place, the price, and the bedrooms or the size. You can also give a price per sq ft. The code in `server/priceCheck.ts` compares the price with sales in the same place, of the same type and bedrooms, over the last 12 months.
+
+- **Off-plan and ready stay apart.** If you don't say which, it uses ready homes and shows the off-plan result beside them.
+- **Size** narrows the comparison to homes within 15% of it. With fewer than 10 of those, it compares the price per sq ft instead.
+- **At least 10 similar sales** are needed. With fewer, it says so and gives no result.
+- **"Usual"** means the middle half of those sales.
+- **Unusually low prices** are left out, as in every other answer.
+
+These rules came from measuring 5,943 real sales. The typical gap between a home's price and the median of its group was 11.6% with off-plan and ready mixed, 9.6% with them apart, and 7.7% with a similar size as well.
+
+It isn't a valuation. The records don't show the floor, view or condition, and two similar homes can fairly sell for different prices.
+
+## Budgets
+
+Give the most you'd pay and the bedrooms or the type of home. The code in `server/budget.ts` ranks areas by how many of those homes sold within the budget over the last 12 months.
+
+- **An area is listed** when it has at least 10 such sales and at least a quarter of them fit. A few cheap sales don't make a place affordable. If no area qualifies, it says so and lists the areas with the lowest usual prices.
+- **The usual price** is the median of all those sales, not only the ones within the budget.
+- **Yield** is for ready homes. Without a home type, it's shown only where nearly all the sales are of one type.
+- **With a place named**, it gives the share of sales within the budget there and lists only those sales.
+
+Comparing every area means reading every sale, which is too much for the free Cloudflare plan. So prices are counted once, in steps of AED 10,000, when the data is prepared (`worker/generated/budget.json`). A question then only adds up counts and reads nothing from the database.
+
+It shows past sales, not homes for sale now, because the official data has no listings.
+
+## Checking a rent
+
+Name the place, the bedrooms and the rent, for a year or a month. The code in `server/rentCheck.ts` compares it with one-year contracts in the same place, of the same type and bedrooms, over the latest 12 months.
+
+- New and renewed contracts stay apart, because renewed rents are usually lower. A question about renewing leads with renewed contracts.
+- Contracts at exactly the same rent count as half lower, half higher. Fewer than 10 similar contracts gives no result.
+- The share comes from rents stored with each place. Up to 41 contracts, every rent is stored and the share is exact. Above that, 41 evenly spaced points are stored, and the answer says "about".
+- Without the word "rent", an amount from AED 10,000 up to AED 200,000 a year is read as a rent, and the answer says so.
+- With a size, the answer adds the rent per sq ft against the median. The share itself doesn't allow for size.
+- It isn't Dubai's rental index, which decides how much a rent may go up on renewal. The app doesn't answer that.
+
+## Area pages
+
+Each area and community with at least 10 sales of one kind of home has a page, at `/areas/jvc` in English and `/ar/areas/jvc` in Arabic. `/areas` lists them all.
+
+- The figures come from the same tables and rules as the answers, and each row links to the question behind it.
+- **How it compares.** For each kind of home, a page shows where the area stands on price per sq ft, new rent, yield and yearly price change, such as "Lower than 63 of 81 other areas". It names the lowest and highest areas and marks the middle one.
+  - An area counts with at least 20 sales or new contracts of that home, and both for a yield. A figure needs at least 10 other areas to be shown.
+  - Areas that share sales with the page's own area are left out. The others can still overlap each other, such as Dubai Marina and JBR. Leaving out every larger area that holds another moves a position by 3 percentage points on average, and by 11 at most.
+- **Homes on the way** counts off-plan sales in projects that aren't handed over yet, by launch year, with the largest projects. The area's yearly rent contracts are beside it for scale.
+  - The records have no handover dates, so a project counts as finished after 5 ready sales or 5 rent contracts. In the 968 projects with both, the two typically fall in the same month.
+  - It counts sales, not homes, so a home sold twice counts twice. Projects with no off-plan sale in two years are left out, as they may have stopped.
+  - The finder warns when these sales outnumber the area's yearly rent contracts. The rule is in `server/homesOnTheWay.ts`, and `data:validate` works it out again in SQL for every area.
+- When a community makes up at least 95% of an official area's sales, they share one page under the community's name. Damac Hills 2 and Madinat Hind 4 are an example.
+- `npm run cf:pages` writes each page, and the home page in both languages, as a finished HTML file with its figures inside, plus `sitemap.xml`. A visit reads no database rows and runs no Worker code, and search engines see the full page. `npm run cf:deploy` includes this step, then checks every file for unfinished parts and folders on this computer (`npm run check:dist`).
+- Locally the same pages come from `/api/areas`, which the public site doesn't have.
+
+## Building pages
+
+`/buildings/princess-tower` (`/ar/buildings/princess-tower` in Arabic) covers one building or project, and `/buildings` lists them all. They are finished files, like the area pages.
+
+- **Who gets one.** At least 30 sales in the last 12 months, with 10 or more of one kind of home. A building that falls below that loses its page at the next monthly update. The search still answers questions about it.
+- **One page per project.** Towers whose sales nearly all belong to a larger project are listed on the project's page. A project that is also a community has only its area page.
+- **Compared with the area.** Price per sq ft for the home sold most, against the same kind of home in the rest of the area, ready with ready or off-plan with off-plan. The building's own sales are left out of the area's side, and both sides need 10 sales.
+- **Compared with other buildings.** For each kind of home, a page also shows where the building stands among the others in its official area on price per sq ft (ready and off-plan apart), new rent and yield, such as "Higher than 34 of 40 other buildings". Each figure needs at least 10 sales or new contracts, and at least 5 other buildings that have a page. Buildings that share sales are left out of each other's comparison. About 780 of the 970+ pages have enough to show it. The others keep the comparison with the area alone.
+- **Same names.** When two areas have a building of the same name, the address includes the area.
+
+## Rent or buy
+
+`/rent-or-buy` (`/ar/rent-or-buy` in Arabic) compares the money you don't get back from renting and from buying the same home. The page holds all its figures, so the sums run in the browser. A copied link carries the visitor's numbers after a `#`, which browsers don't send to the server.
+
+- **Starting numbers.** The median ready sale price and the median new rent, only where the homes sold and rented are alike enough to have a yield. A building without enough contracts borrows its area's rent, with a label, if homes in the area cost about the same (within the same limits).
+- **The sums** are in `web/src/rentBuy.ts`, month by month. Buying: fees, mortgage interest, service charge, repairs, selling, any change in price, and what the money could have earned. Renting: rent, the agent, Ejari, and the same lost earnings.
+- **No forecast.** Prices and rents stay as they are unless the visitor changes them. The page shows how much prices would have to change for both to cost the same.
+- **Assumptions.** Fees are typical published ones, checked in December 2026. The mortgage rate, service charge, repairs, selling fee and savings rate are starting points, labelled as such, and can all be changed. They need a look now and then: `DEFAULTS` and the fees are at the top of `web/src/rentBuy.ts`, and the December 2026 dates are in the page text.
+- **Left out:** the 5% housing fee (tenants and owners both pay it), moving, furniture, insurance, and rate changes after a mortgage's fixed years.
+
+## Finding areas
+
+`/find` (`/ar/find` in Arabic) sorts areas for a goal, a kind of home and a budget. The page holds every area's figures, so choices need no request to the server, read no database rows and never leave the browser.
+
+- **An area fits** when its median price or rent for that home is within the budget, from at least 20 deals in the last 12 months. Buying to rent out also needs a yield.
+- **Ready or off-plan**, for both kinds of buying. An off-plan home earns nothing until handover, so its yield divides today's rents for finished homes in the area by the off-plan price, with the same safeguards as any other yield. The card shows the ready price and yield beside it.
+- **One order at a time.** The visitor picks it: most deals within the budget, highest yield, lowest price or rent, or largest home (apartments only, because a villa's recorded size can be its plot). There is no combined score, because its weights would be a guess.
+- **Past growth never affects the order.** For studios, 1-beds and 2-beds from 2021 to 2026, an area's yield ranking carried over to the next year (rank correlation 0.68 to 0.91). Its price growth ranking mostly didn't (−0.38 to 0.67, and 0.04 to 0.26 in the latest year). Growth is shown as history.
+- **No double entries.** Where a community and its official area share sales, only the first in the order is listed.
+- **Share within the budget** is read from 21 evenly spaced prices, so it's shown to the nearest 5%.
+- **Off-plan against ready, by handover year.** Choosing off-plan also shows how the same apartments' price per sq ft changed from their first year on sale to their first year after handover, beside ready homes over the same time. For handovers in 2018 to 2020 the usual price was lower after handover. In 2023 to 2026 off-plan and ready homes moved within 3 points of each other, so the gains came from the market. The rule is in `server/offPlanHistory.ts`, and `data:validate` works it out again in SQL. The records have no handover dates, so a project's fifth ready sale stands in. Unfinished and cancelled projects aren't in it.
+- **It isn't advice.** The page says what the records leave out: building quality, service charges, schools, transport and views.
+
+## Comparing areas and buildings
+
+`/compare` (`/ar/compare` in Arabic) shows the same kind of home in up to four areas. The page holds the figures of every area, so choosing another needs no request to the server and reads no database rows.
+
+- **Same figures as the area pages.** `server/compareAreas.ts` takes them from there, so the two always agree. Yearly prices come from the table behind the yearly questions.
+- **Too few is said, not guessed.** A price needs 10 sales, and a yield needs homes sold and rented that are alike enough. Without them the card shows a dash and the reason.
+- **An area keeps its colour** when another is removed. The four colours were checked against each other for the common kinds of colour blindness, and each line also has its own dash pattern.
+- **Links.** The areas, home and chart choice follow a `#`, as in `/compare#areas=jvc,dubai-marina&home=apartment-1`. Area pages link to a comparison with the two places closest in price.
+- **Buildings.** `/compare/buildings` (`/ar/compare/buildings`) works the same way for every building or project that has a page, with links such as `/compare/buildings#buildings=princess-tower,torch-tower&home=apartment-1`. A building page links to a comparison with the two buildings in its area whose price per sq ft is closest for the same kind of home.
+
+## Map
+
+`/areas/map` (`/ar/areas/map` in Arabic) shows one circle for every place with a page. Colour is the price per sq ft, yearly rent, gross yield or yearly price change of one kind of home, and size is how many of those homes sold.
+
+- **Same home everywhere.** Comparing all homes at once would mostly show where villas are, so you choose the home: studio to 3-bed apartments, or 3- and 4-bed villas. Places with fewer than 10 sales of it get a dashed outline and no figure.
+- **Price change** compares price per sq ft in the latest 12 months with the 12 before. The median of all sales moves whenever different buildings sell, so each project is compared only with itself, ready and off-plan apart, and the figure is the average of those changes, weighted by sales. A project needs 5 sales in each year, with median sizes within 15%, and a place needs 20 in each. Sales with no project name are left out: in one area they alone made 2-bed prices look 58% higher. A figure is also left out when re-drawing its sales at random shows it could be off by more than 5 points (a 90% range). New launches have no earlier price, so they don't count. See `server/priceChange.ts`.
+- **Points, not boundaries.** Each position is one point from OpenStreetMap, kept in `server/areaPoints.json` with its OpenStreetMap ID. Every official area's point was checked to lie within that area's extent. Sobha Sanctuary, LUNAYA and Jaddaf Waterfront aren't in OpenStreetMap, so they sit near the middle of the larger area, and the page says so.
+- **No outside map service.** The coast and main roads are drawn from `server/mapShapes.json`, made by `npx tsx data/mapShapes.ts`. The page loads nothing from other sites.
+- **A new place** without a point is listed under the map, and `npm run cf:pages` names it so its position can be added.
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). `server/areaPoints.json` and `server/mapShapes.json` are under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/), not this repository's licence.
+
+## Client report and share card
+
+Answers about sales, rents, rental yields and yearly figures can become a client report, in English or Arabic. A list of areas can't, but it can be shared as an image or a link. Select **Create client report**, add an agent name and, optionally, an agency and a note, then preview it. Agent details stay in the browser's local storage and are never sent to the API.
+
+A sales report includes the key figures, the monthly chart, ten recent comparable sales and the filters used. When an answer covers both off-plan and ready homes, the report and the WhatsApp summary give each its own median first, and label the joint figures. Rent and yield reports show the figures by home, the rent check if there is one, and the yearly chart with its figures. Yearly reports show that chart and its figures. Each report credits the DLD dataset its figures come from, and leaves out the site's tips on what to ask next. Use **Print / Save PDF** for an A4 copy, or copy a short summary for WhatsApp. Share-card images are made in the browser with `html-to-image`.
+
+## Design
+
+- **Themes:** light (desert sand) and dark (Dubai at night), following the system setting until you choose one with the header toggle.
+- **Accents:** gold and Gulf teal, a stylised Dubai skyline and a faint eight-point star pattern.
+- **Mobile:** the main price shows first, and sales show as compact cards on phones and as a table on larger screens.
+- **Accessibility:** `/` focuses the search, visible focus rings throughout, and reduced-motion support.
