@@ -19,7 +19,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Budget finder.** "Where can I buy a 1-bed under AED 1M?" lists the areas where most past sales fit, with the usual price, the share within the budget and the rental yield. Name a place, as in "1-bed in JVC under 1.2M", to see the share there. See [Budgets](#budgets).
 - **Rent check.** "Is AED 85K a fair rent for a 1-bed in JVC?" shows where that rent sits among new and renewed one-year contracts for similar homes. A monthly amount works too. See [Checking a rent](#checking-a-rent).
 - **A page for every area.** [JVC](https://dubai.thealik.com/areas/jvc), [Dubai Marina](https://dubai.thealik.com/areas/dubai-marina) and [98 more](https://dubai.thealik.com/areas), in both languages: prices by bedroom, yearly trends, rents, yields, the projects that sell most, and where the area stands among the others. See [Area pages](#area-pages).
-- **A page for busy buildings.** Each building or project with at least 30 sales in the last 12 months has its own page, such as [Princess Tower](https://dubai.thealik.com/buildings/princess-tower): prices by bedroom, latest sales, how it compares with its area, and rents where there are enough contracts. See [Building pages](#building-pages).
+- **A page for busy buildings.** Each building or project with at least 30 sales in the last 12 months has its own page, such as [Princess Tower](https://dubai.thealik.com/buildings/princess-tower): prices by bedroom, latest sales, how it compares with its area and the other buildings there, and rents where there are enough contracts. See [Building pages](#building-pages).
 - **Rent or buy.** [A calculator](https://dubai.thealik.com/rent-or-buy) that compares what renting and buying the same home would cost, starting from the prices and rents of an area or building. See [Rent or buy](#rent-or-buy).
 - **A map to compare places.** The same kind of home across Dubai, by price per sq ft, rent, gross yield or price change in a year. Tap a circle for its figures and page. See [Map](#map).
 - **Find areas that fit.** [Say what you want](https://dubai.thealik.com/find): buy to live in, buy to rent out, or rent, with a home and a budget. It lists the areas that match past deals, with the reason for each and what to watch for. See [Finding areas](#finding-areas).
@@ -206,6 +206,7 @@ Each area and community with at least 10 sales of one kind of home has a page, a
 - **Who gets one.** At least 30 sales in the last 12 months, with 10 or more of one kind of home. A building that falls below that loses its page at the next monthly update. The search still answers questions about it.
 - **One page per project.** Towers whose sales nearly all belong to a larger project are listed on the project's page. A project that is also a community has only its area page.
 - **Compared with the area.** Price per sq ft for the home sold most, against the same kind of home in the rest of the area, ready with ready or off-plan with off-plan. The building's own sales are left out of the area's side, and both sides need 10 sales.
+- **Compared with other buildings.** For each kind of home, a page also shows where the building stands among the others in its official area on price per sq ft (ready and off-plan apart), new rent and yield, such as "Higher than 34 of 40 other buildings". Each figure needs at least 10 sales or new contracts, and at least 5 other buildings that have a page. Buildings that share sales are left out of each other's comparison. About 780 of the 970+ pages have enough to show it. The others keep the comparison with the area alone.
 - **Same names.** When two areas have a building of the same name, the address includes the area.
 
 ## Visitor counts
@@ -290,6 +291,7 @@ server/
   budget.ts            finds the areas where past sales fit a budget
   areaPages.ts         the figures on each area page, in both languages
   priceChange.ts       yearly price changes for the map, each project against itself
+  buildingStanding.ts  where a building stands among the others in its area
   areaStanding.ts      where an area stands among the others, on its own page
   findArea.ts          figures for the page that finds areas (sorted in web/src/findArea.ts)
   compareAreas.ts      the same figures for the page that compares areas

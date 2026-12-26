@@ -1,4 +1,5 @@
 import { Building2, ChevronRight, CornerDownRight, MapPin, ReceiptText, Scale } from "lucide-react";
+import type { HomeStanding } from "../../../server/areaStanding";
 import type { BuildingPage } from "../../../server/buildingPages";
 import type { PageMeta } from "../api";
 import { areaPath, askPath, buildingPath } from "../areaRoute";
@@ -6,16 +7,23 @@ import { aed, dateShort, dirhams, num, roomsLabel, salesCount, typeLabel } from 
 import { getLanguage, t } from "../language";
 import { AreaShell, chip, CopyLink, Crumbs, Homes, RentBuyLink, salesSummary, Tiles, Trends } from "./AreaView";
 import { RentCard } from "./RentCard";
+import { BuildingStandingCard } from "./StandingCard";
 
-function Comparison({ page }: { page: BuildingPage }) {
+/** "Ready 1-bed apartments here sold for 8% more per sq ft than in the rest of Dubai Marina." */
+function comparisonLine(page: BuildingPage): string | null {
   const found = page.comparison;
   if (!found) return null;
   const gap = Math.round((found.here / found.area - 1) * 100);
   const values = { home: found.home, area: page.areaName, percent: num(Math.abs(gap)) };
   const ready = found.registration === "ready";
-  const line = gap === 0 ? (ready ? t("Ready {home} here sold for about the same per sq ft as in the rest of {area}.", values) : t("Off-plan {home} here sold for about the same per sq ft as in the rest of {area}.", values))
+  return gap === 0 ? (ready ? t("Ready {home} here sold for about the same per sq ft as in the rest of {area}.", values) : t("Off-plan {home} here sold for about the same per sq ft as in the rest of {area}.", values))
     : gap > 0 ? (ready ? t("Ready {home} here sold for {percent}% more per sq ft than in the rest of {area}.", values) : t("Off-plan {home} here sold for {percent}% more per sq ft than in the rest of {area}.", values))
       : (ready ? t("Ready {home} here sold for {percent}% less per sq ft than in the rest of {area}.", values) : t("Off-plan {home} here sold for {percent}% less per sq ft than in the rest of {area}.", values));
+}
+
+function Comparison({ page }: { page: BuildingPage }) {
+  const found = page.comparison;
+  if (!found) return null;
   const most = Math.max(found.here, found.area);
   const bars = [
     { key: "here", label: <bdi>{page.name}</bdi>, value: found.here, sales: found.hereSales, color: "bg-gulf-400" },
@@ -24,7 +32,7 @@ function Comparison({ page }: { page: BuildingPage }) {
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="compare-heading">
       <h2 id="compare-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Scale className="size-4 text-ink-500" aria-hidden />{t("Compared with the area")}</h2>
-      <p className="mt-2 text-base text-ink-200">{line}</p>
+      <p className="mt-2 text-base text-ink-200">{comparisonLine(page)}</p>
       <ul className="mt-4 space-y-3">
         {bars.map((bar) => (
           <li key={bar.key} className="text-sm">
@@ -59,8 +67,9 @@ function LatestSales({ page }: { page: BuildingPage }) {
   );
 }
 
-export function BuildingView({ page, rentBuy, meta }: { page: BuildingPage; rentBuy: string | null; meta: PageMeta | null }) {
+export function BuildingView({ page, rentBuy, standing, meta }: { page: BuildingPage; rentBuy: string | null; standing: HomeStanding[]; meta: PageMeta | null }) {
   const language = getLanguage();
+  const line = comparisonLine(page);
   return (
     <AreaShell path={(to) => buildingPath(page.slug, to)} meta={meta}>
       <Crumbs section="buildings" name={page.name} />
@@ -74,8 +83,8 @@ export function BuildingView({ page, rentBuy, meta }: { page: BuildingPage; rent
         <CopyLink />
       </div>
       <Tiles page={page} />
+      {standing.length > 0 ? <BuildingStandingCard key={`standing-${page.slug}`} name={page.name} area={page.areaName} line={line && page.main ? { home: `${page.main.type}-${page.main.rooms}`, text: line } : null} homes={standing} /> : <Comparison page={page} />}
       <Homes page={page} />
-      <Comparison page={page} />
       <LatestSales page={page} />
       <Trends key={page.slug} page={page} />
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />

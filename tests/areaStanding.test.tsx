@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { areaData } from "../server/areaData";
 import { getAreaPages, type AreaPage } from "../server/areaPages";
-import { areaStanding, MIN_COMPARED, MIN_OTHERS, type HomeStanding } from "../server/areaStanding";
+import { areaStanding, MIN_COMPARED, MIN_OTHERS, type HomeStanding, type Measure } from "../server/areaStanding";
 import { middleOf, StandingCard, standingText } from "../web/src/components/StandingCard";
 import { setLanguage } from "../web/src/language";
 
@@ -64,7 +64,7 @@ describe("where an area stands", () => {
     for (const item of await getAreaPages()) for (const home of areaStanding(item, await getAreaPages(), {}, "en")) {
       const own = item.homes.find((row) => `${row.type}-${row.rooms}` === home.id)!;
       const rent = item.rent?.rows.find((row) => `${row.type}-${row.rooms}` === home.id);
-      const expected = { psf: own.psf, rent: rent?.new.rent, yield: rent?.yield, change: undefined };
+      const expected: Partial<Record<Measure, number | null | undefined>> = { psf: own.psf, rent: rent?.new.rent, yield: rent?.yield, change: undefined };
       for (const standing of home.standings) { expect(standing.value).toBe(expected[standing.measure]); checked++; }
     }
     expect(checked).toBeGreaterThan(5);

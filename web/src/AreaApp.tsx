@@ -21,7 +21,7 @@ import { AreaListView, type PlaceRow } from "./components/AreaListView";
 import { AreaShell, AreaView, Crumbs } from "./components/AreaView";
 import { ErrorState } from "./components/States";
 
-export type AreaData = { meta: PageMeta } & ({ page: AreaPage; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[] });
+export type AreaData = { meta: PageMeta } & ({ page: AreaPage; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; standing: HomeStanding[] } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[] });
 
 /** The figures written into the page, if there are any. */
 export function embeddedAreaData(): AreaData | null {
@@ -31,7 +31,7 @@ export function embeddedAreaData(): AreaData | null {
 
 export function AreaContent({ data }: { data: AreaData }) {
   if ("map" in data) return <AreaMapView map={data.map} meta={data.meta} />;
-  if ("building" in data) return <BuildingView page={data.building} rentBuy={data.rentBuy} meta={data.meta} />;
+  if ("building" in data) return <BuildingView page={data.building} rentBuy={data.rentBuy} standing={data.standing} meta={data.meta} />;
   if ("buildings" in data) return <AreaListView kind="buildings" rows={data.buildings} meta={data.meta} />;
   if ("calculator" in data) return <RentBuyView places={data.calculator} meta={data.meta} />;
   if ("compare" in data) return <CompareView compare={data.compare} meta={data.meta} />;

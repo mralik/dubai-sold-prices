@@ -563,6 +563,19 @@ export const ARABIC: Record<string, string> = {
   "The middle": "الوسيط",
   "Higher isn't better or worse. An area is included with at least 20 sales or new contracts for this home, and a yield needs both. Areas that share sales with this one are left out. Prices per sq ft cover ready and off-plan homes, yields are before charges and tax, and a past price change isn't a forecast.": "الأعلى لا يعني الأفضل ولا الأسوأ. تدخل المنطقة في المقارنة إذا كان فيها 20 صفقة بيع أو عقد إيجار جديد على الأقل لهذا النوع، ويتطلب العائد كليهما. ولا تشمل المقارنة المناطق التي تشترك مع هذه المنطقة في المبيعات. ويشمل سعر القدم المربعة المساكن الجاهزة وعلى الخارطة، والعوائد قبل الرسوم والضرائب، وتغيّر السعر السابق ليس توقعًا.",
 
+  // How a building compares
+  "How this building compares": "مقارنة هذا المبنى بغيره",
+  "Ready price per sq ft": "سعر القدم المربعة للجاهز",
+  "Off-plan price per sq ft": "سعر القدم المربعة على الخارطة",
+  "The highest of {total} buildings": "الأعلى بين المباني، وعددها {total}",
+  "The lowest of {total} buildings": "الأقل بين المباني، وعددها {total}",
+  "Higher than {count} of {total} other buildings": "أعلى من {count} من المباني الأخرى، وعددها {total}",
+  "Lower than {count} of {total} other buildings": "أقل من {count} من المباني الأخرى، وعددها {total}",
+  "Middle of the other buildings: {value}": "الوسيط في المباني الأخرى: {value}",
+  "Another building": "مبنى آخر",
+  "The same kind of home in other buildings and projects in {area}.": "نوع المسكن نفسه في المباني والمشاريع الأخرى في {area}.",
+  "Higher isn't better or worse. Age, view, floor and finish differ, so a gap doesn't mean a home is cheap or dear. Only buildings with their own page are included, with at least 10 sales or new contracts for this home. Yields are before charges and tax.": "الأعلى لا يعني الأفضل ولا الأسوأ. يختلف العمر والإطلالة والطابق والتشطيب، لذا لا يعني الفرق أن المسكن رخيص أو غالٍ. تشمل المقارنة المباني التي لها صفحة فقط، وفيها 10 صفقات بيع أو عقود إيجار جديدة على الأقل لهذا النوع. والعوائد قبل الرسوم والضرائب.",
+
   // Finder
   "Find": "ابحث",
   "Find areas": "ابحث عن مناطق",
