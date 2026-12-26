@@ -25,6 +25,7 @@ export function AnswerCard({ result }: { result: AskResult }) {
             <span id="answer-heading">{t("Market evidence")}</span>
           </span>
           <span className="truncate text-ink-400">{isArabic() ? "«" : "“"}<bdi>{result.question}</bdi>{isArabic() ? "»" : "”"}</span>
+          {result.filtered && <span className="rounded-full bg-gulf-400/10 px-2 py-0.5 font-medium text-gulf-300">{t("Changed with filters")}</span>}
         </p>
         {phoneMetric && <p className="mt-4 font-display text-4xl leading-none font-extrabold tracking-tight text-gold-200 sm:hidden">{phoneMetric}</p>}
         <p className={`leading-relaxed text-pretty text-ink-100 ${phoneMetric ? "mt-3 text-base sm:mt-4 sm:font-display sm:text-3xl sm:leading-snug sm:font-semibold sm:tracking-tight" : "mt-4 font-display text-xl leading-snug font-semibold tracking-tight sm:text-3xl"}`}>{answer.headline}</p>

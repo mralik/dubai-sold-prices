@@ -24,7 +24,7 @@ export function Interpretation({ result }: { result: AskResult }) {
           <li key={part} className="rounded-lg border border-line/10 bg-line/[0.03] px-2.5 py-1 text-sm text-ink-300">{part}</li>
         ))}
       </ul>
-      <p className="mt-3 text-xs text-ink-500">{t("Not quite right? Add the area, bedrooms, property type or period.")}</p>
+      <p className="mt-3 text-xs text-ink-500">{t("Not quite right? Change the details above the answer, or add the area to your question.")}</p>
       {result.sql && (
         <div className="mt-4 border-t border-line/[0.06] pt-4">
           <button

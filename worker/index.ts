@@ -4,6 +4,7 @@
 import "./setup";
 import app from "../server/app";
 import { useAssistant } from "../server/assist";
+import { readFilters } from "../server/filters";
 import { useDatabase } from "../server/database";
 import { d1Backend, rowsRead, type D1Database } from "./d1";
 import { hasHumanPass, verifyHuman } from "./human";
@@ -61,16 +62,32 @@ function json(body: unknown, maxAge: number): Response {
 }
 
 /**
- * Answers are cached for a day, keyed by the exact question, the language and the build,
+ * The AI backup's reply to the same question, kept for a day. Changing a filter asks the
+ * question again, so this keeps the reading the same and saves the free allowance.
+ */
+async function cachedRun(ai: NonNullable<Env["AI"]>, model: string, input: object, ctx: Context): Promise<unknown> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([model, input])));
+  const key = new Request(`https://cache.dubai-sold-prices/ai?h=${[...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`);
+  const hit = await caches.default.match(key);
+  if (hit) return hit.json();
+  const reply = await ai.run(model, input);
+  ctx.waitUntil(caches.default.put(key, json(reply, DAY)));
+  return reply;
+}
+
+/**
+ * Answers are cached for a day, keyed by the exact question, the filters, the language and the build,
  * so a repeated question costs no database reads.
  */
 async function cachedAsk(request: Request, env: Env, ctx: Context): Promise<Response> {
   const body = await request.text();
   let question = "";
   let language = "en";
+  let filters = "";
   try {
-    const sent = JSON.parse(body) as { question?: unknown; language?: unknown };
+    const sent = JSON.parse(body) as { question?: unknown; language?: unknown; filters?: unknown };
     if (sent.language === "ar") language = "ar";
+    filters = new URLSearchParams(readFilters(sent.filters)).toString();
     question = String(sent.question ?? "").trim().replace(/\s+/g, " ");
   } catch {
     // Invalid JSON: the app returns the error.
@@ -78,7 +95,7 @@ async function cachedAsk(request: Request, env: Env, ctx: Context): Promise<Resp
   const forward = () => app.fetch(new Request(request.url, { method: "POST", headers: request.headers, body }), env, ctx as unknown as HonoContext);
   if (question.length < 3 || question.length > 300) return forward();
 
-  const key = new Request(`https://cache.dubai-sold-prices/ask?v=${encodeURIComponent(build.id)}&lang=${language}&q=${encodeURIComponent(question)}`);
+  const key = new Request(`https://cache.dubai-sold-prices/ask?v=${encodeURIComponent(build.id)}&lang=${language}&f=${encodeURIComponent(filters)}&q=${encodeURIComponent(question)}`);
   const hit = await caches.default.match(key);
   if (hit) return withHeaders(hit, { "x-answer-cache": "hit" });
 
@@ -88,14 +105,14 @@ async function cachedAsk(request: Request, env: Env, ctx: Context): Promise<Resp
     copy.headers.set("cache-control", `public, max-age=${DAY}`);
     ctx.waitUntil(caches.default.put(key, copy));
   }
-  console.log(JSON.stringify({ question, language, rowsRead }));
+  console.log(JSON.stringify({ question, language, ...(filters ? { filters } : {}), rowsRead }));
   return withHeaders(response, { "x-answer-cache": "miss" });
 }
 
 export default {
   async fetch(request: Request, env: Env, ctx: Context): Promise<Response> {
     useDatabase(d1Backend(env.DB));
-    useAssistant(env.AI ? (model, input) => env.AI!.run(model, input) : null);
+    useAssistant(env.AI ? (model, input) => cachedRun(env.AI!, model, input, ctx) : null);
     const { pathname, searchParams } = new URL(request.url);
     if (request.method === "GET" && pathname === "/api/meta") {
       return withHeaders(json({ ...meta, turnstileSiteKey: humanCheckOn(env) ? env.TURNSTILE_SITE_KEY : null }, 300));

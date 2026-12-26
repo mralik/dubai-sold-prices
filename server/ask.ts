@@ -13,6 +13,8 @@ import { loadBuildingSales, mergeSales } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
 import { asksAboutPrice, asksWithinBudget, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, unusedPhrases } from "./demoPlanner";
+import { applyFilters, filterChoices } from "./applyFilters";
+import { hasFilters, type FilterChoices, type Filters } from "./filters";
 import { assist, ASSIST_MODEL, assistantReady, isUnsure } from "./assist";
 import { clarify, correctionNote, similarPlaces } from "./wording";
 import { loadHistory, writeHistoryAnswer, type History } from "./history";
@@ -70,6 +72,10 @@ export interface AskResult {
   buildingPage?: BuildingLink | null;
   /** Where past sales fit a budget. */
   budget?: BudgetResult;
+  /** What can be changed under the answer. Missing when the question itself can't be answered. */
+  filters?: FilterChoices;
+  /** True when the visitor changed something, so the question alone doesn't describe the answer. */
+  filtered?: boolean;
   timingMs: number;
 }
 
@@ -138,14 +144,14 @@ function askInstead(plan: QueryPlan, area: string): string {
 export type Language = "en" | "ar";
 
 /** Answers a question in English or Arabic. A question in Arabic is read either way. */
-export async function ask(question: string, language: Language = "en"): Promise<AskResult> {
+export async function ask(question: string, language: Language = "en", filters: Filters = {}): Promise<AskResult> {
   const reading = readArabic(question);
-  const result = { ...await answerQuestion(reading?.english ?? question, question), question };
+  const result = { ...await answerQuestion(reading?.english ?? question, question, filters), question };
   return language === "ar" ? arabicResult(result, reading) : result;
 }
 
 /** `typed` is the visitor's own text, which may be Arabic. `original` is that text in English. */
-async function answerQuestion(original: string, typed: string): Promise<AskResult> {
+async function answerQuestion(original: string, typed: string, filters: Filters): Promise<AskResult> {
   const started = Date.now();
   const clarified = clarify(original);
   const { corrected } = clarified;
@@ -192,7 +198,7 @@ async function answerQuestion(original: string, typed: string): Promise<AskResul
   const filterReason = rawPlan.status === "ok" ? filterIntentUnsupportedReason(question, rawPlan) : null;
   if (filterReason) rawPlan = { ...rawPlan, status: "unsupported", unsupportedReason: filterReason };
 
-  const { plan: checkedPlan, warnings } = validatePlan(rawPlan);
+  const { plan: checkedPlan, warnings } = validatePlan(applyFilters(rawPlan, filters));
   let plan = checkedPlan;
   if (DATA_INFO.mode === "dld" && plan.status === "ok" && plan.propertyType === "townhouse") {
     plan.propertyType = "villa";
@@ -205,12 +211,17 @@ async function answerQuestion(original: string, typed: string): Promise<AskResul
     const unused = unusedPhrases(question);
     if (unused.length > 0) warnings.push(`I didn't understand ${unused.map((phrase) => `"${phrase}"`).join(" or ")}, so this answer doesn't take it into account.`);
   }
+  // Words about what to show, or when, don't count once a filter has replaced them.
+  const rentWords = rentQuestion(filters.show ? "" : question);
+  const monthWords = !filters.period && MONTH_WORDS.test(question.toLowerCase());
   const resolvedPlaces = resolvedPlacesForQuestion(question, plan);
   const placeLabels = resolvedPlaces.map((place) => place.label);
   const base = {
     question, planner, plan, warnings, dataAsOf: DATA_INFO.latestTransactionDate,
     dataSourceLabel: DATA_INFO.sourceLabel, dataAttribution: DATA_INFO.attribution,
     placeLabels, interpretation: describePlan(plan, placeLabels),
+    ...(plan.status === "ok" ? { filters: filterChoices(plan) } : {}),
+    ...(hasFilters(filters) ? { filtered: true } : {}),
     ...(plan.buildings?.length === 1 && resolvedPlaces.length === 1 ? { buildingPage: await buildingPageFor(plan.buildings[0]!) } : {}),
     registrationSplit: null,
     history: null as History | null,
@@ -240,9 +251,9 @@ async function answerQuestion(original: string, typed: string): Promise<AskResul
     return { ...base, plan: checked.plan, interpretation: describePlan(checked.plan, placeLabels), unsupported: null, sql: checked.sql, answer: checked.answer, history: checked.history, rent: checked.rent, rentCheck: checked.check, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started };
   }
   if (plan.rentals) {
-    const { monthly, namesPrice } = rentQuestion(question);
+    const { monthly, namesPrice } = rentWords;
     if (plan.rentals === "rent" && namesPrice) warnings.push("This answer is about rents only. Ask about sale prices separately.");
-    if (MONTH_WORDS.test(question.toLowerCase()) && plan.groupBy === "year" && !monthly) warnings.push("Rents are worked out by year, so this shows yearly figures.");
+    if (monthWords && plan.groupBy === "year" && !monthly) warnings.push("Rents are worked out by year, so this shows yearly figures.");
     const rents = await answerRents(plan, resolvedPlaces, { monthly });
     if ("refusal" in rents) return { ...refuse(rents.refusal), ...(rents.suggestions ? { suggestions: rents.suggestions } : {}) };
     warnings.push(...rents.warnings);
@@ -265,7 +276,7 @@ async function answerQuestion(original: string, typed: string): Promise<AskResul
   let yearly = plan.asking ? null : await loadYearly();
   if (plan.groupBy === "year") {
     if (!yearly) return refuse("Yearly prices aren't available right now. Ask about the last 12 months instead.");
-    if (MONTH_WORDS.test(question.toLowerCase())) warnings.push(`Monthly figures start in ${monthLabel(DATA_INFO.from)}, so this shows yearly figures.`);
+    if (monthWords) warnings.push(`Monthly figures start in ${monthLabel(DATA_INFO.from)}, so this shows yearly figures.`);
     return {
       ...base,
       unsupported: null,
@@ -324,7 +335,7 @@ async function answerQuestion(original: string, typed: string): Promise<AskResul
     console.error("rents failed:", err);
     return null;
   });
-  if (!rent && rentQuestion(question).asked) warnings.push("I couldn't find enough rent contracts for this, so it only covers sales.");
+  if (!rent && rentWords.asked) warnings.push("I couldn't find enough rent contracts for this, so it only covers sales.");
 
   return {
     ...base,

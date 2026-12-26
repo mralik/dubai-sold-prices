@@ -1,4 +1,5 @@
 import type { AskResult } from "../../server/ask";
+import { hasFilters, type Filters } from "../../server/filters";
 import { passHumanCheck, setHumanCheckKey } from "./humanCheck";
 import { getLanguage, isArabic, t } from "./language";
 
@@ -104,12 +105,12 @@ export const getMeta = () =>
 
 export const getSnapshot = (signal?: AbortSignal) => fetch(isArabic() ? "/api/snapshot?lang=ar" : "/api/snapshot", { signal }).then((r) => readJson<Snapshot>(r));
 
-export async function askQuestion(question: string, signal?: AbortSignal): Promise<AskResult> {
+export async function askQuestion(question: string, filters: Filters = {}, signal?: AbortSignal): Promise<AskResult> {
   const post = () =>
     fetch("/api/ask", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ question, language: getLanguage() }),
+      body: JSON.stringify({ question, language: getLanguage(), ...(hasFilters(filters) ? { filters } : {}) }),
       signal,
     });
   let response = await post();

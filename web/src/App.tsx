@@ -4,6 +4,7 @@ import { askQuestion, getMeta, type AskResult, type Meta } from "./api";
 import { Header } from "./components/Header";
 import { SearchBox } from "./components/SearchBox";
 import { Examples } from "./components/Examples";
+import { AnswerFilters } from "./components/AnswerFilters";
 import { AnswerCard } from "./components/AnswerCard";
 import { BudgetCard } from "./components/BudgetCard";
 import { AreaPageLink, BrowseAreas } from "./components/BrowseAreas";
@@ -22,7 +23,8 @@ import { SnapshotSkeleton } from "./components/SnapshotSkeleton";
 import { StaleDataNotice } from "./components/StaleDataNotice";
 import { areasCount, monthShort, salesCount } from "./format";
 import { hasArabic, isArabic, setLanguage, t, useLanguage, type Language } from "./language";
-import { answerSearch, answerUrl, dataVersionsDiffer, readAnswerSearch } from "./shareLink";
+import type { Filters } from "../../server/filters";
+import { answerSearch, answerUrl, dataVersionsDiffer, readAnswerSearch, readFilterSearch } from "./shareLink";
 
 const TrendChart = lazy(() => import("./components/TrendChart").then((module) => ({ default: module.TrendChart })));
 const HistoryChart = lazy(() => import("./components/HistoryChart").then((module) => ({ default: module.HistoryChart })));
@@ -43,12 +45,16 @@ export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState<AskResult | null>(null);
+  const [filters, setFilters] = useState<Filters>({});
   const [loading, setLoading] = useState(false);
+  /** A filter was changed: the last answer stays on the page until the new one arrives. */
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [linkData, setLinkData] = useState<string | null>(() => readAnswerSearch(window.location.search).data);
   const abortRef = useRef<AbortController | null>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
-  const openedFromLink = useRef(readAnswerSearch(window.location.search).question);
+  const openedFromLink = useRef({ question: readAnswerSearch(window.location.search).question, filters: readFilterSearch(window.location.search) });
+  const keepPlace = useRef(false);
 
   useEffect(() => {
     getMeta().then(setMeta).catch((e: Error) => setError(e.message));
@@ -57,56 +63,63 @@ export default function App() {
   // Bring the answer into view when a new one arrives.
   useEffect(() => {
     if (!result || loading) return;
+    if (keepPlace.current) { keepPlace.current = false; return; }
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     resultsRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   }, [result, loading]);
 
-  const submit = useCallback(async (q: string, source: "link" | "user" | "language" = "user") => {
+  const submit = useCallback(async (q: string, source: "link" | "user" | "language" | "filter" = "user", changes: Filters = {}) => {
     const text = q.trim();
     if (text.length < 3) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    if (source === "user") {
+    if (source === "user" || source === "filter") {
       setLinkData(null);
       // An Arabic question gets an Arabic page.
-      if (hasArabic(text)) setLanguage("ar");
+      if (source === "user" && hasArabic(text)) setLanguage("ar");
     }
     setQuestion(text);
-    setLoading(true);
+    setFilters(changes);
+    setLoading(source !== "filter");
+    setRefreshing(source === "filter");
     setError(null);
     try {
       // Short minimum so the AI steps are readable even when the answer is instant.
-      const [res] = await Promise.all([askQuestion(text, controller.signal), new Promise((r) => setTimeout(r, 900))]);
+      const [res] = await Promise.all([askQuestion(text, changes, controller.signal), new Promise((r) => setTimeout(r, source === "filter" ? 0 : 900))]);
+      keepPlace.current = source === "filter";
       setResult(res);
     } catch (e) {
       if ((e as Error).name !== "AbortError") setError((e as Error).message);
     } finally {
-      if (abortRef.current === controller) setLoading(false);
+      if (abortRef.current === controller) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
   // The answer's own wording comes from the server, so it's asked again in the new language.
   const changeLanguage = (next: Language) => {
     setLanguage(next);
-    if (result || loading) void submit(result?.question ?? question, "language");
+    if (result || loading) void submit(result?.question ?? question, "language", filters);
     else window.history.replaceState(null, "", homePath());
   };
 
   useEffect(() => {
-    const questionFromLink = openedFromLink.current;
+    const { question: questionFromLink, filters: linkFilters } = openedFromLink.current;
     if (questionFromLink.length < 3) return;
     if (hasArabic(questionFromLink) && !new URLSearchParams(window.location.search).has("lang")) setLanguage("ar");
-    void submit(questionFromLink, "link");
+    void submit(questionFromLink, "link", linkFilters);
   }, [submit]);
 
   useEffect(() => {
-    if (!result || !meta || loading || dataVersionsDiffer(linkData, meta.dataTo)) return;
-    const next = answerSearch(result.question, meta.dataTo, language);
+    if (!result || !meta || loading || refreshing || dataVersionsDiffer(linkData, meta.dataTo)) return;
+    const next = answerSearch(result.question, meta.dataTo, language, filters);
     if (`${window.location.pathname}${window.location.search}` !== `/${next}`) {
       window.history.replaceState(null, "", next);
     }
-  }, [result, meta, loading, linkData, language]);
+  }, [result, meta, loading, refreshing, filters, linkData, language]);
 
   const facts = meta
     ? [
@@ -125,6 +138,8 @@ export default function App() {
     if (!value.trim()) {
       abortRef.current?.abort();
       setResult(null);
+      setFilters({});
+      setRefreshing(false);
       setError(null);
       setLoading(false);
       setLinkData(null);
@@ -146,6 +161,8 @@ export default function App() {
     abortRef.current?.abort();
     setQuestion("");
     setResult(null);
+    setFilters({});
+    setRefreshing(false);
     setError(null);
     setLinkData(null);
     window.history.replaceState(null, "", homePath());
@@ -153,7 +170,7 @@ export default function App() {
   };
 
   const staleData = result && meta && dataVersionsDiffer(linkData, meta.dataTo) ? linkData : null;
-  const shareHref = result && meta ? answerUrl(window.location.origin, result.question, meta.dataTo, language) : "";
+  const shareHref = result && meta ? answerUrl(window.location.origin, result.question, meta.dataTo, language, filters) : "";
   const searchBadge = meta?.planner === "claude" ? t("AI property search") : t("Property sales search");
 
   return (
@@ -229,9 +246,13 @@ export default function App() {
           )}
           {!compactHero && <div className="order-1"><BrowseAreas areas={meta?.areaPages ?? []} /></div>}
           {loading && <LoadingState />}
-          {!loading && error && <div className="order-3"><ErrorState message={error} onRetry={question ? () => void submit(question) : undefined} /></div>}
+          {!loading && error && <div className="order-3"><ErrorState message={error} onRetry={question ? () => void submit(question, "language", filters) : undefined} /></div>}
           {!loading && !error && result && (
-            result.unsupported ? (
+            <AnswerFilters result={result} filters={filters} busy={refreshing} onChange={(changes) => void submit(result.question, "filter", changes)} />
+          )}
+          {!loading && !error && result && (
+            <div className={`flex flex-col gap-5 transition-opacity ${refreshing ? "opacity-50" : ""}`}>
+            {result.unsupported ? (
               <UnsupportedState result={result} onPick={(q) => void submit(q)} />
             ) : (
               <>
@@ -251,7 +272,8 @@ export default function App() {
                 {result.history && <Suspense fallback={<ChartSkeleton />}><HistoryChart result={result} /></Suspense>}
                 {(result.records.length > 0 || result.unusual) && <RecordsTable result={result} />}
               </>
-            )
+            )}
+            </div>
           )}
           {!loading && !result && !error && <div className="order-3"><HowItWorks meta={meta} /></div>}
         </div>

@@ -5,6 +5,7 @@ import { areaDirectory, getAreaPages } from "./areaPages";
 import { AREAS } from "./areas";
 import { arabicSentence, arabicSnapshot } from "./arabic/write";
 import { ask, plannerMode } from "./ask";
+import { readFilters } from "./filters";
 import { getSnapshot } from "./snapshot";
 import { CLAUDE_MODEL } from "./claudePlanner";
 import { buildingKey, canonicalBuilding } from "./buildings";
@@ -111,7 +112,7 @@ app.post("/api/ask", async (c) => {
 
   const language = (body as { language?: unknown }).language === "ar" ? "ar" : "en";
   try {
-    const result = await ask(question, language);
+    const result = await ask(question, language, readFilters((body as { filters?: unknown }).filters));
     // Without the AI backup's reply the answer may be better next time, so it isn't cached.
     if (result.planner.retry) c.header("cache-control", "no-store");
     return c.json(result);

@@ -12,6 +12,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Evidence, not guesses.** The headline, median, middle half and sale count are calculated in code from matching sales, and each sale is listed below the answer.
 - **Off-plan and ready shown separately,** so one median doesn't mix two different markets.
 - **Building and project answers.** "2-bed apartments in Princess Tower", "Compare Forte and Il Primo". It knows about 5,500 names, finds one from part of its name ("Marina Gate 1"), and asks which you mean when a name is unclear.
+- **Filters on every answer.** Change the bedrooms, property type, off-plan or ready, period, or what is shown (price, price per sq ft, number of sales, rent or yield) with a tap, without retyping the question. A link keeps the changes. See [Filters](#filters).
 - **Prices by year since 2015.** "How have JVC prices changed since 2020?" Off-plan and ready are separate lines, years with fewer than 10 sales are left out, and every answer about a place shows its yearly history.
 - **Rents and gross yields.** "Rent for a 2-bed in JLT", "Rental yield for 1-beds in Dubai Marina", "Compare rents in JVC and Business Bay", "How have rents changed in JVC since 2020?" New and renewed contracts are shown separately, and sales answers show the rent and yield of similar ready homes beside them.
 - **Asking-price check.** "Is AED 1.2M fair for a 1-bed apartment in JVC?" shows where that price sits among past sales of similar homes, on a dial and a chart, with a share card. See [Asking prices](#asking-prices).
@@ -94,6 +95,10 @@ The deployed site also asks a free Cloudflare Workers AI model (`gpt-oss-20b`) f
 - **It isn't needed.** If the model is slow, down or over the day's free allowance, the built-in answer is shown, and that answer isn't cached.
 
 Cloudflare's free plan includes 10,000 units a day, and one of these questions uses about 17, so roughly 580 a day. To turn the backup off, remove the `ai` line from `wrangler.jsonc`. It's off in `npm run dev`, tests and evals.
+
+### Filters
+
+Each answer has a row of filters built from its query plan. A change is applied to the plan by code (`server/applyFilters.ts`), then checked and answered like any other, so no wording is involved. Only changes that fit are offered: a rent has no off-plan choice, and a price check always needs a bedroom count or a size. The link keeps them, as in `/?q=1-bed in JVC&beds=2&show=rent`. The AI backup's reading of a question is kept for a day, so changing a filter doesn't ask it again.
 
 ## How it works
 
@@ -235,6 +240,7 @@ server/
   app.ts               Hono API: GET /api/meta, GET /api/snapshot, POST /api/ask (30 questions/min per visitor)
   ask.ts               the full pipeline, question to answer
   demoPlanner.ts       built-in rule-based reader
+  applyFilters.ts      changes a plan with the filters under an answer
   assist.ts            free AI backup for questions the built-in reader is unsure about
   claudePlanner.ts     Claude reader (structured outputs, prompt caching)
   plan.ts              query-plan schema, checks and the readable summary

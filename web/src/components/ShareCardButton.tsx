@@ -67,7 +67,7 @@ export function ShareCardButton({ result, tone = "gold" }: { result: AskResult; 
       });
       const blob = await (await fetch(dataUrl)).blob();
       const file = new File([blob], fileName(result.question, variant), { type: "image/png" });
-      const payload = { files: [file], title: t(APP_NAME), text: result.question };
+      const payload = { files: [file], title: t(APP_NAME), text: result.filtered ? result.answer?.headline ?? result.question : result.question };
       const canUseShare = typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare(payload);
       if (canUseShare) {
         try {
