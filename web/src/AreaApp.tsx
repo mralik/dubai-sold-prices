@@ -15,13 +15,14 @@ import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, re
 import { AreaMapView } from "./components/AreaMapView";
 import { CompareView } from "./components/CompareView";
 import { FindView } from "./components/FindView";
+import { NotFoundView } from "./components/NotFoundView";
 import { RentBuyView } from "./components/RentBuyView";
 import { BuildingView } from "./components/BuildingView";
 import { AreaListView, type PlaceRow } from "./components/AreaListView";
 import { AreaShell, AreaView, Crumbs } from "./components/AreaView";
 import { ErrorState } from "./components/States";
 
-export type AreaData = { meta: PageMeta } & ({ page: AreaPage; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; standing: HomeStanding[]; /** The buildings to compare with, for each kind of home. */ closest: Record<string, string[]> } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[] });
+export type AreaData = { meta: PageMeta } & ({ page: AreaPage; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; standing: HomeStanding[]; /** The buildings to compare with, for each kind of home. */ closest: Record<string, string[]> } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[] } | { notFound: true });
 
 /** The figures written into the page, if there are any. */
 export function embeddedAreaData(): AreaData | null {
@@ -30,6 +31,7 @@ export function embeddedAreaData(): AreaData | null {
 }
 
 export function AreaContent({ data }: { data: AreaData }) {
+  if ("notFound" in data) return <NotFoundView meta={data.meta} />;
   if ("map" in data) return <AreaMapView map={data.map} meta={data.meta} />;
   if ("building" in data) return <BuildingView page={data.building} rentBuy={data.rentBuy} standing={data.standing} closest={data.closest} meta={data.meta} />;
   if ("buildings" in data) return <AreaListView kind="buildings" rows={data.buildings} meta={data.meta} />;

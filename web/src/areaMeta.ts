@@ -57,4 +57,9 @@ export const findMeta = (): { title: string; description: string } => ({
   description: t("Choose whether to buy, rent out or rent, a home and a budget, and see which Dubai areas match past deals and why, from official records."),
 });
 
-export const metaFor = (data: AreaData): { title: string; description: string } => ("page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? (data.compare.kind === "buildings" ? compareBuildingsMeta() : compareMeta()) : "find" in data ? findMeta() : areaListMeta());
+export const notFoundMeta = (): { title: string; description: string } => ({
+  title: `${t("Page not found")} · ${t("Dubai Sold Prices")}`,
+  description: t("This page doesn't exist."),
+});
+
+export const metaFor = (data: AreaData): { title: string; description: string } => ("notFound" in data ? notFoundMeta() : "page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? (data.compare.kind === "buildings" ? compareBuildingsMeta() : compareMeta()) : "find" in data ? findMeta() : areaListMeta());

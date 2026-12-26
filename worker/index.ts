@@ -8,6 +8,7 @@ import { readFilters } from "../server/filters";
 import { useDatabase } from "../server/database";
 import { d1Backend, rowsRead, type D1Database } from "./d1";
 import { hasHumanPass, verifyHuman } from "./human";
+import { missingPage, type Assets } from "./pages";
 import build from "./generated/build.json";
 import meta from "./generated/meta.json";
 import snapshot from "./generated/snapshot.json";
@@ -15,6 +16,8 @@ import arabicSnapshot from "./generated/snapshot.ar.json";
 
 interface Env {
   DB: D1Database;
+  /** The website's files. */
+  ASSETS: Assets;
   /** Workers AI, the backup reader. Without it the built-in reader works alone. */
   AI?: { run(model: string, input: object): Promise<unknown> };
   /** Cloudflare Turnstile keys. With no site key there's no human check (local runs). */
@@ -105,7 +108,8 @@ async function cachedAsk(request: Request, env: Env, ctx: Context): Promise<Resp
     copy.headers.set("cache-control", `public, max-age=${DAY}`);
     ctx.waitUntil(caches.default.put(key, copy));
   }
-  console.log(JSON.stringify({ question, language, ...(filters ? { filters } : {}), rowsRead }));
+  // Never the question itself: people type addresses and prices they're considering.
+  console.log(JSON.stringify({ language, filtered: filters !== "", rowsRead }));
   return withHeaders(response, { "x-answer-cache": "miss" });
 }
 
@@ -138,6 +142,6 @@ export default {
       }
       return cachedAsk(request, env, ctx);
     }
-    return withHeaders(await app.fetch(request, env, ctx as unknown as HonoContext));
+    return await missingPage(request, env.ASSETS) ?? withHeaders(await app.fetch(request, env, ctx as unknown as HonoContext));
   },
 };

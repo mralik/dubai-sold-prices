@@ -1,0 +1,78 @@
+import { lazy, Suspense } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it } from "vitest";
+import { fillPage } from "../data/pageFile";
+import { checkPage, renderPage } from "../data/renderPage";
+import { missingPage } from "../worker/pages";
+import { Header } from "../web/src/components/Header";
+import { NotFoundView } from "../web/src/components/NotFoundView";
+import { setLanguage } from "../web/src/language";
+
+afterEach(() => setLanguage("en"));
+
+describe("a ready-made page", () => {
+  it("waits for parts that load their code separately", async () => {
+    const Part = lazy(() => new Promise<{ default: () => React.ReactNode }>((resolve) => setTimeout(() => resolve({ default: () => <b>chart</b> }), 80)));
+    const html = await renderPage(<Suspense fallback="wait"><Part /></Suspense>);
+    expect(html).toContain("<b>chart</b>");
+    expect(html).not.toContain("wait");
+  });
+
+  it("can't be published with an error or a folder in it", () => {
+    expect(() => checkPage("<p>JVC</p>", "/areas/jvc")).not.toThrow();
+    expect(() => checkPage('<!--$!--><template data-msg="x"></template>', "/areas/jvc")).toThrow("/areas/jvc");
+    expect(() => checkPage("at AreaView.tsx (/Users/someone/app/AreaView.tsx:149:26)", "/compare")).toThrow("/Users/someone/app");
+    expect(() => checkPage(`x ${process.cwd()} y`, "/compare")).toThrow("folder");
+  });
+});
+
+describe("an address with no file", () => {
+  const assets = { fetch: async (request: Request) => new Response(`page ${new URL(request.url).pathname}`, { headers: { "content-type": "text/html", "x-frame-options": "DENY" } }) };
+  const open = (path: string, init: RequestInit = { headers: { accept: "text/html,*/*" } }) => missingPage(new Request(`https://dubai.thealik.com${path}`, init), assets);
+
+  it("sends /ar to the Arabic home page, with its question", async () => {
+    for (const path of ["/ar", "/ar/"]) expect((await open(path))!.headers.get("location")).toBe("/?lang=ar");
+    expect((await open("/ar?q=JVC"))!.status).toBe(302);
+    expect((await open("/ar?q=JVC&lang=en"))!.headers.get("location")).toBe("/?q=JVC&lang=ar");
+  });
+
+  it("shows the page in the address's language, still as a 404", async () => {
+    const english = (await open("/areas/nowhere"))!;
+    expect([english.status, await english.text(), english.headers.get("x-frame-options")]).toEqual([404, "page /404", "DENY"]);
+    expect(await (await open("/ar/areas/nowhere"))!.text()).toBe("page /ar/404");
+    expect(await (await open("/arabic"))!.text()).toBe("page /404");
+  });
+
+  it("leaves scripts, the API and other files alone", async () => {
+    for (const path of ["/static/old.js", "/api/nothing"]) expect(await open(path)).toBeNull();
+    expect(await open("/favicon.ico", { headers: { accept: "image/*" } })).toBeNull();
+    expect(await open("/areas/nowhere", { method: "POST" })).toBeNull();
+  });
+
+  it("has links on, and no English in Arabic", () => {
+    expect(renderToStaticMarkup(<NotFoundView meta={null} />)).toContain('href="/areas"');
+    setLanguage("ar");
+    const html = renderToStaticMarkup(<NotFoundView meta={null} />);
+    expect(html).toContain('href="/ar/areas"');
+    const main = /<main[\s\S]*<\/main>/.exec(html)![0].replace(/<[^>]+>/g, " ");
+    expect(main).not.toMatch(/[A-Za-z]/);
+  });
+
+  it("stays out of search engines", () => {
+    const template = '<html lang="en"><title>x</title><link rel="canonical" href="/" /><meta name="description" content="" /><meta property="og:url" content="" /><meta property="og:title" content="" /><meta property="og:description" content="" /><div id="root"></div>';
+    const html = fillPage(template, { title: "t", description: "d", language: "en", path: "/", englishPath: "/", arabicPath: "/", body: "", data: {}, listed: false });
+    expect(html).toContain('content="noindex"');
+    expect(html).not.toContain("canonical");
+  });
+});
+
+describe("the menu on phones", () => {
+  it("has every main page, in the page's language", () => {
+    for (const [language, start] of [["en", ""], ["ar", "/ar"]] as const) {
+      setLanguage(language);
+      const menu = /<nav id="main-menu"[\s\S]*?<\/nav>/.exec(renderToStaticMarkup(<Header meta={null} />))![0];
+      expect([...menu.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual(["find", "areas", "buildings", "areas/map", "compare", "rent-or-buy"].map((path) => `${start}/${path}`));
+      if (language === "ar") expect(menu.replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
+    }
+  });
+});

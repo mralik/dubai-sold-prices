@@ -328,6 +328,12 @@ export const ARABIC: Record<string, string> = {
   // Area pages
   "You are here": "موقعك في الموقع",
   "Home page": "الصفحة الرئيسية",
+  "Menu": "القائمة",
+  "Page not found": "الصفحة غير موجودة",
+  "This page doesn't exist.": "هذه الصفحة غير موجودة.",
+  "We can't find that page": "لم نعثر على هذه الصفحة",
+  "The link may be old or mistyped, or the place may have too few sales for its own page. You can still ask about it on the home page.": "قد يكون الرابط قديمًا أو فيه خطأ، أو أن مبيعات المكان أقل من أن تكون له صفحة. يمكنك السؤال عنه في الصفحة الرئيسية.",
+  "Go to the home page": "انتقل إلى الصفحة الرئيسية",
   "Areas": "المناطق",
   "All areas": "كل المناطق",
   "Other areas": "مناطق أخرى",

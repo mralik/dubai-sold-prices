@@ -6,9 +6,9 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { renderToStaticMarkup, renderToString } from "react-dom/server";
+import { renderToStaticMarkup } from "react-dom/server";
 import "../server/db";
-import { areaData } from "../server/areaData";
+import { areaData, pageMeta } from "../server/areaData";
 import { MAP_SLUG, pointFor } from "../server/areaMap";
 import { getAreaPages } from "../server/areaPages";
 import { compareData } from "../server/compareAreas";
@@ -20,10 +20,11 @@ import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import { PlaceCard } from "../web/src/components/PlaceCard";
 import { placeCard } from "../web/src/placeCard";
 import { metaFor } from "../web/src/areaMeta";
-import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, rentBuyPath } from "../web/src/areaRoute";
+import { areaPath, askPath, buildingPath, compareBuildingsPath, comparePath, findPath, rentBuyPath } from "../web/src/areaRoute";
 import { setLanguage, type Language } from "../web/src/language";
 import { cardKey, drawCards, type CardJob } from "./drawCards";
 import { fillPage, SITE, sitemap } from "./pageFile";
+import { checkPage, renderPage } from "./renderPage";
 
 if (process.env.DATA_MODE !== "dld") throw new Error("Run with DATA_MODE=dld.");
 // The public demo always uses the free built-in reader.
@@ -67,12 +68,18 @@ for (const language of ["en", "ar"] satisfies Language[]) {
         ...metaFor(data),
         language, path: path(slug, language), englishPath: path(slug, "en"), arabicPath: path(slug, "ar"),
         image: cardFor(data, path(slug, "en"), language),
-        body: renderToString(<AreaContent data={data} />), data,
+        body: await renderPage(<AreaContent data={data} />), data,
       });
+      checkPage(html, path(slug, language));
       bytes += html.length;
       writeFileSync(new URL(`.${path(slug, language)}.html`, dist), html);
     }
   }
+  // For addresses the site doesn't have. The Worker sends it (worker/pages.ts).
+  const missing = JSON.parse(JSON.stringify({ meta: await pageMeta(), notFound: true })) as AreaData;
+  const html = fillPage(template, { ...metaFor(missing), language, path: askPath(null, language), englishPath: "/", arabicPath: askPath(null, "ar"), body: await renderPage(<AreaContent data={missing} />), data: missing, listed: false });
+  checkPage(html, "404");
+  writeFileSync(new URL(language === "ar" ? "ar/404.html" : "404.html", dist), html);
 }
 const addresses = sets.flatMap(({ slugs: names, path }) => names.map((slug) => ({ en: path(slug, "en"), ar: path(slug, "ar") })));
 writeFileSync(new URL("sitemap.xml", dist), sitemap(addresses));

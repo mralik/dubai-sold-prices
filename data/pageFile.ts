@@ -15,6 +15,8 @@ export interface PageFile {
   image?: { url: string; alt: string };
   body: string;
   data: unknown;
+  /** False keeps the page out of search engines. */
+  listed?: boolean;
 }
 
 export function fillPage(template: string, page: PageFile): string {
@@ -27,7 +29,7 @@ export function fillPage(template: string, page: PageFile): string {
   const meta = (attribute: string, value: string) => put(new RegExp(`<meta ${attribute} content="[^"]*" ?/?>`), `<meta ${attribute} content="${escapeHtml(value)}" />`);
   put(/<html[^>]*>/, page.language === "ar" ? '<html lang="ar" dir="rtl" translate="no">' : '<html lang="en" dir="ltr">');
   put(/<title>[^<]*<\/title>/, `<title>${escapeHtml(page.title)}</title>`);
-  put(/<link rel="canonical"[^>]*>/, [
+  put(/<link rel="canonical"[^>]*>/, page.listed === false ? '<meta name="robots" content="noindex" />' : [
     `<link rel="canonical" href="${SITE}${page.path}" />`,
     `<link rel="alternate" hreflang="en" href="${SITE}${page.englishPath}" />`,
     `<link rel="alternate" hreflang="ar" href="${SITE}${page.arabicPath}" />`,
