@@ -2,14 +2,14 @@ import { ArrowLeftRight, Building2, MapPin, Scale, SearchCheck, Tag, type Lucide
 import { areaPath, buildingPath, comparePath, findPath, rentBuyPath } from "../areaRoute";
 import { t, useLanguage } from "../language";
 
-const CARD = "card focus-ring group flex h-full w-full flex-col items-start px-4 py-4 text-start transition hover:border-gulf-400/40 hover:bg-gulf-400/[0.04] sm:px-5";
+const CARD = "card focus-ring group flex h-full w-full items-center gap-2.5 px-3 py-3 text-start transition hover:border-gulf-400/40 hover:bg-gulf-400/[0.04] sm:flex-col sm:items-start sm:gap-0 sm:px-5 sm:py-4";
 
 function Tool({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
   return (
     <>
-      <span className="grid size-9 place-items-center rounded-xl border border-gulf-400/30 bg-gulf-400/10 text-gulf-300"><Icon className="size-[18px]" aria-hidden /></span>
-      <span className="mt-3 font-semibold text-ink-100 group-hover:text-gulf-300">{title}</span>
-      <span className="mt-1 text-xs leading-relaxed text-ink-400 sm:text-sm">{text}</span>
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-gulf-400/30 bg-gulf-400/10 text-gulf-300"><Icon className="size-[18px]" aria-hidden /></span>
+      <span className="text-sm leading-snug font-semibold text-ink-100 group-hover:text-gulf-300 sm:mt-3 sm:text-base">{title}</span>
+      <span className="mt-1 hidden text-sm leading-relaxed text-ink-400 sm:block">{text}</span>
     </>
   );
 }

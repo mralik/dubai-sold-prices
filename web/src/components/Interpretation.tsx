@@ -31,7 +31,7 @@ export function Interpretation({ result }: { result: AskResult }) {
             type="button"
             onClick={() => setShowSql((s) => !s)}
             aria-expanded={showSql}
-            className="focus-ring inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-gulf-300 hover:text-gulf-400"
+            className="focus-ring tap inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-gulf-300 hover:text-gulf-400"
           >
             <Code2 className="size-3.5" aria-hidden />
             {showSql ? t("Hide the safe SQL my code generated") : t("Show the safe SQL my code generated")}

@@ -1,4 +1,5 @@
 import { Receipt, TriangleAlert } from "lucide-react";
+import { withinLabel } from "../budget";
 import type { AskResult } from "../api";
 import { aed, dateShort, num, roomsLabel, typeLabel } from "../format";
 import { t } from "../language";
@@ -77,9 +78,9 @@ function Sales({ sales, notCounted = false }: { sales: Sale[]; notCounted?: bool
 }
 
 export function RecordsTable({ result }: { result: AskResult }) {
-  // With a budget, only the sales within it are listed.
+  // With a price limit, only the sales within it are listed.
   const total = result.budget ? result.budget.rows.reduce((sum, row) => sum + row.within, 0) : result.summary?.count ?? 0;
-  const title = result.budget ? t("Sales within the budget") : t("Sales behind this answer");
+  const title = result.budget ? withinLabel(result.budget) : t("Sales behind this answer");
   const { records, unusual } = result;
   return (
     <section className="card overflow-hidden" aria-label={title}>

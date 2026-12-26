@@ -3,23 +3,25 @@
 import { isRentOnlyArea } from "./areas";
 import { DATA_INFO } from "./dataMode";
 import type { FilterChoices, Filters } from "./filters";
-import { addMonths, defaultDateRange, type QueryPlan } from "./plan";
+import { addMonths, defaultDateRange, placesIn, priceLimits, sidesIn, type QueryPlan } from "./plan";
 
-const placesIn = (plan: QueryPlan): number => plan.areas.length + plan.communities.length + (plan.buildings?.length ?? 0);
 const LAST_YEAR = Number(DATA_INFO.to.slice(0, 4));
 
-/** A price, rent or budget to check. What it measures is fixed. */
-const isCheck = (plan: QueryPlan): boolean => Boolean(plan.asking || plan.rentCheck || plan.budget);
+/** A price or rent to check, or a limit on either. What it measures is fixed. */
+const isCheck = (plan: QueryPlan): boolean => Boolean(plan.asking || plan.rentCheck || plan.rentLimit || priceLimits(plan));
 /** These compare similar homes, so they need the number of bedrooms. */
 const needsBeds = (plan: QueryPlan): boolean => Boolean(plan.rentCheck || (plan.asking && !plan.asking.sizeSqft));
 
+const hasBeds = (plan: QueryPlan): boolean => plan.rooms !== "any" || plan.compareRooms !== undefined;
+
 function periodsFor(plan: QueryPlan): string[] {
-  if (plan.rentCheck || (plan.budget && placesIn(plan) === 0)) return [];
+  if (plan.rentCheck || plan.rentLimit || (priceLimits(plan) && placesIn(plan) === 0)) return [];
   const recent = plan.rentals ? ["latest"] : ["latest", "6m", "3m"];
   const starts = [DATA_INFO.historyFrom, plan.rentals && DATA_INFO.rents?.from].filter((year): year is string => Boolean(year));
   const first = plan.rentals === "rent" ? DATA_INFO.rents?.from : starts.sort().at(-1);
   // A yield over time needs the number of bedrooms.
-  if (isCheck(plan) || !first || (plan.rentals === "yield" && plan.rooms === "any")) return recent;
+  // Yearly figures are worked out in advance, so they can't be limited to a size.
+  if (isCheck(plan) || plan.size || !first || (plan.rentals === "yield" && !hasBeds(plan))) return recent;
   const last = plan.rentals ? Number(DATA_INFO.rents!.windowTo.slice(0, 4)) : LAST_YEAR;
   return [...recent, ...Array.from({ length: last - Number(first) + 1 }, (_, i) => String(last - i)), "all"];
 }
@@ -27,10 +29,10 @@ function periodsFor(plan: QueryPlan): string[] {
 function showFor(plan: QueryPlan): string[] {
   if (isCheck(plan)) return [];
   if (plan.areas.some(isRentOnlyArea)) return ["rent"];
-  return ["price", "psf", "sales", ...(DATA_INFO.rents ? ["rent", "yield"] : [])];
+  return ["price", "psf", "sales", ...(DATA_INFO.rents && !plan.size ? ["rent", "yield"] : [])];
 }
 
-const withoutTrend = (plan: QueryPlan): QueryPlan["groupBy"] => (placesIn(plan) === 2 ? "area" : "none");
+const withoutTrend = (plan: QueryPlan): QueryPlan["groupBy"] => (sidesIn(plan) > 1 ? "area" : "none");
 
 /** The plan with the visitor's changes. A change that doesn't fit the question is left out. */
 export function applyFilters(original: QueryPlan, filters: Filters): QueryPlan {
@@ -48,7 +50,11 @@ export function applyFilters(original: QueryPlan, filters: Filters): QueryPlan {
       plan.metric = ({ price: "median_price", psf: "median_price_per_sqft", sales: "count" } as const)[filters.show as "price"];
     }
   }
-  if (filters.beds && !(filters.beds === "any" && needsBeds(plan))) plan.rooms = filters.beds as QueryPlan["rooms"];
+  if (filters.beds && !(filters.beds === "any" && needsBeds(plan))) {
+    plan.rooms = filters.beds as QueryPlan["rooms"];
+    delete plan.compareRooms;
+    if (plan.groupBy === "area") plan.groupBy = withoutTrend(plan);
+  }
   if (filters.type) plan.propertyType = filters.type as QueryPlan["propertyType"];
   if (plan.rooms === "studio" && (plan.propertyType === "villa" || plan.propertyType === "townhouse")) {
     if (filters.type && !filters.beds && !needsBeds(plan)) plan.rooms = "any";
@@ -63,7 +69,7 @@ export function applyFilters(original: QueryPlan, filters: Filters): QueryPlan {
     else if (period === "6m" || period === "3m") Object.assign(plan, { dateFrom: addMonths(DATA_INFO.to, period === "6m" ? -5 : -2), dateTo: DATA_INFO.to });
     else Object.assign(plan, { dateFrom: `${period}-01`, dateTo: `${period}-12` > DATA_INFO.to ? DATA_INFO.to : `${period}-12` });
   }
-  if ((filters.show || filters.beds) && plan.rentals === "yield" && plan.rooms === "any") Object.assign(plan, defaultDateRange(), { groupBy: withoutTrend(plan) });
+  if ((filters.show || filters.beds) && plan.rentals === "yield" && !hasBeds(plan)) Object.assign(plan, defaultDateRange(), { groupBy: withoutTrend(plan) });
   return plan;
 }
 
@@ -87,7 +93,8 @@ export function filterChoices(plan: QueryPlan): FilterChoices {
   const [periods, shows] = [periodsFor(plan), showFor(plan)];
   return {
     ...(shows.length > 1 ? { show: { value: plan.rentals ?? { median_price: "price", median_price_per_sqft: "psf", count: "sales" }[plan.metric], options: shows } } : {}),
-    beds: { value: plan.rooms, options: needsBeds(plan) ? bedrooms.slice(1) : bedrooms },
+    // Several bedroom counts are being compared, so none of them is chosen.
+    beds: { value: plan.compareRooms ? "" : plan.rooms, options: needsBeds(plan) ? bedrooms.slice(1) : bedrooms },
     // DLD records townhouses as villas.
     type: { value: plan.propertyType, options: ["any", "apartment", "villa", ...(DATA_INFO.mode === "dld" ? [] : ["townhouse"])] },
     ...(plan.rentals ? {} : { status: { value: plan.registration, options: ["any", "off-plan", "ready"] } }),

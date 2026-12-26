@@ -5,6 +5,7 @@ import { buildingLabel, normalizeName, tidyName } from "./buildings";
 import { communityProjects, communityValues } from "./communities";
 import type { SaleRecord } from "./sampleData";
 import { displayName } from "./displayName";
+import { sideLabel } from "./limits";
 
 export interface ResolvedPlace {
   kind: "area" | "community" | "building";
@@ -13,6 +14,9 @@ export interface ResolvedPlace {
   index: number;
   values: string[];
   projects?: string[];
+  /** Set when bedroom counts are compared. `label` then names both, such as "1-bed in JVC", and `place` only the place. */
+  rooms?: string;
+  place?: string;
 }
 
 const escapePattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -55,12 +59,17 @@ function communityLabel(question: string, name: string): { label: string; index:
 
 export function resolvedPlacesForQuestion(question: string, plan: QueryPlan): ResolvedPlace[] {
   const words = normalizeName(question);
-  return [
+  const places: ResolvedPlace[] = [
     // Buildings are already in question order. The first word places them among areas.
     ...(plan.buildings ?? []).map((key, i) => ({ kind: "building" as const, name: key, label: buildingLabel(key), index: Math.max(0, words.indexOf(key.split(/[ |]/)[0]!)) + i / 10, values: [key] })),
     ...plan.communities.map((community) => ({ kind: "community" as const, name: community, ...communityLabel(question, community), values: communityValues([community]), projects: communityProjects([community]) })),
     ...plan.areas.map((area) => ({ kind: "area" as const, name: area, ...areaLabel(question, area), values: [area] })),
   ].sort((a, b) => a.index - b.index);
+  if (!plan.compareRooms) return places;
+  // "1-bed in JVC" is enough, unless two buildings share the short name.
+  const short = places.map((place) => place.label.replace(/ \([^()]+\)$/, ""));
+  const names = new Set(short).size === short.length ? short : places.map((place) => place.label);
+  return places.flatMap((place, i) => plan.compareRooms!.map((rooms) => ({ ...place, rooms, place: names[i]!, label: sideLabel(rooms, names[i]!) })));
 }
 
 export function placeLabelsForQuestion(question: string, plan: QueryPlan): string[] {
@@ -68,6 +77,7 @@ export function placeLabelsForQuestion(question: string, plan: QueryPlan): strin
 }
 
 export function saleMatchesPlace(sale: SaleRecord, place: ResolvedPlace): boolean {
+  if (place.rooms && sale.rooms !== place.rooms) return false;
   if (place.kind === "building") return sale.building_keys?.includes(place.name) ?? false;
   if (place.kind === "area") return place.values.includes(sale.area_name_en);
   return place.values.includes(sale.master_project ?? "") || (place.projects ?? []).includes(sale.project_name);

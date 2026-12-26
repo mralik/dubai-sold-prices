@@ -5,7 +5,7 @@
 // the same place, home type, bedrooms and period. The figures of each place are
 // worked out in advance (data/rentFigures.ts) and stored as one database row.
 
-import { formatAed, formatNumber, subject, type Answer } from "./answer";
+import { formatAed, formatNumber, highestAndLowest, subject, type Answer } from "./answer";
 import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
 import { ALL_PLACES, changeText, partialYear, placeKey, yearsBetween, type History, type HistoryLine } from "./history";
@@ -73,6 +73,21 @@ export interface RentResult {
   role: "answer" | "extra";
   period: string;
   rows: RentRow[];
+  /** The figures the answer leads with, one per place or bedroom count, or per home for the yields of one place. */
+  sides?: RentHeadline[];
+}
+
+export interface RentHeadline {
+  name: string;
+  /** A rent, a yield or a number of contracts, whichever was asked for. */
+  value: number;
+  /** The highest yield, when homes in this place differ. */
+  to: number | null;
+  count: number;
+  low: number | null;
+  high: number | null;
+  /** The ready sale price behind a yield. */
+  price: number | null;
 }
 
 /** The label when no place is named. Homes rent and sell in different parts of the city, so it never gets a yield. */
@@ -102,18 +117,23 @@ function rentRow(label: string, data: RentPlace, type: string, rooms: string, pe
 /** One row per type and bedroom count that fits the plan and has enough contracts to show. */
 export function rentRows(places: LoadedPlace[], plan: QueryPlan, period: string): RentRow[] {
   const types = plan.propertyType === "any" ? TYPES : [plan.propertyType];
-  const rooms = plan.rooms === "any" ? ROOMS : [plan.rooms];
-  return places.flatMap(({ label, data }) => (data ? types.flatMap((type) => rooms.map((room) => rentRow(label, data, type, room, period))) : []))
+  return places.flatMap(({ label, name, rooms: side, data }) => (data ? types.flatMap((type) => (side ? [side] : plan.rooms === "any" ? ROOMS : [plan.rooms]).map((room) => rentRow(name ?? label, data, type, room, period))) : []))
     .filter((row) => row.new.rent !== null || row.renewed.rent !== null);
 }
 
-export interface LoadedPlace { label: string; data: RentPlace | null }
+export interface LoadedPlace {
+  label: string;
+  data: RentPlace | null;
+  /** Set when bedroom counts are compared: the place alone, and the bedrooms of this side. */
+  name?: string;
+  rooms?: string;
+}
 
 export async function loadRentPlaces(places: ResolvedPlace[]): Promise<{ places: LoadedPlace[]; sql: string }> {
   const keys = places.length ? places.map(placeKey) : [ALL_PLACES];
   const sql = `SELECT place, data\nFROM rent_figures\nWHERE place IN (${keys.map(() => "?").join(", ")})`;
   const found = new Map((await query<{ place: string; data: string }>(sql, keys)).map((row) => [row.place, JSON.parse(row.data) as RentPlace]));
-  return { sql, places: keys.map((key, i) => ({ label: places[i]?.label ?? CITY, data: found.get(key) ?? null })) };
+  return { sql, places: keys.map((key, i) => ({ label: places[i]?.label ?? CITY, data: found.get(key) ?? null, ...(places[i]?.rooms ? { name: places[i].place!, rooms: places[i].rooms } : {}) })) };
 }
 
 const window = () => DATA_INFO.rents!;
@@ -146,7 +166,7 @@ export const contractWord = (kind: "new" | "renewed", count: number) => `${forma
 
 /** The home type to use when a yield question doesn't name one: the type with the most new contracts. */
 export function mainType(places: LoadedPlace[], rooms: string): string | null {
-  const count = (type: string) => places.reduce((sum, { data }) => sum + (data?.rents[`${type}|${rooms}|new`]?.[RECENT]?.[0] ?? 0), 0);
+  const count = (type: string) => places.reduce((sum, { data, rooms: side }) => sum + (data?.rents[`${type}|${side ?? rooms}|new`]?.[RECENT]?.[0] ?? 0), 0);
   const best = [...TYPES].sort((a, b) => count(b) - count(a))[0]!;
   return count(best) > 0 ? best : null;
 }
@@ -179,14 +199,15 @@ export async function answerRents(plan: QueryPlan, resolved: ResolvedPlace[], op
   const period = plan.groupBy === "year" && !isTrend ? from : RECENT;
   const warnings: string[] = [];
   let scope = plan;
-  if (wantsYield && plan.rooms !== "any" && plan.propertyType === "any") {
+  const hasRooms = plan.rooms !== "any" || plan.compareRooms !== undefined;
+  if (wantsYield && hasRooms && plan.propertyType === "any") {
     const type = mainType(places, plan.rooms);
     if (type) {
       scope = { ...plan, propertyType: type as QueryPlan["propertyType"] };
       if (rentRows(places, plan, RECENT).some((row) => row.type !== type)) warnings.push(`This yield is for ${type}s, the most common type with these bedrooms here. Add another type to see its yield.`);
     }
   }
-  if (wantsYield && isTrend && scope.rooms === "any") {
+  if (wantsYield && isTrend && !hasRooms) {
     return {
       refusal: "Yields differ by bedroom count, so I need one to show them over time.",
       suggestions: ["studio", "1-bed", "2-bed"].map((rooms) => `Rental yield for ${rooms} apartments in ${resolved.map((place) => place.label.replace(/ \(.*\)$/, "")).join(" and ")} since ${from}`),
@@ -198,13 +219,38 @@ export async function answerRents(plan: QueryPlan, resolved: ResolvedPlace[], op
   const answer = isTrend && history ? trendAnswer(scope, history, from, to, places.map((item) => item.label)) : wantsYield ? yieldAnswer(scope, places, rows, period) : rentAnswer(scope, places, period, options.monthly);
   if (wantsYield) answer.details.push(GROSS_NOTE);
   else answer.details.push("These are one-year contracts for a single home.");
-  return { answer, rent: { role: "answer", period: periodTitle(period), rows }, history, sql, warnings };
+  return { answer, rent: { role: "answer", period: periodTitle(period), rows, sides: headlineFigures(scope, places, rows, period) }, history, sql, warnings };
+}
+
+/** The same figures as the headline, for the share card. A side without a reliable one is left out. */
+function headlineFigures(plan: QueryPlan, places: LoadedPlace[], rows: RentRow[], period: string): RentHeadline[] {
+  const none = { to: null, low: null, high: null, price: null };
+  if (plan.rentals !== "yield") {
+    const kinds = plan.contracts ? [plan.contracts] : plan.metric === "count" ? ["new", "renewed"] : ["new"];
+    return places.flatMap((place) => {
+      const [first, ...others] = kinds.map((kind) => place.data?.rents[`${plan.propertyType}|${place.rooms ?? plan.rooms}|${kind}`]?.[period]);
+      const count = [first, ...others].reduce((sum, figure) => sum + (figure?.[0] ?? 0), 0);
+      if (plan.metric === "count") return count > 0 ? [{ ...none, name: place.label, value: count, count }] : [];
+      const isPsf = plan.metric === "median_price_per_sqft";
+      const value = isPsf ? first?.[2] || null : first?.[1] ?? null;
+      return value === null ? [] : [{ ...none, name: place.label, value, count, ...(isPsf ? {} : { low: first?.[4] ?? null, high: first?.[5] ?? null }) }];
+    });
+  }
+  const oneHome = plan.propertyType !== "any" && (plan.rooms !== "any" || plan.compareRooms !== undefined);
+  return places.flatMap((place) => {
+    const known = rows.filter((row) => row.place === (place.name ?? place.label) && (!place.rooms || row.rooms === place.rooms) && row.yield !== null);
+    const figure = (row: RentRow, name: string): RentHeadline => ({ ...none, name, value: row.yield!, count: row.new.count, low: row.new.rent, price: row.sales.price });
+    if (oneHome || known.length < 2) return known.map((row) => figure(row, oneHome ? place.label : row.home));
+    if (places.length === 1) return known.sort((a, b) => b.new.count - a.new.count).map((row) => figure(row, row.home));
+    const yields = known.map((row) => row.yield!);
+    return [{ ...none, name: place.label, value: Math.min(...yields), to: Math.max(...yields), count: known.reduce((sum, row) => sum + row.new.count, 0) }];
+  });
 }
 
 function rentAnswer(plan: QueryPlan, places: LoadedPlace[], period: string, monthly: boolean): Answer {
   const when = periodText(period);
   const lead = plan.contracts ?? "new";
-  const figure = (place: LoadedPlace, kind: string) => place.data?.rents[`${plan.propertyType}|${plan.rooms}|${kind}`]?.[period];
+  const figure = (place: LoadedPlace, kind: string) => place.data?.rents[`${plan.propertyType}|${place.rooms ?? plan.rooms}|${kind}`]?.[period];
   const who = (place: LoadedPlace) => subject({ ...plan, registration: "any" }, place.label);
   const isPsf = plan.metric === "median_price_per_sqft";
   const measure = isPsf ? "median yearly rent per sq ft" : "median yearly rent";
@@ -229,7 +275,14 @@ function rentAnswer(plan: QueryPlan, places: LoadedPlace[], period: string, mont
   const details: string[] = [];
   let headline: string;
   const values = places.map((place) => valueOf(figure(place, lead)));
-  if (places.length === 2 && values[0] != null && values[1] != null) {
+  // Bedroom counts, or three places and more, read best as a list. Their contracts are in the table.
+  const isList = places.length > 2 || places[0]!.rooms !== undefined;
+  if (isList && values.some((value) => value != null)) {
+    const known = places.flatMap((place, i) => (values[i] == null ? [] : [{ name: place.label, value: values[i]! }]));
+    headline = `${isPsf ? "Median yearly rent per sq ft" : "Median yearly rent"} ${when}: ${places.map((place, i) => `${place.label} ${values[i] == null ? "too few contracts" : money(values[i]!)}`).join(", ")}.`;
+    const spread = highestAndLowest(known);
+    if (spread) details.push(spread);
+  } else if (places.length === 2 && values[0] != null && values[1] != null) {
     const [high, low] = values[0]! >= values[1]! ? [0, 1] : [1, 0];
     const gap = Math.round((values[high]! / values[low]! - 1) * 100);
     const homes = subject({ ...plan, registration: "any" }, "x").replace(/ in x$/, "");
@@ -241,7 +294,7 @@ function rentAnswer(plan: QueryPlan, places: LoadedPlace[], period: string, mont
     headline = sentence(places[0]!, lead);
     details.push(...places.slice(1).map((place) => sentence(place, lead)));
   }
-  for (const [i, place] of places.entries()) {
+  for (const [i, place] of isList ? [] : places.entries()) {
     const data = figure(place, lead);
     const named = places.length > 1 ? ` in ${place.label}` : "";
     if (monthly && !isPsf && values[i] != null) details.push(`That's about ${money(Math.round(values[i]! / 12))} a month${named}.`);
@@ -263,10 +316,10 @@ const pct = (value: number) => `${value.toFixed(1)}%`;
 function yieldAnswer(plan: QueryPlan, places: LoadedPlace[], rows: RentRow[], period: string): Answer {
   const when = periodText(period);
   const details: string[] = [];
-  const oneHome = plan.rooms !== "any" && plan.propertyType !== "any";
+  const oneHome = (plan.rooms !== "any" || plan.compareRooms !== undefined) && plan.propertyType !== "any";
   const sentences = places.map((place) => {
     if (!oneHome) {
-      const known = rows.filter((row) => row.place === place.label && row.yield !== null).sort((a, b) => a.yield! - b.yield!);
+      const known = rows.filter((row) => row.place === (place.name ?? place.label) && row.yield !== null).sort((a, b) => a.yield! - b.yield!);
       if (known.length === 0) return { value: null, text: `There aren't enough new contracts and ready sales of similar homes in ${place.label} ${when} to work out a yield.` };
       const [low, high] = [known[0]!, known.at(-1)!];
       const name = (row: RentRow) => row.home.replace(/^Studio/, "studio");
@@ -274,7 +327,7 @@ function yieldAnswer(plan: QueryPlan, places: LoadedPlace[], rows: RentRow[], pe
         ? { value: low.yield, text: `The gross rental yield for ${name(low)} in ${place.label} was about ${pct(low.yield!)} ${when}.` }
         : { value: low.yield, text: `Gross rental yields in ${place.label} ran from about ${pct(low.yield!)} for ${name(low)} to ${pct(high.yield!)} for ${name(high)}, ${when}.` };
     }
-    const row = rentRow(place.label, place.data!, plan.propertyType, plan.rooms, period);
+    const row = rentRow(place.label, place.data!, plan.propertyType, place.rooms ?? plan.rooms, period);
     const who = subject({ ...plan, registration: "ready" }, place.label);
     if (row.yield === null) return { value: null, text: `I can't give a yield for ${who} ${when}, because ${GAP_TEXT[row.gap!]}.` };
     details.push(`${places.length > 1 ? `${place.label}: ` : ""}${places.length > 1 ? "a" : "A"} median rent of ${money(row.new.rent!)} a year on ${contractWord("new", row.new.count)}, against a median price of ${formatAed(row.sales.price!)} from ${formatNumber(row.sales.count)} ready sales.`);
@@ -289,16 +342,16 @@ function yieldAnswer(plan: QueryPlan, places: LoadedPlace[], rows: RentRow[], pe
 export function rentHistory(places: LoadedPlace[], plan: QueryPlan, asked: [string, string] | null): History | null {
   const info = window();
   const wantsYield = plan.rentals === "yield";
-  if (wantsYield && (plan.rooms === "any" || plan.propertyType === "any")) return null;
+  if (wantsYield && ((plan.rooms === "any" && !plan.compareRooms) || plan.propertyType === "any")) return null;
   const first = wantsYield && DATA_INFO.historyFrom && DATA_INFO.historyFrom > info.from ? DATA_INFO.historyFrom : info.from;
   const years = asked ? yearsBetween(asked[0] < first ? first : asked[0], asked[1]) : yearsBetween(first, info.windowTo.slice(0, 4));
-  const line = (label: string, data: RentPlace | null, kind: string): HistoryLine => ({
+  const line = (label: string, data: RentPlace | null, kind: string, rooms: string = plan.rooms): HistoryLine => ({
     label,
     points: years.map((year) => {
-      const rent = data?.rents[`${plan.propertyType}|${plan.rooms}|${kind}`]?.[year];
+      const rent = data?.rents[`${plan.propertyType}|${rooms}|${kind}`]?.[year];
       const count = rent?.[0] ?? 0;
       if (wantsYield) {
-        const result = grossYield(rent, data?.sales[`${plan.propertyType}|${plan.rooms}`]?.[year]);
+        const result = grossYield(rent, data?.sales[`${plan.propertyType}|${rooms}`]?.[year]);
         return { year, count, value: "value" in result ? result.value : null };
       }
       if (plan.metric === "count") return { year, count, value: count };
@@ -306,8 +359,8 @@ export function rentHistory(places: LoadedPlace[], plan: QueryPlan, asked: [stri
     }),
   });
   const kindLabel = (kind: string) => (kind === "new" ? "New contracts" : "Renewed contracts");
-  const lines = places.length === 2 || wantsYield
-    ? places.map((place) => line(places.length === 2 ? place.label : "Gross yield", place.data, wantsYield ? "new" : plan.contracts ?? "new"))
+  const lines = places.length > 1 || wantsYield
+    ? places.map((place) => line(places.length > 1 ? place.label : "Gross yield", place.data, wantsYield ? "new" : plan.contracts ?? "new", place.rooms))
     : (plan.contracts ? [plan.contracts] : ["new", "renewed"]).map((kind) => line(kindLabel(kind), places[0]!.data, kind));
   return { measure: wantsYield ? "yield" : "rent", metric: plan.metric, lines, partial: rentPartial(), readyOnly: false };
 }
@@ -317,7 +370,7 @@ function trendAnswer(plan: QueryPlan, history: History, from: string, to: string
   const yearName = (year: string) => (history.partial?.year === year ? history.partial.label : year);
   const isCount = !wantsYield && plan.metric === "count";
   const format = (value: number) => (wantsYield ? pct(value) : isCount ? formatNumber(value) : money(value));
-  const perPlace = labels.length === 2;
+  const perPlace = labels.length > 1;
   const sentences = history.lines.map((line, i) => {
     const kind = plan.contracts ?? (!perPlace && i === 1 ? "renewed" : "new");
     const who = subject({ ...plan, registration: wantsYield ? "ready" : "any" }, perPlace ? line.label : labels[0]);

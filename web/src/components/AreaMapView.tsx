@@ -16,6 +16,8 @@ const FIRST_ROWS = 10;
 const REACH = 22;
 /** The zoom buttons, which names keep clear of. In pixels. */
 const BUTTONS = { left: 0, right: 56, top: 0, bottom: 100 };
+/** Room for the page header and the tapped circle's label. In pixels. */
+const BELOW_HEADER = 120;
 const OSM_LINK = "font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 hover:text-gold-400";
 
 const show = (value: number | null, metric: MapMetric): string => (value === null ? "–" : metric === "change" ? signedPercent(value) : metric === "yield" ? `${value.toFixed(1)}%` : metric === "psf" ? perSqft(value) : dirhams(value));
@@ -37,7 +39,7 @@ function Choice({ label, options, value, onChange }: { label: string; options: {
     <div role="group" aria-label={label} className="flex flex-wrap gap-2">
       {options.map((option) => (
         <button key={option.key} type="button" aria-pressed={option.key === value} onClick={() => onChange(option.key)}
-          className={`focus-ring rounded-full border px-3.5 py-1.5 text-sm transition first-letter:uppercase ${option.key === value ? "border-gulf-400/50 bg-gulf-400/15 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40 hover:text-gulf-300"}`}>
+          className={`focus-ring tap rounded-full border px-3.5 py-1.5 text-sm transition first-letter:uppercase ${option.key === value ? "border-gulf-400/50 bg-gulf-400/15 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40 hover:text-gulf-300"}`}>
           {option.label}
         </button>
       ))}
@@ -106,6 +108,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
   const svg = useRef<SVGSVGElement>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const press = useRef({ moved: false, mouse: true });
+  const details = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const element = svg.current;
@@ -177,8 +180,15 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
   };
   const onPointerEnd = (event: PointerEvent<SVGSVGElement>) => { fingers.current.delete(event.pointerId); };
 
+  /** After a tap, scrolls just enough to show the figures below the map, while the tapped point stays in view. */
+  const showDetails = (tapped: number) => requestAnimationFrame(() => {
+    const hidden = (details.current?.getBoundingClientRect().bottom ?? 0) + 12 - window.innerHeight;
+    const by = Math.min(hidden, tapped - BELOW_HEADER);
+    if (by > 0) window.scrollBy({ top: by, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
+
   const zoomBy = (factor: number) => setView((old) => zoomAt(old, old.zoom * factor, old.x + MAP_WIDTH / old.zoom / 2, old.y + MAP_HEIGHT / old.zoom / 2));
-  const tool = "focus-ring grid size-9 place-items-center rounded-lg border border-line/10 bg-night-850 text-ink-300 shadow-sm hover:text-gulf-300 disabled:opacity-40";
+  const tool = "focus-ring tap grid size-9 place-items-center rounded-lg border border-line/10 bg-night-850 text-ink-300 shadow-sm hover:text-gulf-300 disabled:opacity-40";
   const rows = all ? ranked : ranked.slice(0, FIRST_ROWS);
   const without = map.places.length - ranked.length;
   const metricLabel = METRICS.find((item) => item.key === metric)!.label();
@@ -215,7 +225,10 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
               if (mouse && slug && (event.metaKey || event.ctrlKey || event.shiftKey)) return;
               event.preventDefault();
               if (mouse && slug) window.location.assign(areaPath(slug, language));
-              else if (!moved) setActive(slug);
+              else if (!moved) {
+                setActive(slug);
+                if (slug) showDetails(event.clientY);
+              }
             }}
           >
             <path d={map.shapes.land} fillRule="evenodd" fill="var(--map-land)" stroke="var(--map-coast)" strokeWidth={0.8 * px} />
@@ -256,7 +269,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
           <p className="absolute right-0 bottom-0 rounded-tl-lg bg-night-850/85 px-2 py-1 text-[11px] text-ink-400" dir="auto">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" lang="en" className={OSM_LINK}>OpenStreetMap contributors</a></p>
         </section>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1">
-          <section className="card px-5 py-5 lg:min-h-60" aria-label={t("Chosen place")} aria-live="polite"><Details place={activeDot?.place ?? null} home={home} metric={metric} changes={changes} /></section>
+          <section ref={details} className="card px-5 py-5 lg:min-h-60" aria-label={t("Chosen place")} aria-live="polite"><Details place={activeDot?.place ?? null} home={home} metric={metric} changes={changes} /></section>
           <section className="card px-5 py-5"><Legend limits={limits} metric={metric} home={home.label} /></section>
         </div>
       </div>

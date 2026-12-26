@@ -4,6 +4,7 @@
 // list of names and the matching. The sales of each building are stored together
 // (see data/buildings.ts), so an answer reads one or two database rows.
 
+import { isWithin } from "./limits";
 import { existsSync, readFileSync } from "node:fs";
 import { AREAS } from "./areas";
 import { query } from "./database";
@@ -226,7 +227,8 @@ export async function loadBuildingSales(plan: QueryPlan): Promise<{ sales: SaleR
     for (const [id, date, project, master, type, rooms, registration, size, price, psf] of JSON.parse(row.data) as SaleTuple[]) {
       if (date < from || date >= before) continue;
       if (plan.propertyType !== "any" && type !== plan.propertyType) continue;
-      if (plan.rooms !== "any" && rooms !== plan.rooms) continue;
+      if (plan.compareRooms ? !plan.compareRooms.some((wanted) => wanted === rooms) : plan.rooms !== "any" && rooms !== plan.rooms) continue;
+      if (plan.size && !isWithin(size, plan.size)) continue;
       if (plan.registration !== "any" && registration !== plan.registration) continue;
       sales.push({
         transaction_id: id, instance_date: date, area_name_en: area, master_project: master, project_name: project,

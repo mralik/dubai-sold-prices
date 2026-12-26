@@ -33,7 +33,7 @@ export function MenuButton() {
     // The Arabic links are wider, so two of them wait for more room (see Header).
     <div ref={box} className={language === "ar" ? "xl:hidden" : "lg:hidden"}>
       <button ref={button} type="button" aria-expanded={open} aria-controls="main-menu" aria-label={t("Menu")} onClick={() => setOpen(!open)}
-        className="focus-ring grid size-9 shrink-0 place-items-center rounded-full border border-line/10 bg-line/[0.03] text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300">
+        className="focus-ring tap grid size-9 shrink-0 place-items-center rounded-full border border-line/10 bg-line/[0.03] text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300">
         <Icon className="size-4" aria-hidden />
       </button>
       <nav id="main-menu" aria-label={t("Menu")} hidden={!open} className="absolute inset-x-0 top-full border-b border-line/10 bg-night-900 shadow-xl">

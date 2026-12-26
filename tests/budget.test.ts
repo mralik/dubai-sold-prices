@@ -24,14 +24,12 @@ describe("reading a budget", () => {
   });
 
   it.each([
-    "2-bed over 2 million", "apartments in JVC between 1 and 1.5m", "1-bed rent under 80k in JVC", "1-bed under AED 1,500 per sq ft", "JVC flats under 800 sq ft",
+    "1-bed rent under 80k in JVC", "1-bed under AED 1,500 per sq ft", "JVC flats under 800 sq ft",
     "Is AED 1.2M fair for a 1-bed apartment in JVC?", "Can I buy a 1 bed in JVC for 1.1M", "1-bed in JVC under 1M or 2M",
   ])("isn't a budget: %s", (question) => expect(asksWithinBudget(question)).toBe(false));
 
   it.each([
-    ["2-bed over 2 million", "highest price"],
     ["1-bed under 40k", "too low"],
-    ["1-bed rent under 80k in JVC", "can't filter rents by price"],
     ["Should I buy a 1-bed under 1M?", "investment advice"],
     ["1-bed under 1M in Atlantis City", "Atlantis City"],
     ["penthouse under 5M", "penthouse"],
@@ -94,7 +92,7 @@ describe("finding areas", () => {
 
   it("rounds a budget down to the step and says so", async () => {
     const { budget, warnings } = await ask("1-bed under 1,234,567");
-    expect(budget!.budget % PRICE_STEP).toBe(0);
+    expect(budget!.budget! % PRICE_STEP).toBe(0);
     expect(warnings.join()).toContain("AED 1.23M");
   });
 

@@ -11,7 +11,7 @@ const ORDER: FilterKey[] = [...FILTER_KEYS].sort((a, b) => Object.keys(NAMES).in
 
 function optionLabel(key: FilterKey, value: string, result: AskResult): string {
   const { dateFrom, dateTo } = result.plan;
-  if (key === "beds") return value === "any" ? t("Any bedrooms") : value === "5+" ? t("5 or more bedrooms") : roomsLabel(value);
+  if (key === "beds") return value === "" ? result.plan.compareRooms!.map(roomsLabel).join(" + ") : value === "any" ? t("Any bedrooms") : value === "5+" ? t("5 or more bedrooms") : roomsLabel(value);
   if (key === "type") return { any: t("All property types"), apartment: t("Apartments"), villa: result.filters!.type!.options.includes("townhouse") ? t("Villas") : t("Villas and townhouses"), townhouse: t("Townhouses") }[value]!;
   if (key === "status") return { any: t("Off-plan and ready"), "off-plan": t("Off-plan"), ready: t("Ready") }[value]!;
   if (key === "show") return { price: t("Sale price"), psf: t("Price per sq ft"), sales: t("Number of sales"), rent: t("Rent"), yield: t("Rental yield") }[value]!;
@@ -41,7 +41,7 @@ export function AnswerFilters({ result, filters, busy, onChange }: { result: Ask
           return (
             <span key={key} className="relative min-w-0 max-w-full last:odd:col-span-2">
               <select aria-label={NAMES[key]()} value={value} onChange={(event) => onChange(withFilter(filters, shown, key, event.target.value))}
-                className={`focus-ring min-h-10 w-full max-w-full cursor-pointer appearance-none truncate rounded-full border bg-night-850 py-2 ps-3 pe-7 text-base first-letter:uppercase sm:w-auto sm:ps-3.5 sm:pe-9 sm:text-sm ${filters[key] ? "border-gulf-400/50 font-semibold text-gulf-300" : "border-line/15 text-ink-300 hover:border-gulf-400/40"}`}>
+                className={`focus-ring min-h-11 w-full max-w-full cursor-pointer appearance-none truncate rounded-full border bg-night-850 py-2 ps-3 pe-7 text-base first-letter:uppercase sm:w-auto sm:ps-3.5 sm:pe-9 sm:text-sm ${filters[key] ? "border-gulf-400/50 font-semibold text-gulf-300" : "border-line/15 text-ink-300 hover:border-gulf-400/40"}`}>
                 {!choice.options.includes(value) && <option value={value} disabled>{optionLabel(key, value, result)}</option>}
                 {choice.options.map((option) => <option key={option} value={option}>{optionLabel(key, option, result)}</option>)}
               </select>

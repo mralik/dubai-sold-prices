@@ -3,7 +3,8 @@ import type { QueryPlan } from "../../server/plan";
 import type { SaleRecord } from "../../server/sampleData";
 import { sourceTextLines } from "./dataSource";
 import { arabicHomes } from "../../server/arabic/homes";
-import { aed, dirhams, monthLong, num } from "./format";
+import { sizeText } from "./budget";
+import { aed, dirhams, monthLong, num, perSqft, salesCount } from "./format";
 import { isArabic, t } from "./language";
 
 export interface AgentDetails {
@@ -26,8 +27,11 @@ const subject = (plan: QueryPlan): string => {
 
 export function buildReportTitle(plan: QueryPlan, placeLabels: string[] = []): string {
   const places = [placeLabels, plan.areas, plan.communities].find((names) => names.length > 0) ?? [t("Dubai")];
+  const size = plan.size ? `${isArabic() ? "،" : ","} ${sizeText(plan.size)}` : "";
   const homes = isArabic() ? arabicHomes(subject(plan), false) ?? "" : subject(plan);
-  return t("Sales evidence: {homes} in {place}, {period}", { homes, place: places.join(isArabic() ? " و" : " and "), period: reportPeriod(plan) });
+  // Each label already names its homes: "1-bed in JVC".
+  if (plan.compareRooms) return t("Sales evidence: {place}, {period}", { place: places.join(isArabic() ? "، " : ", "), period: reportPeriod(plan) }) + size;
+  return t("Sales evidence: {homes} in {place}, {period}", { homes, place: places.length > 2 ? places.join(isArabic() ? "، " : ", ") : places.join(isArabic() ? " و" : " and "), period: reportPeriod(plan) }) + size;
 }
 
 export function reportPeriod(plan: Pick<QueryPlan, "dateFrom" | "dateTo">): string {
@@ -44,13 +48,16 @@ export function selectComparables(records: SaleRecord[], limit = 10): SaleRecord
 export function buildWhatsAppSummary(result: AskResult, agent: Pick<AgentDetails, "name" | "agency">): string {
   const summary = result.summary;
   if (!summary || summary.count === 0) return "";
+  const comparing = (result.areas?.length ?? 0) > 1;
   const preparedBy = agent.agency.trim() ? `${agent.name.trim()}${isArabic() ? "،" : ","} ${agent.agency.trim()}` : agent.name.trim();
   return [
     buildReportTitle(result.plan, result.placeLabels),
-    ...((result.priceCheck || result.budget) && result.answer ? [result.answer.headline] : []),
-    t("Median price: {value}", { value: aed(summary.medianPrice) }),
-    t("Median per sq ft: {value}", { value: dirhams(summary.medianPricePerSqft) }),
-    t("Sales: {value}", { value: num(summary.count) }),
+    ...((result.priceCheck || result.budget || comparing) && result.answer ? [result.answer.headline] : []),
+    ...(comparing ? result.areas.map((side) => `${side.area}: ${aed(side.medianPrice)}, ${perSqft(side.medianPricePerSqft)}, ${salesCount(side.count)}`) : [
+      t("Median price: {value}", { value: aed(summary.medianPrice) }),
+      t("Median per sq ft: {value}", { value: dirhams(summary.medianPricePerSqft) }),
+      t("Sales: {value}", { value: num(summary.count) }),
+    ]),
     t("Period: {value}", { value: reportPeriod(result.plan) }),
     t("Prepared by: {value}", { value: preparedBy }),
     ...sourceTextLines(result.dataAttribution),

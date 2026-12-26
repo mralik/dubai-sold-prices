@@ -1,5 +1,5 @@
 import { ArrowRight, Loader2, Search } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "../language";
 
 interface Props {
@@ -11,6 +11,27 @@ interface Props {
 
 export function SearchBox({ value, onChange, onSubmit, loading }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  // From the fullest to the shortest. The box shows the first that fits, so none is cut off.
+  const hints = [t("Ask anything, e.g. 2-bed in JVC, or a building name"), t("Ask anything, e.g. 2-bed in JVC"), t("e.g. 2-bed in JVC")];
+  const [fits, setFits] = useState(0);
+  const all = hints.join("\n");
+
+  useEffect(() => {
+    const input = inputRef.current;
+    const pen = document.createElement("canvas").getContext("2d");
+    if (!input || !pen) return;
+    const measure = () => {
+      const style = getComputedStyle(input);
+      pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const room = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const first = all.split("\n").findIndex((hint) => pen.measureText(hint).width <= room);
+      setFits(first === -1 ? 2 : first);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(input);
+    void document.fonts.ready.then(measure);
+    return () => observer.disconnect();
+  }, [all]);
 
   // Press "/" anywhere to jump to the search box.
   useEffect(() => {
@@ -43,14 +64,14 @@ export function SearchBox({ value, onChange, onSubmit, loading }: Props) {
         maxLength={300}
         autoComplete="off"
         dir={value ? "auto" : undefined}
-        placeholder={t("Ask anything, e.g. 2-bed in JVC, or a building name")}
+        placeholder={hints[fits]}
         className="min-w-0 flex-1 bg-transparent px-3 py-3.5 text-base text-ink-100 placeholder:text-ink-500 focus:outline-none sm:text-lg"
       />
       <kbd className="me-2 hidden rounded-md border border-line/10 px-1.5 py-0.5 text-[11px] text-ink-500 md:inline">/</kbd>
       <button
         type="submit"
         disabled={loading || value.trim().length < 3}
-        className="focus-ring inline-flex shrink-0 items-center gap-2 rounded-xl bg-gold-400 px-4 py-3 text-sm font-semibold text-night-950 transition hover:bg-gold-300 disabled:cursor-not-allowed disabled:opacity-40 sm:px-6"
+        className="focus-ring inline-flex shrink-0 items-center gap-2 rounded-xl bg-gold-400 px-4 py-3 text-sm font-semibold text-on-accent transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 sm:px-6"
       >
         {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />}
         <span className="hidden sm:inline">{loading ? t("Checking") : t("Search")}</span>

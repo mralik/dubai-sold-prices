@@ -3,6 +3,7 @@ import { LineChart as LineIcon } from "lucide-react";
 import type { AskResult } from "../api";
 import { aed, aedAxis, dirhams, monthShort, num } from "../format";
 import { chartText, isArabic, t } from "../language";
+import { LINE_COLORS } from "../lineColors";
 import { useTheme } from "../theme";
 
 // Chart colours per theme (SVG attributes can't read CSS variables reliably).
@@ -15,7 +16,8 @@ export function TrendChart({ result, printMode = false }: { result: AskResult; p
   const { theme } = useTheme();
   const c = PALETTE[printMode ? "light" : theme];
   const GOLD = c.gold;
-  const COLORS = [c.gold, c.teal];
+  // Three or four lines need colours that stay easy to tell apart.
+  const COLORS = result.seriesKeys.length > 2 ? [...LINE_COLORS[printMode ? "light" : theme]] : [c.gold, c.teal];
   const AXIS = { fontSize: 12, fill: c.axis };
   const { plan, series, seriesKeys } = result;
   const metric = plan.metric;
@@ -65,13 +67,13 @@ export function TrendChart({ result, printMode = false }: { result: AskResult; p
                 ))}
               </defs>
               {axes}
-              {seriesKeys.map((k, i) => <Bar key={k} dataKey={k} fill={`url(#bar-${i % 2})`} radius={[6, 6, 0, 0]} maxBarSize={26} />)}
+              {seriesKeys.map((k, i) => <Bar key={k} dataKey={k} fill={`url(#bar-${i % COLORS.length})`} radius={[6, 6, 0, 0]} maxBarSize={26} />)}
             </BarChart>
           ) : seriesKeys.length > 1 ? (
             <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               {axes}
               {seriesKeys.map((k, i) => (
-                <Line key={k} type="monotone" dataKey={k} stroke={COLORS[i % 2]} strokeWidth={2.5} dot={false} activeDot={{ r: 5, strokeWidth: 0 }} connectNulls={false} />
+                <Line key={k} type="monotone" dataKey={k} stroke={COLORS[i % COLORS.length]} strokeWidth={2.5} dot={false} activeDot={{ r: 5, strokeWidth: 0 }} connectNulls={false} />
               ))}
             </LineChart>
           ) : (

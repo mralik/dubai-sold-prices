@@ -15,8 +15,8 @@ const DATA_END = DATA_INFO.to;
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
 
-/** Questions about buildings, rents, rents to check, asking prices and budgets are read by code before Claude is asked, so they aren't part of its output. */
-const ClaudePlanSchema = QueryPlanSchema.omit({ buildings: true, rentals: true, asking: true, budget: true, contracts: true, rentCheck: true });
+/** Questions about buildings, rents, rents to check, asking prices, price and rent limits, sizes and several bedroom counts are read by code before Claude is asked, so they aren't part of its output. */
+const ClaudePlanSchema = QueryPlanSchema.omit({ buildings: true, rentals: true, asking: true, budget: true, contracts: true, rentCheck: true, priceFrom: true, rentLimit: true, size: true, compareRooms: true });
 
 let client: Anthropic | null = null;
 const getClient = () => (client ??= new Anthropic());
@@ -36,19 +36,19 @@ ${COMMUNITIES.length ? COMMUNITIES.map((community) => `- ${community.name}: ${co
 Rules:
 - Use status "unsupported" with a short, friendly unsupportedReason when this plan can't answer: forecasts or predictions, mortgages, investment advice, areas not in the list, or anything that isn't about past sales. Otherwise status "ok" and unsupportedReason "".
 ${DATA_INFO.rents ? `- If a rent or yield question still reaches you, use status "unsupported" and say: "I didn't follow that rent question. Try: Rent for a 1-bed in JVC, or Rental yield for 1-beds in Dubai Marina."` : `- Rent and yield questions are "unsupported": say there is no rental data.`}
-- areas: at most 2, using official names only. Empty list means all areas.
-- communities: at most 2, using community names from the list only. A community is more precise than an area; when both could match the same words, use the community and leave areas empty.
+- areas: at most 4, using official names only. Empty list means all areas.
+- communities: at most 4, using community names from the list only. A community is more precise than an area; when both could match the same words, use the community and leave areas empty.
 - If the question names a place that is not in either list, use status "unsupported" and say: "I don't recognise '<place>' yet. Try one of: <3–5 valid suggestions>." Never silently answer for all areas.
 - Dates are whole months, YYYY-MM, inclusive. "Last N months" ends at ${DATA_END} and starts N-1 months earlier. "This year" is ${DATA_END.slice(0, 4)}-01 to ${DATA_END}. "Last year" is the previous full calendar year. With no period mentioned, use the full available range ${DATA_START} to ${DATA_END}.
 - metric: "median_price_per_sqft" for price per square foot; "count" for how many sales or volume; otherwise "median_price".
-- groupBy: "year" for year-by-year, long-term or history questions, or any period of whole years that starts before ${DATA_START}; "month" for other trends, changes over time, or month-by-month questions; "area" when comparing two areas without asking for a trend; otherwise "none".
+- groupBy: "year" for year-by-year, long-term or history questions, or any period of whole years that starts before ${DATA_START}; "month" for other trends, changes over time, or month-by-month questions; "area" when comparing areas without asking for a trend; otherwise "none".
 - rooms: "studio", "1" to "4", or "5+". "any" when not mentioned. propertyType "apartment" also covers flats.
 - registration: "off-plan", "ready" (also secondary or resale), or "any".
 - Find every property type, bedroom count and registration type named in the question. Do not silently keep only the first.
 - If two or more property types are named, use status "unsupported". Name the types in the order asked: "I can answer one property type at a time. Ask about <first type> and <second type> separately, or leave the type out to include both." For example, apartments and villas must say "Ask about apartments and villas separately".
 - If two or more bedroom counts are named, use status "unsupported". Name the counts in the order asked: "I can answer one bedroom count at a time. Ask about <first count> and <second count> separately, or leave the bedrooms out to include all." Use labels such as "studios", "1-beds", "2-beds" and "3-beds".
 - Bedroom ranges written with "-", "–", "to" or "through" name more than one bedroom count and use the same unsupported rule.
-- Lowest prices ("over 2 million"), size limits, rankings ("cheapest", "top 5") and home types other than apartment, villa or townhouse (such as penthouses) can't be represented. Use status "unsupported" and say which words can't be used. Never drop them silently.
+- Rankings ("cheapest", "top 5") and home types other than apartment, villa or townhouse (such as penthouses) can't be represented. Use status "unsupported" and say which words can't be used. Never drop them silently.
 - If both off-plan and ready are named, use registration "any" with status "ok" and no message.
 - Do not treat words or numbers inside place names as filters. For example, Town Square is not a townhouse and Arabian Ranches 3 is not 3 bedrooms.
 ${DATA_INFO.mode === "dld" ? "- In DLD mode, interpret a townhouse question as propertyType \"townhouse\"; the app maps it to DLD's villa records and explains that mapping." : "- Keep townhouse questions as propertyType \"townhouse\"."}

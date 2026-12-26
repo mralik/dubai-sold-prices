@@ -77,7 +77,7 @@ function Card({ kind, name, homes, about, line, links, note }: { kind: Kind; nam
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={t("Home")}>
           {homes.map((item, index) => (
             <button key={item.id} type="button" aria-pressed={index === chosen} onClick={() => setChosen(index)}
-              className={`focus-ring rounded-full border px-3.5 py-1.5 text-sm first-letter:uppercase ${index === chosen ? "border-gulf-400/40 bg-gulf-400/10 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`}>
+              className={`focus-ring tap rounded-full border px-3.5 py-1.5 text-sm first-letter:uppercase ${index === chosen ? "border-gulf-400/40 bg-gulf-400/10 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`}>
               {item.home}
             </button>
           ))}

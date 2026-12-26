@@ -45,7 +45,7 @@ describe("reading Arabic questions", () => {
   });
 
   it("quotes the visitor's own words in a refusal", async () => {
-    expect((await ask("شقق أكثر من مليون درهم في دبي مارينا", "ar")).unsupported).toContain("«أكثر من مليون»");
+    expect((await ask("أغلى فيلا في نخلة جميرا", "ar")).unsupported).toContain("«أغلى»");
   });
 
   it("never quotes English back at an Arabic question", async () => {
@@ -65,7 +65,10 @@ describe("writing Arabic answers", () => {
     "Is AED 1,325,000 fair for a 1-bed in JVC?", "Is 9M fair for a 1-bed in JVC?", "Is 100k ok for a 1-bed in JVC?", "Is 1,500 per sq ft good for a 1-bed in JVC?", "Is 1.2M ok for a 1-bed of 800 sq ft in JVC?", "Is 1.2M ok for a 1-bed of 9,000 sq ft in JVC?",
     "Is 3M fair for a 3-bed in Dubai Hills?", "Is 1.3M fair for a 1 bed?", "Is 1M fair for a 1 bed in JVC and JLT", "Is AED 1,200 fair for a 1 bed in JVC", "Is 1M fair for a 5 bed villa in JLT",
     "Where can I buy a 1-bed under AED 1M?", "ready 2-bed apartments under 1,234,567 last 3 months", "4-bed villas under 200k", "studio under 420k", "What can I get for 1M?", "1-bed under 40k", "5 bed townhouse under 300k",
-    "1-bed in JVC vs JLT under 1M", "1-bed price trend in JVC under 1M", "villas in Dubai Hills under 5M", "1-bed rent under 80k in JVC", "studio villas under 1M"];
+    "1-bed in JVC vs JLT under 1M", "1-bed price trend in JVC under 1M", "villas in Dubai Hills under 5M", "1-bed rent under 80k in JVC", "studio villas under 1M",
+    "2-bed over 2 million", "villas between 3M and 3.005M", "villas over 90M", "apartments 800 to 1,000 sq ft in JVC under 1.2M", "2-bed over 1,000 sq ft in Dubai Marina vs JLT", "apartments over 1,000 sq ft",
+    "1-bed rent between 70k and 90k", "1-bed rent under 80k", "2-bed under 15k a month", "studio rent under 11k", "rent under 100k", "rent under 90k in JVC and JLT", "1-bed rent over 90k", "Compare Dubai Marina, JLT and JVC", "Compare studios and 1-beds in JVC",
+    "1 to 3 bed price trend in Dubai Marina", "studio and 1-bed rent in JVC and JLT", "yield for studios vs 1-bed in JVC", "1-3 bed in JVC and JLT", "1-bed and 2-bed in JVC since 2024", "1-bed and 2-bed in JVC under 1M", "1-bed under 1M or 2M in JVC"];
 
   it("has Arabic for every sentence, with the same figures", async () => {
     for (const question of questions) {

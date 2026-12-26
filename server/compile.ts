@@ -60,9 +60,20 @@ export function compilePlan(plan: QueryPlan): CompiledQuery {
     where.push("property_type = ?");
     params.push(plan.propertyType);
   }
-  if (plan.rooms !== "any") {
+  if (plan.compareRooms) {
+    where.push(`rooms IN (${plan.compareRooms.map(() => "?").join(", ")})`);
+    params.push(...plan.compareRooms);
+  } else if (plan.rooms !== "any") {
     where.push("rooms = ?");
     params.push(plan.rooms);
+  }
+  if (plan.size && plan.size.from !== null) {
+    where.push("size_sqft >= ?");
+    params.push(plan.size.from);
+  }
+  if (plan.size && plan.size.to !== null) {
+    where.push("size_sqft <= ?");
+    params.push(plan.size.to);
   }
   if (plan.registration !== "any") {
     where.push("registration = ?");

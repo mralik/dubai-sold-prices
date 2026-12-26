@@ -6,7 +6,7 @@ import { areaPath, buildingPath, rentBuyPath } from "../areaRoute";
 import { aed, contractsCount, dirhams, num, salesCount, yearsCount } from "../format";
 import { getLanguage, t } from "../language";
 import { buyingFees, cheaperFrom, DEFAULTS, evenGrowth, MAX_YEARS, minDeposit, monthlyPayment, rentOrBuy, serviceRate, type RentBuyInput } from "../rentBuy";
-import { AreaShell, CopyLink, Crumbs } from "./AreaView";
+import { AreaShell, CopyLink, TITLE_ROW, Crumbs } from "./AreaView";
 import { FIELD as box, PlacePicker } from "./PlacePicker";
 
 const RentBuyChart = lazy(() => import("./RentBuyChart").then((module) => ({ default: module.RentBuyChart })));
@@ -136,7 +136,7 @@ export function RentBuyView({ places, meta }: { places: RentBuyPlace[]; meta: Pa
   return (
     <AreaShell path={(to) => rentBuyPath(to) + query} meta={meta}>
       <Crumbs section="rent-or-buy" />
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className={TITLE_ROW}>
         <div className="min-w-0">
           <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("Rent or buy in Dubai?")}</h1>
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("See what each would cost you for the same home. It starts from real sale prices and rents, and you can change every number.")}</p>

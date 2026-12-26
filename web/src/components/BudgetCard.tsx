@@ -1,16 +1,16 @@
 import { ChevronRight, Gauge, Wallet } from "lucide-react";
 import type { AskResult } from "../api";
-import { budgetPrice, fitText, shareOf } from "../budget";
-import { aed } from "../format";
+import { budgetPrice, fitText, limitHeading, shareOf, usualLabel, usualValue, withinLabel } from "../budget";
 import { t } from "../language";
 
-type Row = NonNullable<AskResult["budget"]>["rows"][number];
+type Budget = NonNullable<AskResult["budget"]>;
+type Row = Budget["rows"][number];
 
 /** Columns on larger screens: rank, place, share, usual price, then the yield and an arrow when they're shown. */
 const columns = (isList: boolean, showYield: boolean): string => (!isList ? "sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.3fr)_8.25rem]"
   : showYield ? "sm:grid-cols-[1.25rem_minmax(0,1.2fr)_minmax(0,1.3fr)_8.25rem_4rem_1rem]" : "sm:grid-cols-[1.25rem_minmax(0,1.2fr)_minmax(0,1.3fr)_8.25rem_1rem]");
 
-function RowContent({ row, rank, showYield }: { row: Row; rank: number | null; showYield: boolean }) {
+function RowContent({ budget, row, rank, showYield }: { budget: Budget; row: Row; rank: number | null; showYield: boolean }) {
   const isList = rank !== null;
   return (
     <span className={`grid w-full items-center gap-x-3 gap-y-2 sm:gap-x-4 ${isList ? "grid-cols-[1.25rem_minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto]"} ${columns(isList, showYield)}`}>
@@ -20,8 +20,8 @@ function RowContent({ row, rank, showYield }: { row: Row; rank: number | null; s
         {row.subtitle && <span className="block truncate text-xs text-ink-500">{row.subtitle}</span>}
       </span>
       <span className="text-end sm:order-2">
-        <span className="block font-semibold whitespace-nowrap text-ink-100 tabular-nums">{aed(row.median)}</span>
-        <span className="block text-xs text-ink-500 sm:hidden">{t("usual price")}</span>
+        <span className="block font-semibold whitespace-nowrap text-ink-100 tabular-nums">{usualValue(budget, row)}</span>
+        <span className="block text-xs text-ink-500 sm:hidden">{budget.of === "rent" ? t("usual rent") : t("usual price")}</span>
       </span>
       <span className={`min-w-0 sm:order-1 sm:col-auto ${isList ? "col-start-2 col-end-4" : "col-span-2"}`}>
         <span className="flex items-center gap-3">
@@ -29,7 +29,7 @@ function RowContent({ row, rank, showYield }: { row: Row; rank: number | null; s
           <span className="w-10 shrink-0 text-end text-sm font-semibold text-ink-100 tabular-nums"><bdi dir="ltr">{shareOf(row)}</bdi></span>
         </span>
         <span className="mt-1 flex justify-between gap-3 text-xs text-ink-500 tabular-nums">
-          <span>{fitText(row)}</span>
+          <span>{fitText(row, budget.of)}</span>
           {showYield && row.yield !== null && <span className="whitespace-nowrap sm:hidden">{t("Yield")} {row.yield.toFixed(1)}%</span>}
         </span>
       </span>
@@ -45,36 +45,38 @@ export function BudgetCard({ result, onAsk }: { result: AskResult; onAsk: (quest
   if (!budget || budget.rows.length === 0) return null;
   const isList = budget.scope === "city";
   const showYield = budget.rows.some((row) => row.yield !== null);
-  const price = budgetPrice(budget.budget);
+  const isRent = budget.of === "rent";
+  const isBudget = budget.from === null && !isRent;
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="budget-heading">
       <h2 id="budget-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100">
         <Wallet className="size-4 text-ink-500" aria-hidden />
-        {isList && budget.matching === 0 ? t("Areas with the lowest usual prices") : t("Past sales up to {price}", { price })}
+        {isList && budget.matching === 0 ? (isRent ? t("Areas with the lowest usual rents") : t("Areas with the lowest usual prices")) : limitHeading(budget)}
       </h2>
-      {isList && <p className="mt-1 text-xs text-ink-500">{budget.matching > budget.rows.length ? t("The first {shown} of {total} areas, by the number of sales within the budget. Choose one to see its sales.", { shown: budget.rows.length, total: budget.matching })
+      {isList && <p className="mt-1 text-xs text-ink-500">{budget.matching > 0 && !isBudget ? t("{shown} of {total} areas, those with the most first. Choose one to see its figures.", { shown: budget.rows.length, total: budget.matching })
+        : budget.matching > budget.rows.length ? t("The first {shown} of {total} areas, by the number of sales within the budget. Choose one to see its sales.", { shown: budget.rows.length, total: budget.matching })
         : budget.matching === 0 ? t("Choose an area to see its sales.") : t("Ordered by the number of sales within the budget. Choose one to see its sales.")}</p>}
       <div className={`mt-4 hidden gap-x-4 pb-2 text-xs text-ink-500 sm:grid ${columns(isList, showYield)}`} aria-hidden>
-        {isList && <span />}<span>{t("Place")}</span><span>{t("Sales within the budget")}</span><span className="text-end">{t("Usual price")}</span>{showYield && <span className="text-end">{t("Yield")}</span>}
+        {isList && <span />}<span>{t("Place")}</span><span>{withinLabel(budget)}</span><span className="text-end">{usualLabel(budget)}</span>{showYield && <span className="text-end">{t("Yield")}</span>}
       </div>
       <ol className="mt-3 divide-y divide-line/[0.06] border-t border-line/[0.06] sm:mt-0">
         {budget.rows.map((row, index) => (
           <li key={row.name}>
             {row.question ? (
               <button type="button" onClick={() => onAsk(row.question!)} className="focus-ring flex w-full rounded-lg py-3 text-start hover:bg-line/[0.03]">
-                <RowContent row={row} rank={index + 1} showYield={showYield} />
+                <RowContent budget={budget} row={row} rank={index + 1} showYield={showYield} />
               </button>
-            ) : <div className="py-3"><RowContent row={row} rank={null} showYield={showYield} /></div>}
+            ) : <div className="py-3"><RowContent budget={budget} row={row} rank={null} showYield={showYield} /></div>}
           </li>
         ))}
       </ol>
       {budget.check && (
         <button type="button" onClick={() => onAsk(budget.check!)} className="focus-ring mt-3 inline-flex items-center gap-2 rounded-xl border border-line/10 bg-line/[0.03] px-4 py-2 text-start text-sm font-medium text-gulf-300 hover:border-gulf-400/40">
-          <Gauge className="size-4 shrink-0" aria-hidden /> {t("Compare {price} with similar sales here", { price })}
+          <Gauge className="size-4 shrink-0" aria-hidden /> {t("Compare {price} with similar sales here", { price: budgetPrice(budget.budget!) })}
         </button>
       )}
       <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
-        {t("The usual price is the median of all these sales, not only those within the budget.")}
+        {isRent ? t("New one-year contracts. The usual rent is the median of all of them. Where there are many, the share is a close estimate.") : isBudget ? t("The usual price is the median of all these sales, not only those within the budget.") : t("The usual price is the median of all these sales, not only those in this range.")}
         {showYield && ` ${t("Yield is the gross rental yield of ready homes, before charges, empty months, fees and tax.")}`}
       </p>
     </section>

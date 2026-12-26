@@ -2,7 +2,8 @@ import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, X
 import { ChevronDown, History as HistoryIcon } from "lucide-react";
 import { useState } from "react";
 import type { AskResult } from "../api";
-import { aed, aedAxis, contractsCount, dirhams, num, salesCount } from "../format";
+import { aedAxis, contractsCount, num, salesCount } from "../format";
+import { historyTitle, historyValue } from "../history";
 import { chartText, isArabic, t } from "../language";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { useTheme } from "../theme";
@@ -20,7 +21,7 @@ export function HistoryChart({ result, slots, note }: { result: Pick<AskResult, 
   if (!history) return null;
   // A line with nothing to draw is left out, but keeps its colour from the full list.
   const lines = history.lines
-    .map((line, i) => ({ line, slot: slots?.[i] ?? Math.min(i, 1) }))
+    .map((line, i) => ({ line, slot: slots?.[i] ?? Math.min(i, 3) }))
     .map(({ line, slot }) => ({ ...line, color: LINE_COLORS[theme][slot]!, dash: DASHES[slot] }))
     .filter((line) => line.points.some((point) => point.value !== null && point.count > 0));
   const years = history.lines[0]?.points.map((point) => point.year) ?? [];
@@ -33,8 +34,8 @@ export function HistoryChart({ result, slots, note }: { result: Pick<AskResult, 
   // Rent and yield lines count contracts.
   const noun = isRent || isYield ? "contract" : "sale";
   const counted = noun === "contract" ? contractsCount : salesCount;
-  const title = isYield ? t("Gross rental yield by year") : isRent ? (isCount ? t("Number of rent contracts by year") : isPsf ? t("Median yearly rent per sq ft, by year") : t("Median yearly rent, by year")) : isCount ? t("Number of sales by year") : isPsf ? t("Median price per sq ft by year") : t("Median sale price by year");
-  const format = (value: number) => (isYield ? `${value.toFixed(1)}%` : isCount ? num(value) : isPsf || isRent ? dirhams(value) : aed(value));
+  const title = historyTitle(history);
+  const format = (value: number) => historyValue(history, value);
   const axisFormat = (value: number) => chartText(isYield ? `${value}%` : isCount || isPsf ? num(value) : aedAxis(value));
   const yearLabel = (year: string) => (history.partial?.year === year ? history.partial.label : year);
   const data = years.map((year, i) => ({ year, ...Object.fromEntries(lines.flatMap((line, l) => [[`v${l}`, line.points[i]!.value], [`n${l}`, line.points[i]!.count]])) }));
@@ -84,7 +85,7 @@ export function HistoryChart({ result, slots, note }: { result: Pick<AskResult, 
         type="button"
         onClick={() => setShowTable((open) => !open)}
         aria-expanded={showTable}
-        className="focus-ring mt-3 ms-2 inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-gulf-300 hover:text-gulf-400"
+        className="focus-ring tap mt-3 ms-2 inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-gulf-300 hover:text-gulf-400"
       >
         {showTable ? t("Hide the figures") : t("Show the figures")}
         <ChevronDown className={`size-3.5 transition ${showTable ? "rotate-180" : ""}`} aria-hidden />

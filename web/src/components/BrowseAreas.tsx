@@ -15,11 +15,11 @@ export function BrowseAreas({ areas }: { areas: AreaPages }) {
     <section aria-labelledby="browse-heading">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="browse-heading" className="text-sm font-semibold text-ink-100">{t("Browse by area")}</h2>
-        <a href={areaPath(null, language)} className="focus-ring inline-flex items-center gap-1 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400">{t("See all {areas}", { areas: areasCount(areas.length) })}<ChevronRight className="size-4 rtl:-scale-x-100" aria-hidden /></a>
+        <a href={areaPath(null, language)} className="focus-ring tap inline-flex items-center gap-1 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400">{t("See all {areas}", { areas: areasCount(areas.length) })}<ChevronRight className="size-4 rtl:-scale-x-100" aria-hidden /></a>
       </div>
       <ul className="mt-3 flex flex-wrap gap-2">
         {areas.filter((area) => area.wellKnown).slice(0, 12).map((area) => (
-          <li key={area.slug}><a href={areaPath(area.slug, language)} className="focus-ring inline-block rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-sm text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300">{nameOf(area)}</a></li>
+          <li key={area.slug}><a href={areaPath(area.slug, language)} className="focus-ring tap inline-block rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-sm text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300">{nameOf(area)}</a></li>
         ))}
       </ul>
     </section>

@@ -279,7 +279,7 @@ function rephrase(text: string): string {
     if (PRICE_QUESTION.test(held) && !HAS_AMOUNT.test(held) && !/\bwho\b/i.test(held)) held = held.replace(/\b(?:(?:i|we|people|buyers|others|they|someone) )?(?:to )?(?:buy(?:ing)?|purchas(?:e|ing))\b/gi, "");
   }
   // Between two named places, "the cheapest" only asks for a comparison.
-  if (names.length === 2) held = held.replace(/\b(?:(?:the )?(?:cheapest|priciest|dearest)|(?:the )?(?:most|least) expensive|(?:the )?(?:highest|lowest)(?= (?:rents?|prices?|yields?|rental)))\b/gi, "compare");
+  if (names.length > 1) held = held.replace(/\b(?:(?:the )?(?:cheapest|priciest|dearest)|(?:the )?(?:most|least) expensive|(?:the )?(?:highest|lowest)(?= (?:rents?|prices?|yields?|rental)))\b/gi, "compare");
   if (HAS_AMOUNT.test(held)) held = apply(held, [FAIR]);
   else if (!RENT_RULES.test(held)) held = apply(held, CHANGES);
   if (COUNTS.test(held) && !MONEY_WORDS.test(held)) held = held.replace(COUNTS, "number of $&");
@@ -298,8 +298,8 @@ export function clarify(question: string): Clarified {
     if (fixed && fixed !== word.text) text = splice(text, word, fixed);
   }
   text = rephrase(text);
-  // At most two places are compared, so at most two are corrected.
-  for (let i = 0; i < 2; i++) {
+  // At most four places are compared, so at most four are corrected.
+  for (let i = 0; i < 4; i++) {
     const [best] = closestPlaces(text.toLowerCase());
     if (!best) break;
     corrected.push({ typed: text.slice(best.start, best.end), read: titleCase(best.place) });

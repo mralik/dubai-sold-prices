@@ -109,7 +109,7 @@ export function ShareCardButton({ result, tone = "gold" }: { result: AskResult; 
               <h2 id="share-card-title" className="font-display text-lg font-bold text-ink-100">{t("Share card")}</h2>
               <div className="flex rounded-xl border border-line/10 p-1" role="group" aria-label={t("Card shape")}>
                 {(["square", "story"] as const).map((option) => (
-                  <button key={option} type="button" aria-pressed={variant === option} onClick={() => setVariant(option)} className={`focus-ring min-h-10 rounded-lg px-3 text-sm font-semibold capitalize ${variant === option ? "bg-gold-400 text-night-950" : "text-ink-300"}`}>
+                  <button key={option} type="button" aria-pressed={variant === option} onClick={() => setVariant(option)} className={`focus-ring min-h-10 rounded-lg px-3 text-sm font-semibold capitalize ${variant === option ? "bg-gold-400 text-on-accent" : "text-ink-300"}`}>
                     {option === "square" ? t("Square") : t("Story")}
                   </button>
                 ))}
@@ -123,7 +123,7 @@ export function ShareCardButton({ result, tone = "gold" }: { result: AskResult; 
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => void share()} disabled={busy} className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-gulf-400 px-4 text-sm font-semibold text-night-950 hover:bg-gulf-300 disabled:opacity-60">
+              <button type="button" onClick={() => void share()} disabled={busy} className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-gulf-400 px-4 text-sm font-semibold text-on-accent hover:brightness-110 disabled:opacity-60">
                 <ImageDown className="size-4" aria-hidden /> {busy ? t("Preparing…") : t("Share image")}
               </button>
               <button type="button" onClick={() => setOpen(false)} className="focus-ring min-h-11 rounded-xl border border-line/10 px-4 text-sm font-medium text-ink-300">{t("Close")}</button>

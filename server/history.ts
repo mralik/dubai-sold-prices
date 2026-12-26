@@ -98,7 +98,7 @@ export interface History {
   lines: HistoryLine[];
   /** The last year when it isn't complete, such as { year: "2026", label: "2026 (Jan–Nov)" }. */
   partial: { year: string; label: string } | null;
-  /** True when a two-place chart covers ready homes only. */
+  /** True when a chart of several places covers ready homes only. */
   readyOnly: boolean;
 }
 
@@ -119,7 +119,7 @@ export function yearsBetween(from: string, to: string): string[] {
 
 /**
  * The yearly lines for a plan. Off-plan and ready are separate lines, because a
- * year with many launches would otherwise look like a price rise. With two
+ * year with many launches would otherwise look like a price rise. With several
  * places there's one line each, for ready homes unless the question says otherwise.
  */
 export async function loadHistory(plan: QueryPlan, places: ResolvedPlace[]): Promise<{ history: History; sql: string } | null> {
@@ -133,8 +133,8 @@ export async function loadHistory(plan: QueryPlan, places: ResolvedPlace[]): Pro
   const asked = plan.groupBy === "year" && plan.dateFrom.slice(0, 4) < plan.dateTo.slice(0, 4);
   const years = asked ? yearsBetween(plan.dateFrom.slice(0, 4), plan.dateTo.slice(0, 4)) : yearsBetween(DATA_INFO.historyFrom, lastYear);
 
-  const line = (label: string, key: string, registration: QueryPlan["registration"]): HistoryLine => {
-    const figures = byPlace.get(key)?.[`${plan.propertyType}|${plan.rooms}|${registration}`] ?? {};
+  const line = (label: string, key: string, registration: QueryPlan["registration"], rooms: string = plan.rooms): HistoryLine => {
+    const figures = byPlace.get(key)?.[`${plan.propertyType}|${rooms}|${registration}`] ?? {};
     return {
       label,
       points: years.map((year) => {
@@ -145,12 +145,12 @@ export async function loadHistory(plan: QueryPlan, places: ResolvedPlace[]): Pro
     };
   };
   const split = plan.metric !== "count" && plan.registration === "any";
-  const lines = keys.length === 2
-    ? keys.map((key, i) => line(places[i]!.label, key, split ? "ready" : plan.registration))
+  const lines = keys.length > 1
+    ? keys.map((key, i) => line(places[i]!.label, key, split ? "ready" : plan.registration, places[i]!.rooms))
     : split
       ? [line("Ready", keys[0]!, "ready"), line("Off-plan", keys[0]!, "off-plan")]
       : [line(plan.metric === "count" ? "Sales" : plan.registration === "ready" ? "Ready" : "Off-plan", keys[0]!, plan.registration)];
-  return { sql, history: { measure: "sales", metric: plan.metric, lines, partial: partialYear(DATA_INFO.to), readyOnly: keys.length === 2 && split } };
+  return { sql, history: { measure: "sales", metric: plan.metric, lines, partial: partialYear(DATA_INFO.to), readyOnly: keys.length > 1 && split } };
 }
 
 /** The headline and details for a year-by-year question. Every number comes from the history lines. */
@@ -161,7 +161,7 @@ export function writeHistoryAnswer(plan: QueryPlan, history: History, placeLabel
   const format = (value: number) => (plan.metric === "median_price" ? formatAed(value) : `AED ${formatNumber(value)}`);
 
   const sentence = (line: HistoryLine): string => {
-    const isPlaceLine = history.lines.length === 2 && placeLabels.length === 2;
+    const isPlaceLine = placeLabels.length > 1;
     const registration = plan.metric === "count" ? plan.registration : history.readyOnly || line.label === "Ready" ? "ready" : line.label === "Off-plan" ? "off-plan" : plan.registration;
     const who = subject({ ...plan, registration }, isPlaceLine ? line.label : undefined, placeLabels);
     const points = line.points.filter((point) => point.year >= from && point.year <= to && point.value !== null && point.count > 0);

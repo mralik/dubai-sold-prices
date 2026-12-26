@@ -18,7 +18,7 @@ import { StandingCard } from "./StandingCard";
 
 const HistoryChart = lazy(() => import("./HistoryChart").then((module) => ({ default: module.HistoryChart })));
 
-export const chip = "focus-ring inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-start text-sm text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300";
+export const chip = "focus-ring tap inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-start text-sm text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300";
 
 export function AreaShell({ path, meta, children }: { /** This page's address in a language. */ path: (language: Language) => string; meta: PageMeta | null; children: ReactNode }) {
   const language = getLanguage();
@@ -36,7 +36,7 @@ export function Crumbs({ name, section = "areas" }: { name?: string; section?: A
   const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : section === "compare-buildings" ? t("Compare buildings") : section === "find" ? t("Find areas") : t("Rent or buy");
   const listPath = section === "areas" ? areaPath : buildingPath;
   const language = getLanguage();
-  const link = "focus-ring rounded hover:text-gulf-300";
+  const link = "focus-ring tap rounded hover:text-gulf-300";
   const arrow = <ChevronRight className="size-3 text-ink-500 rtl:-scale-x-100" aria-hidden />;
   return (
     <nav aria-label={t("You are here")} className="flex flex-wrap items-center gap-1.5 text-xs text-ink-400">
@@ -45,6 +45,9 @@ export function Crumbs({ name, section = "areas" }: { name?: string; section?: A
     </nav>
   );
 }
+
+/** Holds a page's title and its copy button, which sits beside the title on phones. */
+export const TITLE_ROW = "relative flex flex-wrap items-start justify-between gap-4 max-sm:[&_h1]:pe-14";
 
 export function CopyLink({ query = "" }: { query?: string }) {
   const [copied, setCopied] = useState(false);
@@ -57,10 +60,10 @@ export function CopyLink({ query = "" }: { query?: string }) {
           window.setTimeout(() => setCopied(false), 2000);
         }).catch(() => setCopied(false));
       }}
-      className="focus-ring inline-flex shrink-0 items-center gap-2 rounded-xl border border-line/10 bg-night-850 px-4 py-2 text-sm font-semibold text-ink-100 hover:border-gulf-400/40"
+      className="focus-ring inline-flex shrink-0 items-center gap-2 rounded-xl border border-line/10 bg-night-850 px-4 py-2 text-sm font-semibold text-ink-100 hover:border-gulf-400/40 max-sm:absolute max-sm:end-0 max-sm:top-0 max-sm:size-11 max-sm:justify-center max-sm:p-0"
     >
       {copied ? <Check className="size-4 text-gulf-300" aria-hidden /> : <Link2 className="size-4" aria-hidden />}
-      {copied ? t("Link copied") : t("Copy link")}
+      <span className="max-sm:sr-only" aria-live="polite">{copied ? t("Link copied") : t("Copy link")}</span>
     </button>
   );
 }
@@ -159,7 +162,7 @@ export function Trends({ page }: { page: Pick<AreaPage, "trends"> }) {
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t("Home")}>
         {page.trends.map(({ home }, index) => (
           <button key={home} type="button" aria-pressed={index === chosen} onClick={() => setChosen(index)}
-            className={`focus-ring rounded-full border px-3.5 py-1.5 text-sm first-letter:uppercase ${index === chosen ? "border-gulf-400/40 bg-gulf-400/10 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`}>
+            className={`focus-ring tap rounded-full border px-3.5 py-1.5 text-sm first-letter:uppercase ${index === chosen ? "border-gulf-400/40 bg-gulf-400/10 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`}>
             {home}
           </button>
         ))}
@@ -206,7 +209,7 @@ export function AreaView({ page, onTheWay, wait, rentBuy, standing, meta }: { pa
   return (
     <AreaShell path={(to) => areaPath(page.slug, to)} meta={meta}>
       <Crumbs name={page.name} />
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className={TITLE_ROW}>
         <div className="min-w-0">
           <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{page.name}{page.fullName && <span className="mt-1 block text-lg font-semibold tracking-normal text-ink-300 sm:text-2xl">{page.fullName}</span>}</h1>
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">

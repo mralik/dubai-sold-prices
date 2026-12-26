@@ -2,10 +2,10 @@ import type { CSSProperties } from "react";
 import type { AreaSummary } from "../../../server/aggregate";
 import { LOW_SAMPLE_WARNING } from "../../../server/thresholds";
 import type { AskResult } from "../api";
-import { aed, dirhams, num, perSqft, salesCount } from "../format";
+import { aed, contractsCount, dirhams, num, perSqft, salesCount } from "../format";
 import { isArabic, t } from "../language";
-import { APP_NAME, CARD_COLORS, cardFilters, cardPeriod, cardPlaceName, cardPlaces, cardSourceLines, comparisonCallout, showLowSample, trendSeries, type CardColors } from "../shareCard";
-import { budgetPrice, fitText, shareOf } from "../budget";
+import { APP_NAME, CARD_COLORS, cardFigures, cardFilters, cardPeriod, cardPlaceName, cardPlaces, cardSourceLines, comparisonCallout, isAreaList, showLowSample, trendSeries, type CardColors, type CardFigures } from "../shareCard";
+import { lowerRents, rentVerdict, type RentCheckResult } from "../rentCheck";
 import { askedPrice, cheaperShare, checkFigure, checkVerdict } from "../priceCheck";
 import { PriceDial } from "./PriceDial";
 import { Skyline } from "./Skyline";
@@ -22,12 +22,12 @@ function Star({ size, color }: { size: number; color: string }) {
   );
 }
 
-function Trend({ series, colors, height, labels }: { series: { key: string; values: (number | null)[] }[]; colors: CardColors; height: number; labels: string[] }) {
+function Trend({ series, colors, height }: { series: { key: string; values: (number | null)[] }[]; colors: CardColors; height: number }) {
   const width = 920;
-  const palette = [colors.gold, colors.gulf];
+  const palette = series.length > 2 ? colors.lines : [colors.gold, colors.gulf];
   const flat = series.flatMap((item) => item.values.filter((value): value is number => value !== null));
   if (flat.length < 2) return null;
-  const legend = series.map((item, index) => item.key === "value" ? "" : (labels[index] ?? item.key)).filter(Boolean);
+  const legend = series.map((item) => (item.key === "value" ? "" : cardPlaceName(item.key))).filter(Boolean);
   const min = Math.min(...flat);
   const max = Math.max(...flat);
   const span = max - min || 1;
@@ -40,7 +40,7 @@ function Trend({ series, colors, height, labels }: { series: { key: string; valu
           ))}
         </div>
       )}
-    <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t("Trend over the selected months")}>
+    <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t("Trend over the selected period")}>
       {series.map((item, seriesIndex) => {
         const parts: string[][] = [];
         let current: string[] = [];
@@ -100,45 +100,73 @@ function PlaceColumn({ area, colors, metric }: { area: AreaSummary; colors: Card
   );
 }
 
-/** The asking-price dial, in place of the median. */
-function PriceCheckBlock({ check, story, colors }: { check: NonNullable<AskResult["priceCheck"]>; story: boolean; colors: CardColors }) {
+/** A dial next to what was asked, in place of the median. */
+function DialBlock({ percent, label, value, verdict, share, median, story, colors, attributes }: { percent: number; label: string; value: string; verdict: string; share: string; median: string; story: boolean; colors: CardColors; attributes?: Record<string, number> }) {
   return (
     <div style={{ marginTop: story ? 72 : 36, display: "flex", flexDirection: story ? "column" : "row", alignItems: "center", gap: story ? 56 : 48 }}>
       <div style={{ width: story ? 760 : 430, flexShrink: 0 }}>
-        <PriceDial percent={check.main.lowerPct} label={cheaperShare(check)} colors={{ usual: colors.gulf, outside: colors.dial, needle: colors.ink }} />
+        <PriceDial percent={percent} label={share} colors={{ usual: colors.gulf, outside: colors.dial, needle: colors.ink }} />
         <div dir="ltr" style={{ display: "flex", justifyContent: "space-between", marginTop: 6, fontSize: 20, color: colors.muted }}><span>{t("Lower")}</span><span>{t("Higher")}</span></div>
       </div>
       <div style={{ width: story ? "100%" : undefined, flex: story ? undefined : 1, minWidth: 0, textAlign: story ? "center" : "start" }}>
-        <p style={{ margin: 0, fontSize: 18, letterSpacing: "0.16em", textTransform: "uppercase", color: colors.gold }}>{t("Asking price")}</p>
-        <p data-asking-price={check.price} style={{ margin: "10px 0 0", whiteSpace: "nowrap", fontSize: story ? 104 : askedPrice(check).length > 11 ? 50 : 70, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1, fontFamily: DISPLAY_FONT }}>{askedPrice(check)}</p>
-        <p style={{ margin: "22px 0 0", fontSize: story ? 46 : 36, fontWeight: 700, fontFamily: DISPLAY_FONT }}>{checkVerdict(check)}</p>
-        <p style={{ margin: "8px 0 0", fontSize: story ? 32 : 26, lineHeight: 1.35, color: colors.soft }}>{cheaperShare(check)}</p>
-        <p style={{ margin: "14px 0 0", fontSize: story ? 28 : 22, lineHeight: 1.35, color: colors.muted }}>{t("Median {value}, from {sales}", { value: checkFigure(check, check.main.median), sales: salesCount(check.main.count) })}</p>
+        <p style={{ margin: 0, fontSize: 18, letterSpacing: "0.16em", textTransform: "uppercase", color: colors.gold }}>{label}</p>
+        <p {...attributes} style={{ margin: "10px 0 0", whiteSpace: "nowrap", fontSize: story ? 104 : value.length > 11 ? 50 : 70, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1, fontFamily: DISPLAY_FONT }}>{value}</p>
+        <p style={{ margin: "22px 0 0", fontSize: story ? 46 : 36, fontWeight: 700, fontFamily: DISPLAY_FONT }}>{verdict}</p>
+        <p style={{ margin: "8px 0 0", fontSize: story ? 32 : 26, lineHeight: 1.35, color: colors.soft }}>{share}</p>
+        <p style={{ margin: "14px 0 0", fontSize: story ? 28 : 22, lineHeight: 1.35, color: colors.muted }}>{median}</p>
       </div>
     </div>
   );
 }
 
-/** The first areas of a budget list, in place of the median. */
-function BudgetBlock({ budget, story, colors }: { budget: NonNullable<AskResult["budget"]>; story: boolean; colors: CardColors }) {
-  const rows = budget.rows.slice(0, story ? 6 : 3);
+function PriceCheckBlock({ check, story, colors }: { check: NonNullable<AskResult["priceCheck"]>; story: boolean; colors: CardColors }) {
+  return <DialBlock story={story} colors={colors} percent={check.main.lowerPct} label={t("Asking price")} value={askedPrice(check)} attributes={{ "data-asking-price": check.price }} verdict={checkVerdict(check)} share={cheaperShare(check)}
+    median={t("Median {value}, from {sales}", { value: checkFigure(check, check.main.median), sales: salesCount(check.main.count) })} />;
+}
+
+/** The rent dial, in place of the median. */
+function RentCheckBlock({ check, story, colors }: { check: RentCheckResult; story: boolean; colors: CardColors }) {
+  return <DialBlock story={story} colors={colors} percent={check.main.lowerPct} label={check.monthly ? t("This rent, a year") : t("This rent")} value={dirhams(check.rent)} verdict={rentVerdict(check.rent, check.main)} share={lowerRents(check.main)}
+    median={t("Median {value}, from {sales}", { value: dirhams(check.main.median), sales: contractsCount(check.main.count) })} />;
+}
+
+/** Figures with a bar each, such as the areas that fit a budget or the places compared. */
+function ListBlock({ figures, limit, dense, story, colors }: { figures: CardFigures; limit: number; dense: boolean; story: boolean; colors: CardColors }) {
   return (
-    <div style={{ marginTop: story ? 56 : 28 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 24, fontSize: 18, color: colors.muted }}>
-        <span>{t("Sales within the budget")}</span><span>{t("Usual price")}</span>
+    <div style={{ marginTop: story ? 56 : dense ? 18 : 28 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 24, fontSize: 20, color: colors.muted }}>
+        <span>{figures.heading}</span><span>{figures.side}</span>
       </div>
-      {rows.map((row) => (
-        <div key={row.name} data-budget-row="" style={{ marginTop: story ? 40 : 15 }}>
+      {figures.rows.slice(0, limit).map((row) => (
+        <div key={row.name} data-card-row="" style={{ marginTop: story ? 40 : dense ? 8 : 15 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 24 }}>
-            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: story ? 38 : 30, lineHeight: 1.3, fontWeight: 700, fontFamily: DISPLAY_FONT }}>{row.name}</span>
-            <span style={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: story ? 34 : 28, fontWeight: 700, fontFamily: DISPLAY_FONT }}>{aed(row.median)}</span>
+            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: story ? 38 : dense ? 28 : 30, lineHeight: 1.3, fontWeight: 700, fontFamily: DISPLAY_FONT }}>{row.name}</span>
+            <span style={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: story ? 34 : 28, fontWeight: 700, fontFamily: DISPLAY_FONT }}><bdi>{row.value}</bdi></span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 6 }}>
-            <div style={{ flex: 1, height: story ? 14 : 10, borderRadius: 8, overflow: "hidden", background: colors.dial }}><div style={{ width: `${row.pct}%`, height: "100%", borderRadius: 8, background: colors.gulf }} /></div>
-            <span style={{ flexShrink: 0, width: story ? 470 : 400, textAlign: "end", whiteSpace: "nowrap", fontSize: story ? 26 : 22, color: colors.soft }}><bdi dir="ltr">{shareOf(row)}</bdi> · {fitText(row)}</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: dense ? 2 : 6 }}>
+            {row.bar !== null && <div style={{ flex: 1, height: story ? 14 : 10, borderRadius: 8, overflow: "hidden", background: colors.dial }}><div style={{ width: `${row.bar}%`, height: "100%", borderRadius: 8, background: colors.gulf }} /></div>}
+            {row.note && <span style={{ flexShrink: 0, ...(row.bar === null ? {} : { width: story ? 470 : 400, textAlign: "end" as const }), whiteSpace: "nowrap", fontSize: story ? 26 : 22, color: colors.soft }}>{row.note}</span>}
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** One figure, as large as it fits. */
+function FigureBlock({ figures, story, colors }: { figures: CardFigures; story: boolean; colors: CardColors }) {
+  const { value, note } = figures.single ?? figures.rows[0]!;
+  const showNote = note && figures.stats.length < 2;
+  return (
+    <div style={{ marginTop: story ? 72 : 36 }}>
+      <p style={{ margin: 0, fontSize: 18, letterSpacing: isArabic() ? 0 : "0.18em", textTransform: "uppercase", color: colors.gold }}>{figures.heading}</p>
+      <p data-card-figure="" style={{ margin: "12px 0 0", fontSize: story ? (isArabic() ? 116 : 148) : isArabic() ? 96 : 112, fontWeight: 800, letterSpacing: "-0.045em", lineHeight: 0.95, whiteSpace: "nowrap", fontFamily: DISPLAY_FONT }}><bdi>{value}</bdi></p>
+      {showNote && <p style={{ margin: "20px 0 0", fontSize: 30, color: colors.soft }}>{note}</p>}
+      {figures.stats.length > 0 && (
+        <div style={{ marginTop: story ? 56 : 32, display: "flex", justifyContent: "space-between", gap: 32 }}>
+          {figures.stats.map((stat, index) => <Stat key={stat.label} label={stat.label} value={stat.value} colors={colors} align={index > 0 ? "end" : "start"} />)}
+        </div>
+      )}
     </div>
   );
 }
@@ -147,13 +175,17 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
   const story = variant === "story";
   const height = story ? 1920 : 1080;
   const summary = result.summary;
-  const list = result.budget?.scope === "city" ? result.budget : null;
-  const places = list ? [t("Up to {price}", { price: budgetPrice(list.budget) })] : cardPlaces(result);
-  const comparing = result.areas.length === 2;
+  const figures = cardFigures(result);
+  const isList = figures !== null && figures.rows.length > 1;
+  // A budget list says how many areas fit elsewhere. Every place compared has to be on its card.
+  const listLimit = story ? 6 : isAreaList(result) || result.areas.length + result.placeLabels.length <= 1 ? 3 : 4;
+  const dense = !story && isList && Math.min(listLimit, figures.rows.length) > 3;
+  const places = cardPlaces(result);
+  const comparing = !figures && result.areas.length === 2;
   const callout = comparing ? comparisonCallout(result) : null;
-  const series = trendSeries(result);
+  const series = figures ? figures.chart : trendSeries(result);
   const sources = cardSourceLines(result);
-  const placeSize = Math.min(story ? 104 : 84, places.join(" ").length > 28 ? 56 : 92);
+  const placeSize = Math.min(story ? 104 : 84, places.join(" ").length > 28 ? 56 : places.join(" ").length > 15 ? 80 : dense ? 68 : 92);
   const shell: CSSProperties = {
     width: 1080,
     height,
@@ -173,7 +205,7 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
       <div aria-hidden style={{ position: "absolute", top: story ? 80 : 36, insetInlineEnd: 48, opacity: 0.22 }}><Star size={story ? 220 : 160} color={colors.gold} /></div>
       <div aria-hidden style={{ position: "absolute", bottom: story ? 280 : 210, insetInlineStart: 36, opacity: 0.1 }}><Star size={72} color={colors.gulf} /></div>
 
-      <div style={{ position: "relative", zIndex: 1, flex: 1, minHeight: 0, overflow: "hidden", padding: story ? "96px 76px 0" : "64px 76px 0" }}>
+      <div style={{ position: "relative", zIndex: 1, flex: 1, minHeight: 0, overflow: "hidden", padding: story ? "96px 76px 0" : "54px 76px 0" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 24 }}>
           <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 12, fontSize: 20, letterSpacing: "0.2em", fontWeight: 700, color: colors.gold }}>
             <Star size={22} color={colors.gold} />
@@ -182,7 +214,7 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
           <p style={{ margin: 0, fontSize: 26, color: colors.muted }}>{cardPeriod(result)}</p>
         </div>
 
-        <h1 style={{ margin: story ? "72px 0 0" : "40px 0 0", maxWidth: 900, fontSize: placeSize, lineHeight: 0.98, fontWeight: 800, letterSpacing: "-0.035em", fontFamily: DISPLAY_FONT }}>
+        <h1 style={{ margin: story ? "72px 0 0" : dense ? "26px 0 0" : "36px 0 0", maxWidth: 900, fontSize: placeSize, lineHeight: 0.98, fontWeight: 800, letterSpacing: "-0.035em", fontFamily: DISPLAY_FONT }}>
           {places.join("  ·  ")}
         </h1>
         <p style={{ margin: "18px 0 0", fontSize: 28, color: colors.gulf }}>{cardFilters(result)}</p>
@@ -193,10 +225,15 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
             <PriceCheckBlock check={result.priceCheck} story={story} colors={colors} />
             <p style={{ margin: story ? "56px 0 0" : "26px 0 0", fontSize: story ? 24 : 20, color: colors.muted, textAlign: story ? "center" : "start" }}>{t("Compared with past sales. Not a valuation.")}</p>
           </>
-        ) : list ? (
+        ) : result.rentCheck ? (
           <>
-            <BudgetBlock budget={list} story={story} colors={colors} />
-            <p style={{ margin: story ? "52px 0 0" : "24px 0 0", fontSize: story ? 24 : 20, color: colors.muted }}>{t("Past sales in Dubai, not homes for sale now.")}</p>
+            <RentCheckBlock check={result.rentCheck} story={story} colors={colors} />
+            <p style={{ margin: story ? "56px 0 0" : "26px 0 0", fontSize: story ? 24 : 20, color: colors.muted, textAlign: story ? "center" : "start" }}>{t("Compared with past contracts. Not Dubai's official rental index.")}</p>
+          </>
+        ) : figures ? (
+          <>
+            {isList ? <ListBlock figures={figures} limit={listLimit} dense={dense} story={story} colors={colors} /> : <FigureBlock figures={figures} story={story} colors={colors} />}
+            {figures.foot && <p style={{ margin: story ? "52px 0 0" : dense ? "14px 0 0" : "24px 0 0", fontSize: story ? 24 : 20, color: colors.muted }}>{figures.foot}</p>}
           </>
         ) : comparing ? (
           <div style={{ marginTop: story ? 64 : 36 }}>
@@ -229,9 +266,9 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
         )}
 
         {/* A square comparison card has no room left for the chart, so only the story card shows it. */}
-        {series.length > 0 && !result.priceCheck && (story || !comparing) && (
+        {series.length > 0 && !result.priceCheck && (story || (!comparing && series.length < 3)) && (
           <div style={{ marginTop: story ? 64 : 28 }}>
-            <Trend series={series} colors={colors} height={story ? 220 : 108} labels={places} />
+            <Trend series={series} colors={colors} height={story ? 220 : 108} />
           </div>
         )}
 

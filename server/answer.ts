@@ -2,8 +2,9 @@
 // It's deterministic on purpose: the numbers can't be made up.
 
 import { summarize, type AreaSummary, type Summary } from "./aggregate";
-import { periodLabel, ROOM_LABEL, type QueryPlan } from "./plan";
+import { periodLabel, ROOM_LABEL, sidesIn, type QueryPlan } from "./plan";
 import type { SaleRecord } from "./sampleData";
+import { readSide, sizeWords } from "./limits";
 
 export const formatAed = (n: number): string =>
   n >= 1_000_000 ? `AED ${(n / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M` : `AED ${Math.round(n / 1000)}K`;
@@ -11,12 +12,14 @@ export const formatAed = (n: number): string =>
 export const formatNumber = (n: number): string => n.toLocaleString("en-US");
 
 export function subject(plan: QueryPlan, area?: string, placeLabels: string[] = []): string {
+  const side = area ? readSide(area) : null;
+  if (side) return subject({ ...plan, rooms: side.rooms as QueryPlan["rooms"], compareRooms: undefined }, side.place);
   const type = plan.propertyType === "any" ? "properties" : `${plan.propertyType}s`;
   const rooms = plan.rooms === "any" ? "" : plan.rooms === "studio" ? "studio " : `${ROOM_LABEL[plan.rooms]} `;
   const reg = plan.registration === "any" ? "" : plan.registration === "off-plan" ? "off-plan " : "ready ";
   const where = area ?? (placeLabels.length ? placeLabels.join(" and ") : plan.areas.length ? plan.areas.join(" and ") : plan.communities.length ? plan.communities.join(" and ") : "all areas in the data");
   const what = plan.rooms === "studio" ? `${reg}studios` : `${reg}${rooms}${type}`;
-  return `${what} in ${where}`;
+  return `${what}${plan.size ? ` of ${sizeWords(plan.size)}` : ""} in ${where}`;
 }
 
 const period = (plan: QueryPlan) => plan.dateFrom === plan.dateTo
@@ -41,16 +44,19 @@ export interface Answer {
 export function writeAnswer(plan: QueryPlan, summary: Summary, areas: AreaSummary[], change: Record<string, number | null>, placeLabels: string[] = []): Answer {
   const details: string[] = [];
 
-  if (plan.groupBy === "area" && areas.length === 2) {
+  if (areas.length > 1) {
     const [a, b] = areas as [AreaSummary, AreaSummary];
     const key = plan.metric === "median_price" ? "medianPrice" : plan.metric === "median_price_per_sqft" ? "medianPricePerSqft" : "count";
     const va = a[key];
     const vb = b[key];
-    if (typeof va === "number" && typeof vb === "number" && vb > 0) {
+    if (areas.length > 2) {
+      const spread = highestAndLowest(areas.filter((side) => side.count > 0).map((side) => ({ name: side.area, value: side[key]! })));
+      if (spread) details.push(spread);
+    } else if (typeof va === "number" && typeof vb === "number" && vb > 0) {
       const diff = Math.round(((va - vb) / vb) * 100);
       details.push(`${a.area} is ${Math.abs(diff)}% ${diff >= 0 ? "higher" : "lower"} than ${b.area} on this measure.`);
     }
-    return { headline: compareSentence(plan, a, b), details: addTrends(details, change) };
+    return { headline: compareSentence(plan, areas), details: addTrends(details, change) };
   }
 
   const headline = metricSentence(plan, summary, undefined, placeLabels);
@@ -64,20 +70,30 @@ export function writeAnswer(plan: QueryPlan, summary: Summary, areas: AreaSummar
   return { headline, details: addTrends(details, change) };
 }
 
-function compareSentence(plan: QueryPlan, a: AreaSummary, b: AreaSummary): string {
+/** How far apart several sides are. Null when they can't be told apart. */
+export function highestAndLowest(sides: { name: string; value: number }[]): string | null {
+  const ordered = [...sides].sort((a, b) => b.value - a.value);
+  const [high, low] = [ordered[0], ordered.at(-1)];
+  if (!high || !low || low.value <= 0) return null;
+  const gap = Math.round((high.value / low.value - 1) * 100);
+  if (gap === 0) return null;
+  return sides.length === 2 ? `${high.name} is ${gap}% higher than ${low.name} on this measure.` : `${high.name} is the highest, ${gap}% above ${low.name}, the lowest.`;
+}
+
+function compareSentence(plan: QueryPlan, sides: AreaSummary[]): string {
   const fmt = (s: Summary) =>
     s.count === 0 ? "no sales"
       : plan.metric === "count" ? `${formatNumber(s.count)} sales`
       : plan.metric === "median_price_per_sqft" ? `AED ${formatNumber(s.medianPricePerSqft!)} per sq ft`
       : formatAed(s.medianPrice!);
   const measure = plan.metric === "count" ? "Number of sales" : plan.metric === "median_price_per_sqft" ? "Median price per sq ft" : "Median sale price";
-  return `${measure} ${period(plan)}: ${a.area} ${fmt(a)}, ${b.area} ${fmt(b)}.`;
+  return `${measure}${plan.size ? ` for ${sizeWords(plan.size)}` : ""} ${period(plan)}: ${sides.map((side) => `${side.area} ${fmt(side)}`).join(", ")}.`;
 }
 
 function addTrends(details: string[], change: Record<string, number | null>): string[] {
   for (const [key, pct] of Object.entries(change)) {
     if (pct === null) continue;
-    const label = key === "value" ? "Over this period" : `In ${key}`;
+    const label = key === "value" ? "Over this period" : `${readSide(key) ? "For" : "In"} ${key}`;
     details.push(`${label}, the latest month was ${pct >= 0 ? "up" : "down"} ${Math.abs(pct)}% from the previous month.`);
   }
   return details;
@@ -96,6 +112,8 @@ export interface RegistrationSplit {
 
 /** Ready and off-plan medians, when the answer includes both and each has at least 10 sales. */
 export function registrationSplit(rows: SaleRecord[], plan: QueryPlan): RegistrationSplit | null {
+  // One split across several places or bedroom counts would mix different homes.
+  if (sidesIn(plan) > 1) return null;
   if (plan.registration !== "any" || plan.metric === "count" || plan.groupBy === "area" || rows.length === 0) return null;
   const offPlan = summarize(rows.filter((row) => row.registration === "off-plan"));
   const ready = summarize(rows.filter((row) => row.registration === "ready"));

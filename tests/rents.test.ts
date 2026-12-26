@@ -165,7 +165,7 @@ describe("reading rent questions", () => {
     ["Airbnb rental in JVC", "not short stays"],
     ["Bed space for rent in JVC", "whole homes"],
     ["How much can my landlord increase the rent in JVC?", "rental index"],
-    ["Rent under 100k in JVC", "can't filter rents by price"],
+    ["Rent under AED 1,500 per sq ft in JVC", "yearly or monthly rent for the whole home"],
     ["Office rent in Business Bay", "only covers homes"],
     ["Will rents go up in JVC?", "not predict"],
   ])("%s", (question, reason) => {

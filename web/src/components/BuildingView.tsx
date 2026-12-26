@@ -5,7 +5,7 @@ import type { PageMeta } from "../api";
 import { areaPath, askPath, buildingPath, compareBuildingsPath } from "../areaRoute";
 import { aed, dateShort, dirhams, num, roomsLabel, salesCount, typeLabel } from "../format";
 import { getLanguage, t } from "../language";
-import { AreaShell, chip, CopyLink, Crumbs, Homes, RentBuyLink, salesSummary, Tiles, ToolLink, Trends } from "./AreaView";
+import { AreaShell, chip, CopyLink, TITLE_ROW, Crumbs, Homes, RentBuyLink, salesSummary, Tiles, ToolLink, Trends } from "./AreaView";
 import { RentCard } from "./RentCard";
 import { BuildingStandingCard } from "./StandingCard";
 
@@ -74,7 +74,7 @@ export function BuildingView({ page, rentBuy, standing, closest, meta }: { page:
   return (
     <AreaShell path={(to) => buildingPath(page.slug, to)} meta={meta}>
       <Crumbs section="buildings" name={page.name} />
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className={TITLE_ROW}>
         <div className="min-w-0">
           <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl"><bdi>{page.name}</bdi></h1>
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{salesSummary(page)}</p>

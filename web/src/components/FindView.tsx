@@ -7,7 +7,7 @@ import { areaPath, comparePath, findPath } from "../areaRoute";
 import { findMatches, lowestBudget, ordersFor, parseBudget, sideFor, usualBudget, usualYield, yieldFor, type Goal, type Match, type Order, type Status, type Wish } from "../findArea";
 import { aed, contractsCount, dirhams, monthLong, num, salesCount, signedPercent } from "../format";
 import { getLanguage, t } from "../language";
-import { AreaShell, CopyLink, Crumbs } from "./AreaView";
+import { AreaShell, CopyLink, TITLE_ROW, Crumbs } from "./AreaView";
 import { OffPlanCard } from "./OffPlanCard";
 import { FIELD } from "./PlacePicker";
 
@@ -80,7 +80,7 @@ function Buttons<T extends string>({ label, options, value, onChange }: { label:
       <div role="group" aria-label={label} className="mt-1.5 flex flex-wrap gap-2">
         {options.map((option) => (
           <button key={option.key} type="button" aria-pressed={option.key === value} onClick={() => onChange(option.key)}
-            className={`focus-ring rounded-full border px-3.5 py-1.5 text-sm transition ${option.key === value ? "border-gulf-400/50 bg-gulf-400/15 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40 hover:text-gulf-300"}`}>
+            className={`focus-ring tap rounded-full border px-3.5 py-1.5 text-sm transition ${option.key === value ? "border-gulf-400/50 bg-gulf-400/15 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40 hover:text-gulf-300"}`}>
             {option.label}
           </button>
         ))}
@@ -163,7 +163,7 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
   return (
     <AreaShell path={(to) => findPath(to) + query} meta={meta}>
       <Crumbs section="find" />
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className={TITLE_ROW}>
         <div className="min-w-0">
           <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("Find areas that fit you")}</h1>
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("Say what you want and what you can spend. See where past deals match, and why.")}{meta && ` ${t("Sales from {from} to {to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) })}`}</p>

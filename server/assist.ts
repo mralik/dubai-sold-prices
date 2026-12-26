@@ -7,6 +7,7 @@
 // goes wrong, the visitor gets the answer they'd have had without the model.
 
 import { DATA_INFO } from "./dataMode";
+import { MAX_SIDES } from "./limits";
 import { demoPlan, explicitDetails, placeSpans, unusedPhrases } from "./demoPlanner";
 import { hasArabic } from "./arabic/letters";
 import { monthLongLabel, type QueryPlan } from "./plan";
@@ -101,7 +102,7 @@ export function plainQuestion(form: AssistForm, places: string[]): string {
   const status = form.status === "any" || rent || form.subject === "yield" ? "" : form.status;
   const type = form.type === "any" ? (beds ? "" : "homes") : `${form.type}s`;
   const home = [status, beds, type].filter(Boolean).join(" ");
-  const where = places.length === 2 ? `${places[0]} vs ${places[1]}` : `in ${places[0] ?? "dubai"}`;
+  const where = places.length > 1 ? places.join(" vs ") : `in ${places[0] ?? "dubai"}`;
   const size = form.size_sqft ? `of ${form.size_sqft} sq ft` : "";
   const join = (...parts: string[]) => parts.filter(Boolean).join(" ");
   if (form.asking && rent) return join(`is aed ${form.asking} a ${form.asking_monthly ? "month" : "year"} a fair rent for`, home, size, where);
@@ -137,7 +138,9 @@ export type Assisted =
 export async function assist(question: string, original: string): Promise<Assisted> {
   if (!assistant) return { kind: "none", retry: false };
   const spans = placeSpans(question);
-  if (spans.length > 2) return { kind: "none", retry: false };
+  const stated = explicitDetails(question);
+  // The form has no room for these, and leaving one out would change the answer.
+  if (spans.length > MAX_SIDES || stated.priceFrom || stated.rentLimit || stated.size || stated.severalRooms) return { kind: "none", retry: false };
   const places = spans.map(({ start, end }) => question.slice(start, end).trim());
   // The visitor's own words, unless a misspelled place can only be found in the corrected text.
   const typed = hasArabic(original) ? [] : placeSpans(original);
@@ -172,7 +175,7 @@ export async function assist(question: string, original: string): Promise<Assist
   const written = amountsIn(question);
   if ([form.budget, form.asking, form.size_sqft].some((value) => value > 0 && !written.some((number) => Math.abs(number - value) < 1))) return { kind: "none", retry: false };
   // What the built-in reader found for certain wins over the model.
-  const known = explicitDetails(question);
+  const known = stated;
   if (known.rooms !== "any") form.bedrooms = known.rooms;
   if (known.propertyType !== "any") form.type = known.propertyType;
   if (known.rent) Object.assign(form, { subject: "rent", asking: known.rent.amount, asking_monthly: known.rent.monthly, size_sqft: known.rent.sizeSqft ?? form.size_sqft, budget: 0 });

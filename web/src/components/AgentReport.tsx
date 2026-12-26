@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import type { AskResult } from "../api";
 import type { AgentDetails } from "../report";
-import { canShareCard } from "../shareCard";
+import { canShareCard, isAreaList } from "../shareCard";
 import { ShareCardButton } from "./ShareCardButton";
 import { t } from "../language";
 
@@ -63,7 +63,7 @@ export function AgentReport({ result, shareHref }: { result: AskResult; shareHre
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="report-action-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="report-action-heading" className="text-sm font-semibold text-ink-100">{canReport ? t("Share the evidence with a client") : t("Share this list")}</h2>
+          <h2 id="report-action-heading" className="text-sm font-semibold text-ink-100">{canReport ? t("Share the evidence with a client") : isAreaList(result) ? t("Share this list") : t("Share this answer")}</h2>
           <p className="mt-1 text-xs text-ink-400">{canReport ? t("Turn this answer into a branded, printable report.") : t("Send it as an image or a link.")}</p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -87,7 +87,7 @@ export function AgentReport({ result, shareHref }: { result: AskResult; shareHre
             type="button"
             onClick={() => setFormOpen((open) => !open)}
             aria-expanded={formOpen}
-            className="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gold-400 px-5 py-2.5 text-sm font-semibold text-night-950 transition hover:bg-gold-300 sm:w-auto"
+            className="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gold-400 px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:brightness-110 sm:w-auto"
           >
             <FileText className="size-4" aria-hidden />
             {t("Create client report")}
@@ -130,7 +130,7 @@ export function AgentReport({ result, shareHref }: { result: AskResult; shareHre
           </label>
           <p className="text-xs leading-relaxed text-ink-500 sm:col-span-2">{t("Saved only in this browser. No contact details are collected or sent to the server.")}</p>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <button type="submit" className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-xl bg-gulf-400 px-4 py-2 text-sm font-semibold text-night-950 hover:bg-gulf-300">
+            <button type="submit" className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-xl bg-gulf-400 px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110">
               {t("Preview report")}
             </button>
             <button type="button" onClick={() => setFormOpen(false)} className="focus-ring min-h-10 rounded-xl border border-line/10 px-4 py-2 text-sm font-medium text-ink-300 hover:bg-line/5">

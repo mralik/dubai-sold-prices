@@ -11,6 +11,7 @@
 
 @theme inline {
   --color-night-950: var(--night-950);
+  --color-on-accent: var(--on-accent);
   --color-night-900: var(--night-900);
   --color-night-850: var(--night-850);
   --color-night-800: var(--night-800);
@@ -35,6 +36,8 @@
 :root {
   color-scheme: light;
   --night-950: #f1ebe0;
+  /* Text on gold and teal buttons. */
+  --on-accent: #121827;
   --night-900: #faf7f1;
   --night-850: #ffffff;
   --night-800: #f6f1e8;
@@ -42,15 +45,15 @@
   --night-600: #d8ccb6;
   --ink-100: #121827;
   --ink-300: #3b4459;
-  --ink-400: #5b6479;
-  --ink-500: #7d8597;
+  --ink-400: #525b70;
+  --ink-500: #636b7f;
   --line: #2a2214;
   --gold-200: #76551f;
   --gold-300: #87662f;
   --gold-400: #a98242;
   --gold-500: #8d6b35;
   --gold-600: #725429;
-  --gulf-300: #0b7468;
+  --gulf-300: #0a6d61;
   --gulf-400: #129c8b;
   --gulf-500: #0e8c7f;
   /* The area map: sea, land, roads, and five steps from low to high. */
@@ -83,6 +86,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --night-950: #050811;
+  --on-accent: #050811;
   --night-900: #070b16;
   --night-850: #0b1120;
   --night-800: #10182b;
@@ -90,8 +94,8 @@
   --night-600: #26324f;
   --ink-100: #eef1f7;
   --ink-300: #b7c0d4;
-  --ink-400: #8e99b3;
-  --ink-500: #6b7691;
+  --ink-400: #97a2bb;
+  --ink-500: #7b86a1;
   --line: #ffffff;
   --gold-200: #e0cfaa;
   --gold-300: #cbb47b;
@@ -127,6 +131,10 @@
 }
 
 @layer base {
+  ::placeholder {
+    color: var(--color-ink-500);
+    opacity: 1;
+  }
   html { -webkit-text-size-adjust: 100%; }
   body {
     @apply bg-night-900 font-sans text-ink-100 antialiased;
@@ -180,6 +188,18 @@ html[lang="ar"] :is(h1, .font-display) { line-height: 1.4 !important; }
 
 html.theme-transition, html.theme-transition * {
   transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, fill 0.3s ease !important;
+}
+
+/* On touch screens, takes taps in an area of at least 44px without looking any larger. */
+@utility tap {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: min(0px, (100% - 2.75rem) / 2);
+    }
+  }
 }
 
 @utility focus-ring {

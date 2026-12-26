@@ -31,7 +31,7 @@ export function UnsupportedState({ result, onPick }: { result: AskResult; onPick
       <ul className="mt-4 flex flex-wrap gap-2">
         {(result.suggestions?.length ? result.suggestions : SUGGESTIONS.map((question) => t(question))).map((q) => (
           <li key={q}>
-            <button type="button" onClick={() => onPick(q)} className="focus-ring rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-sm text-ink-300 hover:border-gulf-400/40 hover:text-gulf-300">
+            <button type="button" onClick={() => onPick(q)} className="focus-ring tap rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-sm text-ink-300 hover:border-gulf-400/40 hover:text-gulf-300">
               {q}
             </button>
           </li>

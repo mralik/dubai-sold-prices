@@ -19,6 +19,8 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Rents and gross yields.** "Rent for a 2-bed in JLT", "Rental yield for 1-beds in Dubai Marina", "Compare rents in JVC and Business Bay", "How have rents changed in JVC since 2020?" New and renewed contracts are shown separately, and sales answers show the rent and yield of similar ready homes beside them.
 - **Asking-price check.** "Is AED 1.2M fair for a 1-bed apartment in JVC?" shows where that price sits among past sales of similar homes, on a dial and a chart, with a share card. See [Asking prices](#asking-prices).
 - **Budget finder.** "Where can I buy a 1-bed under AED 1M?" lists the areas where most past sales fit, with the usual price, the share within the budget and the rental yield. Name a place, as in "1-bed in JVC under 1.2M", to see the share there. See [Budgets](#budgets).
+- **Ranges and limits.** "1-bed in JVC between 800K and 1.2M", "2-beds over 2M", "apartments over 1,000 sq ft in Dubai Marina", "1-bed rent under 80K". It says how many past sales or new contracts were in the range.
+- **Up to four things in one question.** "Compare JVC, JLT and Business Bay", "studios vs 1-beds in JVC", or two places with two bedroom counts, for prices, rents, yields and yearly figures.
 - **Rent check.** "Is AED 85K a fair rent for a 1-bed in JVC?" shows where that rent sits among new and renewed one-year contracts for similar homes. A monthly amount works too. See [Checking a rent](#checking-a-rent).
 - **A page for every area.** [JVC](https://dubai.thealik.com/areas/jvc), [Dubai Marina](https://dubai.thealik.com/areas/dubai-marina) and [98 more](https://dubai.thealik.com/areas), in both languages: prices by bedroom, yearly trends, rents, yields, the projects that sell most, and where the area stands among the others. See [Area pages](#area-pages).
 - **A page for busy buildings.** Each building or project with at least 30 sales in the last 12 months has its own page, such as [Princess Tower](https://dubai.thealik.com/buildings/princess-tower): prices by bedroom, latest sales, how it compares with its area and the other buildings there, and rents where there are enough contracts. See [Building pages](#building-pages).
@@ -31,7 +33,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Everything from the home page.** The search box sits beside a small map of 1-bed prices, above shortcuts to the area finder, the price check, the calculator, the comparison, and the area and building pages.
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
 - **English and Arabic.** Ask "كم سعر شقة غرفتين في دبي مارينا؟" and the answer, charts, share card and client report come back in Arabic, laid out from right to left. See [Arabic](#arabic).
-- **Built for agents.** A share card (square or story) for WhatsApp and Instagram, a printable client report, and a link that reopens the same answer.
+- **Built for agents.** A share card (square or story) for every answer, ready for WhatsApp and Instagram, a printable client report, and a link that reopens the same answer.
 - **Honest limits.** Past sales and rents only: it refuses forecast, net-yield and investment questions, warns when there are fewer than 10 sales, and says when it doesn't recognise a place instead of guessing.
 
 | Answer | Share card | Client report |
@@ -436,8 +438,10 @@ The application code is licensed under the [MIT License](LICENSE). The DLD data 
 
 - The built-in reader handles common wording only. It corrects common misspellings and those of place names, but not every typo. See [Accuracy](#accuracy).
 - About 600 buildings have no usable Arabic name in the DLD files (missing, damaged or in Latin letters), so they show in English. The generated SQL and the Claude reader's own refusals also stay in English.
-- It can check one asking price and use one highest price, but it can't use a lowest price or a price range, filter by size, filter rents by a limit such as "under 100K", rank sales, or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
-- It compares up to two places at a time, and can't compare property types or bedroom counts in one question yet.
+- It can use one price range, one range of sizes and one rent limit in a question. Sizes work for sales in a named place over the last 12 months, not for rents or yearly figures. It can't rank sales or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
+- Rent limits count new one-year contracts. Where a place has many, the count is read from 41 evenly spaced rents, so it's a close estimate and the answer says "about".
+- It compares up to four places, bedroom counts or both together in one question, but not property types.
+- Parking, metro and freehold filters are left out on purpose. The records list parking for almost every apartment and never for villas, more than half have no metro station, and only the rent files say whether a home is freehold.
 - The public demo answers one area or community at a time, to stay within Cloudflare's free plan.
 - Yearly medians cover whatever sold that year, so part of a change can come from different buildings selling. They aren't a like-for-like price index.
 - Unusually low prices can only be spotted in buildings with at least 10 similar sales in the period. A few may remain elsewhere.
@@ -446,7 +450,7 @@ The application code is licensed under the [MIT License](LICENSE). The DLD data 
 - Rents cover 12 months or whole years, not single months or quarters. The rent export may be refreshed only once a year. When it's older than the sales, rents and yields both use the last 12 months it covers.
 - Rent records name the project, not the building, so a tower inside a larger project may have no rents of its own. They also don't say whether a home is furnished.
 - Yields are gross. The data has no service charges, so a net yield can't be worked out.
-- Client reports and share cards aren't available for yearly, rent and yield answers yet.
+- Client reports aren't available for yearly, rent and yield answers yet. Share cards are.
 - Sales counts for the most recent months may rise as late registrations are added.
 
 ## Author

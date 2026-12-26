@@ -4,6 +4,7 @@ import type { AskResult } from "../api";
 import { aed, dateShort, dirhams, monthLong, num, perSqft, roomsLabel, today, typeLabel } from "../format";
 import { isArabic, t } from "../language";
 import { buildReportTitle, buildWhatsAppSummary, selectComparables, type AgentDetails } from "../report";
+import { withinLabel } from "../budget";
 import { DLD_SOURCE_URL, isDldData } from "../dataSource";
 import { SourceCredit } from "./Footer";
 import { ShareCardButton } from "./ShareCardButton";
@@ -19,6 +20,7 @@ interface Props {
 export default function ReportView({ result, agent, onClose }: Props) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const summary = result.summary!;
+  const comparing = result.areas.length > 1;
   const title = buildReportTitle(result.plan, result.placeLabels);
   const text = buildWhatsAppSummary(result, agent);
   const comparables = selectComparables(result.records);
@@ -52,7 +54,7 @@ export default function ReportView({ result, agent, onClose }: Props) {
             {t("Open in WhatsApp")} <ExternalLink className="size-3.5" aria-hidden />
           </a>
           <ShareCardButton result={result} tone="quiet" />
-          <button type="button" onClick={() => window.print()} className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-xl bg-gold-400 px-3 text-sm font-semibold text-night-950 hover:bg-gold-300">
+          <button type="button" onClick={() => window.print()} className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-xl bg-gold-400 px-3 text-sm font-semibold text-on-accent hover:brightness-110">
             <Printer className="size-4" aria-hidden /> {t("Print / Save PDF")}
           </button>
         </div>
@@ -77,14 +79,19 @@ export default function ReportView({ result, agent, onClose }: Props) {
 
         <section className="report-block py-7">
           <h1 id="client-report-title" className="text-xl leading-tight font-bold sm:text-2xl">{title}</h1>
-          {(result.priceCheck || result.budget) && result.answer && (
+          {(result.priceCheck || result.budget || comparing) && result.answer && (
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-              <p className="text-xs font-semibold text-slate-500">{result.budget ? t("Sales within the budget") : t("Asking price against past sales")}</p>
+              <p className="text-xs font-semibold text-slate-500">{result.budget ? withinLabel(result.budget) : comparing ? t("Side by side") : t("Asking price against past sales")}</p>
               <p className="mt-1 font-semibold">{result.answer.headline}</p>
-              {result.priceCheck && <p className="mt-1 text-sm text-slate-600">{result.answer.details.join(" ")}</p>}
+              {(result.priceCheck || comparing) && <p className="mt-1 text-sm text-slate-600">{result.answer.details.join(" ")}</p>}
             </div>
           )}
-          <div className={`mt-6 grid grid-cols-2 gap-3 ${summary.count < 5 ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
+          {comparing ? (
+            <table className="mt-6 w-full text-start text-sm">
+              <thead className="border-y border-slate-200 bg-slate-50 text-xs text-slate-500"><tr>{[t("Place"), t("Median price"), t("Median per sq ft"), t("Sales")].map((label) => <th key={label} scope="col" className="px-2 py-2 text-start font-medium">{label}</th>)}</tr></thead>
+              <tbody>{result.areas.map((side) => <tr key={side.area} className="border-b border-slate-200"><th scope="row" className="px-2 py-2 text-start font-medium">{side.area}</th><td className="px-2 py-2 font-semibold">{aed(side.medianPrice)}</td><td className="px-2 py-2">{dirhams(side.medianPricePerSqft)}</td><td className="px-2 py-2">{num(side.count)}</td></tr>)}</tbody>
+            </table>
+          ) : <div className={`mt-6 grid grid-cols-2 gap-3 ${summary.count < 5 ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
             {[
               [t("Median price"), aed(summary.medianPrice)],
               [t("Median per sq ft"), dirhams(summary.medianPricePerSqft)],
@@ -100,7 +107,7 @@ export default function ReportView({ result, agent, onClose }: Props) {
                 </p>
               </div>
             ))}
-          </div>
+          </div>}
           {result.lowSample && (
             <div className="mt-5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-950" role="note">
               <p className="flex items-start gap-2 font-semibold"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{t(LOW_SAMPLE_WARNING)}</p>
@@ -122,7 +129,7 @@ export default function ReportView({ result, agent, onClose }: Props) {
 
         <section className="mt-7">
           <h2 className="text-lg font-bold">{t("Comparable sales")}</h2>
-          <p className="mt-1 text-sm text-slate-500">{result.budget ? t("The ten most recent sales within the budget.") : t("The ten most recent matching records available to this report.")}{result.unusual ? ` ${result.unusual.count === 1 ? t("1 matching sale registered at an unusually low price isn't counted in this report.") : t("{count} matching sales registered at an unusually low price aren't counted in this report.", { count: num(result.unusual.count) })}` : ""}</p>
+          <p className="mt-1 text-sm text-slate-500">{result.budget ? (result.budget.from === null ? t("The ten most recent sales within the budget.") : t("The ten most recent sales in this price range.")) : t("The ten most recent matching records available to this report.")}{result.unusual ? ` ${result.unusual.count === 1 ? t("1 matching sale registered at an unusually low price isn't counted in this report.") : t("{count} matching sales registered at an unusually low price aren't counted in this report.", { count: num(result.unusual.count) })}` : ""}</p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[680px] text-start text-xs">
               <thead className="border-y border-slate-200 bg-slate-50 text-slate-500">
@@ -178,7 +185,7 @@ export default function ReportView({ result, agent, onClose }: Props) {
           <ExternalLink className="size-4" aria-hidden /> {t("WhatsApp")}
         </a>
         <ShareCardButton result={result} tone="compact" />
-        <button type="button" onClick={() => window.print()} className="focus-ring inline-flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl bg-gold-400 text-xs font-semibold text-night-950">
+        <button type="button" onClick={() => window.print()} className="focus-ring inline-flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl bg-gold-400 text-xs font-semibold text-on-accent">
           <Printer className="size-4" aria-hidden /> {t("Save PDF")}
         </button>
       </div>

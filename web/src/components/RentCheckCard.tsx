@@ -3,14 +3,11 @@ import type { AskResult } from "../api";
 import { contractsCount, dirhams, num } from "../format";
 import { t } from "../language";
 import { DIAL_COLORS } from "../priceCheck";
+import { lowerRents as lowerShare, rentVerdict as verdict, type RentCheckResult as Check, type RentGroup as Group } from "../rentCheck";
 import { PriceDial } from "./PriceDial";
 
-type Check = NonNullable<AskResult["rentCheck"]>;
-type Group = Check["main"];
 
 const kindLabel = (kind: Group["kind"]) => (kind === "new" ? t("New contracts") : t("Renewed contracts"));
-const verdict = (rent: number, { p25, p75 }: Group) => (rent > p75 ? t("Higher than usual") : rent < p25 ? t("Lower than usual") : t("In the usual range"));
-const lowerShare = (group: Group) => t(group.kind === "new" ? "{percent}% of new rents were lower" : "{percent}% of renewed rents were lower", { percent: group.lowerPct });
 const range = (from: number, to: number) => `${dirhams(from)} – ${dirhams(to)}`.replace(/ /g, "\u00a0").replace("–\u00a0", "– ");
 
 /** One line per kind of contract on a shared scale: the usual range, the median and this rent. */

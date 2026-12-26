@@ -8,7 +8,7 @@ import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath } f
 import { aed, contractsCount, dirhams, monthLong, salesCount } from "../format";
 import { getLanguage, t } from "../language";
 import { useTheme } from "../theme";
-import { AreaShell, chip, CopyLink, Crumbs } from "./AreaView";
+import { AreaShell, chip, CopyLink, TITLE_ROW, Crumbs } from "./AreaView";
 import { LINE_COLORS } from "../lineColors";
 import { FIELD, PlacePicker } from "./PlacePicker";
 
@@ -166,7 +166,7 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
   return (
     <AreaShell path={(to) => choicePath(to) + query} meta={meta}>
       <Crumbs section={areas ? "compare" : "compare-buildings"} />
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className={TITLE_ROW}>
         <div className="min-w-0">
           <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{words.title}</h1>
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{words.intro}{meta && ` ${t("Sales from {from} to {to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) })}`}</p>
@@ -177,7 +177,7 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
       <nav aria-label={t("What to compare")} className="flex flex-wrap gap-2">
         {([["areas", t("Areas"), comparePath(language)], ["buildings", t("Buildings"), compareBuildingsPath(language)]] as const).map(([kind, label, href]) => (
           <a key={kind} href={href} aria-current={kind === compare.kind ? "page" : undefined}
-            className={`focus-ring rounded-full border px-3.5 py-1.5 text-sm ${kind === compare.kind ? "border-gulf-400/40 bg-gulf-400/10 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`}>{label}</a>
+            className={`focus-ring tap rounded-full border px-3.5 py-1.5 text-sm ${kind === compare.kind ? "border-gulf-400/40 bg-gulf-400/10 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`}>{label}</a>
         ))}
       </nav>
 
@@ -189,7 +189,7 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
               <span className="size-2.5 shrink-0 rounded-full" style={{ background: colors[slot] }} aria-hidden />
               <a href={pathOf(place.slug, language)} className="focus-ring rounded hover:text-gulf-300"><bdi>{place.name}</bdi></a>{!areas && place.detail && <span className="text-xs font-normal text-ink-500">{place.detail}</span>}
               {chosen.length > 1
-                ? <button type="button" onClick={() => setSlots((all) => all.map((item) => (item === place ? null : item)))} aria-label={t("Remove {place}", { place: place.name })} className="focus-ring grid size-8 place-items-center rounded-full text-ink-400 hover:bg-line/[0.06] hover:text-ink-100"><X className="size-4" aria-hidden /></button>
+                ? <button type="button" onClick={() => setSlots((all) => all.map((item) => (item === place ? null : item)))} aria-label={t("Remove {place}", { place: place.name })} className="focus-ring tap grid size-8 place-items-center rounded-full text-ink-400 hover:bg-line/[0.06] hover:text-ink-100"><X className="size-4" aria-hidden /></button>
                 : <span className="h-8 w-2" />}
             </li>
           ))}
@@ -233,7 +233,7 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
           <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t("Ready or off-plan")}>
             {available.map((option) => (
               <button key={option} type="button" aria-pressed={option === status} onClick={() => setStatus(option)}
-                className={`focus-ring rounded-full border px-3.5 py-1.5 text-sm ${option === status ? "border-gulf-400/40 bg-gulf-400/10 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`}>
+                className={`focus-ring tap rounded-full border px-3.5 py-1.5 text-sm ${option === status ? "border-gulf-400/40 bg-gulf-400/10 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`}>
                 {option === "ready" ? t("Ready") : t("Off-plan")}
               </button>
             ))}

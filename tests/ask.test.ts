@@ -71,9 +71,9 @@ describe("ask (demo reader, sample data)", () => {
     expect(result.summary?.medianPrice).toBe(Math.round(directMedian));
   });
 
-  it("declines comparisons with more than two places without dropping one", async () => {
-    const result = await ask("Compare Dubai Marina, JLT and JVC");
-    expect(result.unsupported).toBe("I can compare up to 2 places at a time. Try 'Compare Dubai Marina and JVC'.");
+  it("declines comparisons with more than four places without dropping one", async () => {
+    const result = await ask("Compare Dubai Marina, JLT, Downtown, Business Bay and JVC");
+    expect(result.unsupported).toBe("I can compare up to 4 places at a time. Try 'Compare Dubai Marina and JVC'.");
     expect(result.summary).toBeNull();
   });
 
@@ -90,9 +90,10 @@ describe("ask (demo reader, sample data)", () => {
     expect(result.summary).toBeNull();
   });
 
-  it.each(["2-3 bed apartments in JVC", "2–3 bed apartments in JVC", "2 to 3 bedroom flats in JLT", "2 through 3 bed apartments in JVC"])("declines bedroom range %s", async (question) => {
+  it.each(["2-3 bed apartments in JVC", "2–3 bed apartments in JVC", "2 to 3 bedroom flats in JVC", "2 through 3 bed apartments in JVC"])("compares each bedroom count in %s", async (question) => {
     const result = await ask(question);
-    expect(result.unsupported).toBe("I can answer one bedroom count at a time. Ask about 2-beds and 3-beds separately, or leave the bedrooms out to include all.");
+    expect(result.plan).toMatchObject({ rooms: "any", compareRooms: ["2", "3"], propertyType: "apartment" });
+    expect(result.areas.map((side) => side.area)).toEqual(["2-bed in JVC", "3-bed in JVC"]);
   });
 
   it("names the property types that were asked", async () => {
@@ -107,8 +108,6 @@ describe("ask (demo reader, sample data)", () => {
 
   it.each([
     ["villas and townhouses in Arabian Ranches 3", "I can answer one property type at a time. Ask about villas and townhouses separately, or leave the type out to include both."],
-    ["compare studios and 1 beds in JVC", "I can answer one bedroom count at a time. Ask about studios and 1-beds separately, or leave the bedrooms out to include all."],
-    ["1 or 2 bed apartments in JVC", "I can answer one bedroom count at a time. Ask about 1-beds and 2-beds separately, or leave the bedrooms out to include all."],
   ])("does not silently drop a filter in %s", async (question, message) => {
     const result = await ask(question);
     expect(result.unsupported).toBe(message);
@@ -116,9 +115,6 @@ describe("ask (demo reader, sample data)", () => {
   });
 
   it.each([
-    ["2 bed in Dubai Marina over 2 million", "highest price", "over 2 million"],
-    ["apartments in JVC between 1 and 1.5m", "highest price", "between 1 and 1.5m"],
-    ["JLT apartments over 1,000 sq ft", "filter by size", "over 1,000 sq ft"],
     ["most expensive villa sold in Palm Jumeirah", "rank sales or places", "most expensive"],
     ["top 5 areas by sales", "rank sales or places", "top 5"],
     ["penthouse in Business Bay", "apartments and villas apart", "penthouse"],

@@ -64,16 +64,16 @@ function metricValue(rows: SaleRecord[], metric: QueryPlan["metric"]): number | 
 }
 
 /**
- * Monthly values for the chart. One series per area when comparing two areas,
+ * Monthly values for the chart. One series per side when comparing places or bedroom counts,
  * otherwise a single "value" series. Months with no sales are kept, as null.
  */
 export function monthlySeries(rows: SaleRecord[], plan: QueryPlan, months: string[], places: ResolvedPlace[] = []): { series: SeriesPoint[]; keys: string[]; counts: Record<string, number>[] } {
   const metric = plan.metric;
   const effectivePlaces = places.length ? places : plan.areas.map((area) => ({ kind: "area" as const, name: area, label: area, index: 0, values: [area] }));
-  const keys = effectivePlaces.length === 2 ? effectivePlaces.map((place) => place.label) : ["value"];
+  const keys = effectivePlaces.length > 1 ? effectivePlaces.map((place) => place.label) : ["value"];
   const buckets = new Map<string, SaleRecord[]>();
   for (const r of rows) {
-    const rowKeys = effectivePlaces.length === 2 ? effectivePlaces.filter((place) => saleMatchesPlace(r, place)).map((place) => place.label) : ["value"];
+    const rowKeys = effectivePlaces.length > 1 ? effectivePlaces.filter((place) => saleMatchesPlace(r, place)).map((place) => place.label) : ["value"];
     for (const rowKey of rowKeys) {
       const key = `${r.instance_date.slice(0, 7)}|${rowKey}`;
       const list = buckets.get(key);

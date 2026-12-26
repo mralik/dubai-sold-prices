@@ -11,6 +11,7 @@ import { AreaPageLink, BrowseAreas } from "./components/BrowseAreas";
 import { PriceCheckCard } from "./components/PriceCheckCard";
 import { RentCheckCard } from "./components/RentCheckCard";
 import { RentCard } from "./components/RentCard";
+import { SideBySide } from "./components/SideBySide";
 import { StatTiles } from "./components/StatTiles";
 import { Interpretation } from "./components/Interpretation";
 import { RecordsTable } from "./components/RecordsTable";
@@ -264,7 +265,7 @@ export default function App() {
                 <RentCheckCard result={result} />
                 <BudgetCard result={result} onAsk={(q) => void submit(q)} />
                 <AgentReport result={result} shareHref={shareHref} />
-                {result.summary && result.summary.count > 0 && <StatTiles result={result} />}
+                {result.summary && result.summary.count > 0 && (result.areas.length > 1 ? <SideBySide result={result} /> : <StatTiles result={result} />)}
                 <RentCard result={result} />
                 <AreaPageLink result={result} areas={meta?.areaPages ?? []} />
                 <Interpretation result={result} />

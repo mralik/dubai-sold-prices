@@ -12,20 +12,22 @@ import { buildingPageFor, type BuildingLink } from "./buildingDirectory";
 import { loadBuildingSales, mergeSales } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
-import { asksAboutPrice, asksWithinBudget, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, unusedPhrases } from "./demoPlanner";
+import { asksAboutPrice, asksWithLimits, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, unusedPhrases } from "./demoPlanner";
 import { applyFilters, filterChoices } from "./applyFilters";
 import { hasFilters, type FilterChoices, type Filters } from "./filters";
 import { assist, ASSIST_MODEL, assistantReady, isUnsure } from "./assist";
 import { clarify, correctionNote, similarPlaces } from "./wording";
 import { loadHistory, writeHistoryAnswer, type History } from "./history";
 import { checkPrice, formatAsking, tooFewToCheck, type PriceCheck } from "./priceCheck";
-import { addMonths, describePlan, monthLabel, validatePlan, type QueryPlan } from "./plan";
+import { addMonths, describePlan, monthLabel, priceLimits, validatePlan, type QueryPlan } from "./plan";
 import { DATA_INFO } from "./dataMode";
 import type { SaleRecord } from "./sampleData";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 import { resolvedPlacesForQuestion, saleMatchesPlace, type ResolvedPlace } from "./placeLabels";
 import { projectSubtitle } from "./projectLabel";
 import { checkRent, type RentCheck } from "./rentCheck";
+import { answerRentLimit } from "./rentLimit";
+import { isWithin } from "./limits";
 import { answerRents, rentsForSales, type RentResult } from "./rents";
 import { isUnusual, unusualNote } from "./unusual";
 
@@ -109,7 +111,7 @@ function claudeAllowance(): boolean {
 }
 
 function placeLabel(place: ResolvedPlace, rows: SaleRecord[]): string {
-  if (place.kind !== "area") return place.label;
+  if (place.kind !== "area" || place.rooms) return place.label;
   const aliases = AREAS.find((area) => area.name === place.name)?.aliases ?? [];
   if (aliases.length > 0 || (EVERYDAY_NAMES[place.name] && place.label !== place.name)) return place.label;
   const subtitle = projectSubtitle(rows.filter((row) => row.area_name_en === place.name).map((row) => ({ master: row.master_project ?? "", project: row.project_name })));
@@ -162,7 +164,7 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
   const comparisonReason = comparisonUnsupportedReason(question);
   if (comparisonReason) {
     rawPlan = { ...demoPlan("apartments in Dubai"), status: "unsupported", unsupportedReason: comparisonReason };
-  } else if (partOfArea(question) !== null || namesBuilding(question) || rentQuestion(question).asked || asksAboutPrice(question) || asksWithinBudget(question)) {
+  } else if (partOfArea(question) !== null || namesBuilding(question) || rentQuestion(question).asked || asksAboutPrice(question) || asksWithLimits(question)) {
     // There are thousands of building names, too many to list for Claude, so code reads these questions. It reads rent, asking-price and budget questions too.
     rawPlan = demoPlan(question);
   } else if (plannerMode() === "claude" && claudeAllowance()) {
@@ -250,6 +252,11 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     warnings.push(...checked.warnings);
     return { ...base, plan: checked.plan, interpretation: describePlan(checked.plan, placeLabels), unsupported: null, sql: checked.sql, answer: checked.answer, history: checked.history, rent: checked.rent, rentCheck: checked.check, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started };
   }
+  if (plan.rentLimit) {
+    const limited = await answerRentLimit(plan, resolvedPlaces);
+    if ("refusal" in limited) return { ...refuse(limited.refusal), ...(limited.suggestions ? { suggestions: limited.suggestions } : {}) };
+    return { ...base, unsupported: null, sql: limited.sql, answer: limited.answer, history: limited.history, rent: limited.rent, budget: limited.budget, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started };
+  }
   if (plan.rentals) {
     const { monthly, namesPrice } = rentWords;
     if (plan.rentals === "rent" && namesPrice) warnings.push("This answer is about rents only. Ask about sale prices separately.");
@@ -260,7 +267,8 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     return { ...base, unsupported: null, sql: rents.sql, answer: rents.answer, history: rents.history, rent: rents.rent, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started };
   }
 
-  if (plan.budget && resolvedPlaces.length === 0) {
+  const limits = priceLimits(plan);
+  if (limits && resolvedPlaces.length === 0) {
     const found = await findAreas(plan);
     if ("refusal" in found) return { ...refuse(found.refusal), ...(found.suggestions ? { suggestions: found.suggestions } : {}) };
     warnings.push(...found.warnings);
@@ -273,7 +281,7 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     return null;
   });
   // A price check first has to choose which homes to compare.
-  let yearly = plan.asking ? null : await loadYearly();
+  let yearly = plan.asking || plan.size ? null : await loadYearly();
   if (plan.groupBy === "year") {
     if (!yearly) return refuse("Yearly prices aren't available right now. Ask about the last 12 months instead.");
     if (monthWords) warnings.push(`Monthly figures start in ${monthLabel(DATA_INFO.from)}, so this shows yearly figures.`);
@@ -312,12 +320,12 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     warnings.push(...checked.warnings);
     yearly = await loadYearly();
   }
-  // With a budget, the figures cover every matching sale but the table lists only those within it.
-  const records = latest(plan.budget ? rows.filter((sale) => sale.price_aed <= plan.budget!) : rows);
+  // With a price limit, the figures cover every matching sale but the table lists only those within it.
+  const records = latest(limits ? rows.filter((sale) => isWithin(sale.price_aed, limits)) : rows);
 
   const summary = summarize(rows);
   const labels = resolvedPlaces.map((place) => placeLabel(place, rows));
-  const areas = resolvedPlaces.length === 2 ? byPlace(rows, resolvedPlaces) : [];
+  const areas = resolvedPlaces.length > 1 ? byPlace(rows, resolvedPlaces) : [];
   const { series, keys, counts } = monthlySeries(rows, plan, monthsInRange(plan.dateFrom, plan.dateTo), resolvedPlaces);
   const change: Record<string, number | null> = {};
   if (plan.groupBy === "month") {
@@ -326,16 +334,16 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     for (const key of keys) change[key] = enoughSales ? trendChange(series, key) : null;
   }
 
-  const budget = plan.budget ? budgetInPlaces(plan, resolvedPlaces, labels, resolvedPlaces.map((place) => (resolvedPlaces.length === 1 ? rows : rows.filter((sale) => saleMatchesPlace(sale, place))))) : null;
+  const budget = limits ? budgetInPlaces(plan, resolvedPlaces, labels, resolvedPlaces.map((place) => (resolvedPlaces.length === 1 ? rows : rows.filter((sale) => saleMatchesPlace(sale, place))))) : null;
   const answer = checked?.answer ?? writeAnswer(plan, summary, areas, change, labels);
   if (budget) Object.assign(answer, { headline: budget.answer.headline, details: [...budget.answer.details, answer.headline, ...answer.details] });
   if (unusual.length > 0 && !checked) answer.details.push(unusualNote(unusual.length));
   // Rents are extra to a sales answer, so a problem reading them never blocks one.
-  const rent = await rentsForSales(plan, resolvedPlaces).catch((err: unknown) => {
+  const rent = plan.size ? null : await rentsForSales(plan, resolvedPlaces).catch((err: unknown) => {
     console.error("rents failed:", err);
     return null;
   });
-  if (!rent && rentWords.asked) warnings.push("I couldn't find enough rent contracts for this, so it only covers sales.");
+  if (!rent && rentWords.asked && !plan.size) warnings.push("I couldn't find enough rent contracts for this, so it only covers sales.");
 
   return {
     ...base,

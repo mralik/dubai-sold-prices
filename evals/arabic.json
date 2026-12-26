@@ -50,7 +50,7 @@
   {"q":"أين يمكنني شراء شقة بغرفة نوم واحدة بأقل من مليون درهم؟","expect":{"areas":[],"propertyType":"apartment","rooms":"1","budget":1000000}},
   {"q":"وين أشتري شقة غرفتين وصالة ميزانيتي مليون ونصف","expect":{"areas":[],"rooms":"2","budget":1500000}},
   {"q":"فيلا ٣ غرف بحد أقصى ٤ مليون","expect":{"areas":[],"propertyType":"villa","rooms":"3","budget":4000000}},
-  {"q":"شقق أكثر من مليون درهم في دبي مارينا","unsupported":true},
+  {"q": "شقق أكثر من مليون درهم في دبي مارينا", "expect": {"areas": ["Dubai Marina"], "propertyType": "apartment", "priceFrom": 1000000}},
   {"q":"هل 85 ألف درهم إيجار عادل لشقة غرفة وصالة في قرية جميرا الدائرية؟","expect":{"areas":["Jumeirah Village Circle"],"propertyType":"apartment","rooms":"1","rentals":"rent","rentCheck":{"amount":85000,"monthly":false,"sizeSqft":null,"assumed":false}}},
   {"q":"هل ٧٠٠٠ درهم شهريا مناسب لاستوديو في الخليج التجاري؟","expect":{"areas":["Business Bay"],"rooms":"studio","rentals":"rent","rentCheck":{"amount":7000,"monthly":true,"sizeSqft":null,"assumed":false}}},
   {"q":"المؤجر يطلب 160 ألف لتجديد عقد شقة غرفتين في دبي مارينا، هل هذا كثير؟","expect":{"areas":["Dubai Marina"],"rooms":"2","rentals":"rent","contracts":"renewed","rentCheck":{"amount":160000,"monthly":false,"sizeSqft":null,"assumed":false}}},
@@ -82,5 +82,10 @@
   {"q": "مين أغلى، دبي مارينا ولا وسط المدينة؟", "expect": {"areas": ["Dubai Marina", "Downtown Dubai"], "groupBy": "area"}},
   {"q": "مبيعات دبي هيلز من يناير إلى مارس 2026", "expect": {"areas": ["Dubai Hills Estate"], "dateFrom": "2026-01", "dateTo": "2026-03"}},
   {"q": "هل تنصحني أشتري في قرية جميرا الدائرية؟", "unsupported": true},
-  {"q": "كم سعر الذهب اليوم؟", "unsupported": true}
+  {"q": "كم سعر الذهب اليوم؟", "unsupported": true},
+  {"q": "شقق بين مليون و 1.5 مليون درهم في قرية جميرا الدائرية", "expect": {"areas": ["Jumeirah Village Circle"], "propertyType": "apartment", "priceFrom": 1000000, "budget": 1500000}},
+  {"q": "شقق أكبر من 1000 قدم مربعة في دبي مارينا", "expect": {"areas": ["Dubai Marina"], "propertyType": "apartment", "size": {"from": 1000, "to": null}}},
+  {"q": "إيجار غرفة وصالة أقل من 80 ألف في قرية جميرا الدائرية", "expect": {"areas": ["Jumeirah Village Circle"], "rooms": "1", "rentals": "rent", "rentLimit": {"from": null, "to": 80000}}},
+  {"q": "قارن بين دبي مارينا وقرية جميرا الدائرية والخليج التجاري", "expect": {"areas": ["Dubai Marina", "Jumeirah Village Circle", "Business Bay"], "groupBy": "area"}},
+  {"q": "قارن بين غرفة وغرفتين في دبي مارينا", "expect": {"areas": ["Dubai Marina"], "compareRooms": ["1", "2"]}}
 ]
