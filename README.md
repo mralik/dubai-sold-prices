@@ -25,6 +25,8 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Rent or buy.** [A calculator](https://dubai.thealik.com/rent-or-buy) that compares what renting and buying the same home would cost, starting from the prices and rents of an area or building. See [Rent or buy](#rent-or-buy).
 - **A map to compare places.** The same kind of home across Dubai, by price per sq ft, rent, gross yield or price change in a year. Tap a circle for its figures and page. See [Map](#map).
 - **Find areas that fit.** [Say what you want](https://dubai.thealik.com/find): buy to live in, buy to rent out, or rent, with a home and a budget. It lists the areas that match past deals, with the reason for each and what to watch for. See [Finding areas](#finding-areas).
+- **Off-plan or ready.** Buyers can choose either, to live in or to rent out. Choosing off-plan shows how prices changed from launch to after handover in 437 finished projects, beside ready homes over the same time. See [Finding areas](#finding-areas).
+- **Homes on the way.** Each area page counts the off-plan sales in projects that aren't handed over yet, with the area's yearly rent contracts for scale. See [Area pages](#area-pages).
 - **Areas side by side.** [Compare](https://dubai.thealik.com/compare) two to four areas for the same kind of home: ready and off-plan prices, rent, gross yield, sales and yearly prices. A link keeps the choice. [Buildings](https://dubai.thealik.com/compare/buildings) can be compared the same way. See [Comparing areas and buildings](#comparing-areas-and-buildings).
 - **Everything from the home page.** The search box sits beside a small map of 1-bed prices, above shortcuts to the area finder, the price check, the calculator, the comparison, and the area and building pages.
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
@@ -36,9 +38,13 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 |---|---|---|
 | ![Answer for 1-bed apartments in JVC](docs/screenshots/jvc-answer.jpg) | ![Share card comparing JLT and JVC](docs/screenshots/share-card.jpg) | ![Printable client report](docs/screenshots/client-report.jpg) |
 
-| Find areas | Compare areas |
+| Find areas | Compare areas | Compare buildings |
+|---|---|---|
+| ![Areas that fit an AED 1.1M budget for a ready 1-bed to rent out, each with its price, rent, yield, reasons and cautions](docs/screenshots/find-areas.jpg) | ![JVC, Business Bay and Dubai Marina side by side for 1-bed apartments, with ready and off-plan prices and price per sq ft as bars](docs/screenshots/compare.jpg) | ![Princess Tower, Torch Tower and Elite Residence side by side for 1-bed apartments, with prices, rent, yield and sales as bars](docs/screenshots/compare-buildings.jpg) |
+
+| Off-plan or ready | Homes on the way |
 |---|---|
-| ![Areas that fit an AED 1.1M budget for a 1-bed to rent out, each with its price, rent, yield, reasons and cautions](docs/screenshots/find-areas.jpg) | ![JVC, Business Bay and Dubai Marina side by side for 1-bed apartments, with ready and off-plan prices and price per sq ft as bars](docs/screenshots/compare.jpg) |
+| ![Price changes from launch to after handover for homes handed over from 2018 to 2026, beside ready homes over the same time](docs/screenshots/off-plan-history.jpg) | ![JVC page showing 23,644 off-plan sales in 131 projects that aren't handed over yet, by launch year, with the largest projects](docs/screenshots/homes-on-the-way.jpg) |
 
 | Map | Price change in a year |
 |---|---|
@@ -50,7 +56,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 
 | Area page | Building page |
 |---|---|
-| ![JVC page showing where its 1-bed prices, rent, yield and price change stand among other areas](docs/screenshots/area-page.jpg) | ![Princess Tower page with prices, rent and yield](docs/screenshots/building.jpg) |
+| ![JVC page showing where its 1-bed prices, rent, yield and price change stand among other areas](docs/screenshots/area-page.jpg) | ![Princess Tower page showing where its 1-bed price, rent and yield stand among other buildings in Dubai Marina](docs/screenshots/building.jpg) |
 
 | Rental yield | Arabic answer |
 |---|---|
