@@ -84,6 +84,17 @@ By default, questions are read by a free, rule-based **built-in reader**. Claude
 
 Claude calls are billed by Anthropic. `DAILY_CLAUDE_CALL_LIMIT` (default 50) caps calls per day. If Claude fails or the limit is reached, the built-in reader answers instead and the page says so.
 
+### AI backup for unclear questions
+
+The deployed site also asks a free Cloudflare Workers AI model (`gpt-oss-20b`) for help, but only when the built-in reader says it didn't follow a question. See `server/assist.ts`.
+
+- **Code still finds the places and works out every figure.** Known place names are replaced with `PLACE1` and `PLACE2` before the question is sent, and the model only fills in a small form. Code turns the form into a plain question, and the built-in reader reads that with all its usual checks.
+- **It can't add anything.** A reply is thrown away if it has an amount that isn't in the question, leaves one out, or names a place the site doesn't know. Details the built-in reader was sure of win.
+- **It can still misread a question**, so the answer says an AI model helped and shows how the question was read.
+- **It isn't needed.** If the model is slow, down or over the day's free allowance, the built-in answer is shown, and that answer isn't cached.
+
+Cloudflare's free plan includes 10,000 units a day, and one of these questions uses about 17, so roughly 580 a day. To turn the backup off, remove the `ai` line from `wrangler.jsonc`. It's off in `npm run dev`, tests and evals.
+
 ## How it works
 
 ```text
@@ -111,6 +122,8 @@ Measured on 25 December 2026. Everyday wording is handled in `server/wording.ts`
 Each earlier held-out set was moved into the regression questions once its misses had been studied. That matters: after the first round of rules, a set written at the same time as them scored 81/83, but one written afterwards scored only 32/52. The held-out figure is the first score. Two answers that misled ("off-plan excluded" read as off-plan, and "more sales" answered with prices) were fixed afterwards, so a new run shows 47/60.
 
 Most remaining misses are phrases the rules don't know. When the reader skips a word, the answer says so. When it can't answer, it suggests questions about the same home that it can. The Claude reader has not been scored yet; `ANTHROPIC_API_KEY=... npm run eval:holdout` runs the same questions through it.
+
+The AI backup was scored separately on 26 December 2026, on the real records with new questions. The first 36, half slang and some Arabic, went from 26 right to 31. After changes, 26 more went from 20 to 22. Rules for the worst misses were added after that. Among the 473 questions in the three sets above, 46 trigger the backup.
 
 ## Arabic
 
@@ -222,6 +235,7 @@ server/
   app.ts               Hono API: GET /api/meta, GET /api/snapshot, POST /api/ask (30 questions/min per visitor)
   ask.ts               the full pipeline, question to answer
   demoPlanner.ts       built-in rule-based reader
+  assist.ts            free AI backup for questions the built-in reader is unsure about
   claudePlanner.ts     Claude reader (structured outputs, prompt caching)
   plan.ts              query-plan schema, checks and the readable summary
   compile.ts           plan → parameterised SQL
@@ -307,7 +321,7 @@ The public demo runs as one Cloudflare Worker: the web app as static assets, the
 - **Database writes** (100,000 rows a day): the data is split into files of at most 90,000 rows, loaded one a day.
 - **Bots:** a [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) check is required before the first question. A passed check is remembered for 12 hours in a signed cookie.
 
-Local `npm run dev` has none of these limits. The public demo uses the built-in reader, not Claude.
+Local `npm run dev` has none of these limits. The public demo uses the built-in reader with the free AI backup, not Claude.
 
 ```bash
 npx wrangler login

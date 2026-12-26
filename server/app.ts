@@ -111,7 +111,10 @@ app.post("/api/ask", async (c) => {
 
   const language = (body as { language?: unknown }).language === "ar" ? "ar" : "en";
   try {
-    return c.json(await ask(question, language));
+    const result = await ask(question, language);
+    // Without the AI backup's reply the answer may be better next time, so it isn't cached.
+    if (result.planner.retry) c.header("cache-control", "no-store");
+    return c.json(result);
   } catch (err) {
     console.error("ask failed:", err);
     return c.json({ error: "Something went wrong answering that. Please try again." }, 500);

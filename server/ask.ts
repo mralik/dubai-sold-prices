@@ -13,6 +13,7 @@ import { loadBuildingSales, mergeSales } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
 import { asksAboutPrice, asksWithinBudget, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, unusedPhrases } from "./demoPlanner";
+import { assist, ASSIST_MODEL, assistantReady, isUnsure } from "./assist";
 import { clarify, correctionNote, similarPlaces } from "./wording";
 import { loadHistory, writeHistoryAnswer, type History } from "./history";
 import { checkPrice, formatAsking, tooFewToCheck, type PriceCheck } from "./priceCheck";
@@ -26,11 +27,12 @@ import { checkRent, type RentCheck } from "./rentCheck";
 import { answerRents, rentsForSales, type RentResult } from "./rents";
 import { isUnusual, unusualNote } from "./unusual";
 
-export type PlannerMode = "claude" | "demo";
+/** "assisted": the built-in reader, with an AI model's help on the wording. */
+export type PlannerMode = "claude" | "demo" | "assisted";
 
 export interface AskResult {
   question: string;
-  planner: { mode: PlannerMode; model: string | null; costUsd: number | null; note: string | null };
+  planner: { mode: PlannerMode; model: string | null; costUsd: number | null; note: string | null; /** The AI backup was needed but didn't reply, so this answer isn't kept. */ retry?: boolean };
   plan: QueryPlan;
   interpretation: string[];
   placeLabels: string[];
@@ -83,6 +85,9 @@ const FREE_PLAN_LIMITS = process.env.FREE_PLAN_LIMITS === "1";
 export const FREE_PLAN_MAX_SALES = 25_000;
 export const NEEDS_A_PLACE = "This free demo answers one area or community at a time. Add a place, for example \"1-bed apartments in JVC\" or \"Compare Dubai Marina and JVC\".";
 export const TOO_MANY_SALES = `That matches more than ${FREE_PLAN_MAX_SALES.toLocaleString("en-US")} sales, which is more than this free demo can work through. Add a property type, a bedroom count or a shorter period.`;
+/** Shown when the AI backup read the question, because it can misread one. */
+export const AI_HELPED = "An AI model helped read this question. Check that the details shown match what you meant.";
+export const NOT_IN_THE_RECORDS = "The sales and rent records can't answer that.";
 let usage = { day: "", calls: 0 };
 
 export function plannerMode(): PlannerMode {
@@ -135,13 +140,16 @@ export type Language = "en" | "ar";
 /** Answers a question in English or Arabic. A question in Arabic is read either way. */
 export async function ask(question: string, language: Language = "en"): Promise<AskResult> {
   const reading = readArabic(question);
-  const result = { ...await answerQuestion(reading?.english ?? question), question };
+  const result = { ...await answerQuestion(reading?.english ?? question, question), question };
   return language === "ar" ? arabicResult(result, reading) : result;
 }
 
-async function answerQuestion(original: string): Promise<AskResult> {
+/** `typed` is the visitor's own text, which may be Arabic. `original` is that text in English. */
+async function answerQuestion(original: string, typed: string): Promise<AskResult> {
   const started = Date.now();
-  const { text: question, corrected } = clarify(original);
+  const clarified = clarify(original);
+  const { corrected } = clarified;
+  let question = clarified.text;
   let rawPlan: QueryPlan;
   let planner: AskResult["planner"] = { mode: "demo", model: null, costUsd: null, note: null };
 
@@ -169,6 +177,18 @@ async function answerQuestion(original: string): Promise<AskResult> {
     if (plannerMode() === "claude") planner.note = "Today's Claude limit was reached, so the built-in reader answered.";
   }
 
+  if (planner.mode === "demo" && assistantReady() && isUnsure(rawPlan, question)) {
+    const helped = await assist(question, typed);
+    if (helped.kind === "reworded") {
+      question = helped.question;
+      rawPlan = demoPlan(question);
+    } else if (helped.kind === "unanswerable") {
+      rawPlan = { ...rawPlan, status: "unsupported", unsupportedReason: NOT_IN_THE_RECORDS };
+    }
+    if (helped.kind === "none") planner.retry = helped.retry;
+    else planner = { ...planner, mode: "assisted", model: ASSIST_MODEL };
+  }
+
   const filterReason = rawPlan.status === "ok" ? filterIntentUnsupportedReason(question, rawPlan) : null;
   if (filterReason) rawPlan = { ...rawPlan, status: "unsupported", unsupportedReason: filterReason };
 
@@ -178,7 +198,8 @@ async function answerQuestion(original: string): Promise<AskResult> {
     plan.propertyType = "villa";
     warnings.push("DLD records townhouses as villas, so this includes both.");
   }
-  if (planner.mode === "demo") warnings.push(...corrected.map(correctionNote));
+  if (planner.mode === "assisted" && plan.status === "ok") warnings.push(AI_HELPED);
+  if (planner.mode !== "claude") warnings.push(...corrected.map(correctionNote));
   // The built-in reader says which words it left out. Claude reads the whole question.
   if (planner.mode === "demo" && plan.status === "ok") {
     const unused = unusedPhrases(question);

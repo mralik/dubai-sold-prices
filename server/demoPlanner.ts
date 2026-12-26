@@ -583,6 +583,12 @@ export function placeSpans(question: string): Span[] {
   return spans;
 }
 
+/** Details stated outright in a question, even when the rest of it wasn't understood. */
+export function explicitDetails(question: string): { rooms: QueryPlan["rooms"]; propertyType: QueryPlan["propertyType"]; dates: DateRange | null; rent: RentAsked | null; asking: AskingPrice | null; budget: number | null } {
+  const { masked } = locate(tidyQuestion(question));
+  return { rent: readRent(masked), asking: readAsking(masked), budget: readBudget(masked)?.price ?? null, rooms: findRooms(masked), propertyType: findType(masked), dates: matchDates(masked)?.range ?? null };
+}
+
 /** Single words the reader has no use for. `q` is lower case with single spaces. */
 export function unusedWords(q: string): Span[] {
   const { masked, buildings } = locate(q);

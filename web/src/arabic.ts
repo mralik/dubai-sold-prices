@@ -14,6 +14,7 @@ export const ARABIC: Record<string, string> = {
   "To {month}": "حتى {month}",
   "DLD data": "بيانات الأراضي والأملاك",
   "Built-in reader": "القارئ المدمج",
+  "Built-in reader with AI help": "القارئ المدمج بمساعدة الذكاء الاصطناعي",
   "Questions are read by {model}": "يقرأ الأسئلة {model}",
   "Questions are read by the built-in reader": "يقرأ الأسئلة القارئ المدمج",
 

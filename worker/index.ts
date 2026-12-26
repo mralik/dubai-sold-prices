@@ -3,6 +3,7 @@
 
 import "./setup";
 import app from "../server/app";
+import { useAssistant } from "../server/assist";
 import { useDatabase } from "../server/database";
 import { d1Backend, rowsRead, type D1Database } from "./d1";
 import { hasHumanPass, verifyHuman } from "./human";
@@ -13,6 +14,8 @@ import arabicSnapshot from "./generated/snapshot.ar.json";
 
 interface Env {
   DB: D1Database;
+  /** Workers AI, the backup reader. Without it the built-in reader works alone. */
+  AI?: { run(model: string, input: object): Promise<unknown> };
   /** Cloudflare Turnstile keys. With no site key there's no human check (local runs). */
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
@@ -80,7 +83,7 @@ async function cachedAsk(request: Request, env: Env, ctx: Context): Promise<Resp
   if (hit) return withHeaders(hit, { "x-answer-cache": "hit" });
 
   const response = await forward();
-  if (response.status === 200) {
+  if (response.status === 200 && response.headers.get("cache-control") !== "no-store") {
     const copy = new Response(response.clone().body, response);
     copy.headers.set("cache-control", `public, max-age=${DAY}`);
     ctx.waitUntil(caches.default.put(key, copy));
@@ -92,6 +95,7 @@ async function cachedAsk(request: Request, env: Env, ctx: Context): Promise<Resp
 export default {
   async fetch(request: Request, env: Env, ctx: Context): Promise<Response> {
     useDatabase(d1Backend(env.DB));
+    useAssistant(env.AI ? (model, input) => env.AI!.run(model, input) : null);
     const { pathname, searchParams } = new URL(request.url);
     if (request.method === "GET" && pathname === "/api/meta") {
       return withHeaders(json({ ...meta, turnstileSiteKey: humanCheckOn(env) ? env.TURNSTILE_SITE_KEY : null }, 300));

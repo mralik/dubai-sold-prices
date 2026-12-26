@@ -24,6 +24,8 @@
       "database_id": "205ee7d4-2b20-4618-8593-d6ca91c0461d"
     }
   ],
+  // The AI backup for unclear questions (server/assist.ts). Remove this line to turn it off.
+  "ai": { "binding": "AI" },
   "vars": {
     "DATA_MODE": "dld",
     // Public Turnstile site key. The secret key is set with: npx wrangler secret put TURNSTILE_SECRET_KEY

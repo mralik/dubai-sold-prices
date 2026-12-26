@@ -14,7 +14,7 @@ export function Interpretation({ result }: { result: AskResult }) {
           {t("How your question was read")}
         </h2>
         <span className="inline-flex items-center gap-2 text-xs text-ink-400">
-          {planner.mode === "claude" ? planner.model : t("Built-in reader")}
+          {planner.mode === "claude" ? planner.model : planner.mode === "assisted" ? t("Built-in reader with AI help") : t("Built-in reader")}
           {planner.costUsd !== null && <span className="text-ink-500">· ${planner.costUsd.toFixed(4)}</span>}
           <span className="rounded-full bg-line/5 px-2 py-0.5 text-ink-400">{t("{ms} ms", { ms: result.timingMs })}</span>
         </span>
