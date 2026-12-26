@@ -250,7 +250,7 @@ html.theme-transition, html.theme-transition * {
     -webkit-print-color-adjust: exact;
   }
   .report-figures :is(figure, dl) { break-inside: avoid; }
-  .report-figures :is(h2, h2 + p) { break-after: avoid; }
+  .report-paper :is(h2, h2 + p) { break-after: avoid; }
   /* The yearly table then fits on the page of its chart. */
   .report-figures tbody :is(th, td) { padding-block: 2px; }
   .report-figures .card { padding-block: 12px 4px; }

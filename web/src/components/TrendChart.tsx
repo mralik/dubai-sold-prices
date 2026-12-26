@@ -12,7 +12,7 @@ export const PALETTE = {
   light: { gold: "#8d6b35", teal: "#0e8c7f", axis: "#5b6479", grid: "rgba(42,34,20,0.08)", tipBg: "#ffffff", tipText: "#121827", tipLabel: "#76551f", legend: "#3b4459" },
 };
 
-export function TrendChart({ result, printMode = false }: { result: AskResult; printMode?: boolean }) {
+export function TrendChart({ result, printMode = false }: { result: AskResult; /** On paper: light colours, and no animation that a print could catch half-drawn. */ printMode?: boolean }) {
   const { theme } = useTheme();
   const c = PALETTE[printMode ? "light" : theme];
   const GOLD = c.gold;
@@ -67,13 +67,13 @@ export function TrendChart({ result, printMode = false }: { result: AskResult; p
                 ))}
               </defs>
               {axes}
-              {seriesKeys.map((k, i) => <Bar key={k} dataKey={k} fill={`url(#bar-${i % COLORS.length})`} radius={[6, 6, 0, 0]} maxBarSize={26} />)}
+              {seriesKeys.map((k, i) => <Bar key={k} isAnimationActive={!printMode} dataKey={k} fill={`url(#bar-${i % COLORS.length})`} radius={[6, 6, 0, 0]} maxBarSize={26} />)}
             </BarChart>
           ) : seriesKeys.length > 1 ? (
             <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               {axes}
               {seriesKeys.map((k, i) => (
-                <Line key={k} type="monotone" dataKey={k} stroke={COLORS[i % COLORS.length]} strokeWidth={2.5} dot={false} activeDot={{ r: 5, strokeWidth: 0 }} connectNulls={false} />
+                <Line key={k} isAnimationActive={!printMode} type="monotone" dataKey={k} stroke={COLORS[i % COLORS.length]} strokeWidth={2.5} dot={false} activeDot={{ r: 5, strokeWidth: 0 }} connectNulls={false} />
               ))}
             </LineChart>
           ) : (
@@ -85,7 +85,7 @@ export function TrendChart({ result, printMode = false }: { result: AskResult; p
                 </linearGradient>
               </defs>
               {axes}
-              <Area type="monotone" dataKey="value" stroke={GOLD} strokeWidth={2.5} fill="url(#area-gold)" dot={series.length <= 12 ? { r: 3, fill: GOLD, strokeWidth: 0 } : false} activeDot={{ r: 5, strokeWidth: 0 }} connectNulls={false} />
+              <Area isAnimationActive={!printMode} type="monotone" dataKey="value" stroke={GOLD} strokeWidth={2.5} fill="url(#area-gold)" dot={series.length <= 12 ? { r: 3, fill: GOLD, strokeWidth: 0 } : false} activeDot={{ r: 5, strokeWidth: 0 }} connectNulls={false} />
             </AreaChart>
           )}
         </ResponsiveContainer>

@@ -61,6 +61,13 @@ describe("reports for rents, yields and yearly figures", () => {
   it("leaves out tips on what to ask next", async () => {
     expect(forClient('This compares ready homes only. Add "off-plan" to compare those instead.')).toBe("This compares ready homes only.");
     expect(forClient("Median rents in Dubai. Added value isn't counted.")).toBe("Median rents in Dubai. Added value isn't counted.");
+    expect(forClient("12 sales at unusually low prices aren't counted. They're listed separately.")).toBe("12 sales at unusually low prices aren't counted.");
+    expect(forClient("لم نحتسب 12 صفقة بيع بأسعار منخفضة على غير المعتاد، وهي مدرجة على حدة.")).toBe("لم نحتسب 12 صفقة بيع بأسعار منخفضة على غير المعتاد.");
+    const priceCheck = await ask("is 1.2M a fair price for a 1-bed apartment in JVC");
+    expect(priceCheck.answer!.details.join(" ")).toContain('Add "off-plan"');
+    expect(report(priceCheck)).toContain("I compared it with ready homes.");
+    expect(report(priceCheck)).not.toContain("off-plan&quot;");
+    expect(forClient("That's very far from the usual price here. Check that the price and the details are right.")).toBe("That's very far from the usual price here.");
     const compared = await ask("compare JVC and Dubai Marina 1-bed prices year by year");
     expect(compared.answer!.details.join(" ")).toContain('Add "off-plan"');
     expect(report(compared)).not.toContain("to compare those instead");

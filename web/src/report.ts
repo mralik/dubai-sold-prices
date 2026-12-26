@@ -36,8 +36,10 @@ export function reportSources(result: AskResult): string[] {
   return showsSales ? [RENT_SOURCE_URL, DLD_SOURCE_URL] : [RENT_SOURCE_URL];
 }
 
-/** Leaves out tips on what to ask next, which mean nothing to a client. */
-export const forClient = (text: string): string => text.replace(/(?:^|(?<=\.) )(?:Add|Ask|If it's|أضف|اسأل|إذا كان|حدد) .*$/, "");
+/** Leaves out tips on what to ask or check next, and mentions of a list the report doesn't have. They mean nothing to a client. */
+export const forClient = (text: string): string => text
+  .replace(/(?:^|(?<=\.) )(?:Add|Ask|Check that|If it's|أضف|اسأل|تأكد من|تحقق من|إذا كان|حدد) .*$/, "")
+  .replace(/ (?:It's|They're) listed separately\.$|، وهي مدرجة على حدة(?=\.$)/, "");
 /** The answer's other sentences, as a client should read them. */
 export const reportDetails = (result: AskResult): string[] => (result.answer?.details ?? []).map(forClient).filter(Boolean);
 

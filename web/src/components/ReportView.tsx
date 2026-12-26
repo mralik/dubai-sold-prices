@@ -101,7 +101,7 @@ export default function ReportView({ result, agent, onClose }: Props) {
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
               <p className="text-xs font-semibold text-slate-500">{result.budget ? withinLabel(result.budget) : comparing ? t("Side by side") : t("Asking price against past sales")}</p>
               <p className="mt-1 font-semibold">{result.answer.headline}</p>
-              {(result.priceCheck || comparing) && <p className="mt-1 text-sm text-slate-600">{result.answer.details.join(" ")}</p>}
+              {(result.priceCheck || comparing) && <p className="mt-1 text-sm text-slate-600">{reportDetails(result).join(" ")}</p>}
             </div>
           )}
           {summary && (comparing ? (
