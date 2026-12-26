@@ -2,7 +2,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hasArabic } from "../server/arabic/letters";
 import { homesFrom } from "../server/areaPages";
-import { initialSalesIn, initialSalesNote, isInitialSale } from "../server/initialSales";
+import { createTable, computeRentFigures } from "../data/rentFigures";
+import { withDuckDb } from "../data/duckdb";
+import { RentCard } from "../web/src/components/RentCard";
+import { rentRows, type RentPlace } from "../server/rents";
+import { demoPlan } from "../server/demoPlanner";
+import { initialSalesIn, initialSalesNote, initialYieldNote, isInitialSale } from "../server/initialSales";
 import type { AskResult } from "../server/ask";
 import { initialSalesLines } from "../web/src/report";
 import { Homes } from "../web/src/components/AreaView";
@@ -59,12 +64,41 @@ describe("initial sales", () => {
     expect(initialSalesLines(result({}))).toEqual([]); // the report doesn't show the ready median on its own
   });
 
+  it("get a note beside a yield they move, with the same rents", async () => {
+    const home = { area: "Marsa Dubai", master: "", project: "", type: "apartment", rooms: "3" };
+    const text = { area: "VARCHAR", master: "VARCHAR", project: "VARCHAR", type: "VARCHAR", rooms: "VARCHAR", size: "DOUBLE" };
+    const figuresFor = (initialPrice: number, otherSize: number) => withDuckDb(async (db) => {
+      await createTable(db, "contracts", { ...text, start_date: "VARCHAR", kind: "VARCHAR", rent: "DOUBLE" }, Array.from({ length: 12 }, () => ({ ...home, start_date: "2026-03-01", kind: "new", rent: 120_000, size: 1500 })));
+      await createTable(db, "ready_sales", { ...text, id: "VARCHAR", date: "VARCHAR", building: "VARCHAR", price: "DOUBLE" }, [
+        ...sales(14, 2_000_000, 11).map((sale) => ({ ...home, id: sale.transaction_id, date: "2026-04-01", building: "", price: sale.price_aed, size: otherSize })),
+        ...sales(16, initialPrice, 41).map((sale) => ({ ...home, id: sale.transaction_id, date: "2026-04-01", building: "", price: sale.price_aed, size: 1500 })),
+      ]);
+      return (await computeRentFigures(db, { from: "2025-12", to: "2026-11" }, () => true))["area:Marsa Dubai"]!;
+    });
+    const rowsFor = (data: RentPlace) => rentRows([{ label: "Dubai Marina", data }], { ...demoPlan("rental yield for 3-bed apartments in Dubai Marina") }, "recent");
+    const [row] = rowsFor(await figuresFor(2_400_000, 1500));
+    expect(row).toMatchObject({ yield: 5, sales: { count: 30, price: 2_400_000 }, initial: { count: 16, total: 30, yield: 6 } });
+    expect(rowsFor(await figuresFor(2_050_000, 1500))[0]!.initial).toBeUndefined(); // moves the price by 2.5%
+    expect(rowsFor(await figuresFor(2_400_000, 900))[0]!.initial).toEqual({ count: 16, total: 30, yield: null }); // the others are much smaller
+    const card = (noted?: boolean) => renderToStaticMarkup(<RentCard result={{ rent: { role: "answer", period: "", rows: [row!], noted }, dataAttribution: "" }} />);
+    expect(card()).toContain("the yield would be about 6.0% instead of 5.0%");
+    expect(card(true)).not.toContain("initial sales"); // the answer above already says so
+    setLanguage("ar");
+    expect(card()).toContain("«بيع مبدئي»");
+    expect(card()).not.toContain("initial sales");
+  });
+
   it("are explained in Arabic answers", async () => {
     const { arabicSentence } = await import("../server/arabic/write");
     const mixed = [...sales(14, 2_000_000, 11), ...sales(16, 3_000_000, 41)];
     for (const options of [{ ready: true, perSqft: false }, { ready: true, perSqft: false, building: true }, { ready: true, perSqft: true, side: "JVC" }, { ready: false, perSqft: false, side: "3-bed in JVC" }]) {
       const text = arabicSentence(initialSalesNote(mixed, options)!)!;
       expect(hasArabic(text)).toBe(true);
+      expect(text).toContain("«بيع مبدئي»");
+      expect(text).not.toMatch(/[A-Za-z]/);
+    }
+    for (const without of [6, null]) for (const options of [{}, { side: "JVC" }, { building: true }]) {
+      const text = arabicSentence(initialYieldNote({ count: 16, total: 30, yield: without }, options)!)!;
       expect(text).toContain("«بيع مبدئي»");
       expect(text).not.toMatch(/[A-Za-z]/);
     }

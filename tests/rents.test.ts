@@ -84,7 +84,7 @@ describe("computeRentFigures", () => {
     const text = { area: "VARCHAR", master: "VARCHAR", project: "VARCHAR", type: "VARCHAR", rooms: "VARCHAR", size: "DOUBLE" };
     const figures = await withDuckDb(async (db) => {
       await createTable(db, "contracts", { ...text, start_date: "VARCHAR", kind: "VARCHAR", rent: "DOUBLE" }, Array.from({ length: 11 }, (_, i) => ({ ...contract, rent: 80_000 + i * 1000, start_date: i < 1 ? "2025-12-05" : contract.start_date })));
-      await createTable(db, "ready_sales", { ...text, date: "VARCHAR", building: "VARCHAR", price: "DOUBLE" }, [{ ...contract, date: "2026-04-01", building: "Lake View", price: 1_000_000 }]);
+      await createTable(db, "ready_sales", { ...text, id: "VARCHAR", date: "VARCHAR", building: "VARCHAR", price: "DOUBLE" }, [{ ...contract, id: "1-11-2026-1", date: "2026-04-01", building: "Lake View", price: 1_000_000 }]);
       return computeRentFigures(db, { from: "2025-12", to: "2026-11" }, () => true);
     });
     expect(Object.keys(figures)).toEqual(["all", "area:Al Thanyah Fifth", "building:lake view|Al Thanyah Fifth", "community:JLT"]);

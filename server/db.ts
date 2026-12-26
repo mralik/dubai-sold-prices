@@ -81,8 +81,8 @@ async function loadRents(sales: SaleRecord[]): Promise<Record<string, RentPlace>
   const text = { area: "VARCHAR", master: "VARCHAR", project: "VARCHAR", type: "VARCHAR", rooms: "VARCHAR", size: "DOUBLE" };
   return withDuckDb(async (duckdb) => {
     await createTable(duckdb, "contracts", { ...text, start_date: "VARCHAR", kind: "VARCHAR", rent: "DOUBLE" }, generateRents(sales));
-    await createTable(duckdb, "ready_sales", { ...text, date: "VARCHAR", building: "VARCHAR", price: "DOUBLE" }, sales.filter((sale) => sale.registration === "ready").map((sale) => ({
-      date: sale.instance_date, area: sale.area_name_en, master: sale.master_project ?? sale.area_name_en, project: sale.project_name, building: sale.project_name,
+    await createTable(duckdb, "ready_sales", { ...text, id: "VARCHAR", date: "VARCHAR", building: "VARCHAR", price: "DOUBLE" }, sales.filter((sale) => sale.registration === "ready").map((sale) => ({
+      id: sale.transaction_id, date: sale.instance_date, area: sale.area_name_en, master: sale.master_project ?? sale.area_name_en, project: sale.project_name, building: sale.project_name,
       type: sale.property_type, rooms: sale.rooms, price: sale.price_aed, size: sale.size_sqft,
     })));
     return computeRentFigures(duckdb, { from: DATA_INFO.rents!.windowFrom, to: DATA_INFO.rents!.windowTo }, (key) => canonicalBuilding(key) !== null);

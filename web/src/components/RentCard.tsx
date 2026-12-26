@@ -2,7 +2,7 @@ import { KeyRound } from "lucide-react";
 import { Fragment } from "react";
 import type { AskResult } from "../api";
 import { RENT_SOURCE_URL, isDldData } from "../dataSource";
-import { aed, contractsCount, dirhams, salesCount } from "../format";
+import { aed, contractsCount, dirhams, num, salesCount } from "../format";
 import { t } from "../language";
 
 type RentRow = NonNullable<AskResult["rent"]>["rows"][number];
@@ -96,6 +96,14 @@ export function RentCard({ result }: { result: Pick<AskResult, "rent" | "dataAtt
         ))}
       </div>
 
+      {!rent.noted && rent.rows.map(({ place, home, initial, yield: shown }) => initial && (
+        <p key={`${place}-${home}`} className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-400">
+          {t(initial.yield === null
+            ? "{home}: {count} of the {total} ready sales are recorded as initial sales. The other homes sold are too different from the homes rented to work out a yield without them."
+            : "{home}: {count} of the {total} ready sales are recorded as initial sales. Without them, and with the same rents, the yield would be about {without}% instead of {shown}%.",
+          { home: places.length > 1 ? `${home}, ${place}` : home, count: num(initial.count), total: num(initial.total), without: initial.yield?.toFixed(1) ?? "", shown: shown!.toFixed(1) })}
+        </p>
+      ))}
       <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
         {showYield && `${t("Gross yield is the median rent on new contracts divided by the median price of ready sales. It's before service charges, empty months, fees and tax, and it isn't a forecast or advice.")} `}
         {isDldData(result.dataAttribution) && (

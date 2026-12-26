@@ -9,6 +9,7 @@ import { formatAed, formatNumber, highestAndLowest, subject, type Answer } from 
 import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
 import { ALL_PLACES, changeText, partialYear, placeKey, yearsBetween, type History, type HistoryLine } from "./history";
+import { initialYieldNote } from "./initialSales";
 import type { ResolvedPlace } from "./placeLabels";
 import { periodLabel, type QueryPlan } from "./plan";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
@@ -37,6 +38,8 @@ export interface RentPlace {
   rents: Record<string, ByPeriod<RentFigure>>;
   /** Ready homes only: "type|rooms" -> period. */
   sales: Record<string, ByPeriod<SaleFigure>>;
+  /** Where "initial sales" clearly move the recent ready price: "type|rooms" -> [how many, then the sale figure without them]. */
+  initial?: Record<string, number[]>;
   /** Recent rents for checking one: every rent, sorted, or 41 evenly spaced points from the lowest to the highest. Same keys as `rents`, without "any". */
   spread?: Record<string, number[]>;
 }
@@ -66,6 +69,8 @@ export interface RentRow {
   sales: { count: number; price: number | null };
   yield: number | null;
   gap: YieldGap | null;
+  /** Set when "initial sales" clearly move the price behind this yield. `yield` is the one without them, or null if it can't be worked out. */
+  initial?: { count: number; total: number; yield: number | null };
 }
 
 export interface RentResult {
@@ -73,6 +78,8 @@ export interface RentResult {
   role: "answer" | "extra";
   period: string;
   rows: RentRow[];
+  /** True when the answer already has the note about initial sales. */
+  noted?: boolean;
   /** The figures the answer leads with, one per place or bedroom count, or per home for the yields of one place. */
   sides?: RentHeadline[];
 }
@@ -103,6 +110,8 @@ const side = (figure: RentFigure | undefined): RentSide => ({ count: figure?.[0]
 function rentRow(label: string, data: RentPlace, type: string, rooms: string, period: string): RentRow {
   const fresh = data.rents[`${type}|${rooms}|new`]?.[period];
   const sale = data.sales[`${type}|${rooms}`]?.[period];
+  const [initialCount, ...others] = period === RECENT ? data.initial?.[`${type}|${rooms}`] ?? [] : [];
+  const without = initialCount ? grossYield(fresh, others) : null;
   const result = label === CITY ? { gap: "citywide" as const } : grossYield(fresh, sale);
   return {
     place: label, home: homeName(type, rooms), type, rooms,
@@ -111,6 +120,7 @@ function rentRow(label: string, data: RentPlace, type: string, rooms: string, pe
     sales: { count: sale?.[0] ?? 0, price: sale?.[1] ?? null },
     yield: "value" in result ? result.value : null,
     gap: "gap" in result ? result.gap : null,
+    ...(without && "value" in result ? { initial: { count: initialCount!, total: sale![0]!, yield: "value" in without ? without.value : null } } : {}),
   };
 }
 
@@ -124,6 +134,7 @@ export function rentRows(places: LoadedPlace[], plan: QueryPlan, period: string)
 export interface LoadedPlace {
   label: string;
   data: RentPlace | null;
+  building?: boolean;
   /** Set when bedroom counts are compared: the place alone, and the bedrooms of this side. */
   name?: string;
   rooms?: string;
@@ -133,7 +144,7 @@ export async function loadRentPlaces(places: ResolvedPlace[]): Promise<{ places:
   const keys = places.length ? places.map(placeKey) : [ALL_PLACES];
   const sql = `SELECT place, data\nFROM rent_figures\nWHERE place IN (${keys.map(() => "?").join(", ")})`;
   const found = new Map((await query<{ place: string; data: string }>(sql, keys)).map((row) => [row.place, JSON.parse(row.data) as RentPlace]));
-  return { sql, places: keys.map((key, i) => ({ label: places[i]?.label ?? CITY, data: found.get(key) ?? null, ...(places[i]?.rooms ? { name: places[i].place!, rooms: places[i].rooms } : {}) })) };
+  return { sql, places: keys.map((key, i) => ({ label: places[i]?.label ?? CITY, data: found.get(key) ?? null, ...(places[i]?.kind === "building" ? { building: true } : {}), ...(places[i]?.rooms ? { name: places[i].place!, rooms: places[i].rooms } : {}) })) };
 }
 
 const window = () => DATA_INFO.rents!;
@@ -219,7 +230,7 @@ export async function answerRents(plan: QueryPlan, resolved: ResolvedPlace[], op
   const answer = isTrend && history ? trendAnswer(scope, history, from, to, places.map((item) => item.label)) : wantsYield ? yieldAnswer(scope, places, rows, period) : rentAnswer(scope, places, period, options.monthly);
   if (wantsYield) answer.details.push(GROSS_NOTE);
   else answer.details.push("These are one-year contracts for a single home.");
-  return { answer, rent: { role: "answer", period: periodTitle(period), rows, sides: headlineFigures(scope, places, rows, period) }, history, sql, warnings };
+  return { answer, rent: { role: "answer", period: periodTitle(period), rows, ...(wantsYield && !isTrend && hasRooms && scope.propertyType !== "any" ? { noted: true } : {}), sides: headlineFigures(scope, places, rows, period) }, history, sql, warnings };
 }
 
 /** The same figures as the headline, for the share card. A side without a reliable one is left out. */
@@ -331,6 +342,7 @@ function yieldAnswer(plan: QueryPlan, places: LoadedPlace[], rows: RentRow[], pe
     const who = subject({ ...plan, registration: "ready" }, place.label);
     if (row.yield === null) return { value: null, text: `I can't give a yield for ${who} ${when}, because ${GAP_TEXT[row.gap!]}.` };
     details.push(`${places.length > 1 ? `${place.label}: ` : ""}${places.length > 1 ? "a" : "A"} median rent of ${money(row.new.rent!)} a year on ${contractWord("new", row.new.count)}, against a median price of ${formatAed(row.sales.price!)} from ${formatNumber(row.sales.count)} ready sales.`);
+    if (row.initial) details.push(initialYieldNote(row.initial, { ...(places.length > 1 ? { side: place.label } : {}), building: place.building }));
     return { value: row.yield, text: `The gross rental yield for ${who} was about ${pct(row.yield)} ${when}.` };
   });
   // Lead with a place that has a figure.

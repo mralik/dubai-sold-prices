@@ -72,7 +72,7 @@ describe("the stored rents", () => {
     const make = (count: number, extra: object) => Array.from({ length: count }, (_, i) => ({ ...row, rent: 100_000 - i * 100, ...extra }));
     const figures = await withDuckDb(async (db) => {
       await createTable(db, "contracts", { ...text, start_date: "VARCHAR", kind: "VARCHAR", rent: "DOUBLE" }, [...make(41, { kind: "new" }), ...make(201, { kind: "renewed" }), ...make(9, { kind: "new", rooms: "2" }), ...make(5, { kind: "new", start_date: "2024-03-01", rent: 1 })]);
-      await createTable(db, "ready_sales", { ...text, date: "VARCHAR", building: "VARCHAR", price: "DOUBLE" }, [{ ...row, date: "2026-04-01", building: "", price: 1_000_000 }]);
+      await createTable(db, "ready_sales", { ...text, id: "VARCHAR", date: "VARCHAR", building: "VARCHAR", price: "DOUBLE" }, [{ ...row, id: "1-11-2026-1", date: "2026-04-01", building: "", price: 1_000_000 }]);
       return computeRentFigures(db, { from: "2025-12", to: "2026-11" }, () => true);
     });
     const spread = figures["area:A"]!.spread!;

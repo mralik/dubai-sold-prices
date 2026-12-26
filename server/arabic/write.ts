@@ -160,6 +160,8 @@ const SENTENCES: [RegExp, Write][] = [
   rule(`(Off-plan|Ready) · (${MONEY}(?: per sq ft)?) · (${N}) sales`, (m) => `${m[1] === "Ready" ? "جاهز" : "على الخارطة"} · ${figure(m[2]!)} · ${count(m[3]!, "sale", true)}`),
   rule(`(?:For (.+), )?(${N}) of (?:these|the) (${N}) (ready )?sales are recorded as initial sales(, often in newer buildings)?\\. Without them, the (?:ready )?median would be (${MONEY})( per sq ft)?\\.`, (m) =>
     `${m[1] ? `${place(m[1])}: ` : ""}من أصل ${m[3]} من صفقات ${m[4] ? "العقارات الجاهزة" : "البيع"}، سُجلت ${m[2]} على أنها «بيع مبدئي»${m[5] ? "، وغالبًا في مبانٍ أحدث" : ""}. من دونها يصبح السعر الوسيط ${m[4] ? "للجاهز " : ""}${arabicMoney(m[6]!)}${m[7] ? " للقدم المربعة" : ""}.`),
+  rule(`(?:For (.+), )?(${N}) of (?:these|the) (${N}) ready sales are recorded as initial sales(, often in newer buildings)?\\. (?:Without them, and with the same rents, the yield would be about (${PCT})|The other homes sold are .+)\\.`, (m) =>
+    `${m[1] ? `${place(m[1])}: ` : ""}من أصل ${m[3]} من صفقات العقارات الجاهزة، سُجلت ${m[2]} على أنها «بيع مبدئي»${m[4] ? "، وغالبًا في مبانٍ أحدث" : ""}. ${m[5] ? `من دونها، ومع الإيجارات نفسها، يصبح العائد نحو ${m[5]}` : "المنازل المباعة الأخرى مختلفة كثيرًا عن المنازل المؤجرة، فلا يمكن حساب عائد من دونها"}.`),
   rule("1 sale at an unusually low price isn't counted\\. It's listed separately\\.", () => "لم نحتسب صفقة واحدة مسجلة بسعر منخفض على غير المعتاد، وهي مدرجة على حدة."),
   rule(`(${N}) sales at unusually low prices aren't counted\\. They're listed separately\\.`, (m) => `لم نحتسب ${count(m[1]!, "sale")} بأسعار منخفضة على غير المعتاد، ${m[1] === "2" ? "وهما مدرجتان" : "وهي مدرجة"} على حدة.`),
 

@@ -5,6 +5,7 @@ import { COMMUNITY_DEFINITIONS } from "../server/communities";
 import { buildingKey, normalizeName, saleBuildings } from "../server/buildings";
 import { ALL_PLACES, placeKey } from "../server/history";
 import { SPREAD_POINTS } from "../server/rentCheck";
+import { INITIAL_SALE_SQL, MIN_SHIFT } from "../server/initialSales";
 import { RECENT, type RentPlace } from "../server/rents";
 import { LOW_SAMPLE_THRESHOLD } from "../server/thresholds";
 import type { DuckDBConnection } from "@duckdb/node-api";
@@ -35,7 +36,7 @@ async function linkPlaces(db: DuckDBConnection, table: string, keys: string[], p
 
 /**
  * Needs two tables: contracts (start_date, area, master, project, type, rooms, kind, rent, size)
- * and ready_sales (date, area, master, project, building, type, rooms, price, size).
+ * and ready_sales (id, date, area, master, project, building, type, rooms, price, size).
  * `known` limits building rows to names the question reader can find.
  */
 export async function computeRentFigures(db: DuckDBConnection, window: { from: string; to: string }, known: (building: string) => boolean): Promise<Record<string, RentPlace>> {
@@ -77,6 +78,17 @@ export async function computeRentFigures(db: DuckDBConnection, window: { from: s
     if (!found) continue;
     const count = Number(row.n);
     (found.sales[`${row.type}|${row.rooms}`] ??= {})[String(row.period)] = count < LOW_SAMPLE_THRESHOLD ? [count] : [count, whole(row.price), whole(row.size), whole(row.psf)];
+  }
+
+  // Where "initial sales" clearly move the recent price, the price without them. The rule is the one in server/initialSales.ts.
+  const initial = await rows(db, `SELECT p.place, s.type, s.rooms, count(*) FILTER (is_initial) AS n, count(*) AS total, median(s.price) AS every,
+      median(s.price) FILTER (NOT is_initial) AS price, median(s.size) FILTER (NOT is_initial) AS size, median(s.price / s.size) FILTER (NOT is_initial) AS psf
+    FROM (SELECT *, ${INITIAL_SALE_SQL("id")} AS is_initial FROM ready_sales) s JOIN ready_sales_places p USING (${saleKeys.join(", ")})
+    WHERE substr(s.date, 1, 7) BETWEEN ${sqlString(window.from)} AND ${sqlString(window.to)} AND s.type IS NOT NULL AND s.rooms IS NOT NULL
+    GROUP BY ALL HAVING n >= ${LOW_SAMPLE_THRESHOLD} AND total - n >= ${LOW_SAMPLE_THRESHOLD} AND abs(price / every - 1) > ${MIN_SHIFT} ORDER BY ALL`);
+  for (const row of initial) {
+    const found = places[String(row.place)];
+    if (found) (found.initial ??= {})[`${row.type}|${row.rooms}`] = [Number(row.n), Number(row.total) - Number(row.n), whole(row.price), whole(row.size), whole(row.psf)];
   }
 
   // A building with too few contracts in every period has nothing to show.

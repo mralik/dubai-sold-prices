@@ -46,7 +46,7 @@ export async function buildRentFiles(): Promise<void> {
     // The same unusually low prices are left out as in every other figure.
     const sales = await rows(db, `SELECT transaction_id, instance_date, area_name_en, project_name, building_name, property_type, rooms, registration, price_aed::DOUBLE AS price_aed, price_per_sqft::DOUBLE AS price_per_sqft FROM ${history}`) as unknown as (SaleRecord & { building_name: string })[];
     await createTable(db, "unusual", { id: "VARCHAR" }, [...findUnusualSales(sales, meta.from)].map((id) => ({ id })));
-    await db.run(`CREATE TEMP TABLE ready_sales AS SELECT instance_date AS date, area_name_en AS area, master_project AS master, project_name AS project, building_name AS building,
+    await db.run(`CREATE TEMP TABLE ready_sales AS SELECT transaction_id AS id, instance_date AS date, area_name_en AS area, master_project AS master, project_name AS project, building_name AS building,
         property_type AS type, rooms, price_aed::DOUBLE AS price, size_sqft::DOUBLE AS size
       FROM ${history} WHERE registration = 'ready' AND transaction_id NOT IN (SELECT id FROM unusual)`);
     await db.run(`CREATE TEMP TABLE contracts AS SELECT * FROM read_parquet(${sqlString(rentsFile)})`);

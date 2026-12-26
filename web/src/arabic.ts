@@ -106,6 +106,8 @@ export const ARABIC: Record<string, string> = {
   "Sales": "الصفقات",
   "{home}: {count} of the {total} ready sales are recorded as initial sales, often in newer buildings. Without them, the ready median would be {price}.": "{home}: من أصل {total} من صفقات العقارات الجاهزة، سُجلت {count} على أنها «بيع مبدئي»، وغالبًا في مبانٍ أحدث. من دونها يصبح السعر الوسيط للجاهز {price}.",
   "{home}: {count} of the {total} ready sales are recorded as initial sales. Without them, the ready median would be {price}.": "{home}: من أصل {total} من صفقات العقارات الجاهزة، سُجلت {count} على أنها «بيع مبدئي». من دونها يصبح السعر الوسيط للجاهز {price}.",
+  "{home}: {count} of the {total} ready sales are recorded as initial sales. Without them, and with the same rents, the yield would be about {without}% instead of {shown}%.": "{home}: من أصل {total} من صفقات العقارات الجاهزة، سُجلت {count} على أنها «بيع مبدئي». من دونها، ومع الإيجارات نفسها، يصبح العائد نحو {without}% بدلًا من {shown}%.",
+  "{home}: {count} of the {total} ready sales are recorded as initial sales. The other homes sold are too different from the homes rented to work out a yield without them.": "{home}: من أصل {total} من صفقات العقارات الجاهزة، سُجلت {count} على أنها «بيع مبدئي». المنازل المباعة الأخرى مختلفة كثيرًا عن المنازل المؤجرة، فلا يمكن حساب عائد من دونها.",
   "Unusually low prices left out": "دون الأسعار المنخفضة على غير المعتاد",
   "All matching transactions": "كل الصفقات المطابقة",
   "Middle half": "النصف الأوسط",
