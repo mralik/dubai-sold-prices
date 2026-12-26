@@ -100,7 +100,7 @@ describe("the page itself", () => {
   });
 
   it("writes a finished file with its own title, address and figures", async () => {
-    const data = await areaData("jvc", "en") as AreaData & { page: Awaited<ReturnType<typeof pageOf>> };
+    const data = await areaData("jvc", "en") as unknown as AreaData & { page: Awaited<ReturnType<typeof pageOf>> };
     const page = { ...data.page, name: "</script><b>$&" };
     const html = fillPage(template, { ...areaPageMeta(data.page), language: "ar", path: "/ar/areas/jvc", englishPath: "/areas/jvc", arabicPath: "/ar/areas/jvc", body: "<p>$1 body</p>", data: { ...data, page } });
     expect(html).toContain('<html lang="ar" dir="rtl"');

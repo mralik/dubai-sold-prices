@@ -72,7 +72,7 @@ describe("the starting numbers", () => {
     const { calculator } = await rentBuyData("en");
     expect(calculator.length).toBeGreaterThan(3);
     for (const place of calculator.filter((item) => item.id.startsWith("area:"))) {
-      const data = await areaData(place.id.slice(5), "en") as Extract<AreaData, { page: unknown }>;
+      const data = await areaData(place.id.slice(5), "en") as unknown as Extract<AreaData, { page: unknown }>;
       expect(data.rentBuy).toBe(place.homes[0]!.id);
       for (const home of place.homes) {
         const row = data.page.rent!.rows.find((item) => `${item.type}-${item.rooms}` === home.id)!;

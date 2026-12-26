@@ -1,8 +1,9 @@
-import { ArrowLeftRight, Building2, Check, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, Scale, MapPin, Percent, Table2, type LucideIcon } from "lucide-react";
+import { Building2, Check, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, Scale, MapPin, Percent, Table2, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { AreaHome, AreaPage, AreaSide } from "../../../server/areaPages";
+import type { HomeStanding } from "../../../server/areaStanding";
 import type { PageMeta } from "../api";
-import { areaPath, askPath, buildingPath, comparePath, rentBuyPath } from "../areaRoute";
+import { areaPath, askPath, buildingPath, rentBuyPath } from "../areaRoute";
 import type { AreaRoute } from "../areaRoute";
 import { aed, dirhams, monthLong, salesCount } from "../format";
 import { getLanguage, t, type Language } from "../language";
@@ -10,6 +11,7 @@ import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
 import { RentCard } from "./RentCard";
+import { StandingCard } from "./StandingCard";
 
 const HistoryChart = lazy(() => import("./HistoryChart").then((module) => ({ default: module.HistoryChart })));
 
@@ -194,7 +196,7 @@ export function salesSummary(page: Pick<AreaPage, "sales" | "offPlan" | "ready" 
       : t("{sales} from {from} to {to}, {percent}% of them off-plan.", { ...dates, percent: Math.min(99, Math.max(1, Math.round((page.offPlan / page.sales) * 100))) });
 }
 
-export function AreaView({ page, rentBuy, meta }: { page: AreaPage; rentBuy: string | null; meta: PageMeta | null }) {
+export function AreaView({ page, rentBuy, standing, meta }: { page: AreaPage; rentBuy: string | null; standing: HomeStanding[]; meta: PageMeta | null }) {
   const language = getLanguage();
   const places = [...(page.parent ? [page.parent] : []), ...page.inside];
   return (
@@ -214,13 +216,11 @@ export function AreaView({ page, rentBuy, meta }: { page: AreaPage; rentBuy: str
         <CopyLink />
       </div>
       <Tiles page={page} />
+      <StandingCard key={`standing-${page.slug}`} slug={page.slug} name={page.name} similar={page.similar} homes={standing} />
       <Homes page={page} />
       <Trends key={page.slug} page={page} />
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />
       {rentBuy && <RentBuyLink place={`area:${page.slug}`} home={rentBuy} />}
-      {page.main && page.similar.length > 0 && (
-        <ToolLink icon={ArrowLeftRight} href={comparePath(language, [page.slug, ...page.similar.slice(0, 2).map((place) => place.slug)], `${page.main.type}-${page.main.rooms}`)}>{t("Compare with other areas")}</ToolLink>
-      )}
       <Projects page={page} />
       {page.questions.length > 0 && (
         <section aria-labelledby="ask-heading">

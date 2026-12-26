@@ -6,6 +6,7 @@ import type { AreaMap } from "../../server/areaMap";
 import type { AreaListRow, AreaPage } from "../../server/areaPages";
 import type { BuildingPage } from "../../server/buildingPages";
 import type { AreaComparison } from "../../server/compareAreas";
+import type { HomeStanding } from "../../server/areaStanding";
 import type { FindPlace } from "../../server/findArea";
 import type { RentBuyPlace } from "../../server/rentOrBuy";
 import { readJson, type PageMeta } from "./api";
@@ -20,7 +21,7 @@ import { AreaListView, type PlaceRow } from "./components/AreaListView";
 import { AreaShell, AreaView, Crumbs } from "./components/AreaView";
 import { ErrorState } from "./components/States";
 
-export type AreaData = { meta: PageMeta } & ({ page: AreaPage; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[] });
+export type AreaData = { meta: PageMeta } & ({ page: AreaPage; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[] });
 
 /** The figures written into the page, if there are any. */
 export function embeddedAreaData(): AreaData | null {
@@ -35,7 +36,7 @@ export function AreaContent({ data }: { data: AreaData }) {
   if ("calculator" in data) return <RentBuyView places={data.calculator} meta={data.meta} />;
   if ("compare" in data) return <CompareView compare={data.compare} meta={data.meta} />;
   if ("find" in data) return <FindView places={data.find} meta={data.meta} />;
-  return "page" in data ? <AreaView page={data.page} rentBuy={data.rentBuy} meta={data.meta} /> : <AreaListView rows={data.rows} meta={data.meta} />;
+  return "page" in data ? <AreaView page={data.page} rentBuy={data.rentBuy} standing={data.standing} meta={data.meta} /> : <AreaListView rows={data.rows} meta={data.meta} />;
 }
 
 export default function AreaApp({ route, initial }: { route: AreaRoute; initial: AreaData | null }) {

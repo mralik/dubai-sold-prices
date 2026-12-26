@@ -551,6 +551,18 @@ export const ARABIC: Record<string, string> = {
   "All buildings": "كل المباني",
 
   // Comparing areas
+  // How an area compares
+  "How {place} compares": "{place} مقارنةً بغيرها",
+  "The same kind of home in other Dubai areas.": "نوع المسكن نفسه في مناطق دبي الأخرى.",
+  "The highest of {total} areas": "الأعلى بين {total} منطقة",
+  "The lowest of {total} areas": "الأقل بين {total} منطقة",
+  "Higher than {count} of {total} other areas": "أعلى من {count} من أصل {total} منطقة أخرى",
+  "Lower than {count} of {total} other areas": "أقل من {count} من أصل {total} منطقة أخرى",
+  "Middle of the other areas: {value}": "الوسيط في المناطق الأخرى: {value}",
+  "Another area": "منطقة أخرى",
+  "The middle": "الوسيط",
+  "Higher isn't better or worse. An area is included with at least 20 sales or new contracts for this home, and a yield needs both. Areas that share sales with this one are left out. Prices per sq ft cover ready and off-plan homes, yields are before charges and tax, and a past price change isn't a forecast.": "الأعلى لا يعني الأفضل ولا الأسوأ. تدخل المنطقة في المقارنة إذا كان فيها 20 صفقة بيع أو عقد إيجار جديد على الأقل لهذا النوع، ويتطلب العائد كليهما. ولا تشمل المقارنة المناطق التي تشترك مع هذه المنطقة في المبيعات. ويشمل سعر القدم المربعة المساكن الجاهزة وعلى الخارطة، والعوائد قبل الرسوم والضرائب، وتغيّر السعر السابق ليس توقعًا.",
+
   // Finder
   "Find": "ابحث",
   "Find areas": "ابحث عن مناطق",
