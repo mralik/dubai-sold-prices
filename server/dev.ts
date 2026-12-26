@@ -5,6 +5,7 @@ import { serve } from "@hono/node-server";
 import app from "./app";
 import { areaData } from "./areaData";
 import { buildingData } from "./buildingData";
+import { compareData } from "./compareAreas";
 import { rentBuyData } from "./rentOrBuy";
 import { getDb } from "./db";
 import { plannerMode } from "./ask";
@@ -30,6 +31,8 @@ app.get("/api/buildings/:slug?", async (c) => {
 });
 
 app.get("/api/rent-or-buy", async (c) => c.json(await rentBuyData(c.req.query("lang") === "ar" ? "ar" : "en")));
+
+app.get("/api/compare", async (c) => c.json(await compareData(c.req.query("lang") === "ar" ? "ar" : "en")));
 
 await getDb(); // build the sample database before the first request
 const port = Number(process.env.PORT ?? 8787);

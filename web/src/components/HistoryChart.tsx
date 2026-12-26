@@ -6,13 +6,13 @@ import { aed, aedAxis, contractsCount, dirhams, num, salesCount } from "../forma
 import { chartText, isArabic, t } from "../language";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { useTheme } from "../theme";
+import { LINE_COLORS } from "../lineColors";
 import { PALETTE } from "./TrendChart";
 
-// Stronger than the theme's gold and teal, so two lines stay easy to tell apart, including for colour-blind readers.
-export const LINE_COLORS = { dark: ["#c98a1b", "#12a594"], light: ["#b8720a", "#008c7a"] } as const;
+const DASHES = [undefined, "6 4", "2 4", "10 4 2 4"];
 
 /** Yearly prices or sales for the same places and filters as the answer. */
-export function HistoryChart({ result }: { result: Pick<AskResult, "history"> }) {
+export function HistoryChart({ result, slots, note }: { result: Pick<AskResult, "history">; /** The colour of each line, when a line must keep its own as others come and go. */ slots?: number[]; note?: string }) {
   const { theme } = useTheme();
   const [showTable, setShowTable] = useState(false);
   const c = PALETTE[theme];
@@ -20,7 +20,8 @@ export function HistoryChart({ result }: { result: Pick<AskResult, "history"> })
   if (!history) return null;
   // A line with nothing to draw is left out, but keeps its colour from the full list.
   const lines = history.lines
-    .map((line, i) => ({ ...line, color: LINE_COLORS[theme][i === 0 ? 0 : 1], dash: i === 0 ? undefined : "6 4" }))
+    .map((line, i) => ({ line, slot: slots?.[i] ?? Math.min(i, 1) }))
+    .map(({ line, slot }) => ({ ...line, color: LINE_COLORS[theme][slot]!, dash: DASHES[slot] }))
     .filter((line) => line.points.some((point) => point.value !== null && point.count > 0));
   const years = history.lines[0]?.points.map((point) => point.year) ?? [];
   if (lines.length === 0 || years.length < 2) return null;
@@ -38,6 +39,7 @@ export function HistoryChart({ result }: { result: Pick<AskResult, "history"> })
   const yearLabel = (year: string) => (history.partial?.year === year ? history.partial.label : year);
   const data = years.map((year, i) => ({ year, ...Object.fromEntries(lines.flatMap((line, l) => [[`v${l}`, line.points[i]!.value], [`n${l}`, line.points[i]!.count]])) }));
   const notes = [
+    note ?? "",
     history.readyOnly ? t("Ready homes only.") : "",
     isYield ? t("Years with fewer than {count} new contracts or ready sales are left out, and so are years when the homes rented and sold were too different.", { count: LOW_SAMPLE_THRESHOLD })
       : isCount ? "" : noun === "contract" ? t("Years with fewer than {count} contracts are left out.", { count: LOW_SAMPLE_THRESHOLD }) : t("Years with fewer than {count} sales are left out.", { count: LOW_SAMPLE_THRESHOLD }),

@@ -42,4 +42,9 @@ export const rentBuyMeta = (): { title: string; description: string } => ({
   description: t("Compare the cost of renting and buying the same home in Dubai, starting from real sale prices and rents by area and building."),
 });
 
-export const metaFor = (data: AreaData): { title: string; description: string } => ("page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : areaListMeta());
+export const compareMeta = (): { title: string; description: string } => ({
+  title: `${t("Compare Dubai areas: prices, rents and yields")} · ${t("Dubai Sold Prices")}`,
+  description: t("Compare 2 to 4 Dubai areas side by side: sold prices, rents, gross yields and price history for the same kind of home, from official records."),
+});
+
+export const metaFor = (data: AreaData): { title: string; description: string } => ("page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? compareMeta() : areaListMeta());

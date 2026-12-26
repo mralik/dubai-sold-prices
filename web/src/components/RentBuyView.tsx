@@ -1,6 +1,5 @@
-import { ChevronDown, House, KeyRound, LineChart as ChartIcon, ListChecks, Search, SlidersHorizontal } from "lucide-react";
-import { lazy, Suspense, useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
-import { matchKey } from "../../../server/arabic/letters";
+import { ChevronDown, House, KeyRound, LineChart as ChartIcon, ListChecks, SlidersHorizontal } from "lucide-react";
+import { lazy, Suspense, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { RentBuyHome, RentBuyPlace } from "../../../server/rentOrBuy";
 import type { PageMeta } from "../api";
 import { areaPath, buildingPath, rentBuyPath } from "../areaRoute";
@@ -8,6 +7,7 @@ import { aed, contractsCount, dirhams, num, salesCount, yearsCount } from "../fo
 import { getLanguage, t } from "../language";
 import { buyingFees, cheaperFrom, DEFAULTS, evenGrowth, MAX_YEARS, minDeposit, monthlyPayment, rentOrBuy, serviceRate, type RentBuyInput } from "../rentBuy";
 import { AreaShell, CopyLink, Crumbs } from "./AreaView";
+import { FIELD as box, PlacePicker } from "./PlacePicker";
 
 const RentBuyChart = lazy(() => import("./RentBuyChart").then((module) => ({ default: module.RentBuyChart })));
 
@@ -47,48 +47,6 @@ export function readAddress(hash: string, places: RentBuyPlace[]): { place: Rent
     return value === null ? [] : [[key, value >= 1000 ? num(value) : String(value)]];
   }));
   return { place, home, edits };
-}
-
-const box = "focus-ring h-11 w-full rounded-xl border bg-night-850 px-3 text-base text-ink-100 tabular-nums";
-
-function PlacePicker({ places, place, onPick }: { places: RentBuyPlace[]; place: RentBuyPlace; onPick: (next: RentBuyPlace) => void }) {
-  const [find, setFind] = useState<string | null>(null);
-  const [active, setActive] = useState(0);
-  const id = useId();
-  const key = matchKey(find ?? "");
-  const nameKey = (item: RentBuyPlace) => matchKey(item.name);
-  const found = find === null ? [] : (key ? places.filter((item) => matchKey([item.name, item.within, item.id.replace(/^\w+:|-/g, " ")].filter(Boolean).join(" ")).includes(key))
-    .sort((a, b) => Number(nameKey(b).startsWith(key)) - Number(nameKey(a).startsWith(key))) : places).slice(0, 8);
-  const pick = (next: RentBuyPlace) => { onPick(next); setFind(null); setActive(0); };
-  return (
-    <div className="relative">
-      <label htmlFor={id} className="text-xs font-medium text-ink-400">{t("Area or building")}</label>
-      <div className="relative mt-1">
-        <Search className="pointer-events-none absolute start-3 top-3.5 size-4 text-ink-500" aria-hidden />
-        <input id={id} type="text" role="combobox" autoComplete="off" aria-expanded={find !== null} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={found[active] ? `${id}-${active}` : undefined}
-          value={find ?? place.name} placeholder={t("Find a building or area")}
-          onFocus={(event) => { setFind(""); event.target.select(); }}
-          onChange={(event) => { setFind(event.target.value); setActive(0); }}
-          onBlur={() => setFind(null)}
-          onKeyDown={(event) => {
-            if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setActive((at) => Math.max(0, Math.min(found.length - 1, at + (event.key === "ArrowDown" ? 1 : -1)))); }
-            else if (event.key === "Enter" && found[active]) { event.preventDefault(); pick(found[active]!); event.currentTarget.blur(); }
-            else if (event.key === "Escape") event.currentTarget.blur();
-          }}
-          className={`${box} border-line/10 ps-9`} />
-      </div>
-      {find !== null && (
-        <ul id={`${id}-list`} role="listbox" aria-label={t("Area or building")} className="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-xl border border-line/10 bg-night-850 py-1 shadow-xl">
-          {found.map((item, index) => (
-            // Before the box loses focus, or the list would close first.
-            <li key={item.id} id={`${id}-${index}`} role="option" aria-selected={index === active} onMouseDown={(event) => { event.preventDefault(); pick(item); (document.activeElement as HTMLElement | null)?.blur(); }} onMouseEnter={() => setActive(index)}
-              className={`cursor-pointer px-3 py-2 text-sm ${index === active ? "bg-gulf-400/10 text-gulf-300" : "text-ink-200"}`}><bdi>{item.name}</bdi>{item.within && <span className="text-xs text-ink-500"> · <bdi>{item.within}</bdi></span>}</li>
-          ))}
-          {found.length === 0 && <li className="px-3 py-2 text-sm text-ink-400">{t("Nothing by that name with both prices and rents. Choose the area, then type your own numbers.")}</li>}
-        </ul>
-      )}
-    </div>
-  );
 }
 
 export function RentBuyView({ places, meta }: { places: RentBuyPlace[]; meta: PageMeta | null }) {
@@ -190,7 +148,7 @@ export function RentBuyView({ places, meta }: { places: RentBuyPlace[]; meta: Pa
         <section className="card px-5 py-5 sm:px-7" aria-labelledby="home-heading">
           <h2 id="home-heading" className={heading}><House className="size-4 text-ink-500" aria-hidden />{t("The home and you")}</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <PlacePicker places={places} place={place} onPick={(next) => choose(next, next.homes.find((item) => item.id === home.id) ?? next.homes[0]!)} />
+            <PlacePicker places={places} value={place.name} label={t("Area or building")} placeholder={t("Find a building or area")} nothing={t("Nothing by that name with both prices and rents. Choose the area, then type your own numbers.")} onPick={(next) => choose(next, next.homes.find((item) => item.id === home.id) ?? next.homes[0]!)} />
             <div>
               <label htmlFor="rb-home" className="text-xs font-medium text-ink-400">{t("Home")}</label>
               <div className="relative mt-1">

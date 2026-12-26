@@ -1,4 +1,4 @@
-// Writes a ready-made file for every area and building page, the map and the calculator, in both languages, plus the
+// Writes a ready-made file for every area and building page, the map, the calculator and the comparison, in both languages, plus the
 // sitemap and the preview pictures of the areas and buildings. Each file holds the finished page and its figures, so visitors and
 // search engines get it without any database reads or Worker time.
 //
@@ -11,6 +11,7 @@ import "../server/db";
 import { areaData } from "../server/areaData";
 import { MAP_SLUG, pointFor } from "../server/areaMap";
 import { getAreaPages } from "../server/areaPages";
+import { compareData } from "../server/compareAreas";
 import { rentBuyData } from "../server/rentOrBuy";
 import { buildingData } from "../server/buildingData";
 import { getBuildingPages } from "../server/buildingPages";
@@ -18,7 +19,7 @@ import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import { PlaceCard } from "../web/src/components/PlaceCard";
 import { placeCard } from "../web/src/placeCard";
 import { metaFor } from "../web/src/areaMeta";
-import { areaPath, buildingPath, rentBuyPath } from "../web/src/areaRoute";
+import { areaPath, buildingPath, comparePath, rentBuyPath } from "../web/src/areaRoute";
 import { setLanguage, type Language } from "../web/src/language";
 import { cardKey, drawCards, type CardJob } from "./drawCards";
 import { fillPage, SITE, sitemap } from "./pageFile";
@@ -38,6 +39,7 @@ const sets = [
   { slugs, path: areaPath, load: areaData },
   { slugs: buildingSlugs, path: buildingPath, load: buildingData },
   { slugs: [null], path: (_slug: string | null, language: Language) => rentBuyPath(language), load: (_slug: string | null, language: Language) => rentBuyData(language) },
+  { slugs: [null], path: (_slug: string | null, language: Language) => comparePath(language), load: (_slug: string | null, language: Language) => compareData(language) },
 ];
 let bytes = 0;
 const cards: CardJob[] = [];
@@ -72,7 +74,7 @@ for (const language of ["en", "ar"] satisfies Language[]) {
 }
 const addresses = sets.flatMap(({ slugs: names, path }) => names.map((slug) => ({ en: path(slug, "en"), ar: path(slug, "ar") })));
 writeFileSync(new URL("sitemap.xml", dist), sitemap(addresses));
-console.log(`Wrote ${slugs.length * 2} area pages and ${buildingSlugs.length * 2} building pages, the calculator (${Math.round(bytes / addresses.length / 2 / 1024)} KB each on average) and sitemap.xml.`);
+console.log(`Wrote ${slugs.length * 2} area pages and ${buildingSlugs.length * 2} building pages, the calculator and the comparison (${Math.round(bytes / addresses.length / 2 / 1024)} KB each on average) and sitemap.xml.`);
 
 const pictures = await drawCards(cards);
 console.log(`Wrote ${cards.length} preview pictures (${Math.round(pictures.bytes / cards.length / 1024)} KB each on average), ${pictures.drawn} of them newly drawn.`);

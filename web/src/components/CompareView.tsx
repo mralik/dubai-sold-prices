@@ -1,0 +1,232 @@
+import { ArrowLeftRight, Building2, ChevronDown, ChevronRight, Coins, KeyRound, Percent, Ruler, Table2, X, type LucideIcon } from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import type { AreaComparison, CompareHome, ComparePlace } from "../../../server/compareAreas";
+import type { History } from "../../../server/history";
+import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
+import type { PageMeta } from "../api";
+import { areaPath, comparePath } from "../areaRoute";
+import { aed, contractsCount, dirhams, monthLong, salesCount } from "../format";
+import { getLanguage, t } from "../language";
+import { useTheme } from "../theme";
+import { AreaShell, chip, CopyLink, Crumbs } from "./AreaView";
+import { LINE_COLORS } from "../lineColors";
+import { FIELD, PlacePicker } from "./PlacePicker";
+
+const HistoryChart = lazy(() => import("./HistoryChart").then((module) => ({ default: module.HistoryChart })));
+
+export const MAX_AREAS = 4;
+/** Shown until the visitor chooses. */
+const FIRST_AREAS = ["jvc", "business-bay", "dubai-marina"];
+const HOME_ORDER = ["apartment", "townhouse", "villa"].flatMap((type) => ["studio", "1", "2", "3", "4", "5+"].map((rooms) => `${type}-${rooms}`));
+
+type Status = "ready" | "offPlan";
+/** An area keeps its place in the list, and so its colour, when another is removed. */
+type Slots = (ComparePlace | null)[];
+
+const homeIn = (place: ComparePlace, id: string): CompareHome | undefined => place.homes.find((home) => home.id === id);
+
+/** The home that the most of these areas have, then the one with the most sales where it sells least. */
+export function commonHome(places: ComparePlace[]): string {
+  const ids = HOME_ORDER.filter((id) => places.some((place) => homeIn(place, id)));
+  const score = (id: string) => {
+    const sales = places.flatMap((place) => homeIn(place, id)?.sales ?? []);
+    return [sales.length, Math.min(...sales)] as const;
+  };
+  return ids.sort((a, b) => score(b)[0] - score(a)[0] || score(b)[1] - score(a)[1])[0] ?? "apartment-1";
+}
+
+/** What the address asks for: #areas=jvc,dubai-marina&home=apartment-1&prices=off-plan */
+export function readCompareAddress(hash: string, all: ComparePlace[]): { places: ComparePlace[]; home: string; status: Status } {
+  const params = new URLSearchParams(hash.replace(/^#/, "").replace(/\+/g, "%2B"));
+  const find = (slugs: string[]) => [...new Set(slugs)].flatMap((slug) => all.find((place) => place.slug === slug) ?? []).slice(0, MAX_AREAS);
+  const asked = find((params.get("areas") ?? "").split(","));
+  const first = find(FIRST_AREAS);
+  const places = asked.length ? asked : first.length > 1 ? first : all.slice(0, 3);
+  const home = params.get("home");
+  return { places, home: home && places.some((place) => homeIn(place, home)) ? home : commonHome(places), status: params.get("prices") === "off-plan" ? "offPlan" : "ready" };
+}
+
+interface Row { place: ComparePlace; slot: number; value: number | null; text: string; hint: string }
+
+function Measure({ icon: Icon, title, rows, colors }: { icon: LucideIcon; title: string; rows: Row[]; colors: readonly string[] }) {
+  const most = Math.max(...rows.map((row) => row.value ?? 0), 0);
+  return (
+    <section className="card px-5 py-5" aria-label={title}>
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Icon className="size-4 text-ink-500" aria-hidden />{title}</h3>
+      <ul className="mt-4 space-y-4">
+        {rows.map(({ place, slot, value, text, hint }) => (
+          <li key={place.slug} className="text-sm">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 text-ink-300"><bdi>{place.name}</bdi></span>
+              <span className="font-semibold whitespace-nowrap text-ink-100 tabular-nums"><bdi>{value === null ? "–" : text}</bdi></span>
+            </div>
+            <div className="mt-1.5 h-2 rounded-full bg-line/[0.06]" aria-hidden>
+              {value !== null && most > 0 && <div className="h-2 rounded-full" style={{ width: `${(value / most) * 100}%`, background: colors[slot] }} />}
+            </div>
+            <p className="mt-1 text-xs text-ink-500">{hint}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Where the home costs least and most, and where the yield is highest. */
+export function findings(places: ComparePlace[], id: string): string[] {
+  const priced = (status: Status) => places.flatMap((place) => {
+    const median = homeIn(place, id)?.[status].median ?? null;
+    return median === null ? [] : [{ name: place.name, median }];
+  }).sort((a, b) => a.median - b.median);
+  const status: Status = priced("ready").length > 1 ? "ready" : "offPlan";
+  const list = priced(status);
+  const low = list[0];
+  const high = list.at(-1);
+  const values = low && high ? { low: low.name, lowPrice: aed(low.median), high: high.name, highPrice: aed(high.median) } : null;
+  // Two prices that round to the same amount aren't a difference to point out.
+  const prices = !values || list.length < 2 || values.lowPrice === values.highPrice ? []
+    : [status === "ready" ? t("Ready homes cost least in {low} ({lowPrice}) and most in {high} ({highPrice}).", values) : t("Off-plan homes cost least in {low} ({lowPrice}) and most in {high} ({highPrice}).", values)];
+  const yields = places.flatMap((place) => {
+    const value = homeIn(place, id)?.yield ?? null;
+    return value === null ? [] : [{ name: place.name, percent: value.toFixed(1) }];
+  }).sort((a, b) => Number(b.percent) - Number(a.percent));
+  const clear = yields.length > 1 && yields[0]!.percent !== yields[1]!.percent;
+  return [...prices, ...(clear ? [t("The highest gross yield is in {place}, at {percent}%.", { place: yields[0]!.name, percent: yields[0]!.percent })] : [])];
+}
+
+function yearly(compare: AreaComparison, places: ComparePlace[], id: string, status: Status): History {
+  return {
+    measure: "sales", metric: "median_price", partial: compare.partial, readyOnly: status === "ready",
+    lines: places.map((place) => {
+      const figures = homeIn(place, id)?.years[status];
+      return { label: place.name, points: compare.years.map((year, i) => ({ year, count: figures?.[i]?.[0] ?? 0, value: figures?.[i]?.[1] ?? null })) };
+    }),
+  };
+}
+const hasLine = (history: History) => history.lines.some((line) => line.points.some((point) => point.value !== null));
+
+export function CompareView({ compare, meta }: { compare: AreaComparison; meta: PageMeta | null }) {
+  const language = getLanguage();
+  const { theme } = useTheme();
+  const colors = LINE_COLORS[theme];
+  const [start] = useState(() => readCompareAddress(typeof window === "undefined" ? "" : window.location.hash, compare.places));
+  const [slots, setSlots] = useState<Slots>(() => Array.from({ length: MAX_AREAS }, (_, i) => start.places[i] ?? null));
+  const [chosenHome, setHome] = useState(start.home);
+  const [chosenStatus, setStatus] = useState(start.status);
+
+  const chosen = slots.flatMap((place, slot) => (place ? [{ place, slot }] : []));
+  const places = chosen.map((item) => item.place);
+  const homes = HOME_ORDER.flatMap((id) => {
+    const having = places.flatMap((place) => homeIn(place, id) ?? []);
+    return having.length ? [{ id, label: having[0]!.home, count: having.length }] : [];
+  });
+  // The home chosen before may not be sold in the areas left.
+  const id = homes.some((home) => home.id === chosenHome) ? chosenHome : commonHome(places);
+  const homeName = homes.find((home) => home.id === id)?.label ?? "";
+
+  const query = `${comparePath(language, places.map((place) => place.slug), id).replace(/^[^#]*/, "")}${chosenStatus === "offPlan" ? "&prices=off-plan" : ""}`;
+  // Keeps the choice when the visitor opens an area and comes back.
+  useEffect(() => { window.history.replaceState(null, "", query); }, [query]);
+  // A link to another comparison opened on this page changes only the part after #.
+  useEffect(() => {
+    const reload = () => window.location.reload();
+    window.addEventListener("hashchange", reload);
+    return () => window.removeEventListener("hashchange", reload);
+  }, []);
+
+  const rows = (read: (home: CompareHome | undefined, place: ComparePlace) => Pick<Row, "value" | "text" | "hint">): Row[] => chosen.map(({ place, slot }) => ({ place, slot, ...read(homeIn(place, id), place) }));
+  const price = (status: Status) => rows((home) => {
+    const side = home?.[status];
+    return { value: side?.median ?? null, text: aed(side?.median), hint: !side?.count ? t("Too few sales") : side.median === null ? `${t("Too few sales")} · ${salesCount(side.count)}` : t("Median, {sales}", { sales: salesCount(side.count) }) };
+  });
+  const offPlanShare = (place: ComparePlace) => (place.offPlan === 0 ? t("All ready") : place.offPlan === place.sales ? t("All off-plan")
+    : t("{percent}% off-plan", { percent: Math.min(99, Math.max(1, Math.round((place.offPlan / place.sales) * 100))) }));
+
+  const lines = { ready: yearly(compare, places, id, "ready"), offPlan: yearly(compare, places, id, "offPlan") };
+  const available = (["ready", "offPlan"] as const).filter((status) => hasLine(lines[status]));
+  const status = available.includes(chosenStatus) ? chosenStatus : available[0];
+  const notes = findings(places, id);
+  const others = compare.places.filter((place) => !places.includes(place)).map((place) => ({ id: place.slug, name: place.name, within: place.fullName, place }));
+
+  return (
+    <AreaShell path={(to) => comparePath(to) + query} meta={meta}>
+      <Crumbs section="compare" />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("Compare areas")}</h1>
+          <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("See the same kind of home in up to four areas, side by side.")}{meta && ` ${t("Sales from {from} to {to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) })}`}</p>
+        </div>
+        <CopyLink query={query} />
+      </div>
+
+      {/* Above the cards below, which would otherwise cover the open list. */}
+      <section className="card relative z-10 px-5 py-5 sm:px-7" aria-label={t("Areas")}>
+        <ul className="flex flex-wrap gap-2">
+          {chosen.map(({ place, slot }) => (
+            <li key={place.slug} className="inline-flex items-center gap-2 rounded-full border border-line/10 bg-line/[0.03] py-1 ps-3.5 pe-1 text-sm font-semibold text-ink-100">
+              <span className="size-2.5 shrink-0 rounded-full" style={{ background: colors[slot] }} aria-hidden />
+              <a href={areaPath(place.slug, language)} className="focus-ring rounded hover:text-gulf-300"><bdi>{place.name}</bdi></a>
+              {chosen.length > 1
+                ? <button type="button" onClick={() => setSlots((all) => all.map((item) => (item === place ? null : item)))} aria-label={t("Remove {place}", { place: place.name })} className="focus-ring grid size-8 place-items-center rounded-full text-ink-400 hover:bg-line/[0.06] hover:text-ink-100"><X className="size-4" aria-hidden /></button>
+                : <span className="h-8 w-2" />}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {chosen.length < MAX_AREAS
+            ? <PlacePicker places={others} value="" label={t("Add an area")} placeholder={t("Find an area")} nothing={t("No area with that name.")} onPick={({ place }) => setSlots((all) => all.map((item, slot) => (slot === all.indexOf(null) ? place : item)))} />
+            : <p className="self-end pb-3 text-sm text-ink-400">{t("Four is the most. Remove one to add another.")}</p>}
+          <div>
+            <label htmlFor="compare-home" className="text-xs font-medium text-ink-400">{t("Home")}</label>
+            <div className="relative mt-1">
+              <select id="compare-home" value={id} onChange={(event) => setHome(event.target.value)} className={`${FIELD} appearance-none border-line/10 pe-9`}>
+                {homes.map((home) => <option key={home.id} value={home.id}>{home.label.replace(/^./, (letter) => letter.toUpperCase())}{home.count < places.length ? ` (${t("{count} of {total} areas", { count: home.count, total: places.length })})` : ""}</option>)}
+              </select>
+              <ChevronDown className="pointer-events-none absolute end-3 top-3.5 size-4 text-ink-500" aria-hidden />
+            </div>
+          </div>
+        </div>
+        <div role="status">
+          {chosen.length < 2 ? <p className="mt-4 border-t border-line/[0.06] pt-4 text-sm text-ink-300">{t("Add another area to compare.")}</p>
+            : notes.length > 0 && <p className="mt-4 border-t border-line/[0.06] pt-4 text-sm leading-relaxed text-ink-300"><strong className="font-semibold text-ink-100 first-letter:uppercase">{homeName}:</strong> {notes.join(" ")}</p>}
+        </div>
+      </section>
+
+      <section aria-labelledby="figures-heading">
+        <h2 id="figures-heading" className="text-sm font-semibold text-ink-100"><span className="inline-block first-letter:uppercase">{homeName}</span></h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
+          <Measure icon={Building2} title={t("Ready price")} rows={price("ready")} colors={colors} />
+          <Measure icon={Coins} title={t("Off-plan price")} rows={price("offPlan")} colors={colors} />
+          <Measure icon={Ruler} title={t("Price per sq ft")} colors={colors} rows={rows((home) => ({ value: home?.psf ?? null, text: dirhams(home?.psf), hint: home ? t("Ready and off-plan, {sales}", { sales: salesCount(home.sales) }) : t("Too few sales") }))} />
+          <Measure icon={KeyRound} title={t("New rent a year")} colors={colors} rows={rows((home) => ({ value: home?.rent?.median ?? null, text: dirhams(home?.rent?.median), hint: home?.rent ? t("Median, {contracts}", { contracts: contractsCount(home.rent.count) }) : t("Too few contracts") }))} />
+          <Measure icon={Percent} title={t("Gross yield")} colors={colors} rows={rows((home) => ({ value: home?.yield ?? null, text: `${home?.yield?.toFixed(1)}%`, hint: home?.yield ? t("Before charges and tax") : t("Not enough similar homes") }))} />
+          <Measure icon={Table2} title={t("All home sales")} colors={colors} rows={rows((_home, place) => ({ value: place.sales, text: salesCount(place.sales), hint: offPlanShare(place) }))} />
+        </div>
+        <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("Half sold for more and half for less. A price needs at least {count} sales.", { count: LOW_SAMPLE_THRESHOLD })} {t("Building age, size, view and finish differ between areas, so a lower price doesn't mean a better deal.")}</p>
+      </section>
+
+      {status && (
+        <section aria-label={t("Prices by year")}>
+          <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t("Ready or off-plan")}>
+            {available.map((option) => (
+              <button key={option} type="button" aria-pressed={option === status} onClick={() => setStatus(option)}
+                className={`focus-ring rounded-full border px-3.5 py-1.5 text-sm ${option === status ? "border-gulf-400/40 bg-gulf-400/10 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`}>
+                {option === "ready" ? t("Ready") : t("Off-plan")}
+              </button>
+            ))}
+          </div>
+          <Suspense fallback={<div className="card h-96 animate-pulse bg-line/[0.03]" aria-label={t("Loading chart")} />}>
+            <HistoryChart result={{ history: lines[status] }} slots={chosen.map((item) => item.slot)} note={status === "offPlan" ? t("Off-plan homes only.") : undefined} />
+          </Suspense>
+        </section>
+      )}
+
+      <section aria-labelledby="pages-heading">
+        <h2 id="pages-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><ArrowLeftRight className="size-4 text-ink-500" aria-hidden />{t("More about each area")}</h2>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {places.map((place) => <li key={place.slug}><a href={areaPath(place.slug, language)} className={chip}><bdi>{place.name}</bdi><ChevronRight className="size-3.5 text-ink-500 rtl:-scale-x-100" aria-hidden /></a></li>)}
+          <li><a href={areaPath(null, language)} className={`${chip} font-semibold text-gulf-300`}>{t("All areas")}</a></li>
+        </ul>
+      </section>
+    </AreaShell>
+  );
+}

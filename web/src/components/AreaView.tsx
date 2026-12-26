@@ -1,8 +1,8 @@
-import { Building2, Check, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, Scale, MapPin, Percent, Table2 } from "lucide-react";
+import { ArrowLeftRight, Building2, Check, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, Scale, MapPin, Percent, Table2, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { AreaHome, AreaPage, AreaSide } from "../../../server/areaPages";
 import type { PageMeta } from "../api";
-import { areaPath, askPath, buildingPath, rentBuyPath } from "../areaRoute";
+import { areaPath, askPath, buildingPath, comparePath, rentBuyPath } from "../areaRoute";
 import type { AreaRoute } from "../areaRoute";
 import { aed, dirhams, monthLong, salesCount } from "../format";
 import { getLanguage, t, type Language } from "../language";
@@ -27,7 +27,7 @@ export function AreaShell({ path, meta, children }: { /** This page's address in
 }
 
 export function Crumbs({ name, section = "areas" }: { name?: string; section?: AreaRoute["section"] }) {
-  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : t("Rent or buy");
+  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : t("Rent or buy");
   const listPath = section === "areas" ? areaPath : buildingPath;
   const language = getLanguage();
   const link = "focus-ring rounded hover:text-gulf-300";
@@ -59,14 +59,18 @@ export function CopyLink({ query = "" }: { query?: string }) {
   );
 }
 
-/** To the calculator, already filled in for this place. */
-export function RentBuyLink({ place, home }: { place: string; home: string }) {
+function ToolLink({ icon: Icon, href, children }: { icon: LucideIcon; href: string; children: ReactNode }) {
   return (
-    <a href={rentBuyPath(getLanguage(), place, home)} className="card focus-ring flex items-center justify-between gap-3 px-5 py-4 text-sm font-semibold text-gulf-300 hover:border-gulf-400/40 sm:px-7">
-      <span className="flex items-center gap-2"><Scale className="size-4 shrink-0" aria-hidden />{t("Rent or buy here? Compare the costs")}</span>
+    <a href={href} className="card focus-ring flex items-center justify-between gap-3 px-5 py-4 text-sm font-semibold text-gulf-300 hover:border-gulf-400/40 sm:px-7">
+      <span className="flex items-center gap-2"><Icon className="size-4 shrink-0" aria-hidden />{children}</span>
       <ChevronRight className="size-4 shrink-0 rtl:-scale-x-100" aria-hidden />
     </a>
   );
+}
+
+/** To the calculator, already filled in for this place. */
+export function RentBuyLink({ place, home }: { place: string; home: string }) {
+  return <ToolLink icon={Scale} href={rentBuyPath(getLanguage(), place, home)}>{t("Rent or buy here? Compare the costs")}</ToolLink>;
 }
 
 export function Tiles({ page }: { page: Pick<AreaPage, "main" | "mainYield" | "rent"> }) {
@@ -214,6 +218,9 @@ export function AreaView({ page, rentBuy, meta }: { page: AreaPage; rentBuy: str
       <Trends key={page.slug} page={page} />
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />
       {rentBuy && <RentBuyLink place={`area:${page.slug}`} home={rentBuy} />}
+      {page.main && page.similar.length > 0 && (
+        <ToolLink icon={ArrowLeftRight} href={comparePath(language, [page.slug, ...page.similar.slice(0, 2).map((place) => place.slug)], `${page.main.type}-${page.main.rooms}`)}>{t("Compare with other areas")}</ToolLink>
+      )}
       <Projects page={page} />
       {page.questions.length > 0 && (
         <section aria-labelledby="ask-heading">

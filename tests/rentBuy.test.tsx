@@ -115,7 +115,7 @@ describe("the page", () => {
       });
       return root.lang;
     };
-    for (const path of ["/areas", "/areas/jvc", "/buildings", "/buildings/princess-tower", "/rent-or-buy"]) {
+    for (const path of ["/areas", "/areas/jvc", "/buildings", "/buildings/princess-tower", "/rent-or-buy", "/compare"]) {
       expect(readAreaRoute(path)?.language, path).toBe("en");
       expect(opened(path, "ar"), path).toBe("en");
       expect(opened(`/ar${path}`, "en"), path).toBe("ar");

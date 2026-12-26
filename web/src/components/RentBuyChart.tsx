@@ -3,7 +3,7 @@ import { aed, aedAxis, yearsCount } from "../format";
 import { chartText, isArabic, t } from "../language";
 import type { YearCosts } from "../rentBuy";
 import { useTheme } from "../theme";
-import { LINE_COLORS } from "./HistoryChart";
+import { LINE_COLORS } from "../lineColors";
 import { PALETTE } from "./TrendChart";
 
 /** Total cost of each if you leave after each year. */

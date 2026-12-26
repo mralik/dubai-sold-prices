@@ -1,9 +1,9 @@
-import { Building2, ChevronRight, Map as MapIcon, Search } from "lucide-react";
+import { ArrowLeftRight, Building2, ChevronRight, Map as MapIcon, Search } from "lucide-react";
 import { useState } from "react";
 import type { AreaListRow } from "../../../server/areaPages";
 import { matchKey } from "../../../server/arabic/letters";
 import type { PageMeta } from "../api";
-import { areaPath, buildingPath, mapPath } from "../areaRoute";
+import { areaPath, buildingPath, comparePath, mapPath } from "../areaRoute";
 import { aed, areasCount, buildingsCount, monthLong, salesCount } from "../format";
 import { getLanguage, t } from "../language";
 import { AreaShell, Crumbs } from "./AreaView";
@@ -35,7 +35,7 @@ export function AreaListView({ kind = "areas", rows, meta }: { kind?: "areas" | 
           {meta ? t("{areas}, ordered by home sales from {from} to {to}.", { areas: count, from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) }) : count}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          {buildings ? <a href={areaPath(null, language)} className={button}>{t("Prices by area")}</a> : <><a href={mapPath(language)} className={button}><MapIcon className="size-4" aria-hidden />{t("See them on a map")}</a><a href={buildingPath(null, language)} className={button}><Building2 className="size-4" aria-hidden />{t("Prices by building")}</a></>}
+          {buildings ? <a href={areaPath(null, language)} className={button}>{t("Prices by area")}</a> : <><a href={mapPath(language)} className={button}><MapIcon className="size-4" aria-hidden />{t("See them on a map")}</a><a href={comparePath(language)} className={button}><ArrowLeftRight className="size-4" aria-hidden />{t("Compare areas")}</a><a href={buildingPath(null, language)} className={button}><Building2 className="size-4" aria-hidden />{t("Prices by building")}</a></>}
         </div>
       </div>
       <label className="flex items-center gap-3 rounded-2xl border border-line/10 bg-night-850 px-4 focus-within:border-gulf-400/40">

@@ -37,9 +37,9 @@ describe("the home page", () => {
 
   it("links to each tool, in the visitor's language", () => {
     const links = () => [...renderToStaticMarkup(<HomeTools onCheckPrice={() => undefined} />).matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
-    expect(links()).toEqual(["/rent-or-buy", "/areas", "/buildings"]);
+    expect(links()).toEqual(["/rent-or-buy", "/compare", "/areas", "/buildings"]);
     setLanguage("ar");
-    expect(links()).toEqual(["/ar/rent-or-buy", "/ar/areas", "/ar/buildings"]);
+    expect(links()).toEqual(["/ar/rent-or-buy", "/ar/compare", "/ar/areas", "/ar/buildings"]);
   });
 
   it("has no English in Arabic", async () => {

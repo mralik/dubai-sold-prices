@@ -22,7 +22,8 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **A page for busy buildings.** Each building or project with at least 30 sales in the last 12 months has its own page, such as [Princess Tower](https://dubai.thealik.com/buildings/princess-tower): prices by bedroom, latest sales, how it compares with its area, and rents where there are enough contracts. See [Building pages](#building-pages).
 - **Rent or buy.** [A calculator](https://dubai.thealik.com/rent-or-buy) that compares what renting and buying the same home would cost, starting from the prices and rents of an area or building. See [Rent or buy](#rent-or-buy).
 - **A map to compare places.** The same kind of home across Dubai, by price per sq ft, rent or gross yield. Tap a circle for its figures and page. See [Map](#map).
-- **Everything from the home page.** The search box sits beside a small map of 1-bed prices, above shortcuts to the price check, the calculator, and the area and building pages.
+- **Areas side by side.** [Compare](https://dubai.thealik.com/compare) two to four areas for the same kind of home: ready and off-plan prices, rent, gross yield, sales and yearly prices. A link keeps the choice. See [Comparing areas](#comparing-areas).
+- **Everything from the home page.** The search box sits beside a small map of 1-bed prices, above shortcuts to the price check, the calculator, the comparison, and the area and building pages.
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
 - **English and Arabic.** Ask "كم سعر شقة غرفتين في دبي مارينا؟" and the answer, charts, share card and client report come back in Arabic, laid out from right to left. See [Arabic](#arabic).
 - **Built for agents.** A share card (square or story) for WhatsApp and Instagram, a printable client report, and a link that reopens the same answer.
@@ -221,6 +222,15 @@ A link to an area or building shows its own picture in WhatsApp, LinkedIn and si
 - **No forecast.** Prices and rents stay as they are unless the visitor changes them. The page shows how much prices would have to change for both to cost the same.
 - **Assumptions.** Fees are typical published ones, checked in December 2026. The mortgage rate, service charge, repairs, selling fee and savings rate are starting points, labelled as such, and can all be changed. They need a look now and then: `DEFAULTS` and the fees are at the top of `web/src/rentBuy.ts`, and the December 2026 dates are in the page text.
 - **Left out:** the 5% housing fee (tenants and owners both pay it), moving, furniture, insurance, and rate changes after a mortgage's fixed years.
+
+## Comparing areas
+
+`/compare` (`/ar/compare` in Arabic) shows the same kind of home in up to four areas. The page holds the figures of every area, so choosing another needs no request to the server and reads no database rows.
+
+- **Same figures as the area pages.** `server/compareAreas.ts` takes them from there, so the two always agree. Yearly prices come from the table behind the yearly questions.
+- **Too few is said, not guessed.** A price needs 10 sales, and a yield needs homes sold and rented that are alike enough. Without them the card shows a dash and the reason.
+- **An area keeps its colour** when another is removed. The four colours were checked against each other for the common kinds of colour blindness, and each line also has its own dash pattern.
+- **Links.** The areas, home and chart choice follow a `#`, as in `/compare#areas=jvc,dubai-marina&home=apartment-1`. Area pages link to a comparison with the two places closest in price.
 
 ## Map
 

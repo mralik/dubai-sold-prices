@@ -1,6 +1,6 @@
 import { Building2, Database, Moon, Sun } from "lucide-react";
 import type { PageMeta } from "../api";
-import { areaPath, buildingPath, mapPath, rentBuyPath } from "../areaRoute";
+import { areaPath, buildingPath, comparePath, mapPath, rentBuyPath } from "../areaRoute";
 import { useTheme } from "../theme";
 import { monthMedium } from "../format";
 import { rememberLanguage, t, useLanguage, type Language } from "../language";
@@ -58,6 +58,7 @@ export function Header({ meta, onLanguage, languageHref, homeHref = "/" }: { met
           <a href={areaPath(null, language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 md:block">{t("Areas")}</a>
           <a href={buildingPath(null, language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 lg:block">{t("Buildings")}</a>
           <a href={mapPath(language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 md:block">{t("Map")}</a>
+          <a href={comparePath(language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 lg:block">{t("Compare")}</a>
           <a href={rentBuyPath(language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 whitespace-nowrap lg:block">{t("Rent or buy")}</a>
           {meta && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-line/[0.03] px-3 py-1.5 whitespace-nowrap text-ink-300">
