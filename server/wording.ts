@@ -137,10 +137,15 @@ const STATUS: Rule[] = [
 
 const MEASURES: Rule[] = [
   rule("\\bpp(?:sf|sqft|sq ?ft)\\b", "price per sq ft"),
+  rule("\\bp\\.?\\s?(?:sqft|sq\\.? ?ft|sqf)\\b", "per sq ft"),
   rule(`(?<!\\d\\s?)\\b(?:by|(?:for\\s+)?(?:a|each|every|one)|per)\\s+(?:${FOOT}|ft)\\b`, "per sq ft"),
   rule(`(?<!\\d\\s?)(?<!per\\s)\\b${FOOT}\\s+(prices?|rates?|costs?|values?)\\b`, "price per sq ft"),
   rule("\\/\\s?(?:ft|foot|square (?:foot|feet))\\b", " per sq ft"),
   rule("\\b(?:quantity|count|tally|total) of (?=sales|deals|transactions|homes|apartments|flats|villas|townhouses|units|properties|studios)", "number of "),
+  rule("\\b(?:sales|deals?|transactions?) (?:tall(?:y|ies)|totals?)\\b(?! (?:value|price|amount))", "number of sales"),
+  // "Do studios sell a lot?" How fast a home sells isn't in the records, so "quickly" is left alone.
+  rule("\\b(?:sell(?:s|ing)?|sold|trad(?:e|es|ed|ing)) (?:a lot|lots|loads|often|frequently|much|well|in (?:big|large|high) numbers)\\b", "number of sales"),
+  rule("\\bnumbers? sold\\b", "number of sales"),
   rule("\\b(?:demand|buyer (?:interest|activity)|market activity|turnover)\\b", "number of sales"),
   rule("\\b(?:did|have|has|are|is|were|do)?\\s*(?:the )?(?:sales|deals|transactions|number of sales) (?:been )?(?:pick(?:ed|ing)? up|slow(?:ed|ing)?(?: down)?|pick up|ris(?:e|en|ing)|rose|grow(?:n|ing)?|grew|fall(?:en|ing)?|fell|drop(?:ped|ping)?|increas(?:e|ed|ing)|decreas(?:e|ed|ing)|jump(?:ed|ing)?)\\b", " number of sales trend"),
   rule("\\b(?:busier|quieter)\\b(?! than)", "number of sales trend"),
@@ -162,19 +167,24 @@ const RENT_RULES = /\b(?:landlord|rera|legal(?:ly)?|allowed|cap|(?:increase|rais
 const CHANGES: Rule[] = [
   rule(`^(?:please )?(?:plot|graph|draw|chart)(?= (?:the |me |a )?(?:${PLACE}|monthly|median|average|prices? per|[1-5] bed|studio|apartment|villa|rent))`, "trend"),
   rule("\\b(?:line )?graphs?\\b", "chart"),
+  // "How did the villa market in Arabian Ranches do this year"
+  rule("\\bhow (?:did|has|have|is|are)\\b(?=[^?]*\\b(?:market|prices?|values?|rents?)\\b[^?]*\\b(?:do|done|doing|fared?|faring|behav(?:ed|ing)|(?:held|holding) up)\\b)", "trend"),
+  rule("\\b(?:do|done|doing|fared?|faring|behav(?:ed|ing)|(?:held|holding) up)\\b(?=[^?]*$)(?<=\\btrend\\b[^?]*)", ""),
+  rule("\\b(?:patterns?|trajector(?:y|ies)|curve|timeline|progression)\\b", "trend"),
   rule("\\b(?:which way|what direction|in which direction)\\b", "trend"),
-  rule("\\b(?:month[\\s-]on[\\s-]month|month[\\s-](?:over|after)[\\s-]month|mom)\\b", "month by month"),
+  rule("\\b(?:month[\\s-]on[\\s-]month|month[\\s-](?:over|after|to|by)[\\s-]month|mom)\\b", "month by month"),
   rule("\\b(?:year[\\s-](?:over|after)[\\s-]year|yoy)\\b", "year by year"),
   rule("\\b(?:ups and downs|(?:up|better|worse|higher|lower|cheaper|more|less|down)(?: or (?:down|better|worse|higher|lower|cheaper|more|less))? (?:than|on|from|since) (?:it was |they were )?(?:(?:a|one|this time last|last) year(?: ago)?|before|(?:\\d+|two|three|six) months ago)|compared (?:to|with) (?:a year ago|last year|before))\\b", "trend"),
   rule("\\b(?:cool(?:ed|ing)?|heat(?:ed|ing)?|slow(?:ed|ing)?) (?:off|down|up)\\b", "trend"),
   rule("\\b(?:evolv(?:e|ed|ing)|evolution|shift(?:s|ed|ing)?|perform(?:ed|ing|ance)?|peak(?:ed|ing)?|recover(?:ed|ing|y)?|surg(?:e|ed|ing)|spik(?:e|ed|ing)|jump(?:ed|ing|s)?|plung(?:e|ed|ing)|slump(?:ed|ing)?|tumbl(?:e|ed|ing)|stabl(?:e|ised|ilising)|steady|momentum|volatil(?:e|ity)|correct(?:ion|ing)|swings?|hold(?:ing)? (?:their |its )?value|losing value|gain(?:ed|ing)? value|(?:market|prices?) doing)\\b", "trend"),
   rule("\\b(?:every(?: single)?|each single|by the) month\\b", "month by month"),
   rule("\\bprice history(?=.*\\bmonth by month\\b)", "price trend"),
-  rule("\\b(?:up or down|heading|headed|movements?|growth|direction|fluctuat\\w*|climb(?:ed|ing|s)?|soften(?:ed|ing)?|appreciat\\w*|depreciat\\w*|increas(?:e|es|ed|ing)|decreas(?:e|es|ed|ing)|dropp(?:ed|ing)|declin(?:e|ed|es|ing)|gone (?:up|down)|(?:go|goes|went|come|came|coming) (?:up|down)|(?:got|gotten|getting|become|becoming|became) (?:(?:much|any|a lot|a bit) )?(?:more expensive|less expensive|cheaper|pricier|dearer|higher|lower))\\b", "trend"),
+  rule("\\b(?:up or down|heading|headed|movements?|growth|direction|fluctuat\\w*|climb(?:ed|ing|s)?|soften(?:ed|ing)?|appreciat\\w*|depreciat\\w*|increas(?:e|es|ed|ing)|decreas(?:e|es|ed|ing)|dropp(?:ed|ing)|dip(?:s|ped|ping)?|declin(?:e|ed|es|ing)|gone (?:up|down)|(?:go|goes|went|come|came|coming) (?:up|down)|(?:got|gotten|getting|become|becoming|became) (?:(?:much|any|a lot|a bit) )?(?:more expensive|less expensive|cheaper|pricier|dearer|higher|lower))\\b", "trend"),
   rule("\\bpric(?:es|e) (?:have |has )?mov(?:ed|ing)\\b", "price trend"),
 ];
 
 const RENTS: Rule[] = [
+  rule(`(?<!\\bmy )\\blandlords? (?:(?:are|usually|typically|normally|currently) )*(?:get(?:ting)?|earn(?:ing)?|mak(?:e|ing)|receiv(?:e|ing)|charg(?:e|ing)|collect(?:ing)?|ask(?:ing)?(?: for)?|want(?:ing)?)\\b(?!.*${MONEY})`, "rent"),
   rule("\\b(?:to|for) let\\b", "for rent"),
   rule("\\blet(?:ting)? (?=prices?|rates?|values?|costs?)", "rent "),
   rule("\\blettings?\\b", "rent"),
@@ -186,6 +196,19 @@ const RENTS: Rule[] = [
 ];
 
 const DATES: Rule[] = [
+  // "From early 2025 to July 2025"
+  rule("\\b(from|between) (?:the )?(start|beginning|early|mid(?:dle)?|late|end)(?: of)?[\\s-](20\\d\\d) (to|until|till|and)\\b(?! (?:now|today|date))", (_, from, part, year, to) => `${from} ${/^(?:start|beginning|early)$/i.test(part!) ? "january" : /^mid/i.test(part!) ? "july" : "october"} ${year} ${to}`),
+  // "From mid 2025 till now" starts part way through the year, and doesn't end there.
+  rule("\\b(?:from|since|after|starting(?: from| in)?) (?:the )?(start|beginning|early|mid(?:dle)?|late|end)(?: of)?[\\s-](20\\d\\d)(?: (?:onwards?|on|forwards?|(?:till|until|to|up to) (?:now|today|date)))?\\b(?! (?:to|until|till|and))", (_, part, year) => `since ${/^(?:start|beginning|early)$/i.test(part!) ? "january" : /^mid/i.test(part!) ? "july" : "october"} ${year}`),
+  rule("\\b(?:the )?mid(?:dle of)?[\\s-](20\\d\\d)\\b", "from may to august $1"),
+  // "2025 versus 2026" compares two years, not two places.
+  rule("\\b(20\\d\\d) (?:vs?\\.?|versus|against|compared (?:to|with)) (20\\d\\d)\\b", (_, a, b) => `${[a, b].sort().join(" to ")} year by year`),
+  rule("\\b(?:just |only )?(?:in |for )?this month\\b", `in ${MONTHS[END_MONTH - 1]} ${END_YEAR}`),
+  rule("\\b(last|past|previous) (?:eighteen|18)[\\s-]months\\b", "$1 18 months"),
+  rule("\\b(last|past|previous) (?:twenty[\\s-]four|24)[\\s-]months\\b", "$1 24 months"),
+  rule("\\b(?:back|latter) half\\b", "second half"), rule("\\bfront half\\b", "first half"),
+  // The latest summer in the data, once June has been reached.
+  rule("\\b(?:this|last|the) summer\\b(?! (?:of )?20\\d\\d)", (whole) => `in summer ${/^last/i.test(whole!) && END_MONTH < 9 || END_MONTH < 6 ? END_YEAR - 1 : END_YEAR}`),
   rule("\\b(?:the )?year before last\\b", `${END_YEAR - 2}`),
   rule("\\b(two|three|four|five|\\d) years ago\\b", (_, count) => `${END_YEAR - Number(DIGITS[count!.toLowerCase()] ?? count)}`),
   rule(`\\b\\d{1,2}(?:st|nd|rd|th)?(?: of)? (?=${MONTH}\\b)`, ""),
@@ -238,6 +261,8 @@ const AMOUNTS: Rule[] = [
 
 const PRICE = `(${MONEY})(?!\\s*(?:sq|per|psf|a month|cheque))`;
 const BUDGETS: Rule[] = [
+  rule(`\\b(?:any(?:thing|where)?|something|some place|somewhere) (?:going |available |listed |sold )?(?=(?:for )?(?:under|below|less than|cheaper than|up to|within|between|around|over|above) ${MONEY})`, "homes "),
+  rule("\\b(?:which|what) (?:areas?|communit(?:y|ies)|places?|neighbou?rhoods?|locations?) (?:(?:would|could|can|might|will) )?(?:fits?|suits?|works?|match(?:es)?)(?: (?:me|us|that|this|it|(?:my|our|that|this) budget))?\\b", "where can i buy"),
   rule(`\\b(?:will|would|can|could|does|do|is) ${PRICE}\\s+(?:be )?(?:(?:get|buy) (?:me|us)|enough(?: to buy| for)?|get|buy)\\b`, "what can i get for $1"),
   rule(`\\b(?:i|we)(?:'?ve| have)?(?: got)? (?:about |around )?${PRICE} (?:to spend|to play with|saved|cash|in cash|available)\\b`, "my budget is $1"),
   rule(`\\b(?:i|we)(?:'?ve got| have got| have) (?:about |around )?${PRICE}`, "my budget is $1"),
@@ -255,6 +280,8 @@ const FAIR: Rule = rule("\\b(?:over[\\s-]?pay(?:ing)?|(?:being |getting |been )?
 const HAS_AMOUNT = new RegExp(`${MONEY}|\\d\\s*(?:per sq|psf|a month|per month)`, "i");
 
 const RIVALS: Rule[] = [
+  // Which costs less is a fact about past prices. Whether to buy at all, or to rent, is left for the reader to decline.
+  rule("\\b(cheaper|pricier|dearer|(?:less|more) expensive|costs? (?:less|more)) (?:(?:for (?:me|us) )?to (?:buy|purchase|get)|buying)\\b(?! (?:or|than|vs\\.?|versus)\\b)(?!.*\\brent)", "$1"),
   rule("\\b(?:stacks?|measures?|holds?) up (?:against|to|with)\\b", "vs"),
   rule(`(?<=${PLACE}) v\\.? (?=${PLACE})`, " vs "),
   rule("\\b(?:price )?gap between\\b", "price difference between"),

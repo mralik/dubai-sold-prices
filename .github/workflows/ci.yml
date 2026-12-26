@@ -15,9 +15,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      # The Worker's generated data isn't in Git. worker/generated.d.ts stands in for it here.
+      - run: npm run cf:typecheck
       - run: npm test
       - run: npm run eval
       - run: npm run eval:arabic
       # New wording the reader wasn't tuned on. A report on the run's page, never a pass mark.
       - run: npm run eval:holdout && cat evals/reports/*-holdout.md >> "$GITHUB_STEP_SUMMARY"
       - run: npm run build
+      # Unfinished page parts and local folder paths. tests/readyPages.test.tsx draws every kind of page from the sample data.
+      - run: npm run check:dist

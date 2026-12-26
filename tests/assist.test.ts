@@ -82,7 +82,7 @@ describe("AI backup", () => {
 
   it("lists areas for a budget with no place", async () => {
     model(replyWith({ type: "townhouse", budget: 3_500_000 }));
-    expect(await ask("we have 3.5M dirhams for a townhouse, which communities fit")).toMatchObject({ planner: { mode: "assisted" }, plan: { areas: [], budget: 3_500_000 } });
+    expect(await ask("we could stretch to 3.5M dirhams for a townhouse, ideas?")).toMatchObject({ planner: { mode: "assisted" }, plan: { areas: [], budget: 3_500_000 } });
   });
 
   it("doesn't answer for another place when it finds a name code doesn't know", async () => {

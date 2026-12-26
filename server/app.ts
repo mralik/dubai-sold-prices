@@ -46,7 +46,8 @@ function dldExamples(topAreas: string[]): string[] {
 
 const app = new Hono();
 
-// Simple per-visitor limit: 30 questions a minute.
+// Simple per-visitor limit: 30 questions a minute, counted in memory. On Cloudflare each copy of the
+// Worker has its own count, so worker/rateLimit.ts adds a limit they share.
 const hits = new Map<string, { windowStart: number; count: number }>();
 function allowRequest(key: string): boolean {
   const now = Date.now();

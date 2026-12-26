@@ -18,9 +18,10 @@ export interface PageFile {
   socialTitle?: string;
   /** The page's own preview picture. Without one, the site's is used, in the page's language. */
   image?: { url: string; alt: string };
-  /** Left out for the home page, which draws itself. */
-  body?: string;
-  data?: unknown;
+  body: string;
+  data: unknown;
+  /** The id its figures are saved under, which tells the app what kind of page it is. */
+  dataId?: "area-data" | "home-data";
   /** False keeps the page out of search engines. */
   listed?: boolean;
 }
@@ -51,10 +52,9 @@ export function fillPage(template: string, page: PageFile): string {
     meta('property="og:image:alt"', image.alt);
   }
   if (page.language === "ar") meta('property="og:site_name"', ARABIC_NAME);
-  if (page.body === undefined) return html;
   // "<" is escaped, so nothing in the data can close the script.
   const data = JSON.stringify(page.data).replace(/</g, "\\u003c");
-  put(/<div id="root"><\/div>/, `<div id="root">${page.body}</div>\n    <script type="application/json" id="area-data">${data}</script>`);
+  put(/<div id="root"><\/div>/, `<div id="root">${page.body}</div>\n    <script type="application/json" id="${page.dataId ?? "area-data"}">${data}</script>`);
   return html;
 }
 

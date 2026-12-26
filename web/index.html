@@ -45,7 +45,9 @@
             return;
           }
           var root = document.getElementById("root");
-          if (root && !root.firstChild) {
+          var wait = document.documentElement.dataset.wait !== undefined;
+          if (root && (wait || !root.firstChild)) {
+            delete document.documentElement.dataset.wait;
             root.style.cssText = "padding:4rem 1.5rem;text-align:center;font-family:system-ui,sans-serif";
             root.textContent = document.documentElement.lang === "ar" ? "تعذر تحميل الصفحة. أعد تحميلها بعد قليل." : "The page didn't load. Please reload it in a moment.";
           }
@@ -69,9 +71,18 @@
         // The same for the language: a link's own, then the visitor's last choice, then the browser's.
         // These pages have the language in their address, as in areaRoute.ts.
         var area = /^(\/ar)?\/(?:areas|buildings|rent-or-buy|compare|find)(\/|$)/.exec(location.pathname);
-        var l = area ? (area[1] ? "ar" : "en") : /^\/ar\/?$/.test(location.pathname) ? "ar" : new URLSearchParams(location.search).get("lang");
+        var search = new URLSearchParams(location.search);
+        // The Arabic home page has its own address. An old link to the English one goes there.
+        var asked = search.get("lang");
+        if (location.pathname === "/" && asked === "ar") {
+          search.delete("lang");
+          location.replace("/ar" + (search.toString() ? "?" + search : "") + location.hash);
+        }
+        var l = area ? (area[1] ? "ar" : "en") : /^\/ar\/?$/.test(location.pathname) ? "ar" : asked;
         try { l = l || localStorage.getItem("language"); } catch (e) {}
         l = l || navigator.language || "en";
+        // The home page comes ready-made. Keep it out of sight when this visitor gets something else: an answer, or the other language.
+        if (/^\/(ar\/?)?$/.test(location.pathname) && ((search.get("q") || "").trim().length > 2 || (l.slice(0, 2) === "ar") !== (document.documentElement.lang === "ar"))) document.documentElement.dataset.wait = "";
         if (l.slice(0, 2) === "ar") {
           document.documentElement.lang = "ar";
           document.documentElement.dir = "rtl";

@@ -15,12 +15,11 @@ afterEach(() => setLanguage("en"));
 describe("the Arabic home page", () => {
   it("is in Arabic before any code runs", () => {
     setLanguage("ar");
-    const html = fillPage(template, { ...homeMeta(), language: "ar", path: "/ar", englishPath: "/", arabicPath: "/ar" });
+    const html = fillPage(template, { ...homeMeta(), language: "ar", path: "/ar", englishPath: "/", arabicPath: "/ar", body: "", data: {} });
     expect(html).toContain('<html lang="ar" dir="rtl"');
     expect(html).toContain('<link rel="canonical" href="https://dubai.thealik.com/ar" />');
     expect(html.match(/hreflang=/g)).toHaveLength(3);
     expect(html).toContain("/og-ar.png");
-    expect(html).toContain('<div id="root"></div>');
     for (const [, text] of html.matchAll(/<(?:title|meta (?:name="description"|property="og:(?:title|description|site_name|image:alt)") content=")[>]?([^<"]+)/g)) expect(text).not.toMatch(/[A-Za-z]/);
   });
 
@@ -34,7 +33,7 @@ describe("the Arabic home page", () => {
     const script = [...template.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]!).find((text) => text.includes("rent-or-buy"))!;
     const languageAt = (pathname: string, search = "", saved: string | null = "en") => {
       const page = { lang: "en", dir: "ltr", dataset: {} };
-      runInNewContext(script, { URLSearchParams, location: { pathname, search }, localStorage: { getItem: (key: string) => (key === "language" ? saved : null) }, navigator: { language: "en" }, window: { matchMedia: () => ({ matches: false }) }, document: { documentElement: page, createElement: () => ({}), head: { appendChild: () => undefined } } });
+      runInNewContext(script, { URLSearchParams, location: { pathname, search, hash: "", replace: () => undefined }, localStorage: { getItem: (key: string) => (key === "language" ? saved : null) }, navigator: { language: "en" }, window: { matchMedia: () => ({ matches: false }) }, document: { documentElement: page, createElement: () => ({}), head: { appendChild: () => undefined } } });
       return page.lang;
     };
     expect(["/ar", "/ar/", "/ar/areas/jvc"].map((path) => languageAt(path))).toEqual(["ar", "ar", "ar"]);

@@ -2,13 +2,15 @@
 // by Workers Static Assets before this code runs, with headers from dist/_headers.
 
 import "./setup";
+import { AsyncLocalStorage } from "node:async_hooks";
 import app from "../server/app";
 import { useAssistant } from "../server/assist";
 import { readFilters } from "../server/filters";
 import { useDatabase } from "../server/database";
-import { d1Backend, rowsRead, type D1Database } from "./d1";
+import { countRows, d1Backend, type D1Database } from "./d1";
 import { hasHumanPass, verifyHuman } from "./human";
 import { missingPage, type Assets } from "./pages";
+import { withinLimit, type RateLimiter } from "./rateLimit";
 import build from "./generated/build.json";
 import meta from "./generated/meta.json";
 import snapshot from "./generated/snapshot.json";
@@ -20,6 +22,8 @@ interface Env {
   ASSETS: Assets;
   /** Workers AI, the backup reader. Without it the built-in reader works alone. */
   AI?: { run(model: string, input: object): Promise<unknown> };
+  /** Questions per visitor per minute, shared by the Worker's copies. Optional. */
+  ASK_LIMIT?: RateLimiter;
   /** Cloudflare Turnstile keys. With no site key there's no human check (local runs). */
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
@@ -64,17 +68,20 @@ function json(body: unknown, maxAge: number): Response {
   });
 }
 
+/** The request being answered. Several can be in progress at once, and each has its own context. */
+const contexts = new AsyncLocalStorage<Context>();
+
 /**
  * The AI backup's reply to the same question, kept for a day. Changing a filter asks the
  * question again, so this keeps the reading the same and saves the free allowance.
  */
-async function cachedRun(ai: NonNullable<Env["AI"]>, model: string, input: object, ctx: Context): Promise<unknown> {
+async function cachedRun(ai: NonNullable<Env["AI"]>, model: string, input: object): Promise<unknown> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([model, input])));
   const key = new Request(`https://cache.dubai-sold-prices/ai?h=${[...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`);
   const hit = await caches.default.match(key);
   if (hit) return hit.json();
   const reply = await ai.run(model, input);
-  ctx.waitUntil(caches.default.put(key, json(reply, DAY)));
+  contexts.getStore()?.waitUntil(caches.default.put(key, json(reply, DAY)));
   return reply;
 }
 
@@ -102,7 +109,7 @@ async function cachedAsk(request: Request, env: Env, ctx: Context): Promise<Resp
   const hit = await caches.default.match(key);
   if (hit) return withHeaders(hit, { "x-answer-cache": "hit" });
 
-  const response = await forward();
+  const { result: response, rowsRead } = await contexts.run(ctx, () => countRows(async () => forward()));
   if (response.status === 200 && response.headers.get("cache-control") !== "no-store") {
     const copy = new Response(response.clone().body, response);
     copy.headers.set("cache-control", `public, max-age=${DAY}`);
@@ -116,7 +123,7 @@ async function cachedAsk(request: Request, env: Env, ctx: Context): Promise<Resp
 export default {
   async fetch(request: Request, env: Env, ctx: Context): Promise<Response> {
     useDatabase(d1Backend(env.DB));
-    useAssistant(env.AI ? (model, input) => cachedRun(env.AI!, model, input, ctx) : null);
+    useAssistant(env.AI ? (model, input) => cachedRun(env.AI!, model, input) : null);
     const { pathname, searchParams } = new URL(request.url);
     // Monitors and link checkers ask with HEAD, which gets the same headers without the content.
     const reading = request.method === "GET" || request.method === "HEAD";
@@ -143,6 +150,9 @@ export default {
       // Every question, cached or not, needs a passed human check, so bots can't use the API.
       if (humanCheckOn(env) && !(await hasHumanPass(request, env.TURNSTILE_SECRET_KEY!))) {
         return withHeaders(Response.json({ error: "Please confirm you're human first.", needsHumanCheck: true }, { status: 401 }), { "cache-control": "no-store" });
+      }
+      if (!(await withinLimit(request, env.ASK_LIMIT))) {
+        return withHeaders(Response.json({ error: "Too many questions. Please wait a minute and try again." }, { status: 429 }), { "cache-control": "no-store", "retry-after": "60" });
       }
       return cachedAsk(request, env, ctx);
     }

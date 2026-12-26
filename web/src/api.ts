@@ -17,6 +17,7 @@ export interface Meta {
   dataSourceLabel: string;
   dataAttribution: string;
   totalSales: number;
+  /** The site's usual reader. A single answer can also be "assisted": see PlannerMode in server/ask.ts. */
   planner: "claude" | "demo";
   model: string | null;
   examples: string[];

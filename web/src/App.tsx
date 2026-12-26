@@ -24,14 +24,23 @@ import { SnapshotSkeleton } from "./components/SnapshotSkeleton";
 import { SkipLink } from "./components/SkipLink";
 import { StaleDataNotice } from "./components/StaleDataNotice";
 import { areasCount, monthShort, salesCount } from "./format";
+import type { HomeData } from "./homeData";
+import { lazyPart } from "./lazyPart";
 import { hasArabic, isArabic, setLanguage, t, useLanguage, type Language } from "./language";
 import type { Filters } from "../../server/filters";
 import { answerPath, answerUrl, dataVersionsDiffer, readAnswerSearch, readFilterSearch } from "./shareLink";
 
 const TrendChart = lazy(() => import("./components/TrendChart").then((module) => ({ default: module.TrendChart })));
 const HistoryChart = lazy(() => import("./components/HistoryChart").then((module) => ({ default: module.HistoryChart })));
-const HomeMap = lazy(() => import("./components/HomeMap"));
-const HomeSnapshot = lazy(() => import("./components/HomeSnapshot"));
+const HomeMap = lazyPart(() => import("./components/HomeMap"));
+const HomeSnapshot = lazyPart(() => import("./components/HomeSnapshot"));
+
+/** Loads everything a ready-made home page shows, so the app can take its place without a flicker. */
+export const preloadHome = () => Promise.all([
+  HomeMap.preload(),
+  HomeSnapshot.preload(),
+  import("./components/HomeSnapshot").then((module) => module.preloadSnapshot()),
+]);
 
 function ChartSkeleton() {
   return <div className="card h-80 animate-pulse bg-line/[0.03]" aria-label={t("Loading chart")} />;
@@ -40,27 +49,46 @@ function ChartSkeleton() {
 /** Keeps the map's place while it loads, so nothing jumps. */
 const MAP_SPACE = <div className="card aspect-[1/1.21] animate-pulse bg-line/[0.03]" aria-hidden />;
 
+/** Empty while the ready-made pages are written. */
+const addressSearch = (): string => (typeof window === "undefined" ? "" : window.location.search);
+
 const homePath = (): string => (isArabic() ? "/ar" : "/");
 
-export default function App() {
+interface Props {
+  /** From a ready-made page. Without it the figures are fetched. */
+  home?: HomeData | null;
+  /** What the visitor typed before this code had loaded, and whether they're still in the box. */
+  typed?: string;
+  typing?: boolean;
+}
+
+export default function App({ home = null, typed = "", typing = false }: Props) {
   const language = useLanguage();
-  const [meta, setMeta] = useState<Meta | null>(null);
-  const [question, setQuestion] = useState("");
+  const [meta, setMeta] = useState<Meta | null>(home?.meta ?? null);
+  const openedFromLink = useRef({ question: readAnswerSearch(addressSearch()).question, filters: readFilterSearch(addressSearch()) });
+  const [question, setQuestion] = useState(typed);
   const [result, setResult] = useState<AskResult | null>(null);
   const [filters, setFilters] = useState<Filters>({});
-  const [loading, setLoading] = useState(false);
+  // A link to an answer starts by loading it, not with the home page.
+  const [loading, setLoading] = useState(openedFromLink.current.question.length >= 3);
   /** A filter was changed: the last answer stays on the page until the new one arrives. */
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [linkData, setLinkData] = useState<string | null>(() => readAnswerSearch(window.location.search).data);
+  const [linkData, setLinkData] = useState<string | null>(() => readAnswerSearch(addressSearch()).data);
   const abortRef = useRef<AbortController | null>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
-  const openedFromLink = useRef({ question: readAnswerSearch(window.location.search).question, filters: readFilterSearch(window.location.search) });
   const keepPlace = useRef(false);
 
   useEffect(() => {
-    getMeta().then(setMeta).catch((e: Error) => setError(e.message));
-  }, []);
+    if (!home) getMeta().then(setMeta).catch((e: Error) => setError(e.message));
+  }, [home]);
+
+  useEffect(() => {
+    if (!typing) return;
+    const box = document.getElementById("question") as HTMLInputElement | null;
+    box?.focus({ preventScroll: true });
+    box?.setSelectionRange(box.value.length, box.value.length);
+  }, [typing]);
 
   // Bring the answer into view when a new one arrives.
   useEffect(() => {
@@ -243,7 +271,7 @@ export default function App() {
           {!loading && !result && !error && (
             <div className="order-2">
               <Suspense fallback={<SnapshotSkeleton />}>
-                <HomeSnapshot onAsk={(q) => void submit(q)} />
+                <HomeSnapshot initial={home} onAsk={(q) => void submit(q)} />
               </Suspense>
             </div>
           )}

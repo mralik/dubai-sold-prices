@@ -22,14 +22,21 @@ function same(a: string, b: string): boolean {
   return diff === 0;
 }
 
+const PASS = new RegExp(`(?:^|;\\s*)${COOKIE}=(\\d+)\\.([A-Za-z0-9_-]+)`);
+
+/** The pass a request carries, unchecked: hasHumanPass says whether it's real. */
+export const passOf = (request: Request): string | null => {
+  const match = PASS.exec(request.headers.get("cookie") ?? "");
+  return match && `${match[1]}.${match[2]}`;
+};
+
 /** True when the request carries an unexpired, correctly signed pass. */
 export async function hasHumanPass(request: Request, secret: string): Promise<boolean> {
-  const cookie = request.headers.get("cookie") ?? "";
-  const match = new RegExp(`(?:^|;\\s*)${COOKIE}=(\\d+)\\.([A-Za-z0-9_-]+)`).exec(cookie);
-  if (!match) return false;
-  const expires = Number(match[1]);
+  const [time, signature] = passOf(request)?.split(".") ?? [];
+  if (!time || !signature) return false;
+  const expires = Number(time);
   if (!Number.isFinite(expires) || expires < Date.now() / 1000) return false;
-  return same(match[2]!, await sign(match[1]!, secret));
+  return same(signature, await sign(time, secret));
 }
 
 /** Checks a Turnstile answer with Cloudflare and, if it passes, returns the cookie to set. */

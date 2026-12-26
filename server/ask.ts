@@ -31,7 +31,7 @@ import { isWithin } from "./limits";
 import { answerRents, rentsForSales, type RentResult } from "./rents";
 import { isUnusual, unusualNote } from "./unusual";
 
-/** "assisted": the built-in reader, with an AI model's help on the wording. */
+/** How one answer was read. "assisted": the built-in reader ("demo"), with an AI model's help on the wording. The site's default is never "assisted". */
 export type PlannerMode = "claude" | "demo" | "assisted";
 
 export interface AskResult {

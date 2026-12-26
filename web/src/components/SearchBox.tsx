@@ -13,7 +13,7 @@ export function SearchBox({ value, onChange, onSubmit, loading }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   // From the fullest to the shortest. The box shows the first that fits, so none is cut off.
   const hints = [t("Ask anything, e.g. 2-bed in JVC, or a building name"), t("Ask anything, e.g. 2-bed in JVC"), t("e.g. 2-bed in JVC")];
-  const [fits, setFits] = useState(0);
+  const [fits, setFits] = useState(hints.length - 1);
   const all = hints.join("\n");
 
   useEffect(() => {

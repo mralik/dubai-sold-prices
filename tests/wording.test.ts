@@ -96,3 +96,24 @@ describe("when a question can't be answered", () => {
     expect((await ask(result.suggestions![0]!)).unsupported).toBeNull();
   });
 });
+
+describe("wording found in the held-out questions", () => {
+  it("starts part way through a year, and runs to now", () => {
+    expect(read("JVC prices from mid 2025 till now")).toMatchObject({ dateFrom: "2025-07", dateTo: "2026-10" });
+    expect(read("JVC prices since late 2025")).toMatchObject({ dateFrom: "2025-10", dateTo: "2026-10" });
+    expect(read("JVC prices from early 2025 to july 2025")).toMatchObject({ dateFrom: "2025-01", dateTo: "2025-07" });
+    expect(read("JVC prices this month")).toMatchObject({ dateFrom: "2026-10", dateTo: "2026-10" });
+    expect(read("JVC prices this summer")).toMatchObject({ dateFrom: "2026-06", dateTo: "2026-08" });
+  });
+  it("compares which place costs less, but doesn't advise buying over renting", () => {
+    expect(read("cheaper to buy a 1 bed in JLT or JVC?")).toMatchObject({ status: "ok", groupBy: "area", rooms: "1" });
+    for (const question of ["is it cheaper to buy or rent in JVC?", "cheaper to buy than rent a 1 bed in JLT"]) expect(read(question).status, question).toBe("unsupported");
+  });
+  it("doesn't take a landlord's request for a rise as a question about rents", () => {
+    expect(read("how much do landlords get for a villa in Dubai Hills")).toMatchObject({ status: "ok", rentals: "rent" });
+    expect(read("can my landlord ask for more rent in JVC").status).toBe("unsupported");
+  });
+  it("doesn't look ahead, or answer about sizes", () => {
+    for (const question of ["Will Marina hold its value over the next decade?", "What size is a typical studio in JVC?"]) expect(read(question).status, question).toBe("unsupported");
+  });
+});

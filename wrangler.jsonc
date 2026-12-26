@@ -28,6 +28,8 @@
   ],
   // The AI backup for unclear questions (server/assist.ts). Remove this line to turn it off.
   "ai": { "binding": "AI" },
+  // Questions per visitor per minute (worker/rateLimit.ts). The number is this account's own label for the count.
+  "ratelimits": [{ "name": "ASK_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
   "vars": {
     "DATA_MODE": "dld",
     // Public Turnstile site key. The secret key is set with: npx wrangler secret put TURNSTILE_SECRET_KEY

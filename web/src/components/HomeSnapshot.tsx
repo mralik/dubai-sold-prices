@@ -1,10 +1,14 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { getSnapshot, type Snapshot } from "../api";
 import { aed, salesCount } from "../format";
+import type { HomeData } from "../homeData";
+import { lazyPart } from "../lazyPart";
 import { t, useLanguage, type Language } from "../language";
 import { SnapshotSkeleton } from "./SnapshotSkeleton";
 
-const Sparkline = lazy(() => import("./Sparkline"));
+const Sparkline = lazyPart(() => import("./Sparkline"));
+
+export const preloadSnapshot = () => Sparkline.preload();
 
 const memory: Partial<Record<Language, Snapshot>> = {};
 
@@ -21,8 +25,15 @@ function changeLabel(value: number): string {
   return `${value > 0 ? "+" : "−"}${abs}%`;
 }
 
-export default function HomeSnapshot({ onAsk }: { onAsk: (question: string) => void }) {
+interface Props {
+  onAsk: (question: string) => void;
+  /** From a ready-made page, in that page's language. */
+  initial?: HomeData | null;
+}
+
+export default function HomeSnapshot({ onAsk, initial }: Props) {
   const language = useLanguage();
+  if (initial) memory[initial.language] ??= initial.snapshot;
   const [snapshot, setSnapshot] = useState<Snapshot | null>(memory[language] ?? null);
   const [error, setError] = useState<string | null>(null);
 

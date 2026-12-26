@@ -14,7 +14,7 @@ function openPage(saved: Map<string, string> | null, now = 0) {
     JSON, Date: { now: () => now }, location: { reload: () => undefined },
     sessionStorage: { getItem: (key: string) => { if (!saved) throw new Error("blocked"); return saved.get(key) ?? null; }, setItem: (key: string, value: string) => saved?.set(key, value) },
     setTimeout: (_reload: () => void, wait: number) => waits.push(wait),
-    document: { getElementById: () => root, documentElement: { lang: "en" } },
+    document: { getElementById: () => root, documentElement: { lang: "en", dataset: {} } },
     addEventListener: (name: string, listener: (event: unknown) => void) => { listeners[name] = listener; },
   });
   return { waits, root, fail: (src: string, tagName = "SCRIPT") => listeners.error!({ target: { tagName, src } }), failLater: () => listeners["vite:preloadError"]!({}) };

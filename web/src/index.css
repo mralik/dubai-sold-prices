@@ -3,8 +3,8 @@
 /* Design: Dubai sand by day, Dubai night after dark. Muted brass and Gulf teal accents.
    Colours are CSS variables so one set of class names works in both themes. */
 @theme {
-  --font-sans: "Inter", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Plus Jakarta Sans", "Inter", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", "IBM Plex Sans Arabic", "Arabic While Loading", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", "IBM Plex Sans Arabic", "Arabic While Loading", ui-sans-serif, system-ui, sans-serif;
   --font-arabic: "IBM Plex Sans Arabic", "Geeza Pro", sans-serif;
 
 }
@@ -31,6 +31,13 @@
   --color-gulf-400: var(--gulf-400);
   --color-gulf-500: var(--gulf-500);
 }
+
+/* Apple's Arabic font, sized like IBM Plex Sans Arabic, so headings keep their lines when that arrives. */
+@font-face { font-family: "Arabic While Loading"; font-weight: 100 500; src: local("Geeza Pro"), local("GeezaPro"); size-adjust: 93%; unicode-range: U+0600-06FF; }
+@font-face { font-family: "Arabic While Loading"; font-weight: 600 900; src: local("Geeza Pro Bold"), local("GeezaPro-Bold"); size-adjust: 93%; unicode-range: U+0600-06FF; }
+
+/* A ready-made home page this visitor won't see: they opened an answer, or read the other language (index.html). */
+html[data-wait] #root { visibility: hidden; }
 
 /* Light: desert sand */
 :root {

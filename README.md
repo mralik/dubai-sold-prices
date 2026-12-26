@@ -138,17 +138,19 @@ The built-in reader is scored on three question sets, by comparing the query pla
 
 | Question set | Built-in reader | What it tells you |
 |---|---|---|
-| Regression (`evals/questions.json`) | 328/329 (99%) | Known wording still works. The reader was tuned on these, and CI fails below 90%. |
-| Arabic (`evals/arabic.json`) | 84/84 (100%) | Known Arabic wording still works, including Gulf phrasing. Written by the same author as the reader, so new wording will score lower. CI fails below 90%. |
-| Held-out (`evals/holdout.json`) | **45/60 (75%)** | How it copes with new wording. These questions were written after the rules, and scored once. The reader before these rules scored 32/60 (53%) on them. |
+| Regression (`evals/questions.json`) | 398/398 (100%) | Known wording still works. The reader was tuned on these, and CI fails below 90%. |
+| Arabic (`evals/arabic.json`) | 89/89 (100%) | Known Arabic wording still works, including Gulf phrasing. Written by the same author as the reader, so new wording will score lower. CI fails below 90%. |
+| Held-out (`evals/holdout.json`) | **47/60 (78%)** | How it copes with new wording. These questions were written after the rules, and scored once. |
 
-Measured on 25 December 2026. Everyday wording is handled in `server/wording.ts`, which runs before the reader: it corrects spelling, and turns phrases such as "how busy was JVC" or "ppsf" into words the reader knows. Place names are set aside first, so no rule can change one, and the answer says when a misspelled place was corrected.
+Measured on 26 December 2026. Everyday wording is handled in `server/wording.ts`, which runs before the reader: it corrects spelling, and turns phrases such as "how busy was JVC" or "ppsf" into words the reader knows. Place names are set aside first, so no rule can change one, and the answer says when a misspelled place was corrected.
 
-Each earlier held-out set was moved into the regression questions once its misses had been studied. That matters: after the first round of rules, a set written at the same time as them scored 81/83, but one written afterwards scored only 32/52. The held-out figure is the first score. Two answers that misled ("off-plan excluded" read as off-plan, and "more sales" answered with prices) were fixed afterwards, so a new run shows 47/60.
+Each earlier held-out set was moved into the regression questions once its misses had been studied, because rules written for a set say little about new wording. The last round shows it: its rules took the previous set from 47/60 to 59/60, but on the new set the reader scored 47/60 both with them and without them. So more rules mostly fix the questions they were written for, and the AI backup matters more for the rest.
 
-Most remaining misses are phrases the rules don't know. When the reader skips a word, the answer says so. When it can't answer, it suggests questions about the same home that it can. The Claude reader has not been scored yet; `ANTHROPIC_API_KEY=... npm run eval:holdout` runs the same questions through it.
+The held-out figure is the first score. The misses that gave a wrong answer without saying so, such as "this month" read as the whole period and "over the next decade" not refused, were fixed afterwards, so a new run shows 54/60.
 
-The AI backup was scored separately on 26 December 2026, on the real records with new questions. The first 36, half slang and some Arabic, went from 26 right to 31. After changes, 26 more went from 20 to 22. Rules for the worst misses were added after that. Among the 473 questions in the three sets above, 46 trigger the backup.
+When the reader skips a word, the answer says so. When it can't answer, it suggests questions about the same home that it can. The Claude reader has not been scored yet; `ANTHROPIC_API_KEY=... npm run eval:holdout` runs the same questions through it.
+
+The AI backup was scored separately on 26 December 2026, on the real records with new questions. The first 36, half slang and some Arabic, went from 26 right to 31. After changes, 26 more went from 20 to 22. Rules for the worst misses were added after that. Among the 547 questions in the three sets above, 52 trigger the backup.
 
 ## Arabic
 
@@ -210,7 +212,7 @@ Each area and community with at least 10 sales of one kind of home has a page, a
   - It counts sales, not homes, so a home sold twice counts twice. Projects with no off-plan sale in two years are left out, as they may have stopped.
   - The finder warns when these sales outnumber the area's yearly rent contracts. The rule is in `server/homesOnTheWay.ts`, and `data:validate` works it out again in SQL for every area.
 - When a community makes up at least 95% of an official area's sales, they share one page under the community's name. Damac Hills 2 and Madinat Hind 4 are an example.
-- `npm run cf:pages` writes each page as a finished HTML file with its figures inside, plus `sitemap.xml`. A visit reads no database rows and runs no Worker code, and search engines see the full page. `npm run cf:deploy` includes this step.
+- `npm run cf:pages` writes each page, and the home page in both languages, as a finished HTML file with its figures inside, plus `sitemap.xml`. A visit reads no database rows and runs no Worker code, and search engines see the full page. `npm run cf:deploy` includes this step, then checks every file for unfinished parts and folders on this computer (`npm run check:dist`).
 - Locally the same pages come from `/api/areas`, which the public site doesn't have.
 
 ## Building pages
@@ -401,7 +403,9 @@ npm run cf:deploy
 
 Set `TURNSTILE_SITE_KEY` under `vars` in `wrangler.jsonc`. To try the Worker locally, run `npm run d1:load:local` and `npm run cf:dev`, with Cloudflare's [Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) in `.dev.vars`.
 
-`npm run cf:typecheck` needs the files in `worker/generated/`, which aren't in Git. Import the real data and run `npm run cf:prepare` first.
+`npm run cf:typecheck` checks the Worker's types. It also works without the files in `worker/generated/`, which aren't in Git, so GitHub runs it too.
+
+Questions are limited to 30 a minute for each visitor. `server/app.ts` counts them in memory, separately in each copy of the Worker, so on Cloudflare `worker/rateLimit.ts` adds a count the copies share (`ratelimits` in `wrangler.jsonc`). That count is approximate and kept per Cloudflare location. Bots are kept out by the human check, not by this limit.
 
 ### Monthly data refresh
 

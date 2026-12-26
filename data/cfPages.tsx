@@ -1,4 +1,4 @@
-// Writes a ready-made file for every area and building page, the map, the calculator, the comparison and the finder, in both languages, plus the
+// Writes a ready-made file for the home page, every area and building page, the map, the calculator, the comparison and the finder, in both languages, plus the
 // sitemap and the preview pictures of the areas and buildings. Each file holds the finished page and its figures, so visitors and
 // search engines get it without any database reads or Worker time.
 //
@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import "../server/db";
+import api from "../server/app";
 import { areaData, pageMeta } from "../server/areaData";
 import { MAP_SLUG, pointFor } from "../server/areaMap";
 import { getAreaPages } from "../server/areaPages";
@@ -16,7 +17,10 @@ import { findData } from "../server/findArea";
 import { rentBuyData } from "../server/rentOrBuy";
 import { buildingData } from "../server/buildingData";
 import { getBuildingPages } from "../server/buildingPages";
+import type { Meta, Snapshot } from "../web/src/api";
+import App from "../web/src/App";
 import { AreaContent, type AreaData } from "../web/src/AreaApp";
+import type { HomeData } from "../web/src/homeData";
 import { PlaceCard } from "../web/src/components/PlaceCard";
 import { placeCard } from "../web/src/placeCard";
 import { homeMeta, metaFor } from "../web/src/areaMeta";
@@ -33,6 +37,7 @@ delete process.env.ANTHROPIC_API_KEY;
 
 const dist = new URL("../dist/", import.meta.url);
 const template = readFileSync(new URL("index.html", dist), "utf8");
+if (!template.includes('<div id="root"></div>')) throw new Error("dist/index.html is already a finished page. Run the whole build again: npm run cf:build.");
 const pages = await getAreaPages();
 const slugs = [null, MAP_SLUG, ...pages.map((page) => page.slug)];
 const unplaced = pages.filter((page) => !pointFor(page)).map((page) => `${page.kind}:${page.place}`);
@@ -62,6 +67,11 @@ function cardFor(data: AreaData, path: string, language: Language) {
   return { url: `${SITE}${file}?v=${cardKey(html).slice(0, 8)}`, alt: card.alt };
 }
 
+async function getJson<T>(path: string): Promise<T> {
+  const response = await api.request(path);
+  if (!response.ok) throw new Error(`${path} returned ${response.status}`);
+  return await response.json() as T;
+}
 
 for (const language of ["en", "ar"] satisfies Language[]) {
   setLanguage(language);
@@ -81,8 +91,14 @@ for (const language of ["en", "ar"] satisfies Language[]) {
       writeFileSync(new URL(`.${path(slug, language)}.html`, dist), html);
     }
   }
-  // The Arabic home page has its own address. The English one is index.html as built.
-  if (language === "ar") writeFileSync(new URL("ar.html", dist), fillPage(template, { ...homeMeta(), language, path: "/ar", englishPath: "/", arabicPath: "/ar" }));
+  const homePath = language === "ar" ? "/ar" : "/";
+  const home: HomeData = { language, meta: await getJson<Meta>("/api/meta"), snapshot: await getJson<Snapshot>(`/api/snapshot?lang=${language}`) };
+  const homeHtml = fillPage(template, {
+    ...homeMeta(), language, path: homePath, englishPath: "/", arabicPath: "/ar",
+    body: await renderPage(<App home={home} />), data: home, dataId: "home-data",
+  });
+  checkPage(homeHtml, homePath);
+  writeFileSync(new URL(language === "ar" ? "ar.html" : "index.html", dist), homeHtml);
   // For addresses the site doesn't have. The Worker sends it (worker/pages.ts).
   const missing = JSON.parse(JSON.stringify({ meta: await pageMeta(), notFound: true })) as AreaData;
   const html = fillPage(template, { ...metaFor(missing), language, path: "/", englishPath: "/", arabicPath: "/ar", body: await renderPage(<AreaContent data={missing} />), data: missing, listed: false });
@@ -98,7 +114,7 @@ const addresses = [{ en: "/", ar: "/ar", date: homeDate }, ...sets.flatMap(({ sl
 writeFileSync(new URL("sitemap.xml", dist), sitemap(addresses));
 writeFileSync(DATES, JSON.stringify(dates));
 console.log(`${Object.keys(dates).filter((path) => dates[path]!.hash !== datesBefore[path]?.hash).length} of ${Object.keys(dates).length} pages have new figures since the last build.`);
-console.log(`Wrote ${slugs.length * 2} area pages and ${buildingSlugs.length * 2} building pages, the calculator, the comparisons and the finder (${Math.round(bytes / addresses.length / 2 / 1024)} KB each on average) and sitemap.xml.`);
+console.log(`Wrote the home page in both languages, ${slugs.length * 2} area pages and ${buildingSlugs.length * 2} building pages, the calculator, the comparisons and the finder (${Math.round(bytes / addresses.length / 2 / 1024)} KB each on average) and sitemap.xml.`);
 
 const pictures = await drawCards(cards);
 console.log(`Wrote ${cards.length} preview pictures (${Math.round(pictures.bytes / cards.length / 1024)} KB each on average), ${pictures.drawn} of them newly drawn.`);
