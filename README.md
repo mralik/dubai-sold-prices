@@ -18,7 +18,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Asking-price check.** "Is AED 1.2M fair for a 1-bed apartment in JVC?" shows where that price sits among past sales of similar homes, on a dial and a chart, with a share card. See [Asking prices](#asking-prices).
 - **Budget finder.** "Where can I buy a 1-bed under AED 1M?" lists the areas where most past sales fit, with the usual price, the share within the budget and the rental yield. Name a place, as in "1-bed in JVC under 1.2M", to see the share there. See [Budgets](#budgets).
 - **Rent check.** "Is AED 85K a fair rent for a 1-bed in JVC?" shows where that rent sits among new and renewed one-year contracts for similar homes. A monthly amount works too. See [Checking a rent](#checking-a-rent).
-- **A page for every area.** [JVC](https://dubai.thealik.com/areas/jvc), [Dubai Marina](https://dubai.thealik.com/areas/dubai-marina) and [82 more](https://dubai.thealik.com/areas), in both languages: prices by bedroom, yearly trends, rents, yields and the projects that sell most. See [Area pages](#area-pages).
+- **A page for every area.** [JVC](https://dubai.thealik.com/areas/jvc), [Dubai Marina](https://dubai.thealik.com/areas/dubai-marina) and [98 more](https://dubai.thealik.com/areas), in both languages: prices by bedroom, yearly trends, rents, yields and the projects that sell most. See [Area pages](#area-pages).
 - **A page for busy buildings.** Each building or project with at least 30 sales in the last 12 months has its own page, such as [Princess Tower](https://dubai.thealik.com/buildings/princess-tower): prices by bedroom, latest sales, how it compares with its area, and rents where there are enough contracts. See [Building pages](#building-pages).
 - **Rent or buy.** [A calculator](https://dubai.thealik.com/rent-or-buy) that compares what renting and buying the same home would cost, starting from the prices and rents of an area or building. See [Rent or buy](#rent-or-buy).
 - **A map to compare places.** The same kind of home across Dubai, by price per sq ft, rent or gross yield. Tap a circle for its figures and page. See [Map](#map).
@@ -33,17 +33,17 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 |---|---|---|
 | ![Answer for 1-bed apartments in JVC](docs/screenshots/jvc-answer.jpg) | ![Share card comparing JLT and JVC](docs/screenshots/share-card.jpg) | ![Printable client report](docs/screenshots/client-report.jpg) |
 
-| Map | Asking-price check |
+| Map | Compare areas |
 |---|---|
-| ![Map of Dubai areas by price per sq ft for 1-bed apartments](docs/screenshots/map.jpg) | ![Dial and chart placing AED 1.2M among past sales of 1-bed apartments in JVC](docs/screenshots/price-check.jpg) |
+| ![Map of Dubai areas by price per sq ft for 1-bed apartments](docs/screenshots/map.jpg) | ![JVC, Business Bay and Dubai Marina side by side for 1-bed apartments, with ready and off-plan prices and price per sq ft as bars](docs/screenshots/compare.jpg) |
 
-| Rent or buy | Building page |
+| Asking-price check | Rent or buy |
 |---|---|
-| ![Calculator comparing five years of renting and buying a 1-bed in JVC](docs/screenshots/calculator.jpg) | ![Princess Tower page with prices, rent and yield](docs/screenshots/building.jpg) |
+| ![Dial and chart placing AED 1.2M among past sales of 1-bed apartments in JVC](docs/screenshots/price-check.jpg) | ![Calculator comparing five years of renting and buying a 1-bed in JVC](docs/screenshots/calculator.jpg) |
 
-| Rental yield | Arabic answer |
-|---|---|
-| ![Gross rental yield for 1-bed apartments in Dubai Marina](docs/screenshots/rental-yield.jpg) | ![Arabic answer for 2-bed apartments in Dubai Marina, laid out right to left](docs/screenshots/arabic-answer.jpg) |
+| Building page | Rental yield | Arabic answer |
+|---|---|---|
+| ![Princess Tower page with prices, rent and yield](docs/screenshots/building.jpg) | ![Gross rental yield for 1-bed apartments in Dubai Marina](docs/screenshots/rental-yield.jpg) | ![Arabic answer for 2-bed apartments in Dubai Marina, laid out right to left](docs/screenshots/arabic-answer.jpg) |
 
 ## Run it
 
@@ -265,6 +265,7 @@ server/
   rentCheck.ts         compares a rent with similar past contracts
   budget.ts            finds the areas where past sales fit a budget
   areaPages.ts         the figures on each area page, in both languages
+  compareAreas.ts      the same figures for the page that compares areas
   answer.ts            plain-English answer from the numbers
   arabic/              reads Arabic questions, writes Arabic answers, and holds the place names
   snapshot.ts          latest-month panel: busiest places, like-for-like changes, sales surges
