@@ -15,7 +15,7 @@ export const isDldData = (attribution: string | null | undefined): boolean =>
   Boolean(attribution?.startsWith("Source: Dubai Land Department"));
 
 /** Plain-text credit lines, for places that can't hold a link (images, WhatsApp). */
-export function sourceTextLines(attribution: string | null | undefined): string[] {
-  if (isDldData(attribution)) return [t(DLD_SOURCE_LINE), DLD_SOURCE_URL, t(NOT_AFFILIATED_LINE)];
+export function sourceTextLines(attribution: string | null | undefined, urls: string[] = [DLD_SOURCE_URL]): string[] {
+  if (isDldData(attribution)) return [t(DLD_SOURCE_LINE), ...urls, t(NOT_AFFILIATED_LINE)];
   return attribution ? [t(attribution)] : [];
 }

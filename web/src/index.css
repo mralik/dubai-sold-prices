@@ -39,8 +39,8 @@
 /* A ready-made home page this visitor won't see: they opened an answer, or read the other language (index.html). */
 html[data-wait] #root { visibility: hidden; }
 
-/* Light: desert sand */
-:root {
+/* Light: desert sand. The client report is a white page in both themes. */
+:root, .report-paper {
   color-scheme: light;
   --night-950: #f1ebe0;
   /* Text on gold and teal buttons. */
@@ -217,19 +217,19 @@ html.theme-transition, html.theme-transition * {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
-/* The client report is always a light document, including from a dark app theme. */
-.report-paper .report-chart .card {
+/* Cards on the client report lose their frame. */
+.report-paper :is(.report-chart, .report-figures) .card {
   border: 0;
   background: #fff;
   box-shadow: none;
   padding-inline: 0;
 }
-.report-paper .report-chart h2 { color: #121827; }
-.report-paper .report-chart p { color: #5b6479; }
 
 @page { size: A4; margin: 12mm; }
 
 @media print {
+  /* Otherwise the paper's margins are black in the dark theme. */
+  :root { color-scheme: light !important; }
   html, body { background: #fff !important; }
   body > *:not(.report-overlay) { display: none !important; }
   .report-overlay {
@@ -249,6 +249,15 @@ html.theme-transition, html.theme-transition * {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+  .report-figures :is(figure, dl) { break-inside: avoid; }
+  .report-figures :is(h2, h2 + p) { break-after: avoid; }
+  /* The yearly table then fits on the page of its chart. */
+  .report-figures tbody :is(th, td) { padding-block: 2px; }
+  .report-figures .card { padding-block: 12px 4px; }
+  .report-figures ~ :is(section, footer) { margin-top: 14px; }
+  /* A chart drawn for a phone's screen keeps its size on paper, so centre it. Its library wraps it in a box with no width. */
+  .report-paper .recharts-responsive-container > div { width: 100% !important; }
+  .report-paper .recharts-wrapper { margin-inline: auto; }
   .report-block, .report-card, .report-chart, .report-paper tr { break-inside: avoid; page-break-inside: avoid; }
   .report-paper table { min-width: 0 !important; }
   .report-chart { min-height: 290px; }

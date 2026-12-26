@@ -3,13 +3,23 @@ import { useState } from "react";
 import type { AskResult } from "../api";
 import { aed, dateShort, dirhams, monthLong, num, perSqft, roomsLabel, today, typeLabel } from "../format";
 import { isArabic, t } from "../language";
-import { buildReportTitle, buildWhatsAppSummary, selectComparables, type AgentDetails } from "../report";
+import { buildReportTitle, buildWhatsAppSummary, forClient, hasYears, reportDetails, reportKind, reportSources, selectComparables, type AgentDetails } from "../report";
 import { withinLabel } from "../budget";
-import { DLD_SOURCE_URL, isDldData } from "../dataSource";
+import { isDldData } from "../dataSource";
 import { SourceCredit } from "./Footer";
+import { HistoryChart } from "./HistoryChart";
+import { RentCard } from "./RentCard";
+import { RentCheckCard } from "./RentCheckCard";
 import { ShareCardButton } from "./ShareCardButton";
 import { TrendChart } from "./TrendChart";
 import { LOW_SAMPLE_WARNING, VERY_LOW_SAMPLE_WARNING } from "../../../server/thresholds";
+
+const CALCULATED = {
+  sales: "Figures use medians calculated from the registered sales matching these filters.",
+  yearlySales: "Each year's figure is calculated from the registered sales matching these filters.",
+  rent: "Figures are calculated from registered one-year rent contracts for a single home that match these filters.",
+  yield: "Gross yield is the median rent on new contracts divided by the median price of ready sales. It's before service charges, empty months, fees and tax, and it isn't a forecast or advice.",
+};
 
 interface Props {
   result: AskResult;
@@ -19,14 +29,16 @@ interface Props {
 
 export default function ReportView({ result, agent, onClose }: Props) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
-  const summary = result.summary!;
+  const kind = reportKind(result);
+  // Rent, yield and yearly answers have no list of sales behind them.
+  const summary = kind === "sales" ? result.summary : null;
   const comparing = result.areas.length > 1;
   const title = buildReportTitle(result.plan, result.placeLabels);
   const text = buildWhatsAppSummary(result, agent);
   const comparables = selectComparables(result.records);
   const date = today();
   const psfRange = result.plan.metric === "median_price_per_sqft";
-  const middleHalf = psfRange
+  const middleHalf = !summary ? "–" : psfRange
     ? summary.psfP25 !== null && summary.psfP75 !== null ? `${dirhams(summary.psfP25)} – ${perSqft(summary.psfP75)}` : "–"
     : summary.priceP25 !== null && summary.priceP75 !== null ? `${aed(summary.priceP25)} – ${aed(summary.priceP75)}` : "–";
 
@@ -79,14 +91,20 @@ export default function ReportView({ result, agent, onClose }: Props) {
 
         <section className="report-block py-7">
           <h1 id="client-report-title" className="text-xl leading-tight font-bold sm:text-2xl">{title}</h1>
-          {(result.priceCheck || result.budget || comparing) && result.answer && (
+          {!summary && result.answer && (
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+              <p className="font-semibold">{result.answer.headline}</p>
+              {reportDetails(result).map((line) => <p key={line} className="mt-1.5 text-sm text-slate-600">{line}</p>)}
+            </div>
+          )}
+          {summary && (result.priceCheck || result.budget || comparing) && result.answer && (
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
               <p className="text-xs font-semibold text-slate-500">{result.budget ? withinLabel(result.budget) : comparing ? t("Side by side") : t("Asking price against past sales")}</p>
               <p className="mt-1 font-semibold">{result.answer.headline}</p>
               {(result.priceCheck || comparing) && <p className="mt-1 text-sm text-slate-600">{result.answer.details.join(" ")}</p>}
             </div>
           )}
-          {comparing ? (
+          {summary && (comparing ? (
             <table className="mt-6 w-full text-start text-sm">
               <thead className="border-y border-slate-200 bg-slate-50 text-xs text-slate-500"><tr>{[t("Place"), t("Median price"), t("Median per sq ft"), t("Sales")].map((label) => <th key={label} scope="col" className="px-2 py-2 text-start font-medium">{label}</th>)}</tr></thead>
               <tbody>{result.areas.map((side) => <tr key={side.area} className="border-b border-slate-200"><th scope="row" className="px-2 py-2 text-start font-medium">{side.area}</th><td className="px-2 py-2 font-semibold">{aed(side.medianPrice)}</td><td className="px-2 py-2">{dirhams(side.medianPricePerSqft)}</td><td className="px-2 py-2">{num(side.count)}</td></tr>)}</tbody>
@@ -107,14 +125,14 @@ export default function ReportView({ result, agent, onClose }: Props) {
                 </p>
               </div>
             ))}
-          </div>}
-          {result.lowSample && (
+          </div>)}
+          {summary && result.lowSample && (
             <div className="mt-5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-950" role="note">
               <p className="flex items-start gap-2 font-semibold"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{t(LOW_SAMPLE_WARNING)}</p>
               {summary.count < 5 && <p className="mt-1 ps-6">{t(VERY_LOW_SAMPLE_WARNING)}</p>}
             </div>
           )}
-          {result.warnings.map((warning) => (
+          {result.warnings.map(forClient).filter(Boolean).map((warning) => (
             <p key={warning} className="mt-4 flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700" role="note">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{warning}
             </p>
@@ -127,7 +145,15 @@ export default function ReportView({ result, agent, onClose }: Props) {
           </div>
         )}
 
-        <section className="mt-7">
+        {kind === "rents" && (
+          <div className="report-figures">
+            {result.rentCheck && <div className="border-t border-slate-200"><RentCheckCard result={result} /></div>}
+            <div className="border-t border-slate-200"><RentCard result={result} /></div>
+          </div>
+        )}
+        {!summary && hasYears(result.history) && <div className="report-figures border-t border-slate-200"><HistoryChart result={result} printMode /></div>}
+
+        {summary && <section className="mt-7">
           <h2 className="text-lg font-bold">{t("Comparable sales")}</h2>
           <p className="mt-1 text-sm text-slate-500">{result.budget ? (result.budget.from === null ? t("The ten most recent sales within the budget.") : t("The ten most recent sales in this price range.")) : t("The ten most recent matching records available to this report.")}{result.unusual ? ` ${result.unusual.count === 1 ? t("1 matching sale registered at an unusually low price isn't counted in this report.") : t("{count} matching sales registered at an unusually low price aren't counted in this report.", { count: num(result.unusual.count) })}` : ""}</p>
           <div className="mt-4 overflow-x-auto">
@@ -151,14 +177,14 @@ export default function ReportView({ result, agent, onClose }: Props) {
               </tbody>
             </table>
           </div>
-        </section>
+        </section>}
 
         <section className="report-block mt-7 rounded-xl border border-slate-200 bg-slate-50 p-4">
           <h2 className="font-bold">{t("How this was calculated")}</h2>
           <ul className="mt-3 flex flex-wrap gap-2">
             {result.interpretation.map((part) => <li key={part} className="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-xs">{part}</li>)}
           </ul>
-          <p className="mt-3 text-sm text-slate-600">{t("Figures use medians calculated from the registered sales matching these filters.")}</p>
+          <p className="mt-3 text-sm text-slate-600">{t(CALCULATED[result.plan.rentals ?? (kind === "yearly" ? "yearlySales" : "sales")])}</p>
         </section>
 
         {agent.note && (
@@ -172,7 +198,7 @@ export default function ReportView({ result, agent, onClose }: Props) {
           {t("Market evidence, not a valuation. Data through {date}.", { date: isArabic() ? monthLong(result.dataAsOf) : result.dataAsOf })}{" "}
           {isDldData(result.dataAttribution) ? (
             // The URL is also printed in full, so a paper copy still points to the source.
-            <><SourceCredit linkClassName="underline underline-offset-2" /> {DLD_SOURCE_URL}</>
+            <><SourceCredit href={reportSources(result)[0]!} linkClassName="underline underline-offset-2" /> {reportSources(result).join(" · ")}</>
           ) : t(result.dataAttribution ?? "Synthetic data for demonstration only.")}
         </footer>
       </article>

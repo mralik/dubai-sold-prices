@@ -2,7 +2,7 @@ import { Check, FileText, Link2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import type { AskResult } from "../api";
-import type { AgentDetails } from "../report";
+import { reportKind, type AgentDetails } from "../report";
 import { canShareCard, isAreaList } from "../shareCard";
 import { ShareCardButton } from "./ShareCardButton";
 import { t } from "../language";
@@ -30,7 +30,7 @@ export function AgentReport({ result, shareHref }: { result: AskResult; shareHre
   const [reportOpen, setReportOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [agent, setAgent] = useState<AgentDetails>(loadAgent);
-  const canReport = !result.unsupported && Boolean(result.summary && result.summary.count > 0);
+  const canReport = reportKind(result) !== null;
 
   useEffect(() => {
     if (!reportOpen) return;

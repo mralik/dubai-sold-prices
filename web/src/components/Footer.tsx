@@ -8,11 +8,11 @@ import { ARABIC_NAME } from "../arabic";
 import { getLanguage, isArabic, t } from "../language";
 
 /** Source credit with a link to the original data, as the data.dubai licence asks. */
-export function SourceCredit({ linkClassName = "font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400" }: { linkClassName?: string }) {
+export function SourceCredit({ href = DLD_SOURCE_URL, linkClassName = "font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400" }: { href?: string; linkClassName?: string }) {
   return (
     <>
       {t("Source: Dubai Land Department, via")}{" "}
-      <a href={DLD_SOURCE_URL} target="_blank" rel="noopener" className={linkClassName}>data.dubai</a>{" "}
+      <a href={href} target="_blank" rel="noopener" className={linkClassName}>data.dubai</a>{" "}
       {t("(Open Data License).")} {t(NOT_AFFILIATED_LINE)}
     </>
   );

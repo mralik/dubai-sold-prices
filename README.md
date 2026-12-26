@@ -340,9 +340,9 @@ evals/                 regression, Arabic and held-out questions, and the runner
 
 ## Client report and share card
 
-Any answer with matching sales can become a client report. Select **Create client report**, add an agent name and, optionally, an agency and a note, then preview it. Agent details stay in the browser's local storage and are never sent to the API.
+Answers about sales, rents, rental yields and yearly figures can become a client report, in English or Arabic. A list of areas can't, but it can be shared as an image or a link. Select **Create client report**, add an agent name and, optionally, an agency and a note, then preview it. Agent details stay in the browser's local storage and are never sent to the API.
 
-The report includes the key figures, the monthly chart, ten recent comparable sales and the filters used. Use **Print / Save PDF** for an A4 copy, or copy a short summary for WhatsApp. Share-card images are made in the browser with `html-to-image`.
+A sales report includes the key figures, the monthly chart, ten recent comparable sales and the filters used. Rent and yield reports show the figures by home, the rent check if there is one, and the yearly chart with its figures. Yearly reports show that chart and its figures. Each report credits the DLD dataset its figures come from, and leaves out the site's tips on what to ask next. Use **Print / Save PDF** for an A4 copy, or copy a short summary for WhatsApp. Share-card images are made in the browser with `html-to-image`.
 
 ## Real DLD data
 

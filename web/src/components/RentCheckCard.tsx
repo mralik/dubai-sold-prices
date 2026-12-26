@@ -62,7 +62,7 @@ export function RentCheckCard({ result }: { result: AskResult }) {
         <Gauge className="size-4 text-ink-500" aria-hidden />
         {t("This rent against past contracts")}
       </h2>
-      <div className="mt-5 grid items-center gap-8 md:grid-cols-2">
+      <div className="mt-5 grid items-center gap-8 md:grid-cols-2 print:grid-cols-2">
         <div className="mx-auto w-full max-w-72 text-center">
           <PriceDial percent={main.lowerPct} label={`${verdict(rent, main)}. ${lowerShare(main)}`} colors={DIAL_COLORS} />
           <div dir="ltr" className="mt-1 flex justify-between text-xs text-ink-400" aria-hidden><span>{t("Lower")}</span><span>{t("Higher")}</span></div>
