@@ -4,6 +4,7 @@ import { LOW_SAMPLE_WARNING } from "../../../server/thresholds";
 import type { AskResult } from "../api";
 import { aed, contractsCount, dirhams, num, perSqft, salesCount } from "../format";
 import { isArabic, t } from "../language";
+import { leadingSides } from "../compared";
 import { APP_NAME, CARD_COLORS, cardFigures, cardFilters, cardPeriod, cardPlaceName, cardPlaces, cardSourceLines, comparisonCallout, isAreaList, showLowSample, trendSeries, type CardColors, type CardFigures } from "../shareCard";
 import { lowerRents, rentVerdict, type RentCheckResult } from "../rentCheck";
 import { askedPrice, cheaperShare, checkFigure, checkVerdict } from "../priceCheck";
@@ -238,12 +239,12 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
         ) : comparing ? (
           <div style={{ marginTop: story ? 64 : 36 }}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 28, alignItems: "center" }}>
-              <PlaceColumn area={result.areas[0]!} colors={colors} metric={result.plan.metric} />
+              <PlaceColumn area={leadingSides(result)[0]!} colors={colors} metric={result.plan.metric} />
               <div style={{ textAlign: "center", minWidth: 180 }}>
                 <p style={{ margin: 0, fontSize: 18, letterSpacing: "0.16em", textTransform: "uppercase", color: colors.muted }}>{t("Difference")}</p>
                 <p dir="ltr" style={{ margin: "8px 0 0", fontSize: 72, fontWeight: 800, letterSpacing: "-0.04em", color: colors.gold, fontFamily: DISPLAY_FONT }}>{callout?.pctLabel || "–"}</p>
               </div>
-              <PlaceColumn area={result.areas[1]!} colors={colors} metric={result.plan.metric} />
+              <PlaceColumn area={leadingSides(result)[1]!} colors={colors} metric={result.plan.metric} />
             </div>
             {callout && <p style={{ margin: "28px 0 0", fontSize: 26, lineHeight: 1.35, color: colors.soft }}>{callout.sentence}</p>}
           </div>

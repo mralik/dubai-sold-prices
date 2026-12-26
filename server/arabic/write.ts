@@ -141,6 +141,12 @@ function asked(text: string): string {
   return second ? `بين ${first} و${second}` : `${text.startsWith("over") ? "بأكثر من" : "بأقل من"} ${first}`;
 }
 
+/** "JVC AED 1M, Dubai Marina AED 1.75M" */
+const sideList = (text: string): string => [...text.matchAll(new RegExp(`(.+?) (${FIGURE})(?:, |$)`, "g"))].map((side) => {
+  const [label, value] = [side[1]!, figure(side[2]!).replace(" للقدم المربعة", "")];
+  return readSide(label) ? `${place(label)}: ${value}` : `${value} في ${place(label)}`;
+}).join("، ");
+
 const SENTENCES: [RegExp, Write][] = [
   // Sales (answer.ts)
   rule(`No sales matched (.+) (${WHEN})\\.`, (m) => `لم نجد أي صفقات بيع ${forHomes(m[1]!)} ${when(m[2]!)}.`),
@@ -149,12 +155,11 @@ const SENTENCES: [RegExp, Write][] = [
   rule(`The median (?:sale )?price for (.+) (${WHEN}) was (${MONEY}), from (${N}) sales\\.`, (m) => `بلغ السعر الوسيط ${arabicMoney(m[3]!)} لبيع ${subject(m[1]!)} ${when(m[2]!)}، من ${count(m[4]!, "sale")}.`),
   rule(`(.+) is (\\d+)% (higher|lower) than (.+) on this measure\\.`, (m) => `${place(m[1]!)} ${m[3] === "higher" ? "أعلى" : "أدنى"} بنسبة ${m[2]}% من ${place(m[4]!)} بهذا المقياس.`),
   rule(`The middle half of sales were between (${MONEY}) and (${MONEY})${PSF}\\.`, (m) => `تراوح النصف الأوسط من الصفقات بين ${arabicMoney(m[1]!)} و${arabicMoney(m[2]!)}${m[3] ? " للقدم المربعة" : ""}.`),
-  rule(`(Number of sales|Median price per sq ft|Median sale price|Median yearly rent|Median yearly rent per sq ft)(?: for (${SIZE}))? (${WHEN}): (.+)\\.`, (m) => {
+  rule(`(Number of sales|Median price per sq ft|Median sale price|Median yearly rent|Median yearly rent per sq ft)( for ready homes)?(?: (?:for|of) (${SIZE}))? (${WHEN}): (.+)\\.`, (m) => {
     const names: Record<string, string> = { "Number of sales": "عدد صفقات البيع", "Median sale price": "السعر الوسيط للبيع", "Median price per sq ft": "السعر الوسيط للقدم المربعة", "Median yearly rent": "الإيجار السنوي الوسيط", "Median yearly rent per sq ft": "الإيجار السنوي الوسيط للقدم المربعة" };
-    const sides = [...m[4]!.matchAll(new RegExp(`(.+?) (${FIGURE})(?:, |$)`, "g"))].map((side) => ({ label: side[1]!, value: figure(side[2]!).replace(" للقدم المربعة", "") }));
-    const list = sides.map(({ label, value }) => (readSide(label) ? `${place(label)}: ${value}` : `${value} في ${place(label)}`)).join("، ");
-    return `${names[m[1]!]}${m[2] ? ` بمساحة ${size(m[2])}` : ""}: ${list}، ${when(m[3]!)}.`;
+    return `${names[m[1]!]}${m[2] ? " للمنازل الجاهزة" : ""}${m[3] ? ` بمساحة ${size(m[3])}` : ""}: ${sideList(m[5]!)}، ${when(m[4]!)}.`;
   }),
+  rule("(Off-plan homes|Off-plan and ready together): (.+)\\.", (m) => `${m[1] === "Off-plan homes" ? "المنازل على الخارطة" : "على الخارطة وجاهز معًا"}: ${sideList(m[2]!)}.`),
   rule("(.+) is the highest, (\\d+)% above (.+), the lowest\\.", (m) => `الأعلى: ${place(m[1]!)}، بنسبة ${m[2]}% فوق الأدنى: ${place(m[3]!)}.`),
   rule(`(Over this period|(?:In|For) (.+)), the latest month was (up|down) (${PCT}) from the previous month\\.`, (m) => `${m[2] ? (readSide(m[2]) ? `${place(m[2])}:` : `في ${place(m[2])}،`) : "خلال هذه الفترة،"} سجل آخر شهر ${m[3] === "up" ? "ارتفاعًا" : "انخفاضًا"} بنسبة ${m[4]} عن الشهر السابق.`),
   rule(`(Off-plan|Ready) · (${MONEY}(?: per sq ft)?) · (${N}) sales`, (m) => `${m[1] === "Ready" ? "جاهز" : "على الخارطة"} · ${figure(m[2]!)} · ${count(m[3]!, "sale", true)}`),
@@ -410,6 +415,7 @@ export function arabicResult(result: AskResult, reading: ArabicReading | null): 
     const name = suggestion.slice(at, suggestion.length - (reading.english.length - at - words.length));
     return reading.replace(words, result.unsupported!.startsWith("The official records split") ? askablePlace(name) : name);
   };
+  const sides = <T extends { area: string }>(areas: T[]): T[] => areas.map((area) => ({ ...area, area: place(area.area) }));
   const sale = (record: AskResult["records"][number]) => ({ ...record, area_name_en: arabicPlace(record.area_name_en), project_name: record.project_name === "Unspecified project" ? "مشروع غير محدد" : arabicPlace(record.project_name) });
   return {
     ...result,
@@ -422,7 +428,8 @@ export function arabicResult(result: AskResult, reading: ArabicReading | null): 
       .filter((suggestion) => !reading || hasArabic(suggestion)) } : {}),
     answer: result.answer && { headline: say(result.answer.headline), details: result.answer.details.map(say) },
     warnings: result.warnings.map(say),
-    areas: result.areas.map((area) => ({ ...area, area: place(area.area) })),
+    areas: sides(result.areas),
+    ...(result.comparedSplit ? { comparedSplit: { ready: result.comparedSplit.ready && sides(result.comparedSplit.ready), offPlan: result.comparedSplit.offPlan && sides(result.comparedSplit.offPlan) } } : {}),
     series: result.series.map(rename),
     seriesKeys: result.seriesKeys.map((key) => (key === "value" ? key : place(key))),
     seriesCounts: result.seriesCounts.map(rename),

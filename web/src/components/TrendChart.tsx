@@ -52,7 +52,7 @@ export function TrendChart({ result, printMode = false }: { result: AskResult; /
           <LineIcon className="size-4 text-ink-500" aria-hidden />
           {title}
         </h2>
-        <p className="mt-0.5 text-xs text-ink-500">{t("Gaps mean no matching sales that month.")}</p>
+        <p className="mt-0.5 text-xs text-ink-500">{result.comparedSplit?.ready ? `${t("Ready homes only.")} ` : ""}{t("Gaps mean no matching sales that month.")}</p>
       </div>
       <div className="mt-4 h-72 w-full" dir="ltr" role="img" aria-label={`${title}, ${monthShort(String(series[0]!.month))} – ${monthShort(String(series.at(-1)!.month))}`}>
         <ResponsiveContainer width="100%" height="100%">

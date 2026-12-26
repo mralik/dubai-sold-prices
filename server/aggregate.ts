@@ -4,6 +4,7 @@
 import type { SaleRecord } from "./sampleData";
 import type { QueryPlan } from "./plan";
 import { saleMatchesPlace, type ResolvedPlace } from "./placeLabels";
+import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 
 export interface Summary {
   count: number;
@@ -96,6 +97,24 @@ export function byArea(rows: SaleRecord[], areas: string[]): AreaSummary[] {
 
 export function byPlace(rows: SaleRecord[], places: ResolvedPlace[]): AreaSummary[] {
   return places.map((place) => ({ area: place.label, ...summarize(rows.filter((row) => saleMatchesPlace(row, place))) }));
+}
+
+/** The sides of a comparison with ready and off-plan homes apart. Null for a kind that a side has too few sales of. */
+export interface ComparedSplit {
+  ready: AreaSummary[] | null;
+  offPlan: AreaSummary[] | null;
+}
+
+/** Null when the answer isn't a comparison of prices, or its sales are all of one kind. */
+export function comparedSplit(rows: SaleRecord[], plan: QueryPlan, places: ResolvedPlace[]): ComparedSplit | null {
+  if (places.length < 2 || plan.registration !== "any" || plan.metric === "count") return null;
+  const kinds = [rows.filter((row) => row.registration === "ready"), rows.filter((row) => row.registration === "off-plan")];
+  if (kinds.some((sales) => sales.length === 0)) return null;
+  const [ready, offPlan] = kinds.map((sales) => {
+    const sides = byPlace(sales, places);
+    return sides.every((side) => side.count >= LOW_SAMPLE_THRESHOLD) ? sides : null;
+  });
+  return { ready: ready!, offPlan: offPlan! };
 }
 
 /** Percentage change from the previous month to the latest month. */

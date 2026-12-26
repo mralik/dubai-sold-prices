@@ -4,6 +4,7 @@ import type { SaleRecord } from "../../server/sampleData";
 import { DLD_SOURCE_URL, RENT_SOURCE_URL, sourceTextLines } from "./dataSource";
 import { arabicHomes } from "../../server/arabic/homes";
 import { sizeText } from "./budget";
+import { comparedGroups, SPLIT_TOGETHER } from "./compared";
 import { aed, dirhams, monthLong, num, perSqft, salesCount } from "./format";
 import { isArabic, t } from "./language";
 
@@ -44,9 +45,6 @@ export const forClient = (text: string): string => text
 export const reportDetails = (result: AskResult): string[] => (result.answer?.details ?? []).map(forClient).filter(Boolean);
 /** The note about "initial sales" (server/initialSales.ts), which a client needs next to the median. */
 export const initialSalesLines = (result: AskResult): string[] => reportDetails(result).filter((line) => /recorded as initial sales|«بيع مبدئي»/.test(line));
-
-/** Labels the figures that join off-plan and ready sales, when each also has its own median. */
-export const SPLIT_TOGETHER = "Off-plan and ready together";
 
 const TITLES = {
   sales: ["Sales evidence: {homes} in {place}, {period}", "Sales evidence: {place}, {period}"],
@@ -105,7 +103,7 @@ export function buildWhatsAppSummary(result: AskResult, agent: Pick<AgentDetails
   return [
     title,
     ...((result.priceCheck || result.budget || comparing) && result.answer ? [result.answer.headline] : []),
-    ...(comparing ? result.areas.map((side) => `${side.area}: ${aed(side.medianPrice)}, ${perSqft(side.medianPricePerSqft)}, ${salesCount(side.count)}`) : [
+    ...(comparing ? comparedGroups(result).flatMap(({ label, sides }) => [...(label ? [`${label}:`] : []), ...sides.map((side) => `${side.area}: ${aed(side.medianPrice)}, ${perSqft(side.medianPricePerSqft)}, ${salesCount(side.count)}`)]) : [
       ...(split ? [split.offPlan.line, split.ready.line, `${t(SPLIT_TOGETHER)}:`] : []),
       t("Median price: {value}", { value: aed(summary.medianPrice) }),
       t("Median per sq ft: {value}", { value: dirhams(summary.medianPricePerSqft) }),

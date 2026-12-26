@@ -3,7 +3,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { readArabic } from "./arabic/read";
 import { arabicResult } from "./arabic/write";
-import { byPlace, monthlySeries, summarize, trendChange, type AreaSummary, type SeriesPoint, type Summary } from "./aggregate";
+import { byPlace, comparedSplit, monthlySeries, summarize, trendChange, type AreaSummary, type ComparedSplit, type SeriesPoint, type Summary } from "./aggregate";
 import { registrationSplit as buildRegistrationSplit, writeAnswer, type Answer, type RegistrationSplit } from "./answer";
 import { AREAS, EVERYDAY_NAMES } from "./areas";
 import { claudePlan, CLAUDE_MODEL, estimateCostUsd, PlannerError } from "./claudePlanner";
@@ -63,6 +63,8 @@ export interface AskResult {
   dataAttribution?: string;
   lowSample: boolean;
   registrationSplit: RegistrationSplit | null;
+  /** The same for each side of a comparison. The headline and the monthly figures then cover ready homes, if every side has enough. */
+  comparedSplit?: ComparedSplit | null;
   /** Yearly figures for the same places and filters. Null when there are none. */
   history: History | null;
   /** Rents and gross yields: the answer itself, or extra lines next to a sales answer. */
@@ -327,7 +329,8 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
   const summary = summarize(rows);
   const labels = resolvedPlaces.map((place) => placeLabel(place, rows));
   const areas = resolvedPlaces.length > 1 ? byPlace(rows, resolvedPlaces) : [];
-  const { series, keys, counts } = monthlySeries(rows, plan, monthsInRange(plan.dateFrom, plan.dateTo), resolvedPlaces);
+  const compared = comparedSplit(rows, plan, resolvedPlaces);
+  const { series, keys, counts } = monthlySeries(compared?.ready ? rows.filter((sale) => sale.registration === "ready") : rows, plan, monthsInRange(plan.dateFrom, plan.dateTo), resolvedPlaces);
   const change: Record<string, number | null> = {};
   if (plan.groupBy === "month") {
     const enoughSales = keys.every((key) => counts.every((month) => (month[key] ?? 0) >= 10));
@@ -336,16 +339,16 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
   }
 
   const budget = limits ? budgetInPlaces(plan, resolvedPlaces, labels, resolvedPlaces.map((place) => (resolvedPlaces.length === 1 ? rows : rows.filter((sale) => saleMatchesPlace(sale, place))))) : null;
-  const answer = checked?.answer ?? writeAnswer(plan, summary, areas, change, labels);
+  const answer = checked?.answer ?? writeAnswer(plan, summary, areas, change, labels, compared);
   if (budget) Object.assign(answer, { headline: budget.answer.headline, details: [...budget.answer.details, answer.headline, ...answer.details] });
   const split = buildRegistrationSplit(rows, plan);
   // Across different homes, the median would move because the mix does.
   const oneHome = plan.propertyType !== "any" && (plan.rooms !== "any" || Boolean(plan.compareRooms));
   if (oneHome && (plan.metric !== "count" || checked)) {
     const perSqft = checked ? checked.check.basis === "psf" : plan.metric === "median_price_per_sqft";
-    const ready = plan.registration === "ready" || split !== null;
+    const ready = plan.registration === "ready" || split !== null || Boolean(compared?.ready);
     const sides = resolvedPlaces.length > 1
-      ? resolvedPlaces.map((place, i) => ({ sales: rows.filter((sale) => saleMatchesPlace(sale, place)), side: labels[i], building: place.kind === "building" }))
+      ? resolvedPlaces.map((place, i) => ({ sales: rows.filter((sale) => saleMatchesPlace(sale, place) && (!compared?.ready || sale.registration === "ready")), side: labels[i], building: place.kind === "building" }))
       : [{ sales: split ? rows.filter((sale) => sale.registration === "ready") : rows, side: undefined, building: resolvedPlaces[0]?.kind === "building" }];
     answer.details.push(...sides.flatMap(({ sales, ...side }) => initialSalesNote(sales, { ready, perSqft, ...side }) ?? []));
   }
@@ -367,6 +370,7 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     placeLabels: labels,
     interpretation: describePlan(plan, labels),
     registrationSplit: split,
+    comparedSplit: compared,
     unsupported: null,
     sql,
     answer,

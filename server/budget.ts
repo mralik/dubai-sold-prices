@@ -6,7 +6,7 @@
 // It shows where homes have sold for the money. It has no homes for sale.
 
 import { percentile, summarize } from "./aggregate";
-import { formatNumber, subject, type Answer } from "./answer";
+import { formatNumber, subject, type Answer, MIXED_HOMES } from "./answer";
 import { AREAS, RENT_ONLY_AREAS } from "./areas";
 import { tidyName } from "./buildings";
 import { COMMUNITIES } from "./communities";
@@ -276,7 +276,7 @@ export async function findAreas(plan: QueryPlan): Promise<BudgetAnswer> {
       : `Few ${homes} sold for ${text}: ${salesOf(cityWithin, citySales)} across Dubai ${when(plan)}.`;
     details.push("In no area did a quarter of these sales fit the budget. The list shows the areas with the lowest usual prices.");
   }
-  if (plan.registration === "any") details.push("Off-plan and ready homes are counted together. Add \"ready\" or \"off-plan\" to see only those.");
+  if (plan.registration === "any") details.push(MIXED_HOMES);
   details.push("These are past sales, not homes for sale now.");
   return { answer: { headline, details }, budget: { budget: limits.to, from: limits.from, of: "sale", scope: "city", rows, matching: matching.length, check: null }, sql: SHOWN_SQL, warnings };
 }

@@ -1,7 +1,7 @@
 // Writes the plain-English answer from the computed statistics.
 // It's deterministic on purpose: the numbers can't be made up.
 
-import { summarize, type AreaSummary, type Summary } from "./aggregate";
+import { summarize, type AreaSummary, type ComparedSplit, type Summary } from "./aggregate";
 import { periodLabel, ROOM_LABEL, sidesIn, type QueryPlan } from "./plan";
 import type { SaleRecord } from "./sampleData";
 import { readSide, sizeWords } from "./limits";
@@ -41,22 +41,26 @@ export interface Answer {
   details: string[];
 }
 
-export function writeAnswer(plan: QueryPlan, summary: Summary, areas: AreaSummary[], change: Record<string, number | null>, placeLabels: string[] = []): Answer {
+export function writeAnswer(plan: QueryPlan, summary: Summary, areas: AreaSummary[], change: Record<string, number | null>, placeLabels: string[] = [], split: ComparedSplit | null = null): Answer {
   const details: string[] = [];
 
   if (areas.length > 1) {
-    const [a, b] = areas as [AreaSummary, AreaSummary];
+    // Ready homes lead when every side has enough: a joint median moves with each side's share of off-plan.
+    const sides = split?.ready ?? areas;
+    const [a, b] = sides as [AreaSummary, AreaSummary];
     const key = plan.metric === "median_price" ? "medianPrice" : plan.metric === "median_price_per_sqft" ? "medianPricePerSqft" : "count";
     const va = a[key];
     const vb = b[key];
     if (areas.length > 2) {
-      const spread = highestAndLowest(areas.filter((side) => side.count > 0).map((side) => ({ name: side.area, value: side[key]! })));
+      const spread = highestAndLowest(sides.filter((side) => side.count > 0).map((side) => ({ name: side.area, value: side[key]! })));
       if (spread) details.push(spread);
     } else if (typeof va === "number" && typeof vb === "number" && vb > 0) {
       const diff = Math.round(((va - vb) / vb) * 100);
       details.push(`${a.area} is ${Math.abs(diff)}% ${diff >= 0 ? "higher" : "lower"} than ${b.area} on this measure.`);
     }
-    return { headline: compareSentence(plan, areas), details: addTrends(details, change) };
+    if (split?.offPlan) details.push(`Off-plan homes: ${sideList(plan, split.offPlan)}.`);
+    if (split) details.push(split.ready ? `Off-plan and ready together: ${sideList(plan, areas)}.` : MIXED_HOMES);
+    return { headline: compareSentence(plan, sides, Boolean(split?.ready)), details: addTrends(details, change) };
   }
 
   const headline = metricSentence(plan, summary, undefined, placeLabels);
@@ -80,14 +84,23 @@ export function highestAndLowest(sides: { name: string; value: number }[]): stri
   return sides.length === 2 ? `${high.name} is ${gap}% higher than ${low.name} on this measure.` : `${high.name} is the highest, ${gap}% above ${low.name}, the lowest.`;
 }
 
-function compareSentence(plan: QueryPlan, sides: AreaSummary[]): string {
+/** Also used for budgets (budget.ts). */
+export const MIXED_HOMES = 'Off-plan and ready homes are counted together. Add "ready" or "off-plan" to see only those.';
+
+/** "JVC AED 1M, Dubai Marina AED 1.75M" */
+function sideList(plan: QueryPlan, sides: AreaSummary[]): string {
   const fmt = (s: Summary) =>
     s.count === 0 ? "no sales"
       : plan.metric === "count" ? `${formatNumber(s.count)} sales`
       : plan.metric === "median_price_per_sqft" ? `AED ${formatNumber(s.medianPricePerSqft!)} per sq ft`
       : formatAed(s.medianPrice!);
+  return sides.map((side) => `${side.area} ${fmt(side)}`).join(", ");
+}
+
+function compareSentence(plan: QueryPlan, sides: AreaSummary[], ready: boolean): string {
+  const homes = `${ready ? " for ready homes" : ""}${plan.size ? ` ${ready ? "of" : "for"} ${sizeWords(plan.size)}` : ""}`;
   const measure = plan.metric === "count" ? "Number of sales" : plan.metric === "median_price_per_sqft" ? "Median price per sq ft" : "Median sale price";
-  return `${measure}${plan.size ? ` for ${sizeWords(plan.size)}` : ""} ${period(plan)}: ${sides.map((side) => `${side.area} ${fmt(side)}`).join(", ")}.`;
+  return `${measure}${homes} ${period(plan)}: ${sideList(plan, sides)}.`;
 }
 
 function addTrends(details: string[], change: Record<string, number | null>): string[] {

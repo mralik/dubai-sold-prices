@@ -3,8 +3,9 @@ import { useState } from "react";
 import type { AskResult } from "../api";
 import { aed, dateShort, dirhams, monthLong, num, perSqft, roomsLabel, today, typeLabel } from "../format";
 import { isArabic, t } from "../language";
-import { buildReportTitle, buildWhatsAppSummary, forClient, hasYears, initialSalesLines, reportDetails, reportKind, reportSources, selectComparables, SPLIT_TOGETHER, type AgentDetails } from "../report";
+import { buildReportTitle, buildWhatsAppSummary, forClient, hasYears, initialSalesLines, reportDetails, reportKind, reportSources, selectComparables, type AgentDetails } from "../report";
 import { withinLabel } from "../budget";
+import { comparedGroups, SPLIT_TOGETHER } from "../compared";
 import { isDldData } from "../dataSource";
 import { SourceCredit } from "./Footer";
 import { HistoryChart } from "./HistoryChart";
@@ -115,7 +116,7 @@ export default function ReportView({ result, agent, onClose }: Props) {
           {summary && (comparing ? (
             <table className="mt-6 w-full text-start text-sm">
               <thead className="border-y border-slate-200 bg-slate-50 text-xs text-slate-500"><tr>{[t("Place"), t("Median price"), t("Median per sq ft"), t("Sales")].map((label) => <th key={label} scope="col" className="px-2 py-2 text-start font-medium">{label}</th>)}</tr></thead>
-              <tbody>{result.areas.map((side) => <tr key={side.area} className="border-b border-slate-200"><th scope="row" className="px-2 py-2 text-start font-medium">{side.area}</th><td className="px-2 py-2 font-semibold">{aed(side.medianPrice)}</td><td className="px-2 py-2">{dirhams(side.medianPricePerSqft)}</td><td className="px-2 py-2">{num(side.count)}</td></tr>)}</tbody>
+              {comparedGroups(result).map(({ label, sides }) => <tbody key={label} data-compared-group={label}>{label && <tr className="border-b border-slate-200"><th scope="rowgroup" colSpan={4} className="px-2 pt-4 pb-1.5 text-start text-xs font-semibold text-slate-500">{label}</th></tr>}{sides.map((side) => <tr key={side.area} className="border-b border-slate-200"><th scope="row" className="px-2 py-2 text-start font-medium">{side.area}</th><td className="px-2 py-2 font-semibold">{aed(side.medianPrice)}</td><td className="px-2 py-2">{dirhams(side.medianPricePerSqft)}</td><td className="px-2 py-2">{num(side.count)}</td></tr>)}</tbody>)}
             </table>
           ) : <div className={`${split ? "mt-2" : "mt-6"} grid grid-cols-2 gap-3 ${summary.count < 5 ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
             {[

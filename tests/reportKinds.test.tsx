@@ -118,7 +118,7 @@ describe("off-plan and ready homes in a sales report", () => {
     for (const output of [html, text]) expect(output).not.toMatch(/Off-plan|Ready|together/);
   });
 
-  it.each(["ready 1-bed apartments in JVC", "off-plan 1-bed apartments in JVC", "is 1.2M a fair price for a 1-bed apartment in JVC", "compare 1-bed apartments in JVC and Dubai Marina"])("aren't split for: %s", async (question) => {
+  it.each(["ready 1-bed apartments in JVC", "off-plan 1-bed apartments in JVC", "is 1.2M a fair price for a 1-bed apartment in JVC"])("aren't split for: %s", async (question) => {
     const result = await ask(question);
     expect(reportKind(result)).toBe("sales");
     expect(report(result)).not.toContain("data-report-split");

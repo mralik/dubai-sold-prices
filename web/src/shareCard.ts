@@ -12,6 +12,7 @@ export const APP_NAME = "Dubai Sold Prices";
 export { DLD_SOURCE_LINE } from "./dataSource";
 import { DLD_SOURCE_URL, RENT_SOURCE_URL, sourceTextLines } from "./dataSource";
 import { fitText, limitText, shareOf, sizeText, usualLabel, usualValue, withinLabel } from "./budget";
+import { leadingSides } from "./compared";
 import { aed, contractsCount, dirhams, monthMedium, num, perSqft, roomsLabel, salesCount, signedPercent } from "./format";
 import { historyTitle, historyValue } from "./history";
 import { t } from "./language";
@@ -160,12 +161,13 @@ function rentFigures(result: AskResult, sides: RentHeadline[]): CardFigures {
 function sideFigures(result: AskResult): CardFigures {
   const { metric } = result.plan;
   const value = (side: AreaSummary) => (metric === "count" ? side.count : metric === "median_price_per_sqft" ? side.medianPricePerSqft : side.medianPrice);
-  const all = result.areas.map((side) => value(side) ?? 0);
+  const sides = leadingSides(result);
+  const all = sides.map((side) => value(side) ?? 0);
   const show = (side: AreaSummary) => (metric === "count" ? num(side.count) : metric === "median_price_per_sqft" ? perSqft(side.medianPricePerSqft) : aed(side.medianPrice));
   return {
     heading: metric === "count" ? t("Number of sales") : metric === "median_price_per_sqft" ? t("Median price per sq ft") : t("Median sale price"),
     side: "",
-    rows: result.areas.map((side) => ({ name: cardPlaceName(side.area), value: show(side), note: metric === "count" ? t("Median price: {value}", { value: aed(side.medianPrice) }) : salesCount(side.count), bar: value(side) ? bar(value(side)!, all) : 0 })),
+    rows: sides.map((side) => ({ name: cardPlaceName(side.area), value: show(side), note: metric === "count" ? t("Median price: {value}", { value: aed(side.medianPrice) }) : salesCount(side.count), bar: value(side) ? bar(value(side)!, all) : 0 })),
     stats: [], foot: "", chart: [],
   };
 }
@@ -208,7 +210,8 @@ export function cardFilters(result: AskResult): string {
   const type = propertyType === "any" ? t("All property types") : t(`${propertyType[0]!.toUpperCase()}${propertyType.slice(1)}s`);
   const status = rentals === "yield" ? t("New rents and ready sales")
     : contracts === "renewed" ? t("Renewed contracts") : result.rentCheck || (rentals === "rent" && result.plan.metric === "count" && !contracts) ? t("New and renewed contracts") : rentals === "rent" || result.budget?.of === "rent" ? t("New contracts")
-      : registration === "any" ? t("Off-plan and ready") : registration === "off-plan" ? t("Off-plan") : t("Ready");
+      // A card has room for one set of figures. A budget counts both kinds.
+      : result.comparedSplit?.ready && !result.budget ? t("Ready") : registration === "any" ? t("Off-plan and ready") : registration === "off-plan" ? t("Off-plan") : t("Ready");
   return [bedrooms, type, status, ...(size ? [sizeText(size)] : []), ...(result.budget && !isAreaList(result) ? [limitText(result.budget)] : [])].join(" · ");
 }
 
