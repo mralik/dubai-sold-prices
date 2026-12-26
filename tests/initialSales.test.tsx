@@ -61,7 +61,7 @@ describe("initial sales", () => {
     const line = initialSalesNote([...sales(14, 2_000_000, 11), ...sales(16, 3_000_000, 41)], { ready: true, perSqft: false })!;
     const result = (split: object | null) => ({ answer: { headline: "", details: ["The middle half of sales were between AED 1M and AED 2M.", line] }, registrationSplit: split }) as unknown as AskResult;
     expect(initialSalesLines(result(null))).toEqual([line]);
-    expect(initialSalesLines(result({}))).toEqual([]); // the report doesn't show the ready median on its own
+    expect(initialSalesLines(result({}))).toEqual([line]); // the report shows the ready median on its own too
   });
 
   it("get a note beside a yield they move, with the same rents", async () => {

@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { AskResult } from "../api";
 import { aed, dateShort, dirhams, monthLong, num, perSqft, roomsLabel, today, typeLabel } from "../format";
 import { isArabic, t } from "../language";
-import { buildReportTitle, buildWhatsAppSummary, forClient, hasYears, initialSalesLines, reportDetails, reportKind, reportSources, selectComparables, type AgentDetails } from "../report";
+import { buildReportTitle, buildWhatsAppSummary, forClient, hasYears, initialSalesLines, reportDetails, reportKind, reportSources, selectComparables, SPLIT_TOGETHER, type AgentDetails } from "../report";
 import { withinLabel } from "../budget";
 import { isDldData } from "../dataSource";
 import { SourceCredit } from "./Footer";
@@ -37,6 +37,7 @@ export default function ReportView({ result, agent, onClose }: Props) {
   const text = buildWhatsAppSummary(result, agent);
   const comparables = selectComparables(result.records);
   const date = today();
+  const split = summary && !comparing ? result.registrationSplit : null;
   const psfRange = result.plan.metric === "median_price_per_sqft";
   const middleHalf = !summary ? "–" : psfRange
     ? summary.psfP25 !== null && summary.psfP75 !== null ? `${dirhams(summary.psfP25)} – ${perSqft(summary.psfP75)}` : "–"
@@ -104,12 +105,19 @@ export default function ReportView({ result, agent, onClose }: Props) {
               {(result.priceCheck || comparing) && <p className="mt-1 text-sm text-slate-600">{reportDetails(result).join(" ")}</p>}
             </div>
           )}
+          {split && (
+            <table className="mt-6 w-full text-start text-sm" data-report-split>
+              <thead className="border-y border-slate-200 bg-slate-50 text-xs text-slate-500"><tr>{[t("Off-plan and ready"), psfRange ? t("Median per sq ft") : t("Median price"), t("Sales")].map((label) => <th key={label} scope="col" className="px-2 py-2 text-start font-medium">{label}</th>)}</tr></thead>
+              <tbody>{([["Off-plan", split.offPlan], ["Ready", split.ready]] as const).map(([label, side]) => <tr key={label} className="border-b border-slate-200"><th scope="row" className="px-2 py-2 text-start font-medium">{t(label)}</th><td className="px-2 py-2 font-semibold">{psfRange ? dirhams(side.median) : aed(side.median)}</td><td className="px-2 py-2">{num(side.count)}</td></tr>)}</tbody>
+            </table>
+          )}
+          {split && <p className="mt-6 text-xs font-semibold text-slate-500">{t(SPLIT_TOGETHER)}</p>}
           {summary && (comparing ? (
             <table className="mt-6 w-full text-start text-sm">
               <thead className="border-y border-slate-200 bg-slate-50 text-xs text-slate-500"><tr>{[t("Place"), t("Median price"), t("Median per sq ft"), t("Sales")].map((label) => <th key={label} scope="col" className="px-2 py-2 text-start font-medium">{label}</th>)}</tr></thead>
               <tbody>{result.areas.map((side) => <tr key={side.area} className="border-b border-slate-200"><th scope="row" className="px-2 py-2 text-start font-medium">{side.area}</th><td className="px-2 py-2 font-semibold">{aed(side.medianPrice)}</td><td className="px-2 py-2">{dirhams(side.medianPricePerSqft)}</td><td className="px-2 py-2">{num(side.count)}</td></tr>)}</tbody>
             </table>
-          ) : <div className={`mt-6 grid grid-cols-2 gap-3 ${summary.count < 5 ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
+          ) : <div className={`${split ? "mt-2" : "mt-6"} grid grid-cols-2 gap-3 ${summary.count < 5 ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
             {[
               [t("Median price"), aed(summary.medianPrice)],
               [t("Median per sq ft"), dirhams(summary.medianPricePerSqft)],

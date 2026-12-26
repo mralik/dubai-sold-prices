@@ -56,6 +56,7 @@ export const ARABIC: Record<string, string> = {
   "{place} sales over 6 months": "مبيعات {place} خلال 6 أشهر",
   "Sales counts for recent months may rise as late registrations are added.": "قد يرتفع عدد صفقات الأشهر الأخيرة مع إضافة الصفقات المتأخرة في التسجيل.",
   "Off-plan and ready": "على الخارطة وجاهز",
+  "Off-plan and ready together": "على الخارطة وجاهز معًا",
   "Share of sales in {month}.": "النسبة من صفقات {month}.",
   "Off-plan": "على الخارطة",
   "Ready": "جاهز",

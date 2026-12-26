@@ -42,8 +42,11 @@ export const forClient = (text: string): string => text
   .replace(/ (?:It's|They're) listed separately\.$|، وهي مدرجة على حدة(?=\.$)/, "");
 /** The answer's other sentences, as a client should read them. */
 export const reportDetails = (result: AskResult): string[] => (result.answer?.details ?? []).map(forClient).filter(Boolean);
-/** The note about "initial sales" (server/initialSales.ts), which a client needs next to the median. Left out when it's about the ready part only, as a report doesn't show that median. */
-export const initialSalesLines = (result: AskResult): string[] => (result.registrationSplit ? [] : reportDetails(result)).filter((line) => /recorded as initial sales|«بيع مبدئي»/.test(line));
+/** The note about "initial sales" (server/initialSales.ts), which a client needs next to the median. */
+export const initialSalesLines = (result: AskResult): string[] => reportDetails(result).filter((line) => /recorded as initial sales|«بيع مبدئي»/.test(line));
+
+/** Labels the figures that join off-plan and ready sales, when each also has its own median. */
+export const SPLIT_TOGETHER = "Off-plan and ready together";
 
 const TITLES = {
   sales: ["Sales evidence: {homes} in {place}, {period}", "Sales evidence: {place}, {period}"],
@@ -97,10 +100,13 @@ export function buildWhatsAppSummary(result: AskResult, agent: Pick<AgentDetails
   const title = buildReportTitle(result.plan, result.placeLabels);
   if (kind !== "sales") return [title, ...(result.answer ? [result.answer.headline] : []), ...reportDetails(result), ...closing].join("\n");
   const summary = result.summary!;
+  // Off-plan and ready first: their joint median fits neither, so it's labelled.
+  const split = result.registrationSplit;
   return [
     title,
     ...((result.priceCheck || result.budget || comparing) && result.answer ? [result.answer.headline] : []),
     ...(comparing ? result.areas.map((side) => `${side.area}: ${aed(side.medianPrice)}, ${perSqft(side.medianPricePerSqft)}, ${salesCount(side.count)}`) : [
+      ...(split ? [split.offPlan.line, split.ready.line, `${t(SPLIT_TOGETHER)}:`] : []),
       t("Median price: {value}", { value: aed(summary.medianPrice) }),
       t("Median per sq ft: {value}", { value: dirhams(summary.medianPricePerSqft) }),
       t("Sales: {value}", { value: num(summary.count) }),

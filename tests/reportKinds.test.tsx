@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ask } from "../server/ask";
 import { AgentReport } from "../web/src/components/AgentReport";
 import ReportView from "../web/src/components/ReportView";
+import { aed, dirhams, num } from "../web/src/format";
 import { DLD_SOURCE_LINE, DLD_SOURCE_URL, RENT_SOURCE_URL } from "../web/src/dataSource";
 import { setLanguage } from "../web/src/language";
 import { buildReportTitle, buildWhatsAppSummary, forClient, reportKind } from "../web/src/report";
@@ -77,5 +78,50 @@ describe("reports for rents, yields and yearly figures", () => {
     expect(report(arabic)).not.toContain("أضف");
     expect(report(arabic)).toContain("بيانات البيع");
     expect(forClient("هذا العائد للشقق، وهي النوع الأكثر شيوعًا هنا بهذا العدد من الغرف. حدد نوعًا آخر لعرض عائده.")).not.toContain("حدد");
+  });
+});
+
+describe("off-plan and ready homes in a sales report", () => {
+  const SPLIT = /<table[^>]*data-report-split.*?<\/table>/;
+  const rowsOf = (html: string) => [...SPLIT.exec(html)![0].split("<tbody>")[1]!.matchAll(/<tr.*?<\/tr>/g)].map(([row]) => [...row.matchAll(/<t[hd][^>]*>(.*?)<\/t[hd]>/g)].map((cell) => cell[1]));
+
+  it("each get their own median before the joint figures", async () => {
+    const result = await ask("What did 1-bed apartments in JVC sell for?");
+    const { offPlan, ready } = result.registrationSplit!;
+    expect(offPlan.median).not.toBe(ready.median);
+    const html = report(result);
+    expect(rowsOf(html)).toEqual([["Off-plan", aed(offPlan.median), num(offPlan.count)], ["Ready", aed(ready.median), num(ready.count)]]);
+    expect(html.indexOf("data-report-split")).toBeLessThan(html.indexOf("Off-plan and ready together"));
+    expect(html.indexOf("Off-plan and ready together")).toBeLessThan(html.indexOf("Middle half"));
+
+    const lines = buildWhatsAppSummary(result, agent).split("\n");
+    expect(lines.slice(1, 5)).toEqual([offPlan.line, ready.line, "Off-plan and ready together:", `Median price: ${aed(result.summary!.medianPrice)}`]);
+  });
+
+  it("use price per sq ft when that was the question", async () => {
+    const result = await ask("price per sq ft for 1-bed apartments in JVC");
+    const { offPlan, ready } = result.registrationSplit!;
+    const html = report(result);
+    expect(SPLIT.exec(html)![0]).toContain("Median per sq ft");
+    expect(rowsOf(html).map((row) => row[1])).toEqual([dirhams(offPlan.median), dirhams(ready.median)]);
+    expect(buildWhatsAppSummary(result, agent)).toContain(ready.line);
+  });
+
+  it("are shown in Arabic", async () => {
+    const result = await ask("What did 1-bed apartments in JVC sell for?", "ar");
+    setLanguage("ar");
+    const { offPlan, ready } = result.registrationSplit!;
+    const html = report(result);
+    expect(rowsOf(html)).toEqual([["على الخارطة", aed(offPlan.median), num(offPlan.count)], ["جاهز", aed(ready.median), num(ready.count)]]);
+    const text = buildWhatsAppSummary(result, agent);
+    for (const part of [offPlan.line, ready.line, "على الخارطة وجاهز معًا:"]) expect(text).toContain(part);
+    for (const output of [html, text]) expect(output).not.toMatch(/Off-plan|Ready|together/);
+  });
+
+  it.each(["ready 1-bed apartments in JVC", "off-plan 1-bed apartments in JVC", "is 1.2M a fair price for a 1-bed apartment in JVC", "compare 1-bed apartments in JVC and Dubai Marina"])("aren't split for: %s", async (question) => {
+    const result = await ask(question);
+    expect(reportKind(result)).toBe("sales");
+    expect(report(result)).not.toContain("data-report-split");
+    for (const output of [report(result), buildWhatsAppSummary(result, agent)]) expect(output).not.toContain("Off-plan and ready together");
   });
 });
