@@ -23,7 +23,7 @@ export function HomeTools({ onCheckPrice }: { onCheckPrice: () => void }) {
         <li><a href={findPath(language)} className={CARD}><Tool icon={SearchCheck} title={t("Find areas")} text={t("Say what you want and your budget, and see what fits.")} /></a></li>
         <li><button type="button" onClick={onCheckPrice} className={CARD}><Tool icon={Tag} title={t("Check a price")} text={t("See how an asking price or rent compares with past deals.")} /></button></li>
         <li><a href={rentBuyPath(language)} className={CARD}><Tool icon={Scale} title={t("Rent or buy?")} text={t("Compare what each would cost you over the years.")} /></a></li>
-        <li><a href={comparePath(language)} className={CARD}><Tool icon={ArrowLeftRight} title={t("Compare areas")} text={t("Up to four side by side, for the same kind of home.")} /></a></li>
+        <li><a href={comparePath(language)} className={CARD}><Tool icon={ArrowLeftRight} title={t("Compare areas or buildings")} text={t("Up to four side by side, for the same kind of home.")} /></a></li>
         <li><a href={areaPath(null, language)} className={CARD}><Tool icon={MapPin} title={t("Prices by area")} text={t("Prices, rents and yields for each area.")} /></a></li>
         <li><a href={buildingPath(null, language)} className={CARD}><Tool icon={Building2} title={t("Prices by building")} text={t("Typical prices and latest sales in busy buildings.")} /></a></li>
       </ul>
