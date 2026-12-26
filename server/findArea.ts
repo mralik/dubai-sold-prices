@@ -14,6 +14,7 @@ import { COMMUNITIES } from "./communities";
 import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
 import { placeKey } from "./history";
+import { loadHomesOnTheWay, type HomesOnTheWay, type OnTheWay } from "./homesOnTheWay";
 import { loadOffPlanHistory } from "./offPlanHistory";
 import { loadPriceChanges, type PriceChanges } from "./priceChange";
 import { grossYield, RECENT, type RentPlace } from "./rents";
@@ -42,7 +43,7 @@ export interface FindHome {
   change: number | null;
 }
 
-export interface FindPlace { slug: string; name: string; /** The long form of a short name, or what an official area mostly holds. */ detail: string | null; sales: number; offPlan: number; /** Places that share sales with this one. */ overlaps: string[]; homes: FindHome[] }
+export interface FindPlace { slug: string; name: string; /** The long form of a short name, or what an official area mostly holds. */ detail: string | null; sales: number; offPlan: number; /** Off-plan sales not handed over yet, and yearly rent contracts for scale. */ onTheWay: Pick<OnTheWay, "sales" | "rented"> | null; /** Places that share sales with this one. */ overlaps: string[]; homes: FindHome[] }
 
 type FindSale = Pick<SaleRecord, "transaction_id" | "area_name_en" | "master_project" | "project_name" | "property_type" | "rooms" | "registration" | "price_aed" | "size_sqft">;
 
@@ -73,9 +74,10 @@ function rentFrom(rents: RentPlace | undefined, key: string): FindSide | null {
   return count < MIN_DEALS || !all?.length ? null : { count, median, size: Math.round(size), points: spreadOf(all) };
 }
 
-function placeFrom(page: AreaPage, sales: FindSale[], rents: RentPlace | undefined, changes: PriceChanges, overlaps: string[]): FindPlace {
+function placeFrom(page: AreaPage, sales: FindSale[], rents: RentPlace | undefined, changes: PriceChanges, waiting: HomesOnTheWay, overlaps: string[]): FindPlace {
+  const found = waiting[placeKey({ kind: page.kind, name: page.place })];
   return {
-    slug: page.slug, name: page.name, detail: page.fullName ?? page.subtitle, sales: page.sales, offPlan: page.offPlan, overlaps,
+    slug: page.slug, name: page.name, detail: page.fullName ?? page.subtitle, sales: page.sales, offPlan: page.offPlan, onTheWay: found ? { sales: found.sales, rented: found.rented } : null, overlaps,
     homes: page.homes.flatMap(({ type, rooms, home }) => {
       const alike = sales.filter((sale) => sale.property_type === type && sale.rooms === rooms);
       const offPlan = alike.filter((sale) => sale.registration === "off-plan");
@@ -98,11 +100,12 @@ async function build() {
   const rows = DATA_INFO.rents ? await query<{ place: string; data: string }>("SELECT place, data FROM rent_figures") : [];
   const rents = new Map(rows.map((row) => [row.place, JSON.parse(row.data) as RentPlace]));
   const changes = await loadPriceChanges();
+  const waiting = loadHomesOnTheWay();
   const places = pages.map((page) => {
     const community = page.kind === "community" ? COMMUNITIES.find((item) => item.name === page.place) : undefined;
     const own = sales.filter((sale) => (community ? community.values.includes(sale.master_project ?? "") || (community.projects ?? []).includes(sale.project_name) : sale.area_name_en === page.place));
     const overlaps = [...page.inside.map((item) => item.slug), ...pages.filter((other) => other.inside.some((item) => item.slug === page.slug)).map((other) => other.slug)];
-    return placeFrom(page, own, rents.get(placeKey({ kind: page.kind, name: page.place })), changes, overlaps);
+    return placeFrom(page, own, rents.get(placeKey({ kind: page.kind, name: page.place })), changes, waiting, overlaps);
   });
   return { places, arabicNames: new Map(pages.map((page) => [page.slug, page.arabicName])), subtitles: new Map(pages.map((page) => [page.slug, page.subtitle])) };
 }

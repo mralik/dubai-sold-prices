@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { DLD_PARQUET_PATH } from "../server/dataMode";
@@ -288,8 +289,20 @@ async function main() {
   if (offPlanHistory?.years.length !== handovers.length || !offPlanHistory.years.every((year, i) => { const row = handovers[i]!; return year.year === Number(row.year) && Math.abs(year.cases - Number(row.cases)) <= 1 && near(year.projects, row.projects) && near(year.change, row.change) && near(year.ready, row.ready) && near(year.lower, row.lower); })) {
     throw new Error(`Off-plan history validation failed: ${JSON.stringify(offPlanHistory?.years)}, SQL says ${JSON.stringify(handovers)}. Run npm run data:history.`);
   }
+  // Homes on the way: the rule in server/homesOnTheWay.ts, written out again in SQL, for every official area.
+  const { FINISHED_AFTER, loadHomesOnTheWay, MIN_ON_THE_WAY, QUIET_MONTHS } = await import("../server/homesOnTheWay");
+  const waiting = Object.entries(loadHomesOnTheWay()).filter(([place]) => place.startsWith("area:"));
+  const rentsFile = file.replace("sales.parquet", "rents.parquet");
+  const unfinished = await withDuckDb((db) => rows(db, `WITH s AS (SELECT lower(trim(project_name)) AS project, area_name_en AS area, registration, instance_date AS d FROM read_parquet(${sqlString(historyFile)}) WHERE trim(project_name) NOT IN ('', '-') AND lower(trim(project_name)) <> 'n/a' AND project_name NOT ILIKE 'unspecified%'),
+      sold AS (SELECT project, min(d) AS launch, max(d) AS latest FROM s WHERE registration='off-plan' GROUP BY 1),
+      ready AS (SELECT project FROM s JOIN sold USING (project) WHERE registration='ready' AND d > launch GROUP BY 1 HAVING count(*) >= ${FINISHED_AFTER})
+      ${existsSync(rentsFile) ? `, let AS (SELECT lower(trim(r.project)) AS project FROM read_parquet(${sqlString(rentsFile)}) r JOIN sold ON sold.project = lower(trim(r.project)) WHERE r.start_date > launch GROUP BY 1 HAVING count(*) >= ${FINISHED_AFTER})` : ", let AS (SELECT '' AS project)"}
+    SELECT 'area:' || area AS place, count(*)::INT AS sales, count(DISTINCT project)::INT AS projects FROM s JOIN sold USING (project)
+      WHERE registration='off-plan' AND latest >= '${addMonths(latest, 1 - QUIET_MONTHS)}-01' AND project NOT IN (SELECT project FROM ready) AND project NOT IN (SELECT project FROM let) GROUP BY 1 HAVING count(*) >= ${MIN_ON_THE_WAY}`));
+  const wrong = unfinished.filter((row) => { const own = waiting.find(([place]) => place === row.place)?.[1]; return own?.sales !== Number(row.sales) || own.projects !== Number(row.projects); });
+  if (waiting.length !== unfinished.length || wrong.length) throw new Error(`Homes on the way validation failed: ${waiting.length} areas, SQL says ${unfinished.length}. Different: ${JSON.stringify(wrong.slice(0, 3))}. Run npm run data:rents.`);
   console.table(comparisons);
-  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, " + historyChecked + ", and " + rentsChecked + ".");
+  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, homes on the way in " + unfinished.length + " areas, " + historyChecked + ", and " + rentsChecked + ".");
 }
 
 main().catch((error: unknown) => {

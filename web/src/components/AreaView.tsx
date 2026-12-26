@@ -1,6 +1,7 @@
 import { Building2, Check, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, Scale, MapPin, Percent, Table2, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { AreaHome, AreaPage, AreaSide } from "../../../server/areaPages";
+import type { OnTheWayFigures } from "../../../server/homesOnTheWay";
 import type { HomeStanding } from "../../../server/areaStanding";
 import type { PageMeta } from "../api";
 import { areaPath, askPath, buildingPath, rentBuyPath } from "../areaRoute";
@@ -10,6 +11,7 @@ import { getLanguage, t, type Language } from "../language";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
+import { OnTheWayCard } from "./OnTheWayCard";
 import { RentCard } from "./RentCard";
 import { SkipLink } from "./SkipLink";
 import { StandingCard } from "./StandingCard";
@@ -198,7 +200,7 @@ export function salesSummary(page: Pick<AreaPage, "sales" | "offPlan" | "ready" 
       : t("{sales} from {from} to {to}, {percent}% of them off-plan.", { ...dates, percent: Math.min(99, Math.max(1, Math.round((page.offPlan / page.sales) * 100))) });
 }
 
-export function AreaView({ page, rentBuy, standing, meta }: { page: AreaPage; rentBuy: string | null; standing: HomeStanding[]; meta: PageMeta | null }) {
+export function AreaView({ page, onTheWay, wait, rentBuy, standing, meta }: { page: AreaPage; onTheWay: OnTheWayFigures | null; wait: number | null; rentBuy: string | null; standing: HomeStanding[]; meta: PageMeta | null }) {
   const language = getLanguage();
   const places = [...(page.parent ? [page.parent] : []), ...page.inside];
   return (
@@ -223,6 +225,7 @@ export function AreaView({ page, rentBuy, standing, meta }: { page: AreaPage; re
       <Trends key={page.slug} page={page} />
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />
       {rentBuy && <RentBuyLink place={`area:${page.slug}`} home={rentBuy} />}
+      {onTheWay && <OnTheWayCard figures={onTheWay} wait={wait} />}
       <Projects page={page} />
       {page.questions.length > 0 && (
         <section aria-labelledby="ask-heading">

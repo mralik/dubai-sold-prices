@@ -197,6 +197,10 @@ Each area and community with at least 10 sales of one kind of home has a page, a
 - **How it compares.** For each kind of home, a page shows where the area stands on price per sq ft, new rent, yield and yearly price change, such as "Lower than 63 of 81 other areas". It names the lowest and highest areas and marks the middle one.
   - An area counts with at least 20 sales or new contracts of that home, and both for a yield. A figure needs at least 10 other areas to be shown.
   - Areas that share sales with the page's own area are left out. The others can still overlap each other, such as Dubai Marina and JBR. Leaving out every larger area that holds another moves a position by 3 percentage points on average, and by 11 at most.
+- **Homes on the way** counts off-plan sales in projects that aren't handed over yet, by launch year, with the largest projects. The area's yearly rent contracts are beside it for scale.
+  - The records have no handover dates, so a project counts as finished after 5 ready sales or 5 rent contracts. In the 968 projects with both, the two typically fall in the same month.
+  - It counts sales, not homes, so a home sold twice counts twice. Projects with no off-plan sale in two years are left out, as they may have stopped.
+  - The finder warns when these sales outnumber the area's yearly rent contracts. The rule is in `server/homesOnTheWay.ts`, and `data:validate` works it out again in SQL for every area.
 - When a community makes up at least 95% of an official area's sales, they share one page under the community's name. Damac Hills 2 and Madinat Hind 4 are an example.
 - `npm run cf:pages` writes each page as a finished HTML file with its figures inside, plus `sitemap.xml`. A visit reads no database rows and runs no Worker code, and search engines see the full page. `npm run cf:deploy` includes this step.
 - Locally the same pages come from `/api/areas`, which the public site doesn't have.
@@ -296,6 +300,8 @@ server/
   budget.ts            finds the areas where past sales fit a budget
   areaPages.ts         the figures on each area page, in both languages
   priceChange.ts       yearly price changes for the map, each project against itself
+  offPlanHistory.ts    off-plan prices against those after handover, by year
+  homesOnTheWay.ts     off-plan sales not handed over yet, for each area
   buildingStanding.ts  where a building stands among the others in its area
   areaStanding.ts      where an area stands among the others, on its own page
   findArea.ts          figures for the page that finds areas (sorted in web/src/findArea.ts)

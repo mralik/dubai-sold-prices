@@ -65,7 +65,11 @@ export function explain({ place, home, side, share }: Match, goal: Goal, usual: 
   if (share < 0.6) cautions.push(goal === "rent" ? t("Your budget is close to the usual rent here, so many homes will cost more.") : t("Your budget is close to the usual price here, so many homes will cost more."));
   if (side.count < FEW_DEALS) cautions.push(t("Based on only {deals}, so the figures could shift.", { deals }));
   const offPlan = Math.round((place.offPlan / place.sales) * 100);
-  if (goal !== "rent" && offPlan >= 60) cautions.push(t("{percent}% of all home sales here were off-plan, so more new homes are on the way.", { percent: offPlan }));
+  const { onTheWay } = place;
+  if (goal !== "rent" && onTheWay && onTheWay.sales > (onTheWay.rented ?? 0)) {
+    cautions.push(onTheWay.rented ? t("{count} off-plan sales here aren't handed over yet, against {contracts} yearly rent contracts in 12 months. Many new homes are on the way.", { count: num(onTheWay.sales), contracts: num(onTheWay.rented) })
+      : t("{count} off-plan sales here aren't handed over yet, so many new homes are on the way.", { count: num(onTheWay.sales) }));
+  } else if (goal !== "rent" && !onTheWay && offPlan >= 60) cautions.push(t("{percent}% of all home sales here were off-plan, so more new homes are on the way.", { percent: offPlan }));
   return { reasons, history, cautions };
 }
 

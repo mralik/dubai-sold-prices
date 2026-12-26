@@ -1,6 +1,7 @@
 // Builds the rent files from the DLD rent contracts and the imported sales:
 //   data/processed/rents.parquet     one row per rented home (see data/rentImporter.ts)
 //   data/processed/rentFigures.json  rents and ready-sale prices per place (see data/rentFigures.ts)
+//   data/processed/homesOnTheWay.json  off-plan sales not handed over yet (see data/homesOnTheWay.ts)
 //
 //   npm run data:rents          (npm run data:update runs this too)
 
@@ -14,6 +15,7 @@ import type { SaleRecord } from "../server/sampleData";
 import { LOW_SAMPLE_THRESHOLD } from "../server/thresholds";
 import { findUnusualSales } from "../server/unusual";
 import { rows, sqlString, withDuckDb } from "./duckdb";
+import { writeHomesOnTheWay } from "./homesOnTheWay";
 import { newestRentGlob } from "./rawFiles";
 import { computeRentFigures, createTable } from "./rentFigures";
 import { importRents, REASONS, RENTS_FROM } from "./rentImporter";
@@ -23,6 +25,7 @@ export async function buildRentFiles(): Promise<void> {
   const input = newestRentGlob(dir, await readdir(dir));
   if (!input) {
     console.log("No rent contracts in data/raw/, so rents and yields are left out.");
+    await writeHomesOnTheWay();
     return;
   }
   const { buildingKey } = await import("../server/buildings");
@@ -56,6 +59,7 @@ export async function buildRentFiles(): Promise<void> {
   await rename(`${out}.tmp`, out);
   const rents: RentCoverage = { from: RENTS_FROM, windowFrom: window.from, windowTo: window.to, rentOnlyAreas };
   await writeFile(metaPath, `${JSON.stringify({ ...meta, rents }, null, 2)}\n`, "utf8");
+  await writeHomesOnTheWay();
   console.log(`Built rents for ${n(Object.keys(figures).length)} places, ${window.from} to ${window.to}, with yearly rents since ${RENTS_FROM}. ${rentOnlyAreas.length} areas have rents but no recent sales.`);
 }
 

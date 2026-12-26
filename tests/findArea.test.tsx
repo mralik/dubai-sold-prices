@@ -14,7 +14,7 @@ afterEach(() => setLanguage("en"));
 const id = "apartment-1";
 const side = (median: number, count = 100, size = 700) => ({ count, median, size, points: spreadOf([median * 0.5, median, median * 1.5]) });
 const place = (slug: string, home: Partial<FindHome>, more: Partial<FindPlace> = {}): FindPlace => ({
-  slug, name: slug.toUpperCase(), detail: null, sales: 1000, offPlan: 100, overlaps: [],
+  slug, name: slug.toUpperCase(), detail: null, sales: 1000, offPlan: 100, onTheWay: null, overlaps: [],
   homes: [{ id, home: "1-bed apartments", ready: null, offPlan: null, rent: null, yield: null, offPlanYield: null, change: null, ...home }], ...more,
 });
 const wish = (more: Partial<Wish> = {}): Wish => ({ goal: "live", home: id, budget: 1_000_000, order: "choice", status: "ready", ...more });
@@ -117,6 +117,14 @@ describe("the reasons", () => {
     const weak = lines({ ready: side(1_000_000, 24), yield: 5, change: -4 }, { goal: "let", order: "yield", budget: 1_000_000 }, { offPlan: 800 });
     expect(weak.reasons).toEqual(["Within your budget: about 50% of 24 sales."]);
     expect(weak.cautions).toHaveLength(4);
+  });
+  it("warn when many homes aren't handed over yet", () => {
+    const caution = (onTheWay: FindPlace["onTheWay"], more: Partial<Wish> = {}) => lines({ ready: side(1_000_000), rent: side(80_000) }, more, { offPlan: 900, onTheWay }).cautions;
+    expect(caution({ sales: 5_000, rented: 2_000 })).toEqual(["5,000 off-plan sales here aren't handed over yet, against 2,000 yearly rent contracts in 12 months. Many new homes are on the way."]);
+    expect(caution({ sales: 5_000, rented: null })[0]).toContain("so many new homes");
+    expect(caution({ sales: 1_000, rented: 2_000 })).toEqual([]);
+    expect(caution({ sales: 5_000, rented: 2_000 }, { goal: "rent" })).toEqual([]);
+    expect(caution(null)[0]).toContain("90% of all home sales here were off-plan");
   });
   it("leave sale prices out for people who rent", () => {
     const { reasons, history, cautions } = lines({ rent: side(80_000), change: -9 }, { goal: "rent", budget: 200_000 }, { offPlan: 900 });

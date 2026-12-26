@@ -8,6 +8,7 @@ import type { BuildingPage } from "../../server/buildingPages";
 import type { AreaComparison } from "../../server/compareAreas";
 import type { HomeStanding } from "../../server/areaStanding";
 import type { FindPlace } from "../../server/findArea";
+import type { OnTheWayFigures } from "../../server/homesOnTheWay";
 import type { OffPlanHistory } from "../../server/offPlanHistory";
 import type { RentBuyPlace } from "../../server/rentOrBuy";
 import { readJson, type PageMeta } from "./api";
@@ -23,7 +24,7 @@ import { AreaListView, type PlaceRow } from "./components/AreaListView";
 import { AreaShell, AreaView, Crumbs } from "./components/AreaView";
 import { ErrorState } from "./components/States";
 
-export type AreaData = { meta: PageMeta } & ({ page: AreaPage; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; standing: HomeStanding[]; /** The buildings to compare with, for each kind of home. */ closest: Record<string, string[]> } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[]; offPlanHistory: OffPlanHistory | null } | { notFound: true });
+export type AreaData = { meta: PageMeta } & ({ page: AreaPage; onTheWay: OnTheWayFigures | null; /** The usual time from first sale to handover, in years. */ wait: number | null; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; standing: HomeStanding[]; /** The buildings to compare with, for each kind of home. */ closest: Record<string, string[]> } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[]; offPlanHistory: OffPlanHistory | null } | { notFound: true });
 
 /** The figures written into the page, if there are any. */
 export function embeddedAreaData(): AreaData | null {
@@ -39,7 +40,7 @@ export function AreaContent({ data }: { data: AreaData }) {
   if ("calculator" in data) return <RentBuyView places={data.calculator} meta={data.meta} />;
   if ("compare" in data) return <CompareView compare={data.compare} meta={data.meta} />;
   if ("find" in data) return <FindView places={data.find} history={data.offPlanHistory} meta={data.meta} />;
-  return "page" in data ? <AreaView page={data.page} rentBuy={data.rentBuy} standing={data.standing} meta={data.meta} /> : <AreaListView rows={data.rows} meta={data.meta} />;
+  return "page" in data ? <AreaView page={data.page} onTheWay={data.onTheWay} wait={data.wait} rentBuy={data.rentBuy} standing={data.standing} meta={data.meta} /> : <AreaListView rows={data.rows} meta={data.meta} />;
 }
 
 export default function AreaApp({ route, initial }: { route: AreaRoute; initial: AreaData | null }) {

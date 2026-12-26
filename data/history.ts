@@ -54,7 +54,8 @@ export async function buildHistoryFile(input: string): Promise<void> {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dir = resolve("data/raw");
-  buildHistoryFile(newestExportGlob(dir, await readdir(dir))).catch((error: unknown) => {
+  // An update does this later, with the new rents.
+  buildHistoryFile(newestExportGlob(dir, await readdir(dir))).then(async () => (await import("./homesOnTheWay")).writeHomesOnTheWay()).catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
   });
