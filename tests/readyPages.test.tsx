@@ -14,6 +14,7 @@ import { getBuildingPages } from "../server/buildingPages";
 import { compareData } from "../server/compareAreas";
 import { findData } from "../server/findArea";
 import { marketData } from "../server/market";
+import { salesData } from "../server/salesRecords";
 import { rentBuyData } from "../server/rentOrBuy";
 import type { Meta, Snapshot } from "../web/src/api";
 import App from "../web/src/App";
@@ -60,7 +61,7 @@ describe("every kind of ready-made page", () => {
       areas: await areaData(null, language), map: await areaData(MAP_SLUG, language), area: await areaData(area!.slug, language),
       buildings: await buildingData(null, language), ...(building ? { building: await buildingData(building.slug, language) } : {}),
       rentOrBuy: await rentBuyData(language), compare: await compareData(language, "areas"), compareBuildings: await compareData(language, "buildings"),
-      find: await findData(language), market: await marketData(), missing: { meta: await pageMeta(), notFound: true },
+      find: await findData(language), market: await marketData(), sales: await salesData(language), missing: { meta: await pageMeta(), notFound: true },
     };
     for (const [name, data] of Object.entries(pages)) {
       const html = await renderPage(<AreaContent data={JSON.parse(JSON.stringify(data)) as AreaData} />);

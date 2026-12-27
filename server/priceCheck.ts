@@ -9,10 +9,11 @@
 import { percentile } from "./aggregate";
 import { formatAed, formatNumber, subject, type Answer } from "./answer";
 import { periodLabel, type QueryPlan } from "./plan";
+import { SIZE_BAND } from "./sizeBand";
 import type { SaleRecord } from "./sampleData";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 
-export const SIZE_BAND = 0.15;
+export { SIZE_BAND };
 const BARS = 18;
 
 export interface PriceGroup {

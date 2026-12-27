@@ -1,10 +1,11 @@
-import { ArrowLeftRight, Building2, Database, Map, MapPin, Menu, Scale, Search, SearchCheck, TrendingUp, X } from "lucide-react";
+import { ArrowLeftRight, Building2, Database, Map, MapPin, Menu, Scale, ReceiptText, Search, SearchCheck, TrendingUp, X } from "lucide-react";
 import { useEffect, useRef, useState, type FocusEvent } from "react";
 import type { PageMeta } from "../api";
 import { areaPath, buildingPath, comparePath, findPath, mapPath, marketPath, rentBuyPath } from "../areaRoute";
 import { monthMedium } from "../format";
 import { t, useLanguage, type Language } from "../language";
 import { hasPopover, isPopoverOpen } from "../popover";
+import { salesPath } from "../sales";
 import { homePath } from "../shareLink";
 
 const groups = (language: Language) => [
@@ -14,6 +15,7 @@ const groups = (language: Language) => [
     { icon: Building2, label: t("Prices by building"), href: buildingPath(null, language) },
     { icon: Map, label: t("Price map"), href: mapPath(language) },
     { icon: TrendingUp, label: t("Market trends"), href: marketPath(language) },
+    { icon: ReceiptText, label: t("Sales records"), href: salesPath(language) },
   ] },
   { title: t("Tools"), links: [
     { icon: SearchCheck, label: t("Find areas by budget"), href: findPath(language) },

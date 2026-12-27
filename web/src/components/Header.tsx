@@ -1,6 +1,7 @@
 import { Building2, Database, Moon, Sun } from "lucide-react";
 import type { PageMeta } from "../api";
 import { areaPath, buildingPath, comparePath, findPath, mapPath, marketPath, rentBuyPath } from "../areaRoute";
+import { salesPath } from "../sales";
 import { useTheme } from "../theme";
 import { monthMedium } from "../format";
 import { MenuButton } from "./MenuButton";
@@ -63,17 +64,13 @@ export function Header({ meta, onLanguage, languageHref, homeHref = "/" }: { met
           <a href={buildingPath(null, language)} className={`focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 ${language === "ar" ? "xl:block" : "lg:block"}`}>{t("Buildings")}</a>
           <a href={mapPath(language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 md:block">{t("Map")}</a>
           <a href={marketPath(language)} className={`focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 ${language === "ar" ? "xl:block" : "lg:block"}`}>{t("Market")}</a>
+          <a href={salesPath(language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 xl:block">{t("Sales")}</a>
           <a href={comparePath(language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 lg:block">{t("Compare")}</a>
           <a href={rentBuyPath(language)} className={`focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold whitespace-nowrap text-ink-300 hover:text-gulf-300 ${language === "ar" ? "xl:block" : "lg:block"}`}>{t("Rent or buy")}</a>
           {meta && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-line/[0.03] px-3 max-sm:hidden py-1.5 whitespace-nowrap text-ink-300">
               <Database className="size-3.5 text-ink-500" aria-hidden />
-              {meta.sampleData ? t("Sample data") : (
-                <>
-                  <span className="xl:hidden">{t("To {month}", { month: month(meta.dataTo) })}</span>
-                  <span className="hidden xl:inline">{t("DLD data")} · {dataPeriod}</span>
-                </>
-              )}
+              {meta.sampleData ? t("Sample data") : <span title={`${t("DLD data")} · ${dataPeriod}`}>{t("To {month}", { month: month(meta.dataTo) })}</span>}
             </span>
           )}
           {meta?.planner === "claude" && (

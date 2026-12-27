@@ -1,4 +1,4 @@
-import { Building2, Check, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, Scale, MapPin, Percent, Table2, type LucideIcon } from "lucide-react";
+import { Building2, Check, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, Scale, MapPin, Percent, ReceiptText, Table2, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { AreaHome, AreaPage, AreaSide } from "../../../server/areaPages";
 import type { OnTheWayFigures } from "../../../server/homesOnTheWay";
@@ -8,6 +8,7 @@ import { areaPath, askPath, buildingPath, rentBuyPath } from "../areaRoute";
 import type { AreaRoute } from "../areaRoute";
 import { aed, dirhams, keepAmounts, monthLong, num, salesCount } from "../format";
 import { getLanguage, t, type Language } from "../language";
+import { salesPath } from "../sales";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
@@ -34,7 +35,7 @@ export function AreaShell({ path, meta, children }: { /** This page's address in
 }
 
 export function Crumbs({ name, section = "areas" }: { name?: string; section?: AreaRoute["section"] | "compare-buildings" }) {
-  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : section === "compare-buildings" ? t("Compare buildings") : section === "find" ? t("Find areas") : section === "market" ? t("Market") : t("Rent or buy");
+  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : section === "compare-buildings" ? t("Compare buildings") : section === "find" ? t("Find areas") : section === "market" ? t("Market") : section === "sales" ? t("Sales records") : t("Rent or buy");
   const listPath = section === "areas" ? areaPath : buildingPath;
   const language = getLanguage();
   const link = "focus-ring tap rounded hover:text-gulf-300";
@@ -76,6 +77,11 @@ export function ToolLink({ icon: Icon, href, children }: { icon: LucideIcon; hre
       <ChevronRight className="size-4 shrink-0 rtl:-scale-x-100" aria-hidden />
     </a>
   );
+}
+
+/** To the list of every sale here. */
+export function SalesLink({ area, building }: { area: string; building?: string }) {
+  return <ToolLink icon={ReceiptText} href={salesPath(getLanguage(), { area, building })}>{t("See every sale here, with filters")}</ToolLink>;
 }
 
 /** To the calculator, already filled in for this place. */
@@ -246,6 +252,7 @@ export function AreaView({ page, onTheWay, wait, rentBuy, standing, meta }: { pa
       <Tiles page={page} />
       <StandingCard key={`standing-${page.slug}`} slug={page.slug} name={page.name} similar={page.similar} homes={standing} />
       <Homes page={page} />
+      <SalesLink area={page.slug} />
       <Trends key={page.slug} page={page} />
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />
       {rentBuy && <RentBuyLink place={`area:${page.slug}`} home={rentBuy} />}

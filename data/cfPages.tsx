@@ -16,6 +16,7 @@ import { compareData } from "../server/compareAreas";
 import { findData } from "../server/findArea";
 import type { AskResult } from "../server/ask";
 import { READY_ANSWERS } from "../web/src/api";
+import { salesData, salesFile, salesSlugs } from "../server/salesRecords";
 import { loadMarket, marketData } from "../server/market";
 import { rentBuyData } from "../server/rentOrBuy";
 import { buildingData } from "../server/buildingData";
@@ -28,6 +29,7 @@ import { PlaceCard } from "../web/src/components/PlaceCard";
 import { placeCard } from "../web/src/placeCard";
 import { homeMeta, metaFor } from "../web/src/areaMeta";
 import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, rentBuyPath } from "../web/src/areaRoute";
+import { salesPath } from "../web/src/sales";
 import { setLanguage, type Language } from "../web/src/language";
 import { cardKey, drawCards, type CardJob } from "./drawCards";
 import { fillPage, SITE, sitemap } from "./pageFile";
@@ -53,6 +55,7 @@ const sets = [
   { slugs: [null, "buildings"], path: (slug: string | null, language: Language) => (slug ? compareBuildingsPath : comparePath)(language), load: (slug: string | null, language: Language) => compareData(language, slug ? "buildings" : "areas") },
   { slugs: [null], path: (_slug: string | null, language: Language) => findPath(language), load: (_slug: string | null, language: Language) => findData(language) },
   { slugs: [null], path: (_slug: string | null, language: Language) => marketPath(language), load: () => marketData() },
+  { slugs: [null], path: (_slug: string | null, language: Language) => salesPath(language), load: (_slug: string | null, language: Language) => salesData(language) },
 ];
 if (!loadMarket()) throw new Error("data/processed/market.json is missing. Run npm run data:market.");
 let bytes = 0;
@@ -119,6 +122,11 @@ for (const language of ["en", "ar"] satisfies Language[]) {
   checkPage(html, "404");
   writeFileSync(new URL(language === "ar" ? "ar/404.html" : "404.html", dist), html);
 }
+// Every sale, one file for each place. The sales page filters them in the browser, so they cost no database reads.
+mkdirSync(new URL("records/", dist), { recursive: true });
+const recordPlaces = await salesSlugs();
+for (const slug of recordPlaces) writeFileSync(new URL(`records/${slug}.json`, dist), JSON.stringify(await salesFile(slug)));
+console.log(`Wrote the sales of ${recordPlaces.length} places for the sales page.`);
 // The home page shows the newest month, so its date is the data's.
 const homeDate = datePage(datesBefore, dates, "/", await pageMeta(), today);
 const addresses = [{ en: "/", ar: "/ar", date: homeDate }, ...sets.flatMap(({ slugs: names, path }) => names.map((slug) => {

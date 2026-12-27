@@ -1,5 +1,6 @@
-import { ArrowLeftRight, Building2, MapPin, Scale, SearchCheck, Tag, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Building2, MapPin, ReceiptText, Scale, SearchCheck, Tag, type LucideIcon } from "lucide-react";
 import { areaPath, buildingPath, comparePath, findPath, rentBuyPath } from "../areaRoute";
+import { salesPath } from "../sales";
 import { t, useLanguage } from "../language";
 
 const CARD = "card focus-ring group flex h-full w-full items-center gap-2.5 px-3 py-3 text-start transition hover:border-gulf-400/40 hover:bg-gulf-400/[0.04] sm:flex-col sm:items-start sm:gap-0 sm:px-5 sm:py-4";
@@ -26,6 +27,7 @@ export function HomeTools({ onCheckPrice }: { onCheckPrice: () => void }) {
         <li><a href={comparePath(language)} className={CARD}><Tool icon={ArrowLeftRight} title={t("Compare areas or buildings")} text={t("Up to four side by side, for the same kind of home.")} /></a></li>
         <li><a href={areaPath(null, language)} className={CARD}><Tool icon={MapPin} title={t("Prices by area")} text={t("Prices, rents and yields for each area.")} /></a></li>
         <li><a href={buildingPath(null, language)} className={CARD}><Tool icon={Building2} title={t("Prices by building")} text={t("Typical prices and latest sales in busy buildings.")} /></a></li>
+        <li className="col-span-full"><a href={salesPath(language)} className={CARD}><Tool icon={ReceiptText} title={t("Sales records")} text={t("Every sale one by one, with filters for building, price, size and date.")} /></a></li>
       </ul>
     </nav>
   );

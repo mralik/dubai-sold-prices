@@ -129,7 +129,7 @@ export const sideOf = (sales: Pick<PageSale, "price_aed" | "price_per_sqft">[]):
 interface Place { kind: "area" | "community"; place: string; name: string; aliases: string[]; sales: PageSale[]; resolved: ResolvedPlace }
 
 /** Every area and community, most sales first. */
-function findPlaces(sales: PageSale[]): Place[] {
+export function findPlaces(sales: PageSale[]): Place[] {
   const byArea = new Map<string, PageSale[]>();
   for (const sale of sales) {
     const list = byArea.get(sale.area_name_en);

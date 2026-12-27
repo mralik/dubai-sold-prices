@@ -50,8 +50,16 @@ for (const community of COMMUNITIES) {
 const { buildBudgetTable } = await import("../server/budget");
 writeFileSync(new URL("budget.json", outDir), `${JSON.stringify(await buildBudgetTable())}\n`);
 
-const { buildingPageIndex } = await import("../server/buildingDirectory");
-writeFileSync(new URL("buildingPages.json", outDir), `${JSON.stringify(await buildingPageIndex())}\n`);
+const { buildingPageIndex, getBuildings } = await import("../server/buildingDirectory");
+const { salesLinks } = await import("../server/salesRecords");
+const buildingPages = await buildingPageIndex();
+const salesAddresses = await salesLinks();
+// Only the building itself. A tower leads to its project's page, but that lists more sales than an answer about the tower.
+for (const { key, slug, name } of await getBuildings()) {
+  const sales = salesAddresses.get(slug);
+  if (sales) buildingPages[key] = [slug, name, sales];
+}
+writeFileSync(new URL("buildingPages.json", outDir), `${JSON.stringify(buildingPages)}\n`);
 
 // A new id on every build, so cached answers from an older version are never served.
 writeFileSync(new URL("build.json", outDir), `${JSON.stringify({ id: new Date().toISOString() })}\n`);

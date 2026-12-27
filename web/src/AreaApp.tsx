@@ -9,9 +9,11 @@ import type { AreaComparison } from "../../server/compareAreas";
 import type { HomeStanding } from "../../server/areaStanding";
 import type { FindPlace } from "../../server/findArea";
 import type { MarketFigures } from "../../server/market";
+import type { SalesPlace } from "../../server/saleRows";
 import type { OnTheWayFigures } from "../../server/homesOnTheWay";
 import type { OffPlanHistory } from "../../server/offPlanHistory";
 import type { RentBuyPlace } from "../../server/rentOrBuy";
+import { salesPath } from "./sales";
 import { readJson, type PageMeta } from "./api";
 import { metaFor } from "./areaMeta";
 import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, rentBuyPath, type AreaRoute } from "./areaRoute";
@@ -20,13 +22,14 @@ import { CompareView } from "./components/CompareView";
 import { FindView } from "./components/FindView";
 import { MarketView } from "./components/MarketView";
 import { NotFoundView } from "./components/NotFoundView";
+import { SalesView } from "./components/SalesView";
 import { RentBuyView } from "./components/RentBuyView";
 import { BuildingView } from "./components/BuildingView";
 import { AreaListView, type PlaceRow } from "./components/AreaListView";
 import { AreaShell, AreaView, Crumbs } from "./components/AreaView";
 import { ErrorState } from "./components/States";
 
-export type AreaData = { meta: PageMeta } & ({ page: AreaPage; onTheWay: OnTheWayFigures | null; /** The usual time from first sale to handover, in years. */ wait: number | null; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; standing: HomeStanding[]; /** The buildings to compare with, for each kind of home. */ closest: Record<string, string[]> } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[]; offPlanHistory: OffPlanHistory | null } | { market: MarketFigures | null } | { notFound: true });
+export type AreaData = { meta: PageMeta } & ({ page: AreaPage; onTheWay: OnTheWayFigures | null; /** The usual time from first sale to handover, in years. */ wait: number | null; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; /** The area and building on the sales page, if it lists exactly the same sales. */ sales: [area: string, building: string] | null; standing: HomeStanding[]; /** The buildings to compare with, for each kind of home. */ closest: Record<string, string[]> } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[]; offPlanHistory: OffPlanHistory | null } | { market: MarketFigures | null } | { salesPlaces: SalesPlace[] } | { notFound: true });
 
 /** The figures written into the page, if there are any. */
 export function embeddedAreaData(): AreaData | null {
@@ -37,12 +40,13 @@ export function embeddedAreaData(): AreaData | null {
 export function AreaContent({ data }: { data: AreaData }) {
   if ("notFound" in data) return <NotFoundView meta={data.meta} />;
   if ("map" in data) return <AreaMapView map={data.map} meta={data.meta} />;
-  if ("building" in data) return <BuildingView page={data.building} rentBuy={data.rentBuy} standing={data.standing} closest={data.closest} meta={data.meta} />;
+  if ("building" in data) return <BuildingView page={data.building} rentBuy={data.rentBuy} sales={data.sales} standing={data.standing} closest={data.closest} meta={data.meta} />;
   if ("buildings" in data) return <AreaListView kind="buildings" rows={data.buildings} meta={data.meta} />;
   if ("calculator" in data) return <RentBuyView places={data.calculator} meta={data.meta} />;
   if ("compare" in data) return <CompareView compare={data.compare} meta={data.meta} />;
   if ("find" in data) return <FindView places={data.find} history={data.offPlanHistory} meta={data.meta} />;
   if ("market" in data) return <MarketView market={data.market} meta={data.meta} />;
+  if ("salesPlaces" in data) return <SalesView places={data.salesPlaces} meta={data.meta} />;
   return "page" in data ? <AreaView page={data.page} onTheWay={data.onTheWay} wait={data.wait} rentBuy={data.rentBuy} standing={data.standing} meta={data.meta} /> : <AreaListView rows={data.rows} meta={data.meta} />;
 }
 
@@ -60,5 +64,5 @@ export default function AreaApp({ route, initial }: { route: AreaRoute; initial:
   }, [data]);
 
   if (data) return <AreaContent data={data} />;
-  return <AreaShell path={(to) => route.section === "rent-or-buy" ? rentBuyPath(to) : route.section === "compare" ? (route.slug ? compareBuildingsPath : comparePath)(to) : route.section === "find" ? findPath(to) : route.section === "market" ? marketPath(to) : (route.section === "buildings" ? buildingPath : areaPath)(route.slug, to)} meta={null}><Crumbs section={route.section === "compare" && route.slug ? "compare-buildings" : route.section} />{error ? <ErrorState message={error} /> : <div className="card h-96 animate-pulse bg-line/[0.03]" />}</AreaShell>;
+  return <AreaShell path={(to) => route.section === "rent-or-buy" ? rentBuyPath(to) : route.section === "compare" ? (route.slug ? compareBuildingsPath : comparePath)(to) : route.section === "find" ? findPath(to) : route.section === "market" ? marketPath(to) : route.section === "sales" ? salesPath(to) : (route.section === "buildings" ? buildingPath : areaPath)(route.slug, to)} meta={null}><Crumbs section={route.section === "compare" && route.slug ? "compare-buildings" : route.section} />{error ? <ErrorState message={error} /> : <div className="card h-96 animate-pulse bg-line/[0.03]" />}</AreaShell>;
 }

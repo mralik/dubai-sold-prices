@@ -15,6 +15,7 @@ import { RentCard } from "./components/RentCard";
 import { SideBySide } from "./components/SideBySide";
 import { StatTiles } from "./components/StatTiles";
 import { Interpretation } from "./components/Interpretation";
+import { allSalesHref } from "./sales";
 import { RecordsTable } from "./components/RecordsTable";
 import { AgentReport } from "./components/AgentReport";
 import { HomeTools } from "./components/HomeTools";
@@ -302,7 +303,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
                   <Suspense fallback={<ChartSkeleton />}><TrendChart result={result} /></Suspense>
                 )}
                 {result.history && <Suspense fallback={<ChartSkeleton />}><HistoryChart result={result} /></Suspense>}
-                {(result.records.length > 0 || result.unusual) && <RecordsTable result={result} />}
+                {(result.records.length > 0 || result.unusual) && <RecordsTable result={result} allHref={allSalesHref(result, meta)} />}
               </>
             )}
             </div>

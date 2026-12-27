@@ -1,4 +1,4 @@
-import { Receipt, TriangleAlert } from "lucide-react";
+import { ChevronRight, Receipt, TriangleAlert } from "lucide-react";
 import { withinLabel } from "../budget";
 import type { AskResult } from "../api";
 import { buildingPath } from "../areaRoute";
@@ -86,7 +86,7 @@ function Sales({ sales, notCounted = false }: { sales: Sale[]; notCounted?: bool
   );
 }
 
-export function RecordsTable({ result }: { result: AskResult }) {
+export function RecordsTable({ result, allHref = null }: { result: AskResult; /** The same sales on the page that lists every one. */ allHref?: string | null }) {
   // With a price limit, only the sales within it are listed.
   const total = result.budget ? result.budget.rows.reduce((sum, row) => sum + row.within, 0) : result.summary?.count ?? 0;
   const title = result.budget ? withinLabel(result.budget) : t("Sales behind this answer");
@@ -101,6 +101,11 @@ export function RecordsTable({ result }: { result: AskResult }) {
         <p className="text-xs text-ink-400">{t("Latest {shown} of {total}", { shown: records.length, total: num(total) })}</p>
       </div>}
       {records.length > 0 && <Sales sales={records} />}
+      {allHref && total > records.length && (
+        <a href={allHref} className="focus-ring flex items-center justify-between gap-3 border-t border-line/[0.06] px-5 py-4 text-sm font-semibold text-gulf-300 hover:bg-gulf-400/[0.04] sm:px-7">
+          {t("View all matching sales ({count})", { count: num(total) })}<ChevronRight className="size-4 shrink-0 rtl:-scale-x-100" aria-hidden />
+        </a>
+      )}
 
       {unusual && (
         <div className={records.length > 0 ? "border-t border-line/[0.06]" : ""}>

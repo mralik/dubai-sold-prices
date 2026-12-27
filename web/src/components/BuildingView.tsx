@@ -5,7 +5,7 @@ import type { PageMeta } from "../api";
 import { areaPath, askPath, buildingPath, compareBuildingsPath } from "../areaRoute";
 import { aed, dateShort, dirhams, keepAmounts, num, roomsLabel, salesCount, typeLabel } from "../format";
 import { getLanguage, t } from "../language";
-import { AreaShell, chip, CopyLink, TITLE_ROW, Crumbs, Homes, RentBuyLink, salesSummary, Tiles, ToolLink, Trends } from "./AreaView";
+import { AreaShell, chip, CopyLink, TITLE_ROW, Crumbs, Homes, RentBuyLink, SalesLink, salesSummary, Tiles, ToolLink, Trends } from "./AreaView";
 import { SectionNav } from "./SectionNav";
 import { RentCard } from "./RentCard";
 import { BuildingStandingCard } from "./StandingCard";
@@ -68,7 +68,7 @@ function LatestSales({ page }: { page: BuildingPage }) {
   );
 }
 
-export function BuildingView({ page, rentBuy, standing, closest, meta }: { page: BuildingPage; rentBuy: string | null; standing: HomeStanding[]; closest: Record<string, string[]>; meta: PageMeta | null }) {
+export function BuildingView({ page, rentBuy, sales = null, standing, closest, meta }: { page: BuildingPage; rentBuy: string | null; sales?: [area: string, building: string] | null; standing: HomeStanding[]; closest: Record<string, string[]>; meta: PageMeta | null }) {
   const language = getLanguage();
   const line = comparisonLine(page);
   const mainHome = page.main && `${page.main.type}-${page.main.rooms}`;
@@ -93,6 +93,7 @@ export function BuildingView({ page, rentBuy, standing, closest, meta }: { page:
       )}
       <Homes page={page} building />
       <LatestSales page={page} />
+      {sales && <SalesLink area={sales[0]} building={sales[1]} />}
       <Trends key={page.slug} page={page} />
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />
       {rentBuy && <RentBuyLink place={`building:${page.slug}`} home={rentBuy} />}

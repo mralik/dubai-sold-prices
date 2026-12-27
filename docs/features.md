@@ -22,6 +22,7 @@ What each part of the site does, and the rules behind its figures. The [README](
 - **Rent or buy.** [A calculator](https://dubai.thealik.com/rent-or-buy) that compares what renting and buying the same home would cost, starting from the prices and rents of an area or building. See [Rent or buy](#rent-or-buy).
 - **A map to compare places.** The same kind of home across Dubai, by ready or off-plan price per sq ft, rent, gross yield or price change in a year. Tap a circle for its figures and page. See [Map](#map).
 - **Find areas that fit.** [Say what you want](https://dubai.thealik.com/find): buy to live in, buy to rent out, or rent, with a home and a budget. It lists the areas that match past deals, with the reason for each and what to watch for. See [Finding areas](#finding-areas).
+- **Every sale, one by one.** [Sales records](https://dubai.thealik.com/sales) lists the registered sales in an area, with filters, sorting and links to share. See [Sales records](#sales-records).
 - **The market by month.** [Sales across Dubai](https://dubai.thealik.com/market), their total value, the off-plan share and the share of ready homes bought with a mortgage, by month and by year since 2015, and how prices of ready homes have moved since 2020. See [Market](#market).
 - **Off-plan or ready.** Buyers can choose either, to live in or to rent out. Choosing off-plan shows how prices changed from launch to after handover in 437 finished projects, beside ready homes over the same time. See [Finding areas](#finding-areas).
 - **Homes on the way.** Each area page counts the off-plan sales in projects that aren't handed over yet, with the area's yearly rent contracts for scale. See [Area pages](#area-pages).
@@ -189,6 +190,16 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 - **Mortgages are an estimate.** The records don't link a mortgage to its sale. A ready sale counts when a mortgage was registered on the same day for a home of the same size in the same area, project and building, and two sales never share one mortgage (`data/market.ts`). The typical loan matched this way is 80% of the price, and under 1% of the loans since 2020 are larger than the price. About 1 in 20 ready sales has a matching mortgage in the two months after, which isn't counted.
 - **The rest aren't "cash".** Some loans are registered later or in another way, so the page doesn't call them that.
 - **Checked each month.** `data:validate` counts every month again from the raw files, and the monthly update warns when the mortgage share moves far from the usual one.
+
+## Sales records
+
+`/sales` (`/ar/sales` in Arabic) lists every registered home sale of the last 12 months, one area at a time, 25 to a page.
+
+- **Filters.** Area, building, type, bedrooms, ready or off-plan, price, size and months, sorted by date, price, size or price per sq ft. The address keeps every choice (`/sales#area=jvc&type=apartment&beds=1&status=ready`), so a link opens the same list.
+- **Details.** A sale opens to show its size and price in both units, its official area and its transaction number. The records have no unit number, floor or view.
+- **Unusual prices.** Sales registered far below similar homes are left out and counted under the list, and can be shown on their own.
+- **Same sales as the answers.** "View all matching sales" under an answer opens exactly the sales behind it, and tests compare the counts. Comparisons, rents and yearly history have no such link, and neither do buildings whose sales the records list only under a larger project.
+- **No database reads.** The build writes one file for each area (`dist/records/`, from `server/salesRecords.ts`), and the browser filters it. The largest has about 15,700 sales and is under 200 KB compressed.
 
 ## Client report and share card
 

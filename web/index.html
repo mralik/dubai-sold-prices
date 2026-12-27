@@ -67,7 +67,7 @@
         document.documentElement.dataset.theme = t;
         // The same for the language: a link's own, then the visitor's last choice, then the browser's.
         // These pages have the language in their address, as in areaRoute.ts.
-        var area = /^(\/ar)?\/(?:areas|buildings|rent-or-buy|compare|find|market)(\/|$)/.exec(location.pathname);
+        var area = /^(\/ar)?\/(?:areas|buildings|rent-or-buy|compare|find|market|sales)(\/|$)/.exec(location.pathname);
         var search = new URLSearchParams(location.search);
         // The Arabic home page has its own address. An old link to the English one goes there.
         var asked = search.get("lang");

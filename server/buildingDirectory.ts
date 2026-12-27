@@ -114,11 +114,11 @@ export function getBuildings(): Promise<BuildingPlace[]> {
   return found;
 }
 
-export interface BuildingLink { slug: string; name: string; arabicName: string }
+export interface BuildingLink { slug: string; name: string; arabicName: string; /** Where the sales page lists exactly this building's sales. Only known to the Worker. */ salesAt?: [area: string, building: string] }
 export const linkTo = ({ slug, name }: { slug: string; name: string }): BuildingLink => ({ slug, name, arabicName: arabicPlace(name) });
 
 /** Building -> the slug and name of its page. A tower leads to its project's page. */
-export type BuildingPageIndex = Record<string, [slug: string, name: string]>;
+export type BuildingPageIndex = Record<string, [slug: string, name: string, sales?: [area: string, building: string]]>;
 
 export async function buildingPageIndex(): Promise<BuildingPageIndex> {
   return Object.fromEntries((await getBuildings()).flatMap(({ key, slug, name, parts }) => [key, ...parts.map((part) => part.key)].map((item): [string, [string, string]] => [item, [slug, name]])));
@@ -128,6 +128,6 @@ let index: Promise<BuildingPageIndex> | null = null;
 /** The page about a building, if it has one. The Worker gets the index with its bundle (worker/setup.ts). */
 export async function buildingPageFor(key: string): Promise<BuildingLink | null> {
   const injected = (globalThis as { __BUILDING_PAGES__?: BuildingPageIndex }).__BUILDING_PAGES__;
-  const [slug, name] = (injected ?? await (index ??= buildingPageIndex()))[key] ?? [];
-  return slug && name ? linkTo({ slug, name }) : null;
+  const [slug, name, sales] = (injected ?? await (index ??= buildingPageIndex()))[key] ?? [];
+  return slug && name ? { ...linkTo({ slug, name }), ...(sales ? { salesAt: sales } : {}) } : null;
 }
