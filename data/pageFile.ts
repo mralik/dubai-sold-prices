@@ -4,7 +4,7 @@ import { ARABIC, ARABIC_NAME } from "../web/src/arabic";
 import { keepPreloads } from "./fontPreloads";
 
 export const SITE = "https://dubai.thealik.com";
-const ARABIC_IMAGE = { url: `${SITE}/og-ar.png`, alt: ARABIC["Dubai Sold Prices: what did Dubai homes actually sell for?"]! };
+const ARABIC_IMAGE = { url: `${SITE}/og-ar.png?v=2`, alt: ARABIC["Dubai Sold Prices: what did Dubai homes actually sell for?"]! };
 
 const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 

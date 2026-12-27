@@ -219,6 +219,7 @@ A sales report includes the key figures, the monthly chart, ten recent comparabl
 
 - **Menus:** from tablet width up, the header has Explore, Market, Sales records and Tools, with a line under the current page. Phones have one menu button. Both open before the page's code has loaded.
 - **Where an area is:** each area page opens with a small map of its part of Dubai, with up to three well-known places to find your way by (`server/areaSpot.ts`). The background is one picture for each theme, drawn by `npm run data:map-pictures`. Run it again after changing the map's colours or shapes; a test checks this.
+- **Logo:** an arch with three rising towers (`web/src/logo.ts`), used in the header, the footer and the preview pictures. The browser icon has two towers, so it stays clear when small. After a change, run `npm run logo:icons`. `og.png` and `og-ar.png` hold their own copy.
 - **Themes:** light (desert sand) and dark (Dubai at night), following the system setting until you choose one with the header toggle.
 - **Accents:** gold and Gulf teal, a stylised Dubai skyline and a faint eight-point star pattern.
 - **Mobile:** the main price shows first, and sales show as compact cards on phones and as a table on larger screens.

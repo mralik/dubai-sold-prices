@@ -63,6 +63,6 @@ describe("preview pictures", () => {
     const html = fillPage(template, { ...page, image: { url: "https://dubai.thealik.com/cards/en/areas/jvc.jpg?v=1", alt: 'JVC "1-bed"' } });
     expect(html.match(/property="og:image" content="([^"]*)"/)![1]).toBe("https://dubai.thealik.com/cards/en/areas/jvc.jpg?v=1");
     expect(html).toContain('property="og:image:alt" content="JVC &quot;1-bed&quot;"');
-    expect(fillPage(template, page)).toContain('content="https://dubai.thealik.com/og.png"');
+    expect(fillPage(template, page)).toContain('content="https://dubai.thealik.com/og.png?v=2"');
   });
 });

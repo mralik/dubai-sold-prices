@@ -1,6 +1,7 @@
-import { Building2, Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import type { PageMeta } from "../api";
 import { useTheme } from "../theme";
+import { LOGO } from "../logo";
 import { HeaderNav } from "./HeaderNav";
 import { MenuButton } from "./MenuButton";
 import { rememberLanguage, t, useLanguage, type Language } from "../language";
@@ -34,9 +35,10 @@ function LanguageToggle({ onChange, href }: { onChange?: (next: Language) => voi
 
 export function Logo() {
   return (
-    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl border border-line/10 bg-line/[0.04] text-ink-300">
-      <Building2 className="size-5" />
-    </span>
+    <svg viewBox="4 2 40 42" className="size-9 shrink-0" aria-hidden>
+      <path d={LOGO.arch} className="fill-ink-100" />
+      <path d={LOGO.tower} className="fill-gold-400" />
+    </svg>
   );
 }
 

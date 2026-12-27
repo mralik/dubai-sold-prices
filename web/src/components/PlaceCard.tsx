@@ -1,5 +1,6 @@
 import type { PlaceCardText } from "../placeCard";
 import { getLanguage, t } from "../language";
+import { LOGO, LOGO_COLORS } from "../logo";
 import { CARD_COLORS } from "../shareCard";
 import { Skyline } from "./Skyline";
 
@@ -17,7 +18,6 @@ body { width: ${CARD_WIDTH}px; height: ${CARD_HEIGHT}px; overflow: hidden; }
 [dir="rtl"] .display { font-family: "IBM Plex Sans Arabic", "Plus Jakarta Sans"; }
 .sky { position: absolute; inset: auto 0 0 0; width: 100%; height: 190px; opacity: 0.4; }
 .brand { position: relative; display: flex; align-items: center; gap: 16px; font-size: 27px; font-weight: 700; }
-.mark { width: 48px; height: 48px; border-radius: 12px; background: #0f766e; display: grid; place-items: center; }
 .site { margin-inline-start: auto; color: #3fd3bd; font: 600 25px "Inter"; }
 .title { position: relative; margin-top: 38px; height: 178px; display: flex; flex-direction: column; justify-content: center; }
 /* Or a two-line name would squash the line under it. */
@@ -45,7 +45,7 @@ export function PlaceCard({ card }: { card: PlaceCardText }) {
     <div className="card" dir={getLanguage() === "ar" ? "rtl" : "ltr"} lang={getLanguage()}>
       <Skyline className="sky" colors={{ top: sky.skyTop, bottom: sky.skyBottom, edge: sky.skyEdge, light: sky.skyLight, glow: "transparent" }} />
       <div className="brand">
-        <span className="mark"><svg width="30" height="30" viewBox="0 0 24 24" fill="#f7f3ec"><path d="M12 2.5 3 9.6V21h6.2v-6.2h5.6V21H21V9.6z" /></svg></span>
+        <svg width="50" height="50" viewBox="4 2 40 42"><path d={LOGO.arch} fill={LOGO_COLORS.arch} /><path d={LOGO.tower} fill={LOGO_COLORS.tower} /></svg>
         <span className="display">{t("Dubai Sold Prices")}</span>
         <span className="site"><bdi dir="ltr">dubai.thealik.com</bdi></span>
       </div>
