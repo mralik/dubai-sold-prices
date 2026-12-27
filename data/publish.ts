@@ -69,7 +69,9 @@ if (Number(counts.history) !== ready.tables.price_history! + ready.tables.buildi
 console.log("The database matches the checked data.");
 if (local) process.exit(0);
 
-execFileSync("npm", ["run", "-s", "cf:deploy"], { stdio: "inherit" });
+// Not cf:deploy: its check of the live site comes last here, once the local copy is up to date.
+execFileSync("npm", ["run", "-s", "cf:build"], { stdio: "inherit" });
+execFileSync("npx", ["wrangler", "deploy"], { stdio: "inherit" });
 const domain = /"pattern":\s*"([^"]+)"/.exec(readFileSync("wrangler.jsonc", "utf8"))?.[1];
 let shown = "";
 for (let attempt = 0; domain && attempt < 10 && shown !== ready.to; attempt++) {
@@ -80,4 +82,5 @@ for (let attempt = 0; domain && attempt < 10 && shown !== ready.to; attempt++) {
 replaceFolder(PROCESSED, LIVE);
 rmSync(READY);
 if (domain && shown !== ready.to) fail(`Deployed, but https://${domain} doesn't show data to ${ready.to} yet (it says ${shown || "nothing"}). Check the site.`);
+if (domain) execFileSync("npm", ["run", "-s", "check:live"], { stdio: "inherit" });
 console.log(`\nPublished. ${domain ? `https://${domain}` : "The site"} now has data to ${ready.to}.`);

@@ -26,8 +26,7 @@ function Project({ sale }: { sale: Sale }) {
 const PHONE_FIRST = 8;
 
 /** Sales as cards on phones and as a table on larger screens. */
-function Sales({ sales, notCounted = false }: { sales: Sale[]; notCounted?: boolean }) {
-  const [all, setAll] = useState(false);
+function Sales({ sales, all, onAll, notCounted = false }: { sales: Sale[]; /** Whether phones show all of them. */ all: boolean; onAll: () => void; notCounted?: boolean }) {
   return (
     <>
       {/* Phones: one compact card per sale */}
@@ -53,7 +52,7 @@ function Sales({ sales, notCounted = false }: { sales: Sale[]; notCounted?: bool
         ))}
       </ul>
       {!all && sales.length > PHONE_FIRST && (
-        <button type="button" onClick={() => setAll(true)} className="focus-ring block min-h-12 w-full border-t border-line/[0.06] px-5 text-sm font-semibold text-gulf-300 sm:hidden">{t("Show all {count}", { count: num(sales.length) })}</button>
+        <button type="button" onClick={onAll} className="focus-ring block min-h-12 w-full border-t border-line/[0.06] px-5 text-sm font-semibold text-gulf-300 sm:hidden">{t("Show {count} more", { count: num(sales.length - PHONE_FIRST) })}</button>
       )}
 
       {/* Larger screens: full table */}
@@ -94,11 +93,20 @@ function Sales({ sales, notCounted = false }: { sales: Sale[]; notCounted?: bool
   );
 }
 
+/** How many of the sales are listed, which is fewer on phones at first. */
+function Shown({ listed, all, total }: { listed: number; all: boolean; total: number }) {
+  const text = (shown: number) => t("Latest {shown} of {total}", { shown, total: num(total) });
+  return <p className="text-xs text-ink-400"><span className="sm:hidden">{text(all ? listed : Math.min(listed, PHONE_FIRST))}</span><span className="hidden sm:inline">{text(listed)}</span></p>;
+}
+
 export function RecordsTable({ result, allHref = null }: { result: AskResult; /** The same sales on the page that lists every one. */ allHref?: string | null }) {
   // With a price limit, only the sales within it are listed.
   const total = result.budget ? result.budget.rows.reduce((sum, row) => sum + row.within, 0) : result.summary?.count ?? 0;
   const title = result.budget ? withinLabel(result.budget) : t("Sales behind this answer");
   const { records, unusual } = result;
+  // Kept for one answer: another one starts short again.
+  const [opened, setOpened] = useState<{ sales?: AskResult; unusual?: AskResult }>({});
+  const [all, allUnusual] = [opened.sales === result, opened.unusual === result];
   return (
     <section className="card overflow-hidden" aria-label={title}>
       {records.length > 0 && <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 sm:px-7">
@@ -106,9 +114,9 @@ export function RecordsTable({ result, allHref = null }: { result: AskResult; /*
           <Receipt className="size-4 text-ink-500" aria-hidden />
           {title}
         </h2>
-        <p className="text-xs text-ink-400">{t("Latest {shown} of {total}", { shown: records.length, total: num(total) })}</p>
+        <Shown listed={records.length} all={all} total={total} />
       </div>}
-      {records.length > 0 && <Sales sales={records} />}
+      {records.length > 0 && <Sales sales={records} all={all} onAll={() => setOpened((now) => ({ ...now, sales: result }))} />}
       {allHref && total > records.length && (
         <a href={allHref} className="focus-ring flex items-center justify-between gap-3 border-t border-line/[0.06] px-5 py-4 text-sm font-semibold text-gulf-300 hover:bg-gulf-400/[0.04] sm:px-7">
           {t("View all matching sales ({count})", { count: num(total) })}<ChevronRight className="size-4 shrink-0 rtl:-scale-x-100" aria-hidden />
@@ -122,12 +130,12 @@ export function RecordsTable({ result, allHref = null }: { result: AskResult; /*
               <TriangleAlert className="size-4 text-gold-300" aria-hidden />
               {t("Unusually low prices, not counted")}
             </h3>
-            <p className="text-xs text-ink-400">{t("Latest {shown} of {total}", { shown: unusual.records.length, total: num(unusual.count) })}</p>
+            <Shown listed={unusual.records.length} all={allUnusual} total={unusual.count} />
           </div>
           <p className="px-5 pt-2 text-xs leading-relaxed text-ink-400 sm:px-7">
             {t("Registered far below similar homes in the same building. The data doesn't say why, so they're left out of every figure above.")}
           </p>
-          <Sales sales={unusual.records} notCounted />
+          <Sales sales={unusual.records} all={allUnusual} onAll={() => setOpened((now) => ({ ...now, unusual: result }))} notCounted />
         </div>
       )}
     </section>

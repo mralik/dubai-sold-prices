@@ -130,8 +130,8 @@ export const ARABIC: Record<string, string> = {
   "Last 3 months": "آخر 3 أشهر",
   "Every year": "كل السنوات",
   "Not quite right? Change the details above the answer, or add the area to your question.": "ليس ما تقصده؟ غيّر التفاصيل أعلى الإجابة، أو أضف المنطقة إلى سؤالك.",
-  "Show the safe SQL my code generated": "عرض استعلام SQL الآمن الذي بناه البرنامج",
-  "Hide the safe SQL my code generated": "إخفاء استعلام SQL الآمن الذي بناه البرنامج",
+  "Show the database query (SQL)": "عرض استعلام قاعدة البيانات (SQL)",
+  "Hide the database query (SQL)": "إخفاء استعلام قاعدة البيانات (SQL)",
   "The question reader never writes SQL. It fills in a fixed query plan, and code builds this read-only query with a placeholder (?) for every value.": "لا يكتب قارئ الأسئلة SQL أبدًا، بل يملأ خطة ثابتة، ثم يبني البرنامج هذا الاستعلام للقراءة فقط مع رمز (?) مكان كل قيمة.",
 
   // Rents
@@ -185,6 +185,7 @@ export const ARABIC: Record<string, string> = {
 
   // Sales list
   "Sales behind this answer": "الصفقات التي بُنيت عليها الإجابة",
+  "Show {count} more": "عرض {count} أخرى",
   "Latest {shown} of {total}": "أحدث {shown} من أصل {total}",
   "Not counted": "غير محتسبة",
   "Date": "التاريخ",
@@ -297,8 +298,16 @@ export const ARABIC: Record<string, string> = {
   "Asking price against past sales": "السعر المطلوب مقارنة بالصفقات السابقة",
   "Asking price": "السعر المطلوب",
   "Asking price, beyond this chart": "السعر المطلوب، خارج حدود الرسم",
+  "Ready / sq ft": "جاهز / قدم²",
+  "Off-plan / sq ft": "على الخارطة / قدم²",
+  "Studio apt.": "شقق: استوديو",
+  "1-bed apt.": "شقق: غرفة",
+  "2-bed apt.": "شقق: غرفتان",
+  "3-bed apt.": "شقق: 3 غرف",
+  "3-bed villa": "فلل: 3 غرف",
+  "4-bed villa": "فلل: 4 غرف",
   "Usual range": "النطاق المعتاد",
-  "Similar sales": "الصفقات المشابهة",
+  "{percent}% of {count} similar sales were lower": "{percent}% من {count} صفقة مشابهة كانت بسعر أقل",
   "For {size} sq ft": "لمساحة {size} قدم مربعة",
   "{percent}% above the median": "أعلى من الوسيط بنسبة {percent}%",
   "{percent}% below the median": "أدنى من الوسيط بنسبة {percent}%",

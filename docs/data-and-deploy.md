@@ -75,6 +75,14 @@ npm run cf:deploy
 
 Set `TURNSTILE_SITE_KEY` under `vars` in `wrangler.jsonc`. To try the Worker locally, run `npm run d1:load:local` and `npm run cf:dev`, with Cloudflare's [Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) in `.dev.vars`.
 
+**After a deploy**, `cf:deploy` runs `npm run check:live`, which compares the live site with the build:
+
+- every script, style, font and example answer is there and is the file that was built;
+- the main pages, in English and Arabic, belong to this version;
+- the JVC price check gives the same count, median and share as the live list of sales.
+
+A new version takes a while to reach all of Cloudflare, so it tries for up to two minutes and passes once everything is right twice in a row. If it fails, the site is already deployed: `npx wrangler rollback` goes back to the last version. It sees only the Cloudflare location nearest to you, and it can't ask a new question, because that needs the human check.
+
 `npm run cf:typecheck` checks the Worker's types. It also works without the files in `worker/generated/`, which aren't in Git, so GitHub runs it too.
 
 Questions are limited to 30 a minute for each visitor. `server/app.ts` counts them in memory, separately in each copy of the Worker, so on Cloudflare `worker/rateLimit.ts` adds a count the copies share (`ratelimits` in `wrangler.jsonc`). That count is approximate and kept per Cloudflare location. Bots are kept out by the human check, not by this limit.

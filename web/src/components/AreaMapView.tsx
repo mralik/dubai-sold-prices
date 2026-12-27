@@ -10,6 +10,12 @@ import { bandOf, fitLabels, limitsFor, radiusFor, spread, type MapMetric } from 
 import { AreaShell, Crumbs } from "./AreaView";
 
 const METRICS: { key: MapMetric; label: () => string }[] = [{ key: "readyPsf", label: () => t("Ready price per sq ft") }, { key: "offPlanPsf", label: () => t("Off-plan price per sq ft") }, { key: "rent", label: () => t("Rent") }, { key: "yield", label: () => t("Yield") }, { key: "change", label: () => t("Price change") }];
+/** Names that fit in half the width of a phone. */
+const SHORT: Record<string, () => string> = {
+  readyPsf: () => t("Ready / sq ft"), offPlanPsf: () => t("Off-plan / sq ft"),
+  "apartment:studio": () => t("Studio apt."), "apartment:1": () => t("1-bed apt."), "apartment:2": () => t("2-bed apt."), "apartment:3": () => t("3-bed apt."),
+  "villa:3": () => t("3-bed villa"), "villa:4": () => t("4-bed villa"),
+};
 const MAX_ZOOM = 6;
 const FIRST_ROWS = 10;
 /** A tap this close to a circle, in pixels, counts as a tap on it. */
@@ -40,10 +46,10 @@ function Choice({ label, options, value, onChange }: { label: string; options: {
     {/* Phones: a menu, which leaves the room to the map. */}
     <label className="relative block min-w-0 sm:hidden">
       <span className="text-xs font-medium text-ink-400">{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)} className="focus-ring mt-1 block min-h-11 w-full cursor-pointer appearance-none truncate rounded-xl border border-line/15 bg-night-850 py-2 ps-3 pe-8 text-base text-ink-100">
-        {options.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+      <select value={value} onChange={(event) => onChange(event.target.value)} className="focus-ring mt-1 block min-h-11 w-full cursor-pointer appearance-none truncate rounded-xl border border-line/15 bg-night-850 py-2 ps-2.5 pe-6 text-base text-ink-100">
+        {options.map((option) => <option key={option.key} value={option.key}>{SHORT[option.key]?.() ?? option.label}</option>)}
       </select>
-      <ChevronDown className="pointer-events-none absolute end-2.5 bottom-3.5 size-4 text-ink-500" aria-hidden />
+      <ChevronDown className="pointer-events-none absolute end-1.5 bottom-3.5 size-4 text-ink-500" aria-hidden />
     </label>
     <div role="group" aria-label={label} className="hidden flex-wrap gap-2 sm:flex">
       {options.map((option) => (
@@ -214,7 +220,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
           {meta ? t("The same kind of home, compared across Dubai. Sales from {from} to {to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) }) : t("The same kind of home, compared across Dubai.")}
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:block sm:space-y-3">
+      <div className="grid grid-cols-[1.27fr_1fr] gap-2 sm:block sm:space-y-3">
         <Choice label={t("What to show")} options={METRICS.filter((item) => item.key !== "change" || changes).map((item) => ({ key: item.key, label: item.label() }))} value={metric} onChange={(key) => setMetric(key as MapMetric)} />
         <Choice label={t("Kind of home")} options={map.homes} value={homeKey} onChange={setHomeKey} />
       </div>

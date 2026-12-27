@@ -34,7 +34,7 @@ export function Interpretation({ result }: { result: AskResult }) {
             className="focus-ring tap inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-gulf-300 hover:text-gulf-400"
           >
             <Code2 className="size-3.5" aria-hidden />
-            {showSql ? t("Hide the safe SQL my code generated") : t("Show the safe SQL my code generated")}
+            {showSql ? t("Hide the database query (SQL)") : t("Show the database query (SQL)")}
             <ChevronDown className={`size-3.5 transition ${showSql ? "rotate-180" : ""}`} aria-hidden />
           </button>
           {showSql && (

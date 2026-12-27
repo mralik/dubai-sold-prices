@@ -144,7 +144,7 @@ describe("the whole answer", () => {
   it("leads with the price and the figures, each shown once", async () => {
     const result = await ask("Is AED 1.2M fair for a 1-bed apartment in JVC?");
     const words = renderToStaticMarkup(createElement(AnswerCard, { result })).replace(/<[^>]+>/g, " ");
-    for (const text of ["the median", "Usual range", "Similar sales", `${result.priceCheck!.main.lowerPct}% of similar sales were lower`, "Ready only"]) expect(words.split(text), text).toHaveLength(2);
+    for (const text of ["the median", "Usual range", `${result.priceCheck!.main.lowerPct}% of ${result.priceCheck!.main.count} similar sales were lower`, "Ready only"]) expect(words.split(text), text).toHaveLength(2);
     expect(words).not.toContain(result.answer!.headline);
   });
 });

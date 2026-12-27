@@ -204,6 +204,10 @@ describe("the link under an answer", () => {
     expect(matchSales((await salesFile(choice.area!))!, readChoice(choiceHash(choice))).sales).toHaveLength(total);
     const href = allSalesHref(result, await meta())!;
     const html = renderToStaticMarkup(<RecordsTable result={result} allHref={href} />);
+    // Phones start with 8 of them, and say so.
+    const all = total.toLocaleString("en-US");
+    expect(html).toContain(`<span class="sm:hidden">Latest 8 of ${all}</span><span class="hidden sm:inline">Latest ${result.records.length} of ${all}</span>`);
+    expect(html).toContain(`Show ${result.records.length - 8} more`);
     if (total > result.records.length) expect(html).toContain("View all matching sales");
   });
 

@@ -132,6 +132,17 @@ describe("the map page", () => {
     expect(html).not.toMatch(/NaN|undefined/);
   });
 
+  it("has menus for phones, with names short enough to read", async () => {
+    for (const language of ["en", "ar"] as const) {
+      setLanguage(language);
+      const html = renderToStaticMarkup(<AreaContent data={await areaData("map", language) as AreaData} />);
+      const names = [...html.matchAll(/<option[^>]*>([^<]+)<\/option>/g)].map((option) => option[1]!);
+      expect(names.length).toBeGreaterThanOrEqual(6);
+      for (const name of names) expect(name.length, name).toBeLessThanOrEqual(18);
+      expect(new Set(names).size).toBe(names.length);
+    }
+  });
+
   it("leaves no English on the Arabic page", async () => {
     setLanguage("ar");
     const html = renderToStaticMarkup(<AreaContent data={await areaData("map", "ar") as AreaData} />);

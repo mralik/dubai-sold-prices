@@ -3,7 +3,7 @@ import type { AskResult } from "../api";
 import { LOW_SAMPLE_WARNING, VERY_LOW_SAMPLE_WARNING } from "../../../server/thresholds";
 import { aed, dirhams, keepAmounts, num, perSqft, salesCount } from "../format";
 import { isArabic, t } from "../language";
-import { askedPrice, cheaperShare, checkFigure, gapText } from "../priceCheck";
+import { askedPrice, checkFigure, gapText } from "../priceCheck";
 
 function primaryMetric(result: AskResult): string | null {
   if (!result.summary || result.summary.count === 0 || result.areas.length > 1 || result.priceCheck || result.budget) return null;
@@ -20,9 +20,9 @@ function PriceAnswer({ result, check }: { result: AskResult; check: NonNullable<
   const byFoot = check.basis === "psf";
   const figures = [
     { label: byFoot ? t("Median per sq ft") : t("Median price"), value: checkFigure(check, main.median) },
-    { label: t("Usual range"), value: range },
     byFoot ? { label: t("Median price"), value: aed(summary?.medianPrice ?? null) } : { label: t("Median per sq ft"), value: dirhams(summary?.medianPricePerSqft ?? null) },
-    { label: t("Similar sales"), value: num(main.count) },
+    // A whole row on phones, where a range in Arabic is too long for half of one.
+    { label: t("Usual range"), value: range, wide: true },
   ];
   // Where, what and when. The last one is the asking price, which is shown below in full.
   const [place, ...home] = result.interpretation.slice(0, 5);
@@ -33,10 +33,10 @@ function PriceAnswer({ result, check }: { result: AskResult; check: NonNullable<
       <p className="mt-4 font-display text-4xl leading-none font-extrabold tracking-tight text-gold-200 sm:text-5xl">{askedPrice(check)}</p>
       {check.sizeSqft !== null && <p className="mt-2 text-sm text-ink-300">{t("For {size} sq ft", { size: num(check.sizeSqft) })}{byFoot ? ` · ${perSqft(check.value)}` : ""}</p>}
       <p className="mt-3 text-lg font-semibold text-ink-100 sm:text-xl">{gapText(check)}</p>
-      <p className="mt-1 text-ink-300">{cheaperShare(check)}</p>
-      <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-line/[0.07] pt-5 sm:grid-cols-4">
+      <p className="mt-1 text-ink-300">{t("{percent}% of {count} similar sales were lower", { percent: main.lowerPct, count: num(main.count) })}</p>
+      <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-line/[0.07] pt-5 sm:grid-cols-[1fr_1fr_2fr]">
         {figures.map((figure) => (
-          <div key={figure.label} className="min-w-0">
+          <div key={figure.label} className={`min-w-0 ${figure.wide ? "col-span-2 sm:col-span-1" : ""}`}>
             <dt className="text-xs text-ink-400">{figure.label}</dt>
             <dd className="mt-1 font-display text-lg font-bold tracking-tight text-ink-100 tabular-nums">{figure.value}</dd>
           </div>
