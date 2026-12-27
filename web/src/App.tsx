@@ -20,6 +20,7 @@ import { RecordsTable } from "./components/RecordsTable";
 import { AgentReport } from "./components/AgentReport";
 import { HomeTools } from "./components/HomeTools";
 import { HowItWorks } from "./components/HowItWorks";
+import { askPath } from "./areaRoute";
 import { Footer } from "./components/Footer";
 import { LoadingState, ErrorState, UnsupportedState } from "./components/States";
 import { SnapshotSkeleton } from "./components/SnapshotSkeleton";
@@ -131,8 +132,14 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
     }
   }, []);
 
-  // The answer's own wording comes from the server, so it's asked again in the new language.
+  const otherLanguage: Language = language === "ar" ? "en" : "ar";
+  const languageHref = result && meta ? answerPath(result.question, meta.dataTo, otherLanguage, filters) : askPath(null, otherLanguage);
   const changeLanguage = (next: Language) => {
+    // The home page in the other language has its own title, description and figures, so it's opened.
+    // It takes this one's place in the history: going back to "/" would show the language chosen last.
+    if (!result && !loading && !question.trim()) return window.location.replace(languageHref);
+    // An answer, or a question being typed, stays on the page.
+    // The answer's own wording comes from the server, so it's asked again in the new language.
     setLanguage(next);
     if (result || loading) void submit(result?.question ?? question, "language", filters);
     else window.history.replaceState(null, "", homePath(isArabic() ? "ar" : "en"));
@@ -199,7 +206,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
   return (
     <div className="backdrop min-h-dvh overflow-x-clip">
       <SkipLink />
-      <Header meta={meta} homeHref={homePath(isArabic() ? "ar" : "en")} onLanguage={changeLanguage} />
+      <Header meta={meta} homeHref={homePath(isArabic() ? "ar" : "en")} languageHref={languageHref} onLanguage={changeLanguage} />
 
       {!compactHero && (
         <section id="main" tabIndex={-1} className="relative overflow-hidden outline-none">

@@ -75,7 +75,7 @@ export const aboutDataMeta = (): { title: string; description: string } => ({
 /** The home page's, which index.html already has in English. */
 export const homeMeta = (): { title: string; description: string; socialTitle: string } => ({
   title: `${t("Sold in Dubai")} | ${t("Dubai Property Prices, Sales & Rental Data")}`,
-  description: t("Ask what Dubai homes actually sold for, in plain English. Built on Dubai Land Department open data."),
+  description: t("Dubai property prices from real sales: what homes sold for, plus rents and gross rental yields, from Dubai Land Department data. Free in English and Arabic."),
   socialTitle: `${t("What did Dubai homes")} ${t("actually sell for?")}`,
 });
 

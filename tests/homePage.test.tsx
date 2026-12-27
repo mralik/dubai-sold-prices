@@ -81,8 +81,8 @@ describe("the home page", () => {
 
   it("names the reader in the header only when it's Claude", async () => {
     const meta = await getMeta();
-    expect(renderToStaticMarkup(<Header meta={meta} />)).not.toMatch(/reader|Claude/);
-    expect(renderToStaticMarkup(<Header meta={{ ...meta, planner: "claude", model: "a-model" }} />)).toContain("Claude");
+    expect(renderToStaticMarkup(<Header meta={meta} languageHref="/ar" />)).not.toMatch(/reader|Claude/);
+    expect(renderToStaticMarkup(<Header meta={{ ...meta, planner: "claude", model: "a-model" }} languageHref="/ar" />)).toContain("Claude");
   });
 
   it("writes all-caps project names normally", () => {

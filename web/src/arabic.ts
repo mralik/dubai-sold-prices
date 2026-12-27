@@ -430,7 +430,7 @@ export const ARABIC: Record<string, string> = {
   "Menu": "القائمة",
   "Skip to content": "انتقل إلى المحتوى",
   "Dubai Property Prices, Sales & Rental Data": "بيانات المبيعات والإيجارات",
-  "Ask what Dubai homes actually sold for, in plain English. Built on Dubai Land Department open data.": "اسأل بالعربية بكم بيعت منازل دبي فعليًا. من البيانات المفتوحة لدائرة الأراضي والأملاك في دبي.",
+  "Dubai property prices from real sales: what homes sold for, plus rents and gross rental yields, from Dubai Land Department data. Free in English and Arabic.": "أسعار العقارات في دبي من صفقات حقيقية: بكم بيعت المنازل، والإيجارات والعائد الإيجاري الإجمالي، من بيانات دائرة الأراضي والأملاك في دبي. مجانًا بالعربية والإنجليزية.",
   "Sold in Dubai: what did Dubai homes actually sell for?": "أسعار بيع العقارات في دبي: بكم بيعت منازل دبي فعليًا؟",
   "Page not found": "الصفحة غير موجودة",
   "This page doesn't exist.": "هذه الصفحة غير موجودة.",

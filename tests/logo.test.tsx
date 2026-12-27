@@ -8,7 +8,7 @@ import { LOGO } from "../web/src/logo";
 
 describe("the logo", () => {
   it("is in the header and the footer", () => {
-    for (const html of [renderToStaticMarkup(<Header meta={null} />), renderToStaticMarkup(<Footer meta={null} />)]) expect(html).toContain(LOGO.arch);
+    for (const html of [renderToStaticMarkup(<Header meta={null} languageHref="/ar" />), renderToStaticMarkup(<Footer meta={null} />)]) expect(html).toContain(LOGO.arch);
   });
 
   it("matches the browser icon. If this fails, run npm run logo:icons", () => {

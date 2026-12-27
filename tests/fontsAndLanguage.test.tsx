@@ -45,7 +45,7 @@ describe("the share image", () => {
 
 describe("for screen readers", () => {
   it("the logo link has its name, on phones too", () => {
-    const logo = /<a href="\/"[\s\S]*?<\/a>/.exec(renderToStaticMarkup(<Header meta={null} />))![0];
+    const logo = /<a href="\/"[\s\S]*?<\/a>/.exec(renderToStaticMarkup(<Header meta={null} languageHref="/ar" />))![0];
     expect(logo).toContain("Sold in Dubai");
     expect(logo).not.toMatch(/sr-only|class="hidden[^"]*">Sold in Dubai/);
   });

@@ -102,3 +102,12 @@ describe("opening the home page's address", () => {
     expect(open("/areas/jvc", "?q=villas").hidden).toBe(false);
   });
 });
+
+describe("the home page's language switch", () => {
+  it.each([["en", "/ar", "ar", "العربية"], ["ar", "/?lang=en", "en", "English"]] as const)("is a real link on the %s page", async (language, href, next, name) => {
+    const { html } = await drawHome(language);
+    const header = /<header[\s\S]*?<\/header>/.exec(html)![0];
+    expect(header).toMatch(new RegExp(`<a href="${href.replace("?", "\\?")}" lang="${next}" hrefLang="${next}"[^>]*>${name}</a>`));
+    expect(header).not.toMatch(new RegExp(`<button[^>]*lang="${next}"`));
+  });
+});

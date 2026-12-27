@@ -1,4 +1,5 @@
 import { Moon, Sun } from "lucide-react";
+import type { MouseEvent } from "react";
 import type { PageMeta } from "../api";
 import { useTheme } from "../theme";
 import { LOGO } from "../logo";
@@ -23,14 +24,22 @@ function ThemeToggle() {
   );
 }
 
-/** Named in the language it switches to, so the people who need it can read it. */
-function LanguageToggle({ onChange, href }: { onChange?: (next: Language) => void; href?: string }) {
+/**
+ * Named in the language it switches to, so the people who need it can read it.
+ * Always a real link, so search engines can follow it and it works before the page's code has loaded.
+ */
+function LanguageToggle({ onChange, href }: { onChange?: (next: Language) => void; href: string }) {
   const next: Language = useLanguage() === "ar" ? "en" : "ar";
   const className = "focus-ring tap inline-flex h-9 shrink-0 items-center rounded-full border border-line/10 bg-line/[0.03] px-3 text-sm font-semibold text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300";
   const name = next === "ar" ? "العربية" : "English";
-  // An area page has its own address in each language.
-  if (href) return <a href={href} lang={next} hrefLang={next} onClick={() => rememberLanguage(next)} className={className}>{name}</a>;
-  return <button type="button" lang={next} onClick={() => onChange?.(next)} className={className}>{name}</button>;
+  const click = (event: MouseEvent) => {
+    rememberLanguage(next);
+    // A click that opens a new tab is left to the browser.
+    if (!onChange || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onChange(next);
+  };
+  return <a href={href} lang={next} hrefLang={next} onClick={click} className={className}>{name}</a>;
 }
 
 export function Logo() {
@@ -42,7 +51,7 @@ export function Logo() {
   );
 }
 
-export function Header({ meta, onLanguage, languageHref, homeHref = "/" }: { meta: PageMeta | null; onLanguage?: (next: Language) => void; languageHref?: string; homeHref?: string }) {
+export function Header({ meta, onLanguage, languageHref, homeHref = "/" }: { meta: PageMeta | null; /** Switches without leaving the page. Without it, the link is followed. */ onLanguage?: (next: Language) => void; /** This page in the other language. */ languageHref: string; homeHref?: string }) {
   const language = useLanguage();
   return (
     <header className="sticky top-0 z-30 border-b border-line/[0.06] bg-night-900/70 backdrop-blur-xl">

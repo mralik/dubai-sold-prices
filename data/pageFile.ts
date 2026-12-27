@@ -2,6 +2,7 @@
 
 import { ARABIC, ARABIC_NAME } from "../web/src/arabic";
 import { keepPreloads } from "./fontPreloads";
+import { structuredData } from "./structuredData";
 
 export const SITE = "https://soldindubai.com";
 const ARABIC_IMAGE = { url: `${SITE}/og-ar.png?v=3`, alt: ARABIC["Sold in Dubai: what did Dubai homes actually sell for?"]! };
@@ -53,6 +54,8 @@ export function fillPage(template: string, page: PageFile): string {
     meta('property="og:image:alt"', image.alt);
   }
   if (page.language === "ar") meta('property="og:site_name"', ARABIC_NAME);
+  const facts = page.listed === false ? "" : structuredData(SITE, page.path, page.body);
+  if (facts) put(/<\/head>/, `  ${facts}\n  </head>`);
   // "<" is escaped, so nothing in the data can close the script.
   const data = JSON.stringify(page.data).replace(/</g, "\\u003c");
   put(/<div id="root"><\/div>/, `<div id="root">${page.body}</div>\n    <script type="application/json" id="${page.dataId ?? "area-data"}">${data}</script>`);

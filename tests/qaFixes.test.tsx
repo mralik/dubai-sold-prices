@@ -63,7 +63,7 @@ describe("an address with no file", () => {
 });
 
 describe("the header on wider screens", () => {
-  const nav = () => /<nav aria-label="[^"]*" class="[^"]*max-md:hidden">[\s\S]*?<\/nav>/.exec(renderToStaticMarkup(<Header meta={null} />))![0];
+  const nav = () => /<nav aria-label="[^"]*" class="[^"]*max-md:hidden">[\s\S]*?<\/nav>/.exec(renderToStaticMarkup(<Header meta={null} languageHref="/ar" />))![0];
   afterEach(() => { setLanguage("en"); vi.unstubAllGlobals(); });
 
   it("has every main page in two groups and two links, in the page's language", () => {
@@ -85,7 +85,7 @@ describe("the menu on phones", () => {
   it("has every main page, in the page's language", () => {
     for (const [language, start] of [["en", ""], ["ar", "/ar"]] as const) {
       setLanguage(language);
-      const menu = /<nav id="main-menu"[\s\S]*?<\/nav>/.exec(renderToStaticMarkup(<Header meta={null} />))![0];
+      const menu = /<nav id="main-menu"[\s\S]*?<\/nav>/.exec(renderToStaticMarkup(<Header meta={null} languageHref="/ar" />))![0];
       expect([...menu.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual([`${start || "/"}#question`, ...["areas", "buildings", "areas/map", "market", "sales", "find", "compare", "rent-or-buy"].map((path) => `${start}/${path}`)]);
       if (language === "ar") expect(menu.replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
     }
@@ -106,7 +106,7 @@ describe("the menu on phones", () => {
   });
 
   it("is opened by the browser, so it works before the code loads", () => {
-    const html = renderToStaticMarkup(<Header meta={null} />);
+    const html = renderToStaticMarkup(<Header meta={null} languageHref="/ar" />);
     expect(html).toMatch(/<button[^>]*popoverTarget="main-menu"/i);
     expect(html).toMatch(/<nav[^>]*id="main-menu"[^>]*popover="auto"/);
   });
