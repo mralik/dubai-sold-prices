@@ -332,11 +332,11 @@ async function main() {
   const everySince2015 = await withDuckDb((db) => rows(db, `SELECT * REPLACE (price_aed::DOUBLE AS price_aed, price_per_sqft::DOUBLE AS price_per_sqft, size_sqft::DOUBLE AS size_sqft) FROM read_parquet(${sqlString(historyFile)})`)) as unknown as Parameters<typeof findUnusualSales>[0];
   const tooLow = [...findUnusualSales(everySince2015, recentFrom)];
   const leftOver = await withDuckDb((db) => rows(db, `WITH trend(kind, quarter, change, sales) AS (VALUES ${priceQuarters.map((item) => `(${sqlString(item.homes)}, ${sqlString(item.quarter)}, ${item.change}::DOUBLE, ${item.sales})`).join(", ")}),
-      cells AS (SELECT CASE property_type WHEN 'apartment' THEN 'apartments' ELSE 'villas' END AS kind, lower(trim(project_name)) AS project, rooms, year(instance_date::DATE) || '-' || quarter(instance_date::DATE) AS quarter, ln(median(price_per_sqft)) AS price, count(*) AS n
+      cells AS (SELECT CASE property_type WHEN 'apartment' THEN 'apartments' ELSE 'villas' END AS kind, area_name_en AS area, lower(trim(project_name)) AS project, rooms, year(instance_date::DATE) || '-' || quarter(instance_date::DATE) AS quarter, ln(median(price_per_sqft)) AS price, count(*) AS n
         FROM read_parquet(${sqlString(historyFile)}) WHERE registration = 'ready' AND instance_date >= '2020-01-01' AND lower(trim(project_name)) NOT IN ('', '-', 'n/a') AND lower(trim(project_name)) NOT LIKE 'unspecified%'
           AND transaction_id NOT IN (${["", ...tooLow].map(sqlString).join(", ")}) GROUP BY ALL),
       flat AS (SELECT cells.*, price - ln(1 + change / 100) AS rest, sales FROM cells JOIN trend USING (kind, quarter)),
-      gaps AS (SELECT *, rest - sum(n * rest) OVER (PARTITION BY kind, project, rooms) / sum(n) OVER (PARTITION BY kind, project, rooms) AS gap FROM flat)
+      gaps AS (SELECT *, rest - sum(n * rest) OVER (PARTITION BY kind, area, project, rooms) / sum(n) OVER (PARTITION BY kind, area, project, rooms) AS gap FROM flat)
     SELECT kind, quarter, sum(n * gap) / sum(n) AS gap, sum(n)::INT AS n, any_value(sales) AS sales FROM gaps GROUP BY 1, 2 ORDER BY 1, 2`));
   // The page's figures are rounded to 0.1%.
   const wrongQuarters = leftOver.filter((row) => Math.abs(Number(row.gap)) > 0.001 || Number(row.n) !== Number(row.sales));

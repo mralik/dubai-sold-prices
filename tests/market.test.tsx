@@ -62,7 +62,7 @@ describe("counting the market", () => {
 });
 
 describe("the price trend", () => {
-  const sale = (instance_date: string, project_name: string, price_per_sqft: number, registration: TrendSale["registration"] = "ready"): TrendSale => ({ instance_date, project_name, price_per_sqft, registration, rooms: "1" });
+  const sale = (instance_date: string, project_name: string, price_per_sqft: number, registration: TrendSale["registration"] = "ready"): TrendSale => ({ instance_date, area_name_en: "Area", project_name, price_per_sqft, registration, rooms: "1" });
   const many = (count: number, ...args: Parameters<typeof sale>) => Array.from({ length: count }, () => sale(...args));
 
   it("doesn't move when dearer homes sell, only when prices do", () => {
@@ -75,6 +75,13 @@ describe("the price trend", () => {
     const real = [...many(5, "2020-01-10", "Tower", 1000), ...many(5, "2020-04-10", "Tower", 1200)];
     const others = [...many(50, "2020-04-10", "Tower", 9000, "off-plan"), ...many(50, "2020-04-10", "Unspecified project", 9000), ...many(50, "2019-04-10", "Tower", 9000)];
     expect(buildPriceTrend([...real, ...others], "2020-06")).toEqual(buildPriceTrend(real, "2020-06"));
+  });
+
+  it("doesn't mix projects of the same name in different areas", () => {
+    // Prices don't move. Only the share of each area's sales does.
+    const inArea = (area_name_en: string, sales: TrendSale[]) => sales.map((item) => ({ ...item, area_name_en }));
+    const sales = [...inArea("A", [...many(9, "2020-01-10", "Botanica", 1000), ...many(1, "2020-04-10", "Botanica", 1000)]), ...inArea("B", [...many(1, "2020-01-10", "Botanica", 2000), ...many(9, "2020-04-10", "Botanica", 2000)])];
+    expect(buildPriceTrend(sales, "2020-06").map(({ change }) => change)).toEqual([0, 0]);
   });
 
   it("waits for two months of a new quarter", () => {

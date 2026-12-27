@@ -46,7 +46,7 @@ async function fileOf(slug: string, sales: Sale[]): Promise<SalesFile> {
     }
     file.sales.push([
       sale.transaction_id, days(from, sale.instance_date), area, project, SALE_TYPES.indexOf(sale.property_type), SALE_ROOMS.indexOf(sale.rooms),
-      sale.registration === "off-plan" ? 1 : 0, sale.size_sqft, sale.price_aed, Math.round(sale.price_per_sqft), isUnusual(sale.transaction_id) ? 1 : 0,
+      sale.registration === "off-plan" ? 1 : 0, sale.size_sqft, sale.price_aed, Math.round(sale.price_per_sqft * 100) / 100, isUnusual(sale.transaction_id) ? 1 : 0,
     ]);
   }
   return file;

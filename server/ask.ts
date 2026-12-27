@@ -8,6 +8,7 @@ import { registrationSplit as buildRegistrationSplit, writeAnswer, type Answer, 
 import { AREAS, EVERYDAY_NAMES } from "./areas";
 import { claudePlan, CLAUDE_MODEL, estimateCostUsd, PlannerError } from "./claudePlanner";
 import { budgetInPlaces, findAreas, type BudgetResult } from "./budget";
+import { decimalCommas } from "./decimals";
 import { buildingPageFor, type BuildingLink } from "./buildingDirectory";
 import { buildingKey, loadBuildingSales, mergeSales, tidyName } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
@@ -153,8 +154,9 @@ export type Language = "en" | "ar";
 
 /** Answers a question in English or Arabic. A question in Arabic is read either way. */
 export async function ask(question: string, language: Language = "en", filters: Filters = {}): Promise<AskResult> {
-  const reading = readArabic(question);
-  const result = { ...await answerQuestion(reading?.english ?? question, question, filters), question };
+  const text = decimalCommas(question);
+  const reading = readArabic(text);
+  const result = { ...await answerQuestion(reading?.english ?? text, question, filters), question };
   return language === "ar" ? arabicResult(result, reading) : result;
 }
 

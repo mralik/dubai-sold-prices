@@ -6,7 +6,7 @@ export const SALE_ROOMS = ["studio", "1", "2", "3", "4", "5+", "unknown"] as con
 /** One sale. Lists of numbers keep the file small: the busiest place has over 15,000 sales. */
 export type SaleRow = [
   id: string, /** Days after the first of the period. */ day: number, /** Place in `areas`. */ area: number, /** Place in `projects`, or -1. */ project: number,
-  /** Place in SALE_TYPES. */ type: number, /** Place in SALE_ROOMS. */ rooms: number, offPlan: 0 | 1, sizeSqft: number, price: number, perSqft: number, /** Registered far below similar homes. */ unusual: 0 | 1,
+  /** Place in SALE_TYPES. */ type: number, /** Place in SALE_ROOMS. */ rooms: number, offPlan: 0 | 1, sizeSqft: number, price: number, /** To two decimals, so medians match the rest of the site. */ perSqft: number, /** Registered far below similar homes. */ unusual: 0 | 1,
 ];
 
 export interface SalesFile {

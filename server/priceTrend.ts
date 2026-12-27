@@ -25,7 +25,7 @@ export interface QuarterPrice {
   sales: number;
 }
 
-export type TrendSale = Pick<SaleRecord, "instance_date" | "project_name" | "rooms" | "registration" | "price_per_sqft">;
+export type TrendSale = Pick<SaleRecord, "instance_date" | "area_name_en" | "project_name" | "rooms" | "registration" | "price_per_sqft">;
 
 export const quarterOf = (date: string): string => `${date.slice(0, 4)}-${Math.ceil(Number(date.slice(5, 7)) / 3)}`;
 
@@ -38,7 +38,8 @@ export function buildPriceTrend(sales: TrendSale[], to: string): QuarterPrice[] 
     if (sale.registration !== "ready" || sale.instance_date < TREND_FROM || isBlankPlaceName(sale.project_name)) continue;
     const quarter = quarterOf(sale.instance_date);
     if (tooNew && quarter === newest) continue;
-    const key = `${sale.project_name.trim().toLowerCase()}|${sale.rooms}`;
+    // A few project names are used in two areas, for different buildings.
+    const key = `${sale.area_name_en}|${sale.project_name.trim().toLowerCase()}|${sale.rooms}`;
     let home = homes.get(key);
     if (!home) homes.set(key, (home = new Map()));
     const prices = home.get(quarter);

@@ -1,6 +1,7 @@
 // Sorts areas for a goal, a home and a budget. It works on past sales and rents only:
 // no score, and nothing about future prices. Every order is one figure the visitor can see.
 
+import { decimalCommas, isUnclearNumber } from "../../server/decimals";
 import type { FindHome, FindPlace, FindSide } from "../../server/findArea";
 
 /** Buy to live in, buy to rent out, or rent. */
@@ -73,7 +74,8 @@ export function lowestBudget(places: FindPlace[], wish: Wish): number | null {
 
 /** "1,200,000", "1.2m", "90k" or Arabic digits, in dirhams. Null when it isn't an amount. */
 export function parseBudget(text: string): number | null {
-  const plain = text.replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).replace(/٫/g, ".").replace(/[,٬،\s]|aed|درهم/gi, "").toLowerCase();
+  if (isUnclearNumber(text)) return null;
+  const plain = decimalCommas(text).replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).replace(/٫/g, ".").replace(/[,٬،\s]|aed|درهم/gi, "").toLowerCase();
   const match = /^(\d+(?:\.\d+)?)(k|m|ألف|مليون)?$/.exec(plain);
   if (!match) return null;
   const amount = Math.round(Number(match[1]) * (match[2] === "k" || match[2] === "ألف" ? 1_000 : match[2] ? 1_000_000 : 1));

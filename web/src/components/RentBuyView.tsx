@@ -19,10 +19,12 @@ const LIMITS: Record<Key, [number, number]> = {
 };
 const KEYS = Object.keys(LIMITS) as Key[];
 const WHOLE: Key[] = ["loanYears", "stay"];
+const PERCENT: Key[] = ["deposit", "rate", "upkeep", "selling", "savings", "priceGrowth", "rentGrowth"];
 
 /** Reads "1,250,000", and Arabic digits. Null when it isn't a number the box takes. */
 export function readNumber(text: string, key: Key): number | null {
-  const plain = text.replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).replace(/٫/g, ".").replace(/[,٬\s%]/g, "").replace("−", "-");
+  // A percentage never has thousands, so 4,5 is 4.5.
+  const plain = (PERCENT.includes(key) ? text.replace(/[,٬](?=[\d٠-٩]{1,2}\s*%?\s*$)/, ".") : text).replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).replace(/٫/g, ".").replace(/[,٬\s%]/g, "").replace("−", "-");
   if (!/^-?\d+(\.\d*)?$|^-?\.\d+$/.test(plain)) return null;
   const value = Number(plain);
   const [low, high] = LIMITS[key];

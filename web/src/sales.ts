@@ -2,6 +2,7 @@
 // Everything happens in the browser, from one file for each place (server/salesRecords.ts).
 
 import { SALE_ROOMS, SALE_TYPES, type SaleRow, type SalesFile } from "../../server/saleRows";
+import { LOW_SAMPLE_THRESHOLD } from "../../server/thresholds";
 import { SIZE_BAND } from "../../server/sizeBand";
 import type { AskResult, Meta } from "./api";
 import { getLanguage, type Language } from "./language";
@@ -37,18 +38,27 @@ const SLUG = /^[a-z0-9-]{1,120}$/;
 const MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 
 /** #area=jvc&type=apartment&beds=1&status=ready. Anything unknown is ignored. */
+/** Limits given the wrong way round, put right. */
+export function inOrder(choice: SalesChoice): SalesChoice {
+  const swap = <T extends number | string>(from: T | null, to: T | null): [T | null, T | null] => (from !== null && to !== null && from > to ? [to, from] : [from, to]);
+  const [priceFrom, priceTo] = swap(choice.priceFrom, choice.priceTo);
+  const [sizeFrom, sizeTo] = swap(choice.sizeFrom, choice.sizeTo);
+  const [from, to] = swap(choice.from, choice.to);
+  return { ...choice, priceFrom, priceTo, sizeFrom, sizeTo, from, to };
+}
+
 export function readChoice(hash: string): SalesChoice {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const one = <T extends string>(key: string, allowed: readonly T[], other: T): T => allowed.find((item) => item === params.get(key)) ?? other;
   const matching = (key: string, pattern: RegExp) => { const text = params.get(key); return text && pattern.test(text) ? text : null; };
   const amount = (key: string) => { const value = Number(matching(key, /^\d{1,10}(?:\.\d{1,2})?$/)); return value > 0 ? value : null; };
-  return {
+  return inOrder({
     area: matching("area", SLUG), building: matching("building", SLUG),
     type: one("type", ["any", "apartment", "villa"], "any"), beds: one("beds", ["any", ...BEDS], "any"), status: one("status", ["any", "ready", "off-plan"], "any"),
     priceFrom: amount("price-from"), priceTo: amount("price-to"), sizeFrom: amount("size-from"), sizeTo: amount("size-to"),
     from: matching("from", MONTH), to: matching("to", MONTH), sort: one("sort", SORTS, "newest"),
     page: Math.max(1, Number(matching("page", /^\d{1,4}$/) ?? 1)), unusual: params.get("unusual") === "1",
-  };
+  });
 }
 
 /** Only what differs from the start, so a link stays short. */
@@ -78,18 +88,14 @@ const ORDER: Record<Sort, (a: SaleRow, b: SaleRow) => number> = {
 };
 
 /** The matching sales in order, and how many more match but have an unusually low price. */
-export function matchSales(file: SalesFile, choice: SalesChoice): { sales: SaleRow[]; unusual: number } {
+export function matchSales(file: SalesFile, asked: SalesChoice): { sales: SaleRow[]; unusual: number } {
+  const choice = inOrder(asked);
   const type = choice.type === "any" ? null : choice.type === "villa" ? [SALE_TYPES.indexOf("villa"), SALE_TYPES.indexOf("townhouse")] : [SALE_TYPES.indexOf("apartment")];
   const beds = choice.beds === "any" ? null : SALE_ROOMS.findIndex((rooms) => rooms === choice.beds);
   const offPlan = choice.status === "any" ? null : choice.status === "off-plan" ? 1 : 0;
-  const [from, to] = choice.from && choice.to && choice.from > choice.to ? [choice.to, choice.from] : [choice.from, choice.to];
-  const first = from ? daysTo(file, `${from}-01`) : -Infinity;
-  const end = to ? daysTo(file, afterMonth(to)) : Infinity;
-  // Limits given the wrong way round are read the right way.
-  const inside = (value: number, a: number | null, b: number | null) => {
-    const [from, to] = a !== null && b !== null && a > b ? [b, a] : [a, b];
-    return (from === null || value >= from) && (to === null || value <= to);
-  };
+  const first = choice.from ? daysTo(file, `${choice.from}-01`) : -Infinity;
+  const end = choice.to ? daysTo(file, afterMonth(choice.to)) : Infinity;
+  const inside = (value: number, from: number | null, to: number | null) => (from === null || value >= from) && (to === null || value <= to);
   const matching = file.sales.filter((row) => (choice.building === null || file.projects[row[3]]?.slug === choice.building)
     && (type === null || type.includes(row[4])) && (beds === null || row[5] === beds) && (offPlan === null || row[6] === offPlan)
     && row[1] >= first && row[1] < end && inside(row[8], choice.priceFrom, choice.priceTo) && inside(row[7], choice.sizeFrom, choice.sizeTo));
@@ -97,6 +103,22 @@ export function matchSales(file: SalesFile, choice: SalesChoice): { sales: SaleR
   // The file is newest first, and sorting keeps that order between equal sales.
   return { sales: (choice.unusual ? low : matching.filter((row) => row[10] === 0)).sort(ORDER[choice.sort]), unusual: low.length };
 }
+
+export interface SalesSummary { offPlan: boolean; count: number; /** Medians. Null when there are too few sales. */ price: number | null; perSqft: number | null; size: number | null }
+
+const median = (values: number[]): number => {
+  const sorted = values.sort((a, b) => a - b);
+  const half = sorted.length / 2;
+  return sorted.length % 2 ? sorted[Math.floor(half)]! : (sorted[half - 1]! + sorted[half]!) / 2;
+};
+
+/** The usual figures of all these sales, not just those on the page. Ready and off-plan apart: one median of both would describe neither. */
+export const summarise = (sales: SaleRow[]): SalesSummary[] => [false, true].flatMap((offPlan) => {
+  const group = sales.filter((row) => (row[6] === 1) === offPlan);
+  if (group.length === 0) return [];
+  const usual = (at: 7 | 8 | 9) => (group.length < LOW_SAMPLE_THRESHOLD ? null : median(group.map((row) => row[at])));
+  return [{ offPlan, count: group.length, price: usual(8), perSqft: usual(9), size: usual(7) }];
+});
 
 /** The buildings to choose from, most sales first. */
 export function buildingsIn(file: SalesFile): { slug: string; name: string; arabicName: string; sales: number }[] {

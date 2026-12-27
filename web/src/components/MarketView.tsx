@@ -54,12 +54,12 @@ export function MarketView({ market: figures, meta }: { market: MarketFigures | 
     { icon: BarChart3, label: t("Homes sold"), value: num(last.sales), hint: before ? against(last.sales, before.sales, before.month, "count") : "" },
     { icon: Coins, label: t("Total value"), value: billions(last.value), hint: before ? against(last.value, before.value, before.month, "value") : "" },
     { icon: Building2, label: t("Off-plan, of all sales"), value: percent(offPlanShare(last)), hint: was(offPlanShare) },
-    { icon: Landmark, label: t("With a mortgage, of ready homes"), value: percent(mortgageShare(last)), hint: was(mortgageShare) },
+    { icon: Landmark, label: t("Estimated mortgage share, ready homes"), value: percent(mortgageShare(last)), hint: was(mortgageShare) },
   ];
   const choice = (on: boolean) => `focus-ring tap rounded-full border px-3.5 py-1.5 text-sm transition ${on ? "border-gulf-400/50 bg-gulf-400/15 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`;
   const charts = [
     { kind: "sales", icon: BarChart3, title: named(view === "months" ? t("Home sales by month") : t("Home sales by year")), note: "" },
-    { kind: "shares", icon: Percent, title: named(t("Off-plan and mortgage shares")), note: t("Off-plan is a share of all sales. Mortgages are a share of ready homes only.") },
+    { kind: "shares", icon: Percent, title: named(t("Off-plan and mortgage shares")), note: t("Off-plan is a share of all sales. The mortgage share is an estimate, of ready homes only.") },
   ] as const;
   const cell = "py-1.5 pe-4 whitespace-nowrap";
 
@@ -118,7 +118,7 @@ export function MarketView({ market: figures, meta }: { market: MarketFigures | 
         {tableOpen && (
           <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label={t("All figures")}>
             <table className="w-full text-start text-sm text-ink-300 tabular-nums">
-              <thead className="text-xs text-ink-500"><tr>{[view === "months" ? t("Month") : t("Year"), t("Homes sold"), t("Total value"), t("Off-plan"), t("With a mortgage")].map((label) => <th key={label} scope="col" className="py-1.5 pe-4 text-start font-medium whitespace-nowrap">{label}</th>)}</tr></thead>
+              <thead className="text-xs text-ink-500"><tr>{[view === "months" ? t("Month") : t("Year"), t("Homes sold"), t("Total value"), t("Off-plan"), t("Mortgaged (estimate)")].map((label) => <th key={label} scope="col" className="py-1.5 pe-4 text-start font-medium whitespace-nowrap">{label}</th>)}</tr></thead>
               <tbody>
                 {[...periods].reverse().map((period) => (
                   <tr key={period.key} className="border-t border-line/[0.06]">

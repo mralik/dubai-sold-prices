@@ -50,7 +50,7 @@ export function MarketChart({ kind, periods, name, label, partial = null }: { ki
           <LineChart data={data} margin={{ top: 8, right: 18, left: 0, bottom: 0 }}>
             {shared}
             <Line type="linear" dataKey="offPlanShare" name={t("Off-plan, of all sales")} stroke={teal} strokeWidth={2} dot={dotFor(teal, c.tipBg, partial)} isAnimationActive={false} />
-            <Line type="linear" dataKey="mortgageShare" name={t("With a mortgage, of ready homes")} stroke={gold} strokeWidth={2} strokeDasharray="6 4" dot={dotFor(gold, c.tipBg, partial)} isAnimationActive={false} />
+            <Line type="linear" dataKey="mortgageShare" name={t("Estimated mortgage share, ready homes")} stroke={gold} strokeWidth={2} strokeDasharray="6 4" dot={dotFor(gold, c.tipBg, partial)} isAnimationActive={false} />
           </LineChart>
         )}
       </ResponsiveContainer>

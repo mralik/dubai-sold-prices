@@ -1,5 +1,6 @@
 // Text for the asking-price check, shared by the page, the share card and the report.
 
+import { decimalCommas } from "../../server/decimals";
 import type { PriceCheck } from "../../server/priceCheck";
 import { aed, dirhams, perSqft } from "./format";
 import { t } from "./language";
@@ -24,13 +25,19 @@ const METRES = /^(?:sq\.? ?m\.?|sq\.? met(?:re|er)s?|square met(?:re|er)s?|m|m2|
 
 /** "1,050", "1,050 sq ft" or "98 sqm" in square feet. Null for anything else, or when it can't be the size of a home. */
 export function readSizeText(text: string): number | null {
-  const plain = text.replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).trim().toLowerCase();
+  const size = readExactSize(text);
+  return size === null ? null : Math.round(size);
+}
+
+/** The same to two decimals, as sizes are in the records. A limit of 70 sqm is 753.47 sq ft, and 753 would leave out homes of exactly 70. */
+export function readExactSize(text: string): number | null {
+  const plain = decimalCommas(text).replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).trim().toLowerCase();
   const found = SIZE_TEXT.exec(plain);
   if (!found) return null;
   const [, whole, part = "", unit] = found;
   if (unit && !FEET.test(unit) && !METRES.test(unit)) return null;
   const size = Number(whole!.replace(/\D/g, "") + part.replace("٫", ".")) * (unit && METRES.test(unit) ? 10.7639 : 1);
-  return size >= 150 && size <= 50_000 ? Math.round(size) : null;
+  return size >= 150 && size <= 50_000 ? Math.round(size * 100) / 100 : null;
 }
 
 /** A figure in the unit that was compared. */

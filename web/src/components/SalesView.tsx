@@ -6,14 +6,15 @@ import { buildingPath } from "../areaRoute";
 import { parseBudget } from "../findArea";
 import { dateShort, dirhams, monthLong, monthMedium, num, roomsLabel, salesCount, typeLabel } from "../format";
 import { getLanguage, isArabic, t } from "../language";
-import { readSizeText } from "../priceCheck";
-import { BEDS, buildingsIn, choiceHash, dateOf, matchSales, monthsBetween, NO_CHOICE, PAGE_SIZE, pageNumbers, readChoice, SORTS, salesPath, type SalesChoice, type Sort } from "../sales";
+import { readExactSize } from "../priceCheck";
+import { BEDS, buildingsIn, choiceHash, dateOf, inOrder, matchSales, monthsBetween, NO_CHOICE, PAGE_SIZE, pageNumbers, readChoice, SORTS, salesPath, summarise, type SalesChoice, type SalesSummary, type Sort } from "../sales";
 import { AreaShell, CopyLink, Crumbs, TITLE_ROW } from "./AreaView";
 import { FIELD, PlacePicker } from "./PlacePicker";
 import { ErrorState } from "./States";
 
 const SQFT_IN_SQM = 10.7639;
-const COLUMNS = "sm:grid-cols-[6.5rem_minmax(0,1.3fr)_minmax(0,1fr)_5.5rem_7.5rem_5rem_1rem]";
+// The table needs a wide screen. Phones and tablets get a compact card for each sale.
+const COLUMNS = "lg:grid-cols-[6.5rem_minmax(0,1.3fr)_minmax(0,1fr)_5.5rem_7.5rem_5rem_1rem]";
 
 const sortName = (sort: Sort): string => ({
   newest: t("Newest first"), oldest: t("Oldest first"), "price-low": t("Lowest price"), "price-high": t("Highest price"),
@@ -35,14 +36,14 @@ function Select<T extends string>({ label, value, options, onChange }: { label: 
 }
 
 /** A number to filter by. It's used as soon as it can be read, and only complained about once the visitor has left the box. */
-function Amount({ label, value, placeholder, read, error, onChange }: { label: string; value: number | null; placeholder: string; read: (text: string) => number | null; error: string; onChange: (next: number | null) => void }) {
+function Amount({ label, value, placeholder, read, error, onChange, onLeave }: { label: string; value: number | null; placeholder: string; read: (text: string) => number | null; error: string; onChange: (next: number | null) => void; /** The visitor has finished with the box. */ onLeave: () => void }) {
   const [typed, setTyped] = useState<string | null>(null);
   const [left, setLeft] = useState(false);
   const wrong = left && typed !== null;
   return (
     <label className="block min-w-0">
       <span className="text-xs font-medium text-ink-400">{label}</span>
-      <input type="text" inputMode="decimal" autoComplete="off" dir="ltr" style={isArabic() ? { textAlign: "right" } : undefined} value={typed ?? (value === null ? "" : num(value))} placeholder={placeholder} aria-invalid={wrong}
+      <input type="text" inputMode="decimal" autoComplete="off" dir="ltr" style={isArabic() ? { textAlign: "right" } : undefined} value={typed ?? (value === null ? "" : value.toLocaleString("en-US", { maximumFractionDigits: 2 }))} placeholder={placeholder} aria-invalid={wrong}
         onChange={(event) => {
           const text = event.target.value;
           setTyped(text);
@@ -50,7 +51,7 @@ function Amount({ label, value, placeholder, read, error, onChange }: { label: s
           const next = read(text);
           if (next !== null || text.trim() === "") onChange(next);
         }}
-        onBlur={() => { if (typed !== null && (typed.trim() === "" || read(typed) !== null)) setTyped(null); else setLeft(true); }}
+        onBlur={() => { if (typed !== null && (typed.trim() === "" || read(typed) !== null)) setTyped(null); else setLeft(true); onLeave(); }}
         onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
         className={`${FIELD} mt-1 ${wrong ? "border-red-400" : "border-line/10"}`} />
       {wrong && <span role="alert" className="mt-1 block text-xs text-ink-300">{error}</span>}
@@ -58,8 +59,8 @@ function Amount({ label, value, placeholder, read, error, onChange }: { label: s
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return <div><dt className="text-xs text-ink-500">{label}</dt><dd className="mt-0.5 text-ink-200">{children}</dd></div>;
+function Fact({ label, wide = false, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return <div className={wide ? "col-span-2" : ""}><dt className="text-xs text-ink-500">{label}</dt><dd className="mt-0.5 text-ink-200">{children}</dd></div>;
 }
 
 function Sale({ file, row, only }: { file: SalesFile; row: SaleRow; /** Lists only this building. Missing when it already does. */ only?: (building: string) => void }) {
@@ -75,23 +76,23 @@ function Sale({ file, row, only }: { file: SalesFile; row: SaleRow; /** Lists on
     <li>
       <details className="group">
         <summary className={`focus-ring grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 px-5 py-3 text-sm tabular-nums hover:bg-line/[0.03] sm:px-7 [&::-webkit-details-marker]:hidden ${COLUMNS}`}>
-          <span className="order-5 text-xs text-ink-500 sm:order-none sm:text-sm sm:text-ink-400">{date}</span>
-          <span className="order-1 min-w-0 font-medium text-ink-100 sm:order-none">{project ? <bdi>{nameOf(project)}</bdi> : <><bdi>{area}</bdi><span className="block text-xs font-normal text-ink-500">{t("No project name")}</span></>}</span>
-          <span className="order-3 min-w-0 text-xs text-ink-400 sm:order-none sm:text-sm sm:text-ink-300">{home}<span className="text-ink-500"> · {offPlan ? t("Off-plan") : t("Ready")}</span><span className="sm:hidden"> · {num(size)} {t("sq ft")}</span>
+          <span className="order-5 text-xs text-ink-500 lg:order-none lg:text-sm lg:text-ink-400">{date}</span>
+          <span className="order-1 min-w-0 font-medium text-ink-100 lg:order-none">{project ? <bdi>{nameOf(project)}</bdi> : <><bdi>{area}</bdi><span className="block text-xs font-normal text-ink-500">{t("No project name")}</span></>}</span>
+          <span className="order-3 min-w-0 text-xs text-ink-400 lg:order-none lg:text-sm lg:text-ink-300">{home}<span className="text-ink-500"> · {offPlan ? t("Off-plan") : t("Ready")}</span><span className="lg:hidden"> · <span className="whitespace-nowrap">{num(size)} {t("sq ft")}</span></span>
             {unusual === 1 && <span className="ms-2 inline-block rounded-md border border-gold-400/40 bg-gold-400/10 px-1.5 text-[11px] font-medium whitespace-nowrap text-gold-200">{t("Not counted")}</span>}</span>
-          <span className="hidden text-end whitespace-nowrap text-ink-300 sm:block">{num(size)}</span>
-          <span className="order-2 text-end font-semibold whitespace-nowrap text-gold-200 sm:order-none">{dirhams(price)}</span>
-          <span className="order-4 text-end text-xs whitespace-nowrap text-ink-500 sm:order-none sm:text-sm sm:text-ink-300">{num(perSqft)}<span className="sm:hidden">/{t("sq ft")}</span></span>
-          <ChevronDown className="order-6 size-4 self-center justify-self-end text-ink-500 transition group-open:rotate-180 sm:order-none" aria-hidden />
+          <span className="hidden text-end whitespace-nowrap text-ink-300 lg:block">{num(size)}</span>
+          <span className="order-2 text-end font-semibold whitespace-nowrap text-gold-200 lg:order-none">{dirhams(price)}</span>
+          <span className="order-4 text-end text-xs whitespace-nowrap text-ink-500 lg:order-none lg:text-sm lg:text-ink-300">{num(perSqft)}<span className="lg:hidden">/{t("sq ft")}</span></span>
+          <ChevronDown className="order-6 size-4 self-center justify-self-end text-ink-500 transition group-open:rotate-180 lg:order-none" aria-hidden />
         </summary>
         <div className="border-t border-line/[0.05] bg-line/[0.02] px-5 py-4 sm:px-7">
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm tabular-nums sm:grid-cols-4">
             <Fact label={t("Registered price")}>{dirhams(price)}</Fact>
             <Fact label={t("Size")}>{num(size)} {t("sq ft")}<span className="block text-xs text-ink-500">{num(size / SQFT_IN_SQM)} {t("sq m")}</span></Fact>
-            <Fact label={t("Price per sq ft")}>{dirhams(perSqft)}<span className="block text-xs text-ink-500">{t("{price} per sq m", { price: dirhams(perSqft * SQFT_IN_SQM) })}</span></Fact>
+            <Fact label={t("Price per sq ft")}>{dirhams(perSqft)}<span className="block text-xs text-ink-500">{t("{price} per sq m", { price: dirhams(price / (size / SQFT_IN_SQM)) })}</span></Fact>
             <Fact label={t("Registered on")}>{date}</Fact>
             <Fact label={t("Official area")}><bdi>{area}</bdi></Fact>
-            <Fact label={t("Transaction number")}><bdi dir="ltr" className="break-all">{id}</bdi></Fact>
+            <Fact label={t("Transaction number")} wide><bdi dir="ltr" className="whitespace-nowrap">{id}</bdi></Fact>
           </dl>
           {project && (project.page || only) && <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
             {project.page && <a href={buildingPath(project.page, getLanguage())} className={link}><Building2 className="size-4" aria-hidden />{t("Prices in this building")}</a>}
@@ -100,6 +101,28 @@ function Sale({ file, row, only }: { file: SalesFile; row: SaleRow; /** Lists on
         </div>
       </details>
     </li>
+  );
+}
+
+/** The usual figures of every matching sale. */
+function Summary({ groups, mixed }: { groups: SalesSummary[]; mixed: boolean }) {
+  const figure = (value: string, few: boolean) => (few ? <span className="text-sm font-normal text-ink-500">{t("Too few sales")}</span> : value);
+  return (
+    <div className="border-t border-line/[0.06] px-5 py-4 sm:px-7">
+      <div className={`grid gap-x-10 gap-y-5 ${groups.length > 1 ? "md:grid-cols-2" : ""}`}>
+        {groups.map(({ offPlan, count, price, perSqft, size }) => (
+          <section key={String(offPlan)} aria-label={offPlan ? t("Off-plan") : t("Ready")}>
+            <h3 className="text-sm font-semibold text-ink-200">{offPlan ? t("Off-plan") : t("Ready")}<span className="font-normal text-ink-500"> · {salesCount(count)}</span></h3>
+            <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-3 lg:gap-x-8">
+              {([[t("Median price"), dirhams(price), price === null], [t("Median per sq ft"), dirhams(perSqft), perSqft === null], [t("Median size"), `${num(size)} ${t("sq ft")}`, size === null]] as const).map(([label, value, few]) => (
+                <div key={label}><dt className="text-xs text-ink-400">{label}</dt><dd className="mt-0.5 text-base font-bold whitespace-nowrap text-ink-100 tabular-nums max-[420px]:text-sm lg:text-lg">{figure(value, few)}</dd></div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
+      {mixed && <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("This mixes different kinds of homes. Choose a type and bedrooms for figures you can compare.")}</p>}
+    </div>
   );
 }
 
@@ -151,6 +174,11 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
   // A building this place doesn't have is left out, and the address then says so too.
   const wish: SalesChoice = { ...choice, area: place.id, building: place.id === choice.area && (!ready || listed) ? choice.building : null };
   const { sales, unusual } = useMemo(() => (ready ? matchSales(ready, wish) : { sales: [], unusual: 0 }), [ready, choiceHash({ ...wish, page: 1 })]);
+  /** What a link asked for that isn't here. It goes once the visitor chooses something. */
+  const missing = choice.area !== null && place.id !== choice.area ? t("We couldn't find this area. Showing {area} instead.", { area: place.name })
+    : ready && choice.building !== null && !listed ? t("We couldn't find this building. Showing all buildings in {area} instead.", { area: place.name }) : null;
+  const summary = useMemo(() => (wish.unusual ? [] : summarise(sales)), [sales, wish.unusual]);
+  const mixed = wish.building === null && (wish.type === "any" || wish.beds === "any");
   const pages = Math.max(1, Math.ceil(sales.length / PAGE_SIZE));
   const page = ready ? Math.min(choice.page, pages) : choice.page;
   const shown = sales.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -169,7 +197,9 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
     return () => { current = false; };
   }, [place.id, tries]);
 
-  const change = (next: Partial<SalesChoice>) => setChoice({ ...wish, page: 1, unusual: false, ...next });
+  const change = (next: Partial<SalesChoice>) => setChoice({ ...wish, ...next, page: 1, unusual: next.unusual ?? false });
+  // Not while typing: the first digits of a higher price are always lower.
+  const tidy = () => setChoice(inOrder);
   const reset = () => { setChoice({ ...NO_CHOICE, area: place.id }); setResets((count) => count + 1); };
   const toPage = (next: number) => {
     setChoice({ ...wish, page: next });
@@ -214,16 +244,18 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
             <SlidersHorizontal className="size-4" aria-hidden />{t("Price, size and dates")}{more > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-gulf-400/15 px-1.5 text-xs tabular-nums">{more}</span>}<ChevronDown className="size-4 transition group-open:rotate-180" aria-hidden />
           </summary>
           <div key={`${resets}-${place.id}`} className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Amount label={t("Lowest price (AED)")} value={wish.priceFrom} placeholder={t("Any")} read={parseBudget} error={badPrice} onChange={(priceFrom) => change({ priceFrom })} />
-            <Amount label={t("Highest price (AED)")} value={wish.priceTo} placeholder={t("Any")} read={parseBudget} error={badPrice} onChange={(priceTo) => change({ priceTo })} />
-            <Amount label={t("Smallest size (sq ft)")} value={wish.sizeFrom} placeholder={t("Any")} read={readSizeText} error={badSize} onChange={(sizeFrom) => change({ sizeFrom })} />
-            <Amount label={t("Largest size (sq ft)")} value={wish.sizeTo} placeholder={t("Any")} read={readSizeText} error={badSize} onChange={(sizeTo) => change({ sizeTo })} />
-            <Select label={t("From month")} value={wish.from ?? ""} onChange={(from) => change({ from: from || null })} options={monthOptions(t("The start"))} />
-            <Select label={t("To month")} value={wish.to ?? ""} onChange={(to) => change({ to: to || null })} options={monthOptions(t("The latest"))} />
+            <Amount label={t("Lowest price (AED)")} value={wish.priceFrom} placeholder={t("Any")} read={parseBudget} error={badPrice} onChange={(priceFrom) => change({ priceFrom })} onLeave={tidy} />
+            <Amount label={t("Highest price (AED)")} value={wish.priceTo} placeholder={t("Any")} read={parseBudget} error={badPrice} onChange={(priceTo) => change({ priceTo })} onLeave={tidy} />
+            <Amount label={t("Smallest size (sq ft)")} value={wish.sizeFrom} placeholder={t("Any")} read={readExactSize} error={badSize} onChange={(sizeFrom) => change({ sizeFrom })} onLeave={tidy} />
+            <Amount label={t("Largest size (sq ft)")} value={wish.sizeTo} placeholder={t("Any")} read={readExactSize} error={badSize} onChange={(sizeTo) => change({ sizeTo })} onLeave={tidy} />
+            <Select label={t("From month")} value={wish.from ?? ""} onChange={(from) => change({ ...inOrder({ ...wish, from: from || null }), unusual: false })} options={monthOptions(t("The start"))} />
+            <Select label={t("To month")} value={wish.to ?? ""} onChange={(to) => change({ ...inOrder({ ...wish, to: to || null }), unusual: false })} options={monthOptions(t("The latest"))} />
           </div>
         </details>
         {changed && <button type="button" onClick={reset} className="focus-ring tap mt-4 inline-flex items-center gap-1.5 rounded text-sm font-semibold text-ink-300 hover:text-gulf-300"><RotateCcw className="size-4" aria-hidden />{t("Clear filters")}</button>}
       </section>
+
+      {missing && <p role="alert" className="card flex items-start gap-2.5 border-gold-400/40 px-5 py-4 text-sm text-ink-200 sm:px-7"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-gold-300" aria-hidden />{missing}</p>}
 
       {failed && !ready ? <ErrorState message={t("The sales couldn't be loaded. Check your connection and try again.")} onRetry={() => setTries((count) => count + 1)} /> : (
         <section ref={results} tabIndex={-1} className="card scroll-mt-20 overflow-hidden outline-none" aria-labelledby="sales-heading">
@@ -233,9 +265,10 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
             {shown.length > 0 && <p className="text-xs text-ink-400 tabular-nums">{t("Showing {from} to {to}", { from: num((page - 1) * PAGE_SIZE + 1), to: num((page - 1) * PAGE_SIZE + shown.length) })}</p>}
           </div>
           {wish.unusual && ready && <div className="border-t border-line/[0.06] px-5 py-3 text-sm leading-relaxed text-ink-300 sm:px-7">{t("These were registered far below similar homes in the same building. The records don't say why, so no figure on this site counts them.")} <button type="button" onClick={() => change({})} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Back to the other sales")}</button></div>}
+          {summary.length > 0 && <Summary groups={summary} mixed={mixed} />}
           {!ready ? <div className="h-96 animate-pulse border-t border-line/[0.06] bg-line/[0.02]" /> : shown.length > 0 ? (
             <>
-              <div className={`hidden gap-x-4 border-t border-line/[0.06] bg-line/[0.02] px-7 py-2.5 text-xs font-medium text-ink-400 sm:grid ${COLUMNS}`} aria-hidden>
+              <div className={`hidden gap-x-4 border-t border-line/[0.06] bg-line/[0.02] px-7 py-2.5 text-xs font-medium text-ink-400 lg:grid ${COLUMNS}`} aria-hidden>
                 <span>{t("Date")}</span><span>{t("Building or project")}</span><span>{t("Home")}</span><span className="text-end">{t("Size (sq ft)")}</span><span className="text-end">{t("Price")}</span><span className="text-end">{t("Per sq ft")}</span><span />
               </div>
               <ul className="divide-y divide-line/[0.05] border-t border-line/[0.06]">

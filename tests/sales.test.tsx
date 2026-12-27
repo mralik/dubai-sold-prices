@@ -10,10 +10,11 @@ import type { SaleRow, SalesFile } from "../server/saleRows";
 import { salesData, salesFile, salesLinks, salesSlugs } from "../server/salesRecords";
 import type { Meta } from "../web/src/api";
 import { readAreaRoute } from "../web/src/areaRoute";
+import { readExactSize } from "../web/src/priceCheck";
 import { RecordsTable } from "../web/src/components/RecordsTable";
 import { SalesView } from "../web/src/components/SalesView";
 import { setLanguage } from "../web/src/language";
-import { allSalesHref, buildingsIn, choiceHash, dateOf, matchSales, NO_CHOICE, pageNumbers, readChoice, salesBehind, salesPath, type SalesChoice } from "../web/src/sales";
+import { allSalesHref, inOrder, summarise, buildingsIn, choiceHash, dateOf, matchSales, NO_CHOICE, pageNumbers, readChoice, salesBehind, salesPath, type SalesChoice } from "../web/src/sales";
 
 afterEach(() => setLanguage("en"));
 
@@ -47,6 +48,11 @@ describe("the filters", () => {
     expect(ids({ sizeTo: 800 })).toBe("543");
   });
 
+  it("puts limits given the wrong way round in order", () => {
+    expect(inOrder({ ...NO_CHOICE, priceFrom: 1_200_000, priceTo: 900_000, sizeFrom: 5, from: "2026-03", to: "2026-01" })).toEqual({ ...NO_CHOICE, priceFrom: 900_000, priceTo: 1_200_000, sizeFrom: 5, from: "2026-01", to: "2026-03" });
+    expect(choiceHash(readChoice("#size-from=900&size-to=700"))).toBe("#size-from=700&size-to=900");
+  });
+
   it("covers whole months", () => {
     expect(dateOf(file, file.sales[1]!)).toBe("2026-01-01");
     expect(ids({ from: "2026-01" })).toBe("54");
@@ -63,6 +69,27 @@ describe("the filters", () => {
 
   it("lists the buildings, without the unusual sales", () => {
     expect(buildingsIn(file).map(({ slug, sales }) => [slug, sales])).toEqual([["tower-a", 2], ["tower-b", 1]]);
+  });
+});
+
+describe("the summary", () => {
+  const sales = [...Array.from({ length: 10 }, (_, i) => row(`r${i}`, 1, { 8: (i + 1) * 100_000, 7: 500 + i, 9: 1000 + i })), row("o", 1, { 6: 1 })];
+
+  it("gives medians of every matching sale, ready and off-plan apart, and none from a few sales", () => {
+    expect(summarise(sales)).toEqual([{ offPlan: false, count: 10, price: 550_000, perSqft: 1004.5, size: 504.5 }, { offPlan: true, count: 1, price: null, perSqft: null, size: null }]);
+    expect(summarise([])).toEqual([]);
+  });
+
+  it("matches the figures on the area pages", async () => {
+    for (const page of (await getAreaPages()).slice(0, 12)) {
+      const listed = (await salesFile(page.slug))!;
+      for (const home of page.homes) for (const group of summarise(matchSales(listed, { ...NO_CHOICE, beds: home.rooms, type: home.type === "apartment" ? "apartment" : "villa" }).sales)) {
+        // The sample data has townhouses, which the page lists with villas.
+        if (home.type !== "apartment") continue;
+        const side = group.offPlan ? home.offPlan : home.ready;
+        expect([group.count, group.price && Math.round(group.price)], `${page.slug} ${home.home}`).toEqual([side.count, side.median]);
+      }
+    }
   });
 });
 
@@ -121,6 +148,33 @@ describe("the page", () => {
     expect(draw({ unusual: true })).toContain("AED 90,000");
   });
 
+  it("shows the usual figures, and says when they mix homes", () => {
+    const many = { ...file, sales: Array.from({ length: 30 }, (_, i) => row(`s${i}`, 60 - i)) };
+    const page = (start: Partial<SalesChoice>) => renderToStaticMarkup(<SalesView places={places} meta={null} start={start} initialFile={many} />);
+    expect(page({})).toContain("Median price");
+    expect(page({})).toContain("This mixes different kinds of homes");
+    expect(page({ type: "apartment", beds: "1" })).not.toContain("This mixes");
+  });
+
+  it("shows a size limit exactly as it's used", () => {
+    const html = draw({ sizeFrom: 722.5, sizeTo: 1977.53, priceTo: 1_200_000 });
+    for (const value of ["722.5", "1,977.53", "1,200,000"]) expect(html).toContain(`value="${value}"`);
+    expect(readExactSize("722.5")).toBe(722.5);
+    expect(readExactSize("1,977.53")).toBe(1977.53);
+    expect(readExactSize("70 sqm")).toBe(753.47);
+  });
+
+  it("works out the price per sq m from the price and the size", () => {
+    const luma = { ...file, sales: [row("1", 1, { 7: 880.27, 8: 1_332_988, 9: 1514.29 })] };
+    expect(renderToStaticMarkup(<SalesView places={places} meta={null} initialFile={luma} />)).toContain("AED 16,300 per sq m");
+  });
+
+  it("says when a link's area or building isn't here", () => {
+    expect(draw({ area: "nowhere" })).toContain("find this area. Showing JVC instead.");
+    expect(draw({ area: "jvc", building: "nowhere" })).toContain("find this building. Showing all buildings in JVC instead.");
+    expect(draw({ area: "jvc", building: "tower-a" })).not.toContain("find this");
+  });
+
   it("says so when nothing matches", () => {
     expect(draw({ beds: "4", type: "apartment" })).toContain("No sales match all of these choices");
   });
@@ -128,7 +182,7 @@ describe("the page", () => {
   it("shows 25 sales a page, and never a page past the last", () => {
     const many = { ...file, sales: Array.from({ length: 60 }, (_, i) => row(`s${i}`, 60 - i)) };
     const page = (at: number) => renderToStaticMarkup(<SalesView places={places} meta={null} start={{ page: at }} initialFile={many} />);
-    expect(page(1).match(/<dl/g)).toHaveLength(25);
+    expect(page(1).match(/Transaction number/g)).toHaveLength(25);
     expect(page(99)).toContain("Showing 51 to 60");
   });
 
