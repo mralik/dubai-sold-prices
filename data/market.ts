@@ -1,0 +1,56 @@
+// Counts Dubai's home sales by month since 2015 for the market page (see server/market.ts):
+//   data/processed/market.json
+//
+//   npm run data:market     (npm run data:history and data:update run this too)
+//
+// The records don't link a mortgage to its sale. A ready sale counts as mortgaged when a mortgage was
+// registered on the same day for a home of the same size in the same area, project and building.
+// Two sales never share one mortgage. The typical loan matched this way is 80% of the price, a common
+// limit for banks, and under 1% of the loans since 2020 are larger than the price.
+
+import { readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import type { MarketMonth } from "../server/market";
+import type { SaleRecord } from "../server/sampleData";
+import { findUnusualSales } from "../server/unusual";
+import { rows, sqlString, withDuckDb } from "./duckdb";
+import { newestExportGlob } from "./rawFiles";
+
+/** Loans for buying a home. Changes to a loan, portfolios and developers' loans are left out. */
+export const HOME_LOANS = ["Mortgage Registration", "Delayed Mortgage", "Lease to Own Registration", "Lease Finance Registration", "Delayed Sell Lease to Own Registration"];
+
+/** `input` is the raw export, and `unusual` the ids of sales at unusually low prices, which are left out as everywhere else. */
+export async function countMarket(input: string, history: string, unusual: Iterable<string>): Promise<MarketMonth[]> {
+  const ids = [...unusual];
+  return withDuckDb(async (db) => {
+    await db.run("CREATE TEMP TABLE unusual (id VARCHAR)");
+    for (let i = 0; i < ids.length; i += 1000) await db.run(`INSERT INTO unusual VALUES ${ids.slice(i, i + 1000).map((id) => `(${sqlString(id)})`).join(", ")}`);
+    const home = "trim(instance_date) AS day, trim(area_name_en) AS area, try_cast(procedure_area AS DOUBLE) AS size, coalesce(trim(project_name_en), '') AS project, coalesce(trim(building_name_en), '') AS building";
+    await db.run(`CREATE TEMP TABLE raw AS SELECT trim(transaction_id) AS id, trans_group_en AS kind, ${home}
+      FROM read_csv_auto(${sqlString(input)}, header=true, all_varchar=true, null_padding=true)
+      WHERE trans_group_en = 'Sales' OR (trans_group_en = 'Mortgages' AND procedure_name_en IN (${HOME_LOANS.map(sqlString).join(", ")}))`);
+    const found = await rows(db, `WITH sales AS (SELECT * FROM read_parquet(${sqlString(history)}) WHERE transaction_id NOT IN (SELECT id FROM unusual)),
+        sold AS (SELECT day, area, size, project, building, count(*) AS homes FROM raw JOIN sales ON transaction_id = id WHERE kind = 'Sales' AND registration = 'ready' GROUP BY ALL),
+        lent AS (SELECT day, area, size, project, building, count(*) AS loans FROM raw WHERE kind = 'Mortgages' GROUP BY ALL),
+        matched AS (SELECT substr(day, 1, 7) AS month, sum(least(homes, loans)) AS mortgaged FROM sold JOIN lent USING (day, area, size, project, building) GROUP BY 1)
+      SELECT substr(instance_date::VARCHAR, 1, 7) AS month, count(*)::INT AS sales, count(*) FILTER (WHERE registration = 'off-plan')::INT AS off_plan, sum(price_aed)::DOUBLE AS value, coalesce(any_value(mortgaged), 0)::INT AS mortgaged
+      FROM sales LEFT JOIN matched ON month = substr(instance_date::VARCHAR, 1, 7) GROUP BY 1 ORDER BY 1`);
+    return found.map((row) => ({ month: String(row.month), sales: Number(row.sales), offPlan: Number(row.off_plan), value: Number(row.value), mortgaged: Number(row.mortgaged) }));
+  });
+}
+
+export async function writeMarket(input: string, unusual: Iterable<string>): Promise<void> {
+  const months = await countMarket(input, resolve("data/processed/sales.history.parquet"), unusual);
+  const out = resolve("data/processed/market.json");
+  await writeFile(`${out}.tmp`, JSON.stringify(months), "utf8");
+  await rename(`${out}.tmp`, out);
+  console.log(`Counted the Dubai market for ${months.length} months, ${months[0]?.month} to ${months.at(-1)?.month}.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { from } = JSON.parse(await readFile(resolve("data/processed/sales.parquet.meta.json"), "utf8")) as { from: string };
+  const sales = await withDuckDb((db) => rows(db, `SELECT * REPLACE (price_aed::DOUBLE AS price_aed, price_per_sqft::DOUBLE AS price_per_sqft, size_sqft::DOUBLE AS size_sqft)
+    FROM read_parquet(${sqlString(resolve("data/processed/sales.history.parquet"))})`)) as unknown as (SaleRecord & { building_name: string })[];
+  await writeMarket(newestExportGlob(resolve("data/raw"), await readdir(resolve("data/raw"))), findUnusualSales(sales, from).keys());
+}

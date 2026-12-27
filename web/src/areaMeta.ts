@@ -57,6 +57,11 @@ export const findMeta = (): { title: string; description: string } => ({
   description: t("Choose whether to buy, rent out or rent, a home and a budget, and see which Dubai areas match past deals and why, from official records."),
 });
 
+export const marketMeta = (): { title: string; description: string } => ({
+  title: `${t("Dubai property market: sales, off-plan and mortgages")} · ${t("Dubai Sold Prices")}`,
+  description: t("Dubai home sales by month and by year, with the share sold off-plan and the share of ready homes bought with a mortgage, from official records."),
+});
+
 /** The home page's, which index.html already has in English. */
 export const homeMeta = (): { title: string; description: string; socialTitle: string } => ({
   title: `${t("Dubai Sold Prices")} · ${t("Ask in plain English")}`,
@@ -69,4 +74,4 @@ export const notFoundMeta = (): { title: string; description: string } => ({
   description: t("This page doesn't exist."),
 });
 
-export const metaFor = (data: AreaData): { title: string; description: string } => ("notFound" in data ? notFoundMeta() : "page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? (data.compare.kind === "buildings" ? compareBuildingsMeta() : compareMeta()) : "find" in data ? findMeta() : areaListMeta());
+export const metaFor = (data: AreaData): { title: string; description: string } => ("notFound" in data ? notFoundMeta() : "page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? (data.compare.kind === "buildings" ? compareBuildingsMeta() : compareMeta()) : "find" in data ? findMeta() : "market" in data ? marketMeta() : areaListMeta());

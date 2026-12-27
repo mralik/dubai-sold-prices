@@ -7,6 +7,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { MarketMonth } from "../server/market";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 
 export interface Finding { level: "stop" | "warn" | "info"; text: string }
@@ -119,6 +120,15 @@ export async function compareWithLive(live: string, next: string, places: string
   }
   const handovers = (dir: string) => (existsSync(join(dir, "offPlanHistory.json")) ? json<{ years: unknown[] } | null>(dir, "offPlanHistory.json")?.years.length ?? 0 : 0);
   if (handovers(live)) add(handovers(next) < handovers(live) ? "stop" : "info", `${handovers(next)} handover years in the off-plan history (live: ${handovers(live)}).`);
+  // The mortgage share comes from matching records, so a change in how they're written would break it quietly.
+  const market = (dir: string) => (existsSync(join(dir, "market.json")) ? json<MarketMonth[]>(dir, "market.json") : []);
+  const [oldMarket, newMarket] = [market(live), market(next)];
+  if (oldMarket.length) {
+    add(newMarket.length < oldMarket.length ? "stop" : "info", `${n(newMarket.length)} months on the market page (live: ${n(oldMarket.length)}).`);
+    const share = (months: MarketMonth[]) => { const ready = months.reduce((sum, month) => sum + month.sales - month.offPlan, 0); return ready ? months.reduce((sum, month) => sum + month.mortgaged, 0) / ready : 0; };
+    const usual = share(oldMarket.slice(-12));
+    for (const month of newMarket.filter((item) => item.month > oldMarket.at(-1)!.month)) limit(Math.abs(share([month]) - usual), [0, 0, 0.12, 0.25], `${pct(share([month]))} of ready homes sold in ${month.month} had a mortgage (usually ${pct(usual)}).`);
+  }
   const arabic = json<{ areas: Record<string, string> }>(next, "arabicNames.json").areas;
   for (const area of after.areas.filter((name) => !before.areas.includes(name))) add(arabic[area] ? "info" : "warn", `New area: ${area}${arabic[area] ? ` (${arabic[area]})` : ", which has no Arabic name in the export"}.`);
   return findings;

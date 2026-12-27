@@ -65,7 +65,7 @@ describe("the menu on phones", () => {
     for (const [language, start] of [["en", ""], ["ar", "/ar"]] as const) {
       setLanguage(language);
       const menu = /<nav id="main-menu"[\s\S]*?<\/nav>/.exec(renderToStaticMarkup(<Header meta={null} />))![0];
-      expect([...menu.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual(["find", "areas", "buildings", "areas/map", "compare", "rent-or-buy"].map((path) => `${start}/${path}`));
+      expect([...menu.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual(["find", "areas", "buildings", "areas/map", "market", "compare", "rent-or-buy"].map((path) => `${start}/${path}`));
       if (language === "ar") expect(menu.replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
     }
   });

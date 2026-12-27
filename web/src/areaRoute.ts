@@ -3,12 +3,12 @@
 
 import type { Language } from "./language";
 
-export interface AreaRoute { section: "areas" | "buildings" | "rent-or-buy" | "compare" | "find"; language: Language; /** Null for the list. "buildings" for the page that compares those. */ slug: string | null }
+export interface AreaRoute { section: "areas" | "buildings" | "rent-or-buy" | "compare" | "find" | "market"; language: Language; /** Null for the list. "buildings" for the page that compares those. */ slug: string | null }
 
 export function readAreaRoute(pathname: string): AreaRoute | null {
   const buildings = /^(\/ar)?\/compare\/buildings\/?$/.exec(pathname);
   if (buildings) return { section: "compare", language: buildings[1] ? "ar" : "en", slug: "buildings" };
-  const single = /^(\/ar)?\/(rent-or-buy|compare|find)\/?$/.exec(pathname);
+  const single = /^(\/ar)?\/(rent-or-buy|compare|find|market)\/?$/.exec(pathname);
   if (single) return { section: single[2] as AreaRoute["section"], language: single[1] ? "ar" : "en", slug: null };
   const match = /^(\/ar)?\/(areas|buildings)(?:\/([a-z0-9-]+))?\/?$/.exec(pathname);
   return match && { language: match[1] ? "ar" : "en", section: match[2] as AreaRoute["section"], slug: match[3] ?? null };
@@ -34,6 +34,9 @@ export const compareBuildingsPath = (language: Language, slugs: string[] = [], h
 
 /** The page that finds areas for a goal, a home and a budget. What follows # stays in the browser. */
 export const findPath = (language: Language): string => `${language === "ar" ? "/ar" : ""}/find`;
+
+/** The whole market by month. */
+export const marketPath = (language: Language): string => `${language === "ar" ? "/ar" : ""}/market`;
 
 /** The map of all areas. */
 export const mapPath = (language: Language): string => areaPath("map", language);

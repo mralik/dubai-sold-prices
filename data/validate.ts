@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { DLD_PARQUET_PATH } from "../server/dataMode";
 import { addMonths } from "../server/plan";
 import { rows, sqlString, withDuckDb } from "./duckdb";
-import { newestRentGlob } from "./rawFiles";
+import { newestExportGlob, newestRentGlob } from "./rawFiles";
 
 const EXPECTED_COLUMNS = [
   "transaction_id", "instance_date", "area_name_en", "master_project", "project_name", "property_type",
@@ -310,6 +310,20 @@ async function main() {
       WHERE registration='off-plan' AND latest >= '${addMonths(latest, 1 - QUIET_MONTHS)}-01' AND project NOT IN (SELECT project FROM ready) AND project NOT IN (SELECT project FROM let) GROUP BY 1 HAVING count(*) >= ${MIN_ON_THE_WAY}`));
   const wrong = unfinished.filter((row) => { const own = waiting.find(([place]) => place === row.place)?.[1]; return own?.sales !== Number(row.sales) || own.projects !== Number(row.projects); });
   if (waiting.length !== unfinished.length || wrong.length) throw new Error(`Homes on the way validation failed: ${waiting.length} areas, SQL says ${unfinished.length}. Different: ${JSON.stringify(wrong.slice(0, 3))}. Run npm run data:rents.`);
+  // The market page: every month counted again from the raw export, pairing each sale with its own mortgage.
+  const { loadMarket } = await import("../server/market");
+  const { HOME_LOANS } = await import("./market");
+  const market = loadMarket() ?? [];
+  const rawSales = newestExportGlob(resolve("data/raw"), await readdir(resolve("data/raw")));
+  const paired = await withDuckDb((db) => rows(db, `WITH raw AS (SELECT transaction_id AS id, trans_group_en AS kind, procedure_name_en AS step, concat_ws('|', instance_date, area_name_en, try_cast(procedure_area AS DOUBLE), coalesce(project_name_en, ''), coalesce(building_name_en, '')) AS home
+        FROM read_csv(${sqlString(rawSales)}, header=true, all_varchar=true, null_padding=true)),
+      sold AS (SELECT h.*, home, row_number() OVER (PARTITION BY home, registration ORDER BY id) AS turn FROM read_parquet(${sqlString(historyFile)}) h JOIN raw ON id = transaction_id AND kind = 'Sales'),
+      lent AS (SELECT home, row_number() OVER (PARTITION BY home ORDER BY id) AS turn, true AS loan FROM raw WHERE kind = 'Mortgages' AND step IN (${HOME_LOANS.map(sqlString).join(", ")}))
+    SELECT substr(instance_date, 1, 7) AS month, count(*)::INT AS sales, count(*) FILTER (WHERE registration='off-plan')::INT AS off_plan, count(*) FILTER (WHERE registration='ready' AND loan)::INT AS mortgaged FROM sold LEFT JOIN lent USING (home, turn) GROUP BY 1 ORDER BY 1`));
+  // These counts include the unusually low prices that the page leaves out: under 1% of any month.
+  const off = paired.filter((row, i) => { const own = market[i]; const slack = Number(row.sales) * 0.01 + 1; return !own || own.month !== row.month || own.sales > Number(row.sales) || Number(row.sales) - own.sales > slack || Math.abs(Number(row.off_plan) - own.offPlan) > slack || Math.abs(Number(row.mortgaged) - own.mortgaged) > slack; });
+  if (!market.length || market.length !== paired.length || off.length) throw new Error(`Market validation failed: ${market.length} months, SQL says ${paired.length}. Different: ${JSON.stringify(off.slice(0, 3))}. Run npm run data:market.`);
+  console.log(`Market page: ${market.length} months match the raw files.`);
   console.table(comparisons);
   console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, homes on the way in " + unfinished.length + " areas, " + historyChecked + ", and " + rentsChecked + ".");
 }

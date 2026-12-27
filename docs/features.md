@@ -21,6 +21,7 @@ What each part of the site does, and the rules behind its figures. The [README](
 - **Rent or buy.** [A calculator](https://dubai.thealik.com/rent-or-buy) that compares what renting and buying the same home would cost, starting from the prices and rents of an area or building. See [Rent or buy](#rent-or-buy).
 - **A map to compare places.** The same kind of home across Dubai, by price per sq ft, rent, gross yield or price change in a year. Tap a circle for its figures and page. See [Map](#map).
 - **Find areas that fit.** [Say what you want](https://dubai.thealik.com/find): buy to live in, buy to rent out, or rent, with a home and a budget. It lists the areas that match past deals, with the reason for each and what to watch for. See [Finding areas](#finding-areas).
+- **The market by month.** [Sales across Dubai](https://dubai.thealik.com/market), their total value, the off-plan share and the share of ready homes bought with a mortgage, by month and by year since 2015. See [Market](#market).
 - **Off-plan or ready.** Buyers can choose either, to live in or to rent out. Choosing off-plan shows how prices changed from launch to after handover in 437 finished projects, beside ready homes over the same time. See [Finding areas](#finding-areas).
 - **Homes on the way.** Each area page counts the off-plan sales in projects that aren't handed over yet, with the area's yearly rent contracts for scale. See [Area pages](#area-pages).
 - **Areas side by side.** [Compare](https://dubai.thealik.com/compare) two to four areas for the same kind of home: ready and off-plan prices, rent, gross yield, sales and yearly prices. A link keeps the choice. [Buildings](https://dubai.thealik.com/compare/buildings) can be compared the same way. See [Comparing areas and buildings](#comparing-areas-and-buildings).
@@ -172,6 +173,15 @@ Each area and community with at least 10 sales of one kind of home has a page, a
 - **A new place** without a point is listed under the map, and `npm run cf:pages` names it so its position can be added.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). `server/areaPoints.json` and `server/mapShapes.json` are under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/), not this repository's licence.
+
+## Market
+
+`/market` (`/ar/market` in Arabic) covers all of Dubai: the newest month beside the same month a year earlier, the last 24 months, and every year since 2015. The figures are in the page, so it reads no database rows.
+
+- **Same sales as everywhere else.** Apartments, villas and townhouses, without the unusually low prices. A part year is compared only with the same months of the year before.
+- **Mortgages are an estimate.** The records don't link a mortgage to its sale. A ready sale counts when a mortgage was registered on the same day for a home of the same size in the same area, project and building, and two sales never share one mortgage (`data/market.ts`). The typical loan matched this way is 80% of the price, and under 1% of the loans since 2020 are larger than the price. About 1 in 20 ready sales has a matching mortgage in the two months after, which isn't counted.
+- **The rest aren't "cash".** Some loans are registered later or in another way, so the page doesn't call them that.
+- **Checked each month.** `data:validate` counts every month again from the raw files, and the monthly update warns when the mortgage share moves far from the usual one.
 
 ## Client report and share card
 

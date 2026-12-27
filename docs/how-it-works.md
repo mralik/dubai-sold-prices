@@ -89,6 +89,7 @@ server/
   areaPages.ts         the figures on each area page, in both languages
   priceChange.ts       yearly price changes for the map, each project against itself
   offPlanHistory.ts    off-plan prices against those after handover, by year
+  market.ts            the whole market by month, for its own page (counted in data/market.ts)
   homesOnTheWay.ts     off-plan sales not handed over yet, for each area
   buildingStanding.ts  where a building stands among the others in its area
   areaStanding.ts      where an area stands among the others, on its own page

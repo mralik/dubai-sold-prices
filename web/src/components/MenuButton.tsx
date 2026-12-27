@@ -1,6 +1,6 @@
 import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { areaPath, buildingPath, comparePath, findPath, mapPath, rentBuyPath } from "../areaRoute";
+import { areaPath, buildingPath, comparePath, findPath, mapPath, marketPath, rentBuyPath } from "../areaRoute";
 import { t, useLanguage } from "../language";
 
 /** The site's main links, for screens too narrow to show them all in the header. */
@@ -26,11 +26,11 @@ export function MenuButton() {
   }, [open]);
   const links = [
     [t("Find areas"), findPath(language)], [t("Areas"), areaPath(null, language)], [t("Buildings"), buildingPath(null, language)],
-    [t("Map"), mapPath(language)], [t("Compare"), comparePath(language)], [t("Rent or buy"), rentBuyPath(language)],
+    [t("Map"), mapPath(language)], [t("Market"), marketPath(language)], [t("Compare"), comparePath(language)], [t("Rent or buy"), rentBuyPath(language)],
   ] as const;
   const Icon = open ? X : Menu;
   return (
-    // The Arabic links are wider, so two of them wait for more room (see Header).
+    // The Arabic links are wider, so some of them wait for more room (see Header).
     <div ref={box} className={language === "ar" ? "xl:hidden" : "lg:hidden"}>
       <button ref={button} type="button" aria-expanded={open} aria-controls="main-menu" aria-label={t("Menu")} onClick={() => setOpen(!open)}
         className="focus-ring tap grid size-9 shrink-0 place-items-center rounded-full border border-line/10 bg-line/[0.03] text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300">

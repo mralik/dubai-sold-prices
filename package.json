@@ -24,6 +24,7 @@
     "data:monthly": "tsx data/monthly.ts",
     "data:publish": "tsx data/publish.ts",
     "data:history": "tsx data/history.ts",
+    "data:market": "tsx data/market.ts",
     "data:rents": "DATA_MODE=dld tsx data/rents.ts",
     "data:arabic": "DATA_MODE=dld tsx data/arabicNames.ts",
     "data:validate": "DATA_MODE=dld tsx data/validate.ts",

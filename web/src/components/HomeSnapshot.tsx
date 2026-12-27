@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { getSnapshot, type Snapshot } from "../api";
+import { marketPath } from "../areaRoute";
 import { aed, salesCount } from "../format";
 import type { HomeData } from "../homeData";
 import { lazyPart } from "../lazyPart";
@@ -67,7 +68,8 @@ export default function HomeSnapshot({ onAsk, initial }: Props) {
         <div className="min-w-0">
           <h2 id="snapshot-heading" className="font-display text-2xl font-bold text-ink-100">{t("Latest month")} · {snapshot.monthLabel}</h2>
         </div>
-        {snapshot.sampleData && <p className="rounded-full border border-line/10 bg-line/[0.04] px-3 py-1 text-xs font-semibold tracking-wide text-ink-300 uppercase">{t("Sample data")}</p>}
+        {snapshot.sampleData ? <p className="rounded-full border border-line/10 bg-line/[0.04] px-3 py-1 text-xs font-semibold tracking-wide text-ink-300 uppercase">{t("Sample data")}</p>
+          : <a href={marketPath(language)} className="focus-ring tap rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400">{t("See the whole market")}</a>}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

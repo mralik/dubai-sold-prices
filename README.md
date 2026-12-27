@@ -13,6 +13,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Answers questions with evidence.** "What did 1-bed apartments in JVC sell for?" gives a median, the usual range and the sales themselves, with off-plan and ready homes apart.
 - **Checks a price or a rent.** "Is AED 1.2M fair for a 1-bed apartment in JVC?" shows where it sits among past deals for similar homes.
 - **Covers rents, gross yields and yearly prices** since 2015.
+- **Follows the market.** [Monthly sales, the off-plan share and the mortgage share](https://dubai.thealik.com/market) for all of Dubai since 2015.
 - **Helps people choose.** An [area finder](https://dubai.thealik.com/find), a [map](https://dubai.thealik.com/areas/map), side-by-side [comparisons](https://dubai.thealik.com/compare) and a [rent-or-buy calculator](https://dubai.thealik.com/rent-or-buy).
 - **Has a page for each area and busy building,** such as [JVC](https://dubai.thealik.com/areas/jvc) and [Princess Tower](https://dubai.thealik.com/buildings/princess-tower).
 - **Works in Arabic,** right to left, from the question to the printed report.
