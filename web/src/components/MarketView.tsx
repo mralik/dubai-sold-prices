@@ -6,6 +6,7 @@ import { mapPath, marketPath } from "../areaRoute";
 import { monthLong, monthShort, num } from "../format";
 import { getLanguage, t } from "../language";
 import { against, billions, byYear, HOMES, monthsFor, mortgageShare, offPlanShare, readHomes, recentMonths, sameMonthLastYear, yearLine, type Homes } from "../market";
+import { PriceTrendCard } from "./PriceTrendCard";
 import { AreaShell, CopyLink, Crumbs, TITLE_ROW, ToolLink } from "./AreaView";
 
 const MarketChart = lazy(() => import("./MarketCharts").then((module) => ({ default: module.MarketChart })));
@@ -26,7 +27,7 @@ export function MarketView({ market: figures, meta }: { market: MarketFigures | 
   const market = figures && monthsFor(figures, homes);
   const last = market?.at(-1);
   const heading = <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("The Dubai property market, month by month")}</h1>;
-  if (!market || !last) {
+  if (!figures || !market || !last) {
     return (
       <AreaShell path={marketPath} meta={meta}>
         <Crumbs section="market" />
@@ -91,6 +92,8 @@ export function MarketView({ market: figures, meta }: { market: MarketFigures | 
         <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("Sales counts for recent months may rise as late registrations are added.")}</p>
       </section>
 
+      <PriceTrendCard prices={figures.prices} homes={homes} lastMonth={last.month} />
+
       <div className="flex flex-wrap gap-2" role="group" aria-label={t("Period")}>
         <button type="button" aria-pressed={view === "months"} onClick={() => setView("months")} className={choice(view === "months")}>{t("Last 24 months")}</button>
         <button type="button" aria-pressed={view === "years"} onClick={() => setView("years")} className={choice(view === "years")}>{t("Every year since {year}", { year: market[0]!.month.slice(0, 4) })}</button>
@@ -135,6 +138,7 @@ export function MarketView({ market: figures, meta }: { market: MarketFigures | 
           <li>{t("Homes are apartments, villas and townhouses. Land, offices and shops aren't counted, and unusually low prices are left out.")}</li>
           <li>{t("A ready home counts as mortgaged when a mortgage was registered the same day for a home of the same size in the same building or project. The records don't link the two, so it's an estimate.")}</li>
           <li>{t("The other buyers didn't all pay cash. Some loans are registered later or in another way.")}</li>
+          <li>{t("The price lines follow ready homes with the same number of bedrooms in the same project. Off-plan homes are left out, because developers set those prices, and so are sales without a project name. The lines start in 2020, as earlier years had too few sales to compare well.")}</li>
           <li>{t("These are past sales, not a forecast.")}</li>
         </ul>
       </section>

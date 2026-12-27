@@ -1,6 +1,7 @@
 // The sums and sentences on the market page. Every sentence is worked out from the figures.
 
-import type { MarketFigures, MarketMonth } from "../../server/market";
+import type { MarketCounts, MarketMonth } from "../../server/market";
+import type { QuarterPrice } from "../../server/priceTrend";
 import { monthLong, num } from "./format";
 import { isArabic, t } from "./language";
 
@@ -21,7 +22,7 @@ export const HOMES: Homes[] = ["all", "apartments", "villas"];
 /** What the address asks for: #homes=villas */
 export const readHomes = (hash: string): Homes => HOMES.find((item) => item === new URLSearchParams(hash.replace(/^#/, "")).get("homes")) ?? "all";
 
-export const monthsFor = ({ apartments, villas }: MarketFigures, homes: Homes): MarketMonth[] =>
+export const monthsFor = ({ apartments, villas }: MarketCounts, homes: Homes): MarketMonth[] =>
   homes === "all" ? apartments.map((month, i) => ({ ...addUp([month, villas[i]!], month.month), month: month.month })) : homes === "villas" ? villas : apartments;
 
 /** Inside a sentence. */
@@ -65,4 +66,27 @@ export function yearLine(months: MarketMonth[], homes: Homes = "all"): string | 
   return percent < 0 ? t("From {from} to {to}, {sales} {homes} were sold: {percent}% fewer than in the same months a year earlier.", values)
     : percent > 0 ? t("From {from} to {to}, {sales} {homes} were sold: {percent}% more than in the same months a year earlier.", values)
       : t("From {from} to {to}, {sales} {homes} were sold, about as many as in the same months a year earlier.", { from: values.from, to: values.to, sales: values.sales, homes: values.homes });
+}
+
+/** "Q4 2026". */
+export const quarterName = (quarter: string): string => t("Q{quarter} {year}", { quarter: quarter.slice(5), year: quarter.slice(0, 4) });
+
+/** The newest quarter against the same one a year earlier, in percent. Null without that quarter. */
+export function yearlyPriceChange(prices: QuarterPrice[]): number | null {
+  const last = prices.at(-1);
+  const before = last && prices.find(({ quarter }) => quarter === yearBefore(last.quarter));
+  return last && before ? ((100 + last.change) / (100 + before.change) - 1) * 100 : null;
+}
+
+/** "Apartments: 5% lower than a year earlier, and 50% higher than in Q1 2020." */
+export function priceLine(prices: QuarterPrice[], name: string): string | null {
+  const year = yearlyPriceChange(prices);
+  if (year === null) return null;
+  const moved = (change: number, since: "year" | "start"): string => {
+    const values = { percent: Math.abs(Math.round(change)), quarter: quarterName(prices[0]!.quarter) };
+    if (values.percent === 0) return since === "year" ? t("about the same as a year earlier") : t("about the same as in {quarter}", { quarter: values.quarter });
+    if (since === "year") return change < 0 ? t("{percent}% lower than a year earlier", { percent: values.percent }) : t("{percent}% higher than a year earlier", { percent: values.percent });
+    return change < 0 ? t("{percent}% lower than in {quarter}", values) : t("{percent}% higher than in {quarter}", values);
+  };
+  return t("{homes}: {year}, and {start}.", { homes: name, year: moved(year, "year"), start: moved(prices.at(-1)!.change, "start") });
 }

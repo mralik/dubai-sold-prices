@@ -11,7 +11,8 @@
 import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { MarketFigures } from "../server/market";
+import type { MarketCounts, MarketFigures } from "../server/market";
+import { buildPriceTrend, type TrendSale } from "../server/priceTrend";
 import type { SaleRecord } from "../server/sampleData";
 import { findUnusualSales } from "../server/unusual";
 import { rows, sqlString, withDuckDb } from "./duckdb";
@@ -21,7 +22,7 @@ import { newestExportGlob } from "./rawFiles";
 export const HOME_LOANS = ["Mortgage Registration", "Delayed Mortgage", "Lease to Own Registration", "Lease Finance Registration", "Delayed Sell Lease to Own Registration"];
 
 /** `input` is the raw export, and `unusual` the ids of sales at unusually low prices, which are left out as everywhere else. */
-export async function countMarket(input: string, history: string, unusual: Iterable<string>): Promise<MarketFigures> {
+export async function countMarket(input: string, history: string, unusual: Iterable<string>): Promise<MarketCounts> {
   const ids = [...unusual];
   return withDuckDb(async (db) => {
     await db.run("CREATE TEMP TABLE unusual (id VARCHAR)");
@@ -46,8 +47,12 @@ export async function countMarket(input: string, history: string, unusual: Itera
   });
 }
 
-export async function writeMarket(input: string, unusual: Iterable<string>): Promise<void> {
-  const figures = await countMarket(input, resolve("data/processed/sales.history.parquet"), unusual);
+/** `sales` are all sales since 2015 without the unusually low prices, and `unusual` the ids of those. */
+export async function writeMarket(input: string, sales: (TrendSale & Pick<SaleRecord, "property_type">)[], unusual: Iterable<string>): Promise<void> {
+  const counts = await countMarket(input, resolve("data/processed/sales.history.parquet"), unusual);
+  const to = counts.apartments.at(-1)!.month;
+  const prices = (apartments: boolean) => buildPriceTrend(sales.filter((sale) => (sale.property_type === "apartment") === apartments), to);
+  const figures: MarketFigures = { ...counts, prices: { apartments: prices(true), villas: prices(false) } };
   const out = resolve("data/processed/market.json");
   await writeFile(`${out}.tmp`, JSON.stringify(figures), "utf8");
   await rename(`${out}.tmp`, out);
@@ -58,5 +63,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { from } = JSON.parse(await readFile(resolve("data/processed/sales.parquet.meta.json"), "utf8")) as { from: string };
   const sales = await withDuckDb((db) => rows(db, `SELECT * REPLACE (price_aed::DOUBLE AS price_aed, price_per_sqft::DOUBLE AS price_per_sqft, size_sqft::DOUBLE AS size_sqft)
     FROM read_parquet(${sqlString(resolve("data/processed/sales.history.parquet"))})`)) as unknown as (SaleRecord & { building_name: string })[];
-  await writeMarket(newestExportGlob(resolve("data/raw"), await readdir(resolve("data/raw"))), findUnusualSales(sales, from).keys());
+  const unusual = findUnusualSales(sales, from);
+  await writeMarket(newestExportGlob(resolve("data/raw"), await readdir(resolve("data/raw"))), sales.filter((sale) => !unusual.has(sale.transaction_id)), unusual.keys());
 }

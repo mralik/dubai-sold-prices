@@ -7,10 +7,11 @@ import { withDuckDb } from "../data/duckdb";
 import { countMarket } from "../data/market";
 import { renderPage } from "../data/renderPage";
 import type { MarketFigures, MarketMonth } from "../server/market";
+import { buildPriceTrend, type TrendSale } from "../server/priceTrend";
 import { readAreaRoute } from "../web/src/areaRoute";
 import { MarketView } from "../web/src/components/MarketView";
 import { setLanguage } from "../web/src/language";
-import { against, billions, byYear, monthsFor, mortgageShare, offPlanShare, readHomes, yearLine } from "../web/src/market";
+import { against, billions, byYear, monthsFor, mortgageShare, offPlanShare, priceLine, readHomes, yearLine } from "../web/src/market";
 
 afterEach(() => setLanguage("en"));
 
@@ -20,9 +21,13 @@ const market: MarketMonth[] = [2025, 2026].flatMap((year) => Array.from({ length
   return { month: `${year}-${String(i + 1).padStart(2, "0")}`, sales, offPlan: sales / 2, value: sales * 2_000_000, mortgaged: year === 2025 ? 100 : 120 };
 }));
 
+/** The first quarter, then each quarter from Q3 2025 but the third. */
+function trend(changes: number[]) { return ["2020-1", "2025-3", "2025-4", "2026-3", "2026-4"].map((quarter, i) => ({ quarter, change: changes[i]!, sales: 500 })); }
+
 /** Villas are a tenth of the sales, and all of those that are ready have a mortgage. */
 const villas = market.map((month) => ({ ...month, sales: month.sales / 10, offPlan: month.offPlan / 10, value: month.value / 10, mortgaged: month.offPlan / 10 }));
-const figures: MarketFigures = { apartments: market.map((month, i) => ({ month: month.month, sales: month.sales - villas[i]!.sales, offPlan: month.offPlan - villas[i]!.offPlan, value: month.value - villas[i]!.value, mortgaged: month.mortgaged - villas[i]!.mortgaged })), villas };
+const figures: MarketFigures = { apartments: market.map((month, i) => ({ month: month.month, sales: month.sales - villas[i]!.sales, offPlan: month.offPlan - villas[i]!.offPlan, value: month.value - villas[i]!.value, mortgaged: month.mortgaged - villas[i]!.mortgaged })), villas,
+  prices: { apartments: trend([0, 30, 50, 60, 52]), villas: trend([0, 60, 100, 140, 132]) } };
 
 describe("counting the market", () => {
   it("matches a mortgage to a sale of the same home on the same day, once", async () => {
@@ -53,6 +58,36 @@ describe("counting the market", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("the price trend", () => {
+  const sale = (instance_date: string, project_name: string, price_per_sqft: number, registration: TrendSale["registration"] = "ready"): TrendSale => ({ instance_date, project_name, price_per_sqft, registration, rooms: "1" });
+  const many = (count: number, ...args: Parameters<typeof sale>) => Array.from({ length: count }, () => sale(...args));
+
+  it("doesn't move when dearer homes sell, only when prices do", () => {
+    // Every home gains 10%, while sales shift from the cheap project to the dear one: the plain median triples.
+    const sales = [...many(9, "2020-01-10", "Cheap", 1000), ...many(1, "2020-01-10", "Dear", 3000), ...many(1, "2020-04-10", "Cheap", 1100), ...many(9, "2020-04-10", "Dear", 3300)];
+    expect(buildPriceTrend(sales, "2020-06")).toEqual([{ quarter: "2020-1", change: 0, sales: 10 }, { quarter: "2020-2", change: 10, sales: 10 }]);
+  });
+
+  it("leaves out off-plan homes, sales without a project and years before 2020", () => {
+    const real = [...many(5, "2020-01-10", "Tower", 1000), ...many(5, "2020-04-10", "Tower", 1200)];
+    const others = [...many(50, "2020-04-10", "Tower", 9000, "off-plan"), ...many(50, "2020-04-10", "Unspecified project", 9000), ...many(50, "2019-04-10", "Tower", 9000)];
+    expect(buildPriceTrend([...real, ...others], "2020-06")).toEqual(buildPriceTrend(real, "2020-06"));
+  });
+
+  it("waits for two months of a new quarter", () => {
+    const sales = [...many(5, "2020-01-10", "Tower", 1000), ...many(5, "2020-04-10", "Tower", 1200)];
+    expect(buildPriceTrend(sales, "2020-04").map(({ quarter }) => quarter)).toEqual(["2020-1"]);
+    expect(buildPriceTrend(sales, "2020-05").map(({ quarter }) => quarter)).toEqual(["2020-1", "2020-2"]);
+  });
+
+  it("compares with a year earlier and with the start", () => {
+    // 152 against 150 is 1% more. 232 against 200 is 16% more.
+    expect(priceLine(figures.prices.apartments, "Apartments")).toBe("Apartments: 1% higher than a year earlier, and 52% higher than in Q1 2020.");
+    expect(priceLine(figures.prices.villas, "Villas")).toBe("Villas: 16% higher than a year earlier, and 132% higher than in Q1 2020.");
+    expect(priceLine(figures.prices.villas.slice(0, 2), "Villas")).toBeNull();
   });
 });
 
@@ -105,7 +140,7 @@ describe("the market page", () => {
 
   it("shows the newest month beside the same month a year earlier", async () => {
     const html = await renderPage(<MarketView market={figures} meta={null} />);
-    for (const text of ["November 2026", ">600<", "40% fewer than in November 2025", "AED 1.2B", ">50%<", ">40%<", "20% in November 2025", "an estimate", "not a forecast", "All homes", "Villas and townhouses"]) expect(html).toContain(text);
+    for (const text of ["November 2026", ">600<", "40% fewer than in November 2025", "AED 1.2B", ">50%<", ">40%<", "20% in November 2025", "an estimate", "not a forecast", "All homes", "Villas and townhouses", "Prices of ready homes since Q1 2020", "Q4 2026 is not a full quarter."]) expect(html).toContain(text);
   });
 
   it("is in Arabic too", async () => {

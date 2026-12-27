@@ -325,6 +325,23 @@ async function main() {
   const off = paired.filter((row, i) => { const own = market[i]; const slack = Number(row.sales) * 0.02 + 2; return !own || own.month !== row.month || own.kind !== row.kind || own.sales > Number(row.sales) || Number(row.sales) - own.sales > slack || Math.abs(Number(row.off_plan) - own.offPlan) > slack || Math.abs(Number(row.mortgaged) - own.mortgaged) > slack; });
   if (!market.length || market.length !== paired.length || off.length) throw new Error(`Market validation failed: ${market.length} months, SQL says ${paired.length}. Different: ${JSON.stringify(off.slice(0, 3))}. Run npm run data:market.`);
   console.log(`Market page: ${market.length / 2} months of apartments and of villas match the raw files.`);
+  // The price trend: with its own figures taken away, no quarter may be left above or below the homes' usual prices.
+  const priceQuarters = Object.entries(figures!.prices).flatMap(([homes, list]) => list.map((item) => ({ homes, ...item })));
+  const { findUnusualSales } = await import("../server/unusual");
+  const { from: recentFrom } = JSON.parse(await readFile(resolve("data/processed/sales.parquet.meta.json"), "utf8")) as { from: string };
+  const everySince2015 = await withDuckDb((db) => rows(db, `SELECT * REPLACE (price_aed::DOUBLE AS price_aed, price_per_sqft::DOUBLE AS price_per_sqft, size_sqft::DOUBLE AS size_sqft) FROM read_parquet(${sqlString(historyFile)})`)) as unknown as Parameters<typeof findUnusualSales>[0];
+  const tooLow = [...findUnusualSales(everySince2015, recentFrom)];
+  const leftOver = await withDuckDb((db) => rows(db, `WITH trend(kind, quarter, change, sales) AS (VALUES ${priceQuarters.map((item) => `(${sqlString(item.homes)}, ${sqlString(item.quarter)}, ${item.change}::DOUBLE, ${item.sales})`).join(", ")}),
+      cells AS (SELECT CASE property_type WHEN 'apartment' THEN 'apartments' ELSE 'villas' END AS kind, lower(trim(project_name)) AS project, rooms, year(instance_date::DATE) || '-' || quarter(instance_date::DATE) AS quarter, ln(median(price_per_sqft)) AS price, count(*) AS n
+        FROM read_parquet(${sqlString(historyFile)}) WHERE registration = 'ready' AND instance_date >= '2020-01-01' AND lower(trim(project_name)) NOT IN ('', '-', 'n/a') AND lower(trim(project_name)) NOT LIKE 'unspecified%'
+          AND transaction_id NOT IN (${["", ...tooLow].map(sqlString).join(", ")}) GROUP BY ALL),
+      flat AS (SELECT cells.*, price - ln(1 + change / 100) AS rest, sales FROM cells JOIN trend USING (kind, quarter)),
+      gaps AS (SELECT *, rest - sum(n * rest) OVER (PARTITION BY kind, project, rooms) / sum(n) OVER (PARTITION BY kind, project, rooms) AS gap FROM flat)
+    SELECT kind, quarter, sum(n * gap) / sum(n) AS gap, sum(n)::INT AS n, any_value(sales) AS sales FROM gaps GROUP BY 1, 2 ORDER BY 1, 2`));
+  // The page's figures are rounded to 0.1%.
+  const wrongQuarters = leftOver.filter((row) => Math.abs(Number(row.gap)) > 0.001 || Number(row.n) !== Number(row.sales));
+  if (leftOver.length !== priceQuarters.length || !leftOver.length || wrongQuarters.length) throw new Error(`Price trend validation failed: ${leftOver.length} of ${priceQuarters.length} quarters found. Different: ${JSON.stringify(wrongQuarters.slice(0, 3))}. Run npm run data:market.`);
+  console.log(`Price trend: ${leftOver.length} quarters fit the sales, with at most ${(Math.max(...leftOver.map((row) => Math.abs(Number(row.gap)))) * 100).toFixed(2)}% left over.`);
   console.table(comparisons);
   console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, homes on the way in " + unfinished.length + " areas, " + historyChecked + ", and " + rentsChecked + ".");
 }

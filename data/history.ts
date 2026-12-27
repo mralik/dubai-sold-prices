@@ -45,7 +45,7 @@ export async function buildHistoryFile(input: string): Promise<void> {
   await save("history.json", history);
   await writePriceChanges(counted, meta.from);
   await writeOffPlanHistory(counted, `${HISTORY_FROM}-01`);
-  await writeMarket(input, unusual.keys());
+  await writeMarket(input, counted, unusual.keys());
   // Single sales are only shown for the recent months, so only those ids are needed.
   const recentUnusual = sales.filter((sale) => unusual.has(sale.transaction_id) && sale.instance_date >= `${meta.from}-01`).map((sale) => sale.transaction_id);
   await save("unusual.json", recentUnusual);

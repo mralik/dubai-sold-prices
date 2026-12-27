@@ -121,7 +121,7 @@ export async function compareWithLive(live: string, next: string, places: string
   const handovers = (dir: string) => (existsSync(join(dir, "offPlanHistory.json")) ? json<{ years: unknown[] } | null>(dir, "offPlanHistory.json")?.years.length ?? 0 : 0);
   if (handovers(live)) add(handovers(next) < handovers(live) ? "stop" : "info", `${handovers(next)} handover years in the off-plan history (live: ${handovers(live)}).`);
   // The mortgage share comes from matching records, so a change in how they're written would break it quietly.
-  const market = (dir: string): MarketFigures => (existsSync(join(dir, "market.json")) ? json<MarketFigures>(dir, "market.json") : { apartments: [], villas: [] });
+  const market = (dir: string): MarketFigures => (existsSync(join(dir, "market.json")) ? json<MarketFigures>(dir, "market.json") : { apartments: [], villas: [], prices: { apartments: [], villas: [] } });
   const [oldFigures, newFigures] = [market(live), market(next)];
   for (const homes of ["apartments", "villas"] as const) {
     const [oldMarket, newMarket] = [oldFigures[homes], newFigures[homes]];
@@ -130,6 +130,17 @@ export async function compareWithLive(live: string, next: string, places: string
     const share = (months: MarketMonth[]) => { const ready = months.reduce((sum, month) => sum + month.sales - month.offPlan, 0); return ready ? months.reduce((sum, month) => sum + month.mortgaged, 0) / ready : 0; };
     const usual = share(oldMarket.slice(-12));
     for (const month of newMarket.filter((item) => item.month > oldMarket.at(-1)!.month)) limit(Math.abs(share([month]) - usual), [0, 0, 0.12, 0.25], `${pct(share([month]))} of ready ${homes} sold in ${month.month} had a mortgage (usually ${pct(usual)}).`);
+  }
+  // New sales move past quarters of the price trend a little: by under 2% when tested on the 2025 and 2026 data.
+  for (const homes of ["apartments", "villas"] as const) {
+    const [old, now] = [oldFigures.prices?.[homes] ?? [], newFigures.prices?.[homes] ?? []];
+    if (!old.length) continue;
+    const at = (list: typeof old, quarter: string) => 100 + (list.find((item) => item.quarter === quarter)?.change ?? NaN);
+    // The live data's newest quarter may still have been filling up.
+    const revised = Math.max(0, ...old.slice(0, -1).map(({ quarter }) => Math.abs(at(now, quarter) / at(old, quarter) - 1)));
+    limit(Number.isNaN(revised) ? 1 : revised, [0, 0, 0.03, 0.1], `Past quarters of the price trend for ${homes} moved by up to ${pct(revised)}.`);
+    const [before, last] = now.slice(-2);
+    if (before && last) limit((100 + last.change) / (100 + before.change), [0.8, 0.9, 1.1, 1.2], `Prices of ready ${homes} moved ${change((100 + last.change) / (100 + before.change))} in the newest quarter.`);
   }
   const arabic = json<{ areas: Record<string, string> }>(next, "arabicNames.json").areas;
   for (const area of after.areas.filter((name) => !before.areas.includes(name))) add(arabic[area] ? "info" : "warn", `New area: ${area}${arabic[area] ? ` (${arabic[area]})` : ", which has no Arabic name in the export"}.`);
