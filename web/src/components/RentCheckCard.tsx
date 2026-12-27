@@ -58,7 +58,7 @@ export function RentCheckCard({ result }: { result: AskResult }) {
   ];
   return (
     <section className="card px-5 py-6 sm:px-7" aria-labelledby="rent-check-heading">
-      <h2 id="rent-check-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100">
+      <h2 id="rent-check-heading" className="flex items-center gap-2 section-title">
         <Gauge className="size-4 text-ink-500" aria-hidden />
         {t("This rent against past contracts")}
       </h2>

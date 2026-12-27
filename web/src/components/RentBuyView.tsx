@@ -133,7 +133,7 @@ export function RentBuyView({ places, meta }: { places: RentBuyPlace[]; meta: Pa
   ];
   const cost = (value: number | null) => (value === null ? "–" : <bdi className="whitespace-nowrap">{value < 0 ? `−${dirhams(-value)}` : dirhams(value)}</bdi>);
   const slug = place.id.replace(/^\w+:/, "");
-  const heading = "flex items-center gap-2 text-sm font-semibold text-ink-100";
+  const heading = "flex items-center gap-2 section-title";
 
   return (
     <AreaShell path={(to) => rentBuyPath(to) + query} meta={meta}>

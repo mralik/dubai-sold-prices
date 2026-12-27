@@ -27,7 +27,7 @@ export function SideBySide({ result }: { result: AskResult }) {
   const labels = figures(result.areas[0]!).map((figure) => figure.label);
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="sides-heading">
-      <h2 id="sides-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100">
+      <h2 id="sides-heading" className="flex items-center gap-2 section-title">
         <Columns3 className="size-4 text-ink-500" aria-hidden />
         {t("Side by side")}
       </h2>

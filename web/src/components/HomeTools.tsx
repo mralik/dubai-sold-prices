@@ -8,7 +8,7 @@ const CARD = "card focus-ring group flex h-full w-full items-center gap-2.5 px-3
 function Tool({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
   return (
     <>
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-gulf-400/30 bg-gulf-400/10 text-gulf-300"><Icon className="size-[18px]" aria-hidden /></span>
+      <Icon className="size-5 shrink-0 text-gulf-300" aria-hidden />
       <span className="text-sm leading-snug font-semibold text-ink-100 group-hover:text-gulf-300 sm:mt-3 sm:text-base">{title}</span>
       <span className="mt-1 hidden text-sm leading-relaxed text-ink-400 sm:block">{text}</span>
     </>

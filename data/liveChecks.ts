@@ -11,7 +11,7 @@ import type { AskResult } from "../server/ask";
 import { SALE_ROOMS, SALE_TYPES, type SalesFile } from "../server/saleRows";
 
 /** Pages of every kind, in both languages. */
-export const PAGES = ["", "areas", "areas/map", "areas/jvc", "buildings", "market", "sales", "compare", "find", "rent-or-buy"].flatMap((page) => [`/${page}`, page ? `/ar/${page}` : "/ar"]);
+export const PAGES = ["", "areas", "areas/map", "areas/jvc", "buildings", "market", "sales", "compare", "find", "rent-or-buy", "about-data"].flatMap((page) => [`/${page}`, page ? `/ar/${page}` : "/ar"]);
 const RECORDS = "/records/jvc.json";
 const EXAMPLE = "/answers/en-0.json";
 

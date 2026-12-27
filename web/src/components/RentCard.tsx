@@ -39,7 +39,7 @@ export function RentCard({ result }: { result: Pick<AskResult, "rent" | "dataAtt
   const head = "py-2 pe-4 text-start font-medium";
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="rent-heading">
-      <h2 id="rent-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100">
+      <h2 id="rent-heading" className="flex items-center gap-2 section-title">
         <KeyRound className="size-4 text-ink-500" aria-hidden />
         {heading}
       </h2>

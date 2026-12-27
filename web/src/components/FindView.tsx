@@ -209,7 +209,7 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
 
       <section aria-labelledby="matches-heading">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="matches-heading" className="text-base font-semibold text-ink-100"><span role="status">
+          <h2 id="matches-heading" className="section-title"><span role="status">
             {invalid ? t("Areas that fit") : t("Areas that fit: {count}", { count: matches.length })}{homeName && <span className="font-normal text-ink-400"> · {homeName}</span>}
           </span></h2>
           {matches.length > 1 && <a href={comparePath(language, matches.slice(0, 4).map(({ place }) => place.slug), home) + (status === "offPlan" ? "&prices=off-plan" : "")} className="focus-ring inline-flex items-center gap-2 rounded-xl bg-gulf-300 px-4 py-2 text-sm font-semibold text-night-850 hover:opacity-90"><ArrowLeftRight className="size-4" aria-hidden />{matches.length > 4 ? t("Compare the first four") : t("Compare these")}</a>}
@@ -231,7 +231,7 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
       {status === "offPlan" && history && <OffPlanCard history={history} dataTo={meta?.dataTo ?? null} />}
 
       <section className="card space-y-2 px-5 py-5 text-sm leading-relaxed text-ink-400 sm:px-7" aria-labelledby="how-heading">
-        <h2 id="how-heading" className="text-sm font-semibold text-ink-100">{t("How this works")}</h2>
+        <h2 id="how-heading" className="section-title">{t("How this works")}</h2>
         <p>{t("An area fits when its usual (median) price or rent for this home is within your budget, from at least 20 deals in the last 12 months. The order follows only what you chose. There is no hidden score.")}</p>
         <p>{t("Yields are before service charges, empty months, fees and tax. Past price changes don't tell you what happens next, so they never affect the order.")}</p>
         <p>{t("This sorts official records. It isn't advice to buy or rent. The records don't show building quality, service charges, schools, transport or views, so check those before you decide.")}</p>

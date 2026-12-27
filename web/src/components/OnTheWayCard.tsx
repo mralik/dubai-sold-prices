@@ -23,8 +23,8 @@ export function OnTheWayCard({ figures, wait }: { figures: OnTheWayFigures; wait
   const one = figures.projects === 1;
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="on-the-way-heading">
-      <h2 id="on-the-way-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Construction className="size-4 text-ink-500" aria-hidden />{t("Homes on the way")}</h2>
-      <p className="mt-3 font-display text-2xl font-bold tracking-tight text-gold-200 tabular-nums">{num(figures.sales)}</p>
+      <h2 id="on-the-way-heading" className="flex items-center gap-2 section-title"><Construction className="size-4 text-ink-500" aria-hidden />{t("Homes on the way")}</h2>
+      <p className="mt-3 key-figure">{num(figures.sales)}</p>
       <p className="mt-1 text-sm leading-relaxed text-ink-300">{one ? t("off-plan sales here, in 1 project that isn't handed over yet.") : t("off-plan sales here, in {projects} projects that aren't handed over yet.", { projects: num(figures.projects) })}</p>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-300">
         {figures.rented !== null && `${t("For scale, {count} yearly rent contracts started here in the last 12 months.", { count: num(figures.rented) })} `}

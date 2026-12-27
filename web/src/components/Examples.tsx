@@ -9,8 +9,9 @@ export function Examples({ examples, onPick }: { examples: string[]; onPick: (q:
     <div className="mt-5">
       <p className="mb-3 text-[11px] font-semibold tracking-[0.18em] text-ink-500 uppercase">{t("Try asking")}</p>
       <ul className="flex flex-wrap gap-2">
-        {examples.map((q) => (
-          <li key={q}>
+        {examples.map((q, i) => (
+          // Phones show two different kinds of question.
+          <li key={q} className={i % 2 ? "max-sm:hidden" : ""}>
             <AskLink
               question={q}
               onAsk={onPick}

@@ -71,7 +71,7 @@ function Card({ kind, name, homes, about, line, links, note }: { kind: Kind; nam
   if (!home) return null;
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="standing-heading">
-      <h2 id="standing-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><ChartNoAxesColumn className="size-4 shrink-0 text-ink-500" aria-hidden /><span>{kind === "area" ? t("How {place} compares", { place: name }) : t("How this building compares")}</span></h2>
+      <h2 id="standing-heading" className="flex items-center gap-2 section-title"><ChartNoAxesColumn className="size-4 shrink-0 text-ink-500" aria-hidden /><span>{kind === "area" ? t("How {place} compares", { place: name }) : t("How this building compares")}</span></h2>
       <p className="mt-1 text-xs text-ink-500">{about}</p>
       {homes.length > 1 && (
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={t("Home")}>

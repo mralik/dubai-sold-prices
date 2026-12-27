@@ -35,7 +35,7 @@ export function activeLink(path: string, hrefs: string[]): string | null {
 }
 
 /**
- * The site's main links, for screens too narrow to show them all in the header.
+ * The site's main links, for phones. Wider screens have HeaderNav.
  * The browser opens and closes it (a popover), so it also works before the page's code has loaded.
  * It closes on a tap outside or Escape by itself. Its look and movement are in index.css.
  * Older browsers have no popovers, so there the button and the second effect do the same work.
@@ -53,13 +53,13 @@ export function MenuButton({ meta }: { meta: PageMeta | null }) {
     // The browser can bring the page back from memory with the menu still open.
     window.addEventListener("pagehide", close);
     // The button goes away on a wide screen, and the menu shouldn't be back when the screen is narrow again.
-    const wide = window.matchMedia(language === "ar" ? "(min-width: 80rem)" : "(min-width: 64rem)");
+    const wide = window.matchMedia("(min-width: 48rem)");
     wide.addEventListener("change", close);
     return () => {
       window.removeEventListener("pagehide", close);
       wide.removeEventListener("change", close);
     };
-  }, [language]);
+  }, []);
   useEffect(() => {
     if (!open || hasPopover()) return;
     const outside = (event: PointerEvent) => { if (!menu.current?.contains(event.target as Node) && !button.current?.contains(event.target as Node)) setOpen(false); };
@@ -80,8 +80,7 @@ export function MenuButton({ meta }: { meta: PageMeta | null }) {
   const active = activeLink(path, sections.flatMap(({ links }) => links.map(({ href }) => href)));
   const Icon = open ? X : Menu;
   return (
-    // The Arabic links are wider, so some of them wait for more room (see Header).
-    <div className={language === "ar" ? "xl:hidden" : "lg:hidden"}>
+    <div className="md:hidden">
       <button ref={button} type="button" popoverTarget="main-menu" onClick={() => { if (!hasPopover()) setOpen(!open); }} aria-expanded={open} aria-controls="main-menu" aria-label={t("Menu")}
         className="focus-ring tap grid size-9 shrink-0 place-items-center rounded-full border border-line/10 bg-line/[0.03] text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300">
         <Icon className="size-4" aria-hidden />

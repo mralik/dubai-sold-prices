@@ -220,7 +220,7 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
       </section>
 
       <section aria-labelledby="figures-heading">
-        <h2 id="figures-heading" className="text-sm font-semibold text-ink-100"><span className="inline-block first-letter:uppercase">{homeName}</span></h2>
+        <h2 id="figures-heading" className="section-title"><span className="inline-block first-letter:uppercase">{homeName}</span></h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
           <Measure icon={Building2} title={t("Ready price")} rows={price("ready")} colors={colors} />
           <Measure icon={Coins} title={t("Off-plan price")} rows={price("offPlan")} colors={colors} />
@@ -250,7 +250,7 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
       )}
 
       <section aria-labelledby="pages-heading">
-        <h2 id="pages-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><ArrowLeftRight className="size-4 text-ink-500" aria-hidden />{words.more}</h2>
+        <h2 id="pages-heading" className="flex items-center gap-2 section-title"><ArrowLeftRight className="size-4 text-ink-500" aria-hidden />{words.more}</h2>
         <ul className="mt-3 flex flex-wrap gap-2">
           {places.map((place) => <li key={place.slug}><a href={pathOf(place.slug, language)} className={chip}><bdi>{place.name}</bdi><ChevronRight className="size-3.5 text-ink-500 rtl:-scale-x-100" aria-hidden /></a></li>)}
           <li><a href={pathOf(null, language)} className={`${chip} font-semibold text-gulf-300`}>{words.all}</a></li>

@@ -260,7 +260,7 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
       {failed && !ready ? <ErrorState message={t("The sales couldn't be loaded. Check your connection and try again.")} onRetry={() => setTries((count) => count + 1)} /> : (
         <section ref={results} tabIndex={-1} className="card scroll-mt-20 overflow-hidden outline-none" aria-labelledby="sales-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 pb-4 sm:px-7">
-            <h2 id="sales-heading" className="flex items-center gap-2 text-base font-semibold text-ink-100"><ReceiptText className="size-4 shrink-0 text-ink-500" aria-hidden />
+            <h2 id="sales-heading" className="flex items-center gap-2 section-title"><ReceiptText className="size-4 shrink-0 text-ink-500" aria-hidden />
               <span role="status">{!ready ? t("Loading sales…") : wish.unusual ? t("Unusually low prices: {count}", { count: num(sales.length) }) : t("Matching sales: {count}", { count: num(sales.length) })}</span></h2>
             {shown.length > 0 && <p className="text-xs text-ink-400 tabular-nums">{t("Showing {from} to {to}", { from: num((page - 1) * PAGE_SIZE + 1), to: num((page - 1) * PAGE_SIZE + shown.length) })}</p>}
           </div>

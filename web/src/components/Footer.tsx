@@ -1,11 +1,13 @@
-import type { ReactNode } from "react";
+import { ArrowUpRight } from "lucide-react";
 import type { PageMeta } from "../api";
-import { dateShort, monthLong } from "../format";
+import { monthLong, salesCount } from "../format";
 import { DLD_SOURCE_URL, NOT_AFFILIATED_LINE } from "../dataSource";
 import { Logo } from "./Header";
-import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, mapPath, marketPath, rentBuyPath } from "../areaRoute";
+import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, mapPath, marketPath, rentBuyPath } from "../areaRoute";
 import { ARABIC_NAME } from "../arabic";
 import { getLanguage, isArabic, t } from "../language";
+import { salesPath } from "../sales";
+import { homePath } from "../shareLink";
 
 /** Source credit with a link to the original data, as the data.dubai licence asks. */
 export function SourceCredit({ href = DLD_SOURCE_URL, linkClassName = "font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400" }: { href?: string; linkClassName?: string }) {
@@ -18,62 +20,60 @@ export function SourceCredit({ href = DLD_SOURCE_URL, linkClassName = "font-medi
   );
 }
 
-function FooterLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener"
-      className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400"
-    >
-      {children}
-    </a>
-  );
+type Item = [label: string, href: string, outside?: boolean];
+const LINK = "focus-ring rounded transition-colors hover:text-gold-300";
+
+/** The link's label. An arrow marks one that leaves the site. */
+function Go({ item: [label, href, outside = false], className = LINK }: { item: Item; className?: string }) {
+  return outside
+    ? <a href={href} target="_blank" rel="noopener" className={`${className} inline-flex items-center gap-1`}><bdi>{label}</bdi><ArrowUpRight className="size-3.5 opacity-60 rtl:-scale-x-100" aria-hidden /></a>
+    : <a href={href} className={className}>{label}</a>;
 }
 
+/** Navy in both themes (see .site-footer in index.css). */
 export function Footer({ meta }: { meta: PageMeta | null }) {
+  const language = getLanguage();
+  const groups: { title: string; items: Item[] }[] = [
+    { title: t("Explore"), items: [[t("Areas"), areaPath(null, language)], [t("Buildings"), buildingPath(null, language)], [t("Map"), mapPath(language)], [t("Market"), marketPath(language)], [t("Sales records"), salesPath(language)]] },
+    { title: t("Tools"), items: [[t("Check a price"), `${homePath(language)}#question`], [t("Find areas"), findPath(language)], [t("Compare areas"), comparePath(language)], [t("Compare buildings"), compareBuildingsPath(language)], [t("Rent or buy"), rentBuyPath(language)]] },
+    { title: t("About"), items: [[t("About the data"), aboutDataPath(language)], [t("Privacy"), aboutDataPath(language, "privacy")], [t("Case study"), "https://thealik.com/work/dubai-sold-prices/", true], [t("Source code"), "https://github.com/mralik/dubai-sold-prices", true], [t("Contact"), "https://thealik.com/#contact", true]] },
+  ];
   return (
-    <footer className="relative border-t border-line/[0.06] bg-night-950/80 py-10 text-sm text-ink-400">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 sm:flex-row sm:justify-between sm:px-6">
-        <div className="flex items-start gap-3">
-          <Logo />
-          <div>
-            <p className="font-display font-bold text-ink-100">{t("Dubai Sold Prices")}</p>
-            {isArabic()
-              ? <p className="mt-1 text-xs text-ink-500" lang="en" dir="ltr">Dubai Sold Prices</p>
-              : <p className="font-arabic text-xs text-ink-500" lang="ar" dir="rtl">{ARABIC_NAME}</p>}
+    <footer className="site-footer relative text-sm text-ink-400">
+      <div className="mx-auto max-w-6xl px-4 pt-12 pb-8 sm:px-6 sm:pt-16">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.7fr_1fr_1fr_1fr]">
+          <div className="col-span-2 md:col-span-1">
+            <div className="flex items-start gap-3">
+              <Logo />
+              <div>
+                <p className="font-display font-bold text-ink-100">{t("Dubai Sold Prices")}</p>
+                {isArabic()
+                  ? <p className="mt-1 text-xs text-ink-500" lang="en" dir="ltr">Dubai Sold Prices</p>
+                  : <p className="font-arabic text-xs text-ink-500" lang="ar" dir="rtl">{ARABIC_NAME}</p>}
+              </div>
+            </div>
+            <p className="mt-5 max-w-xs leading-relaxed text-ink-300">{t("What Dubai homes really sold for, from official records.")}</p>
+            {meta && !meta.sampleData && <p className="mt-3 text-xs leading-relaxed">{t("Data to {month}", { month: monthLong(meta.dataTo) })} · {salesCount(meta.totalSales)}</p>}
           </div>
+          {groups.map(({ title, items }, i) => (
+            // On phones the third group has a row of its own, so its links share the two columns.
+            <nav key={title} aria-label={title} className={i === 2 ? "max-md:col-span-2" : ""}>
+              <h2 className="text-xs font-semibold tracking-[0.12em] text-gold-300 uppercase rtl:tracking-normal">{title}</h2>
+              <ul className={`mt-3 text-ink-300 ${i === 2 ? "max-md:grid max-md:grid-cols-2 max-md:gap-x-6" : ""}`}>{items.map((item) => <li key={item[0]}><Go item={item} className={`${LINK} py-[7px] ${item[2] ? "" : "inline-block"}`} /></li>)}</ul>
+            </nav>
+          ))}
         </div>
-        <div className="max-w-xl space-y-2 text-xs leading-relaxed">
-          {meta?.sampleData ? (
-            <p><strong className="font-semibold text-ink-300">{t("Demo with sample data.")}</strong> {t("All figures are synthetic and for illustration only; the sample runs to {month}.", { month: monthLong(meta.dataTo) })}</p>
-          ) : (
-            <>
-              <p><strong className="font-semibold text-ink-300">{t(meta?.dataSourceLabel ?? "DLD data")}.</strong> {meta && [
-                meta.historyFrom
-                  ? t("Coverage {from}–{to}, with yearly figures since {year}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo), year: meta.historyFrom })
-                  : t("Coverage {from}–{to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) }),
-                t("Latest included transaction {date}.", { date: dateShort(meta.latestTransactionDate) }),
-                meta.rents ? t("Rents cover {from}–{to}, with yearly figures since {year}.", { from: monthLong(meta.rents.windowFrom), to: monthLong(meta.rents.windowTo), year: meta.rents.from }) : "",
-              ].filter(Boolean).join(" ")}</p>
-              <p><SourceCredit /></p>
-            </>
-          )}
-          {!meta?.sampleData && <p>{t("Page visits are counted by Cloudflare, without cookies. Your questions and the numbers you type aren't part of the count.")}</p>}
+
+        <div className="mt-12 space-y-1.5 border-t border-line/10 pt-6 text-xs leading-relaxed">
+          {meta?.sampleData
+            ? <p><strong className="font-semibold text-ink-300">{t("Demo with sample data.")}</strong> {t("All figures are synthetic and for illustration only; the sample runs to {month}.", { month: monthLong(meta.dataTo) })}</p>
+            : <p><SourceCredit linkClassName="focus-ring rounded font-medium text-ink-300 underline decoration-line/30 underline-offset-2 transition-colors hover:text-gold-300" /></p>}
           <p>{t("For information only, not a valuation, financial advice or investment advice.")}</p>
-          <p>
-            © {new Date().getFullYear()} {t("Built by")} <FooterLink href="https://thealik.com"><bdi>Ali Kalantari</bdi></FooterLink> ·{" "}
-            <a href={areaPath(null, getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Prices by area")}</a> ·{" "}
-            <a href={buildingPath(null, getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Prices by building")}</a> ·{" "}
-            <a href={mapPath(getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Map")}</a> ·{" "}
-            <a href={marketPath(getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Market")}</a> ·{" "}
-            <a href={findPath(getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Find areas")}</a> ·{" "}
-            <a href={comparePath(getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Compare areas")}</a> ·{" "}
-            <a href={compareBuildingsPath(getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Compare buildings")}</a> ·{" "}
-            <a href={rentBuyPath(getLanguage())} className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 transition-colors hover:text-gold-400">{t("Rent or buy")}</a> ·{" "}
-            <FooterLink href="https://thealik.com/work/dubai-sold-prices/">{t("Case study")}</FooterLink> ·{" "}
-            <FooterLink href="https://github.com/mralik/dubai-sold-prices">{t("Source code")}</FooterLink>
-          </p>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line/10 pt-6 text-xs">
+          <p>© {new Date().getFullYear()} {t("Dubai Sold Prices")}</p>
+          <p>{t("Built in Dubai by")} <Go item={["Ali Kalantari", "https://thealik.com", true]} className={`${LINK} font-semibold text-ink-100`} /></p>
         </div>
       </div>
     </footer>

@@ -57,7 +57,7 @@ export function SearchBox({ value, onChange, onSubmit, loading }: Props) {
         if (value.trim().length < 3) inputRef.current?.focus();
         else onSubmit(value);
       }}
-      className="glow-border relative flex items-center rounded-2xl bg-night-850/90 p-2 shadow-[0_18px_40px_-24px_rgb(0_0_0/0.55)] backdrop-blur-xl transition focus-within:shadow-[0_20px_45px_-22px_rgb(14_140_127/0.32)]"
+      className="relative flex items-center rounded-2xl border border-line/15 bg-night-850 p-2 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition focus-within:border-gulf-400 focus-within:ring-3 focus-within:ring-gulf-400/20"
     >
       <label htmlFor="question" className="sr-only">{t("Ask about Dubai property sales")}</label>
       <Search className="ms-3 size-5 shrink-0 text-ink-500" aria-hidden />

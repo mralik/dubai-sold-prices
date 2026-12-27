@@ -27,6 +27,7 @@
     "data:market": "tsx data/market.ts",
     "data:rents": "DATA_MODE=dld tsx data/rents.ts",
     "data:arabic": "DATA_MODE=dld tsx data/arabicNames.ts",
+    "data:map-pictures": "tsx data/mapPictures.ts",
     "data:validate": "DATA_MODE=dld tsx data/validate.ts",
     "check:dist": "tsx data/checkDist.ts",
     "check:live": "tsx data/checkLive.ts",

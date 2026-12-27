@@ -21,7 +21,7 @@ export function PriceTrendCard({ prices, homes, lastMonth }: { prices: MarketFig
   return (
     <section className="card px-3 pt-5 pb-4 sm:px-6" aria-labelledby="prices-heading">
       <div className="px-2">
-        <h2 id="prices-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><TrendingUp className="size-4 text-ink-500" aria-hidden />{t("Prices of ready homes since {quarter}", { quarter: from })}</h2>
+        <h2 id="prices-heading" className="flex items-center gap-2 section-title"><TrendingUp className="size-4 text-ink-500" aria-hidden />{t("Prices of ready homes since {quarter}", { quarter: from })}</h2>
         <ul className="mt-2 space-y-1 text-sm leading-relaxed text-ink-300">{lines.map((line) => <li key={line.name}>{priceLine(line.prices, line.name)}</li>)}</ul>
         <p className="mt-2 max-w-3xl text-xs leading-relaxed text-ink-500">{t("Change in price per sq ft. Each project is compared only with itself, so the lines don't move just because more expensive homes sold.")}{partial && ` ${t("{period} is not a full quarter, so its dots are hollow.", { period: to })}`}</p>
       </div>

@@ -54,7 +54,7 @@ export function HistoryChart({ result, slots, note, printMode = false }: { resul
     <section className="card px-3 pt-5 pb-4 sm:px-6" aria-labelledby="history-heading">
       <div className="report-block">
         <div className="px-2">
-          <h2 id="history-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100">
+          <h2 id="history-heading" className="flex items-center gap-2 section-title">
             <HistoryIcon className="size-4 text-ink-500" aria-hidden />
             {title}
           </h2>

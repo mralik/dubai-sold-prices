@@ -32,7 +32,7 @@ function Comparison({ page }: { page: BuildingPage }) {
   ];
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="compare-heading">
-      <h2 id="compare-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Scale className="size-4 text-ink-500" aria-hidden />{t("Compared with the area")}</h2>
+      <h2 id="compare-heading" className="flex items-center gap-2 section-title"><Scale className="size-4 text-ink-500" aria-hidden />{t("Compared with the area")}</h2>
       <p className="mt-2 text-base text-ink-200">{comparisonLine(page)}</p>
       <ul className="mt-4 space-y-3">
         {bars.map((bar) => (
@@ -51,7 +51,7 @@ function LatestSales({ page }: { page: BuildingPage }) {
   const columns = "md:grid-cols-[7rem_minmax(0,1fr)_6rem_7rem_7rem]";
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="latest-heading">
-      <h2 id="latest-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><ReceiptText className="size-4 text-ink-500" aria-hidden />{t("Latest sales")}</h2>
+      <h2 id="latest-heading" className="flex items-center gap-2 section-title"><ReceiptText className="size-4 text-ink-500" aria-hidden />{t("Latest sales")}</h2>
       <div className={`mt-4 hidden gap-x-4 pb-2 text-xs text-ink-500 md:grid ${columns}`} aria-hidden><span>{t("Date")}</span><span>{t("Home")}</span><span className="text-end">{t("Size")}</span><span className="text-end">{t("Price")}</span><span className="text-end">{t("Per sq ft")}</span></div>
       <ul className="mt-3 divide-y divide-line/[0.06] border-t border-line/[0.06] md:mt-0">
         {page.latest.map((sale) => (
@@ -99,7 +99,7 @@ export function BuildingView({ page, rentBuy, sales = null, standing, closest, m
       {rentBuy && <RentBuyLink place={`building:${page.slug}`} home={rentBuy} />}
       {page.parts.length > 0 && (
         <section className="card px-5 py-5 sm:px-7" aria-labelledby="parts-heading">
-          <h2 id="parts-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Building2 className="size-4 text-ink-500" aria-hidden />{t("Buildings in this project")}</h2>
+          <h2 id="parts-heading" className="flex items-center gap-2 section-title"><Building2 className="size-4 text-ink-500" aria-hidden />{t("Buildings in this project")}</h2>
           <ul className="mt-3 grid text-sm sm:grid-cols-2 sm:gap-x-10">
             {page.parts.map((part) => <li key={part.name} className="flex justify-between gap-4 border-t border-line/[0.06] py-2.5"><bdi className="min-w-0 text-ink-200">{part.name}</bdi><span className="shrink-0 whitespace-nowrap text-ink-400 tabular-nums">{salesCount(part.count)}</span></li>)}
           </ul>
@@ -108,14 +108,14 @@ export function BuildingView({ page, rentBuy, sales = null, standing, closest, m
       )}
       {page.questions.length > 0 && (
         <section aria-labelledby="ask-heading">
-          <h2 id="ask-heading" className="text-sm font-semibold text-ink-100">{t("Ask more about this building")}</h2>
+          <h2 id="ask-heading" className="section-title">{t("Ask more about this building")}</h2>
           <ul className="mt-3 flex flex-wrap gap-2">
             {page.questions.map((question) => <li key={question}><a href={askPath(question, language)} className={chip}><CornerDownRight className="size-3.5 shrink-0 text-ink-500 rtl:-scale-x-100" aria-hidden /><bdi>{keepAmounts(question)}</bdi></a></li>)}
           </ul>
         </section>
       )}
       <section aria-labelledby="others-heading">
-        <h2 id="others-heading" className="text-sm font-semibold text-ink-100">{page.others.length > 0 ? t("Similar prices in {area}", { area: page.areaName }) : t("Other buildings")}</h2>
+        <h2 id="others-heading" className="section-title">{page.others.length > 0 ? t("Similar prices in {area}", { area: page.areaName }) : t("Other buildings")}</h2>
         <ul className="mt-3 flex flex-wrap gap-2">
           {page.others.map((other) => <li key={other.slug}><a href={buildingPath(other.slug, language)} className={chip}><bdi>{other.name}</bdi></a></li>)}
           <li><a href={buildingPath(null, language)} className={`${chip} font-semibold text-gulf-300`}>{t("All buildings")}<ChevronRight className="size-3.5 rtl:-scale-x-100" aria-hidden /></a></li>

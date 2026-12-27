@@ -11,6 +11,7 @@ import "../server/db";
 import api from "../server/app";
 import { areaData, pageMeta } from "../server/areaData";
 import { MAP_SLUG, pointFor } from "../server/areaMap";
+import { aboutData } from "../server/aboutData";
 import { getAreaPages } from "../server/areaPages";
 import { compareData } from "../server/compareAreas";
 import { findData } from "../server/findArea";
@@ -28,7 +29,7 @@ import type { HomeData } from "../web/src/homeData";
 import { PlaceCard } from "../web/src/components/PlaceCard";
 import { placeCard } from "../web/src/placeCard";
 import { homeMeta, metaFor } from "../web/src/areaMeta";
-import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, rentBuyPath } from "../web/src/areaRoute";
+import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, rentBuyPath } from "../web/src/areaRoute";
 import { salesPath } from "../web/src/sales";
 import { setLanguage, type Language } from "../web/src/language";
 import { cardKey, drawCards, type CardJob } from "./drawCards";
@@ -56,6 +57,7 @@ const sets = [
   { slugs: [null], path: (_slug: string | null, language: Language) => findPath(language), load: (_slug: string | null, language: Language) => findData(language) },
   { slugs: [null], path: (_slug: string | null, language: Language) => marketPath(language), load: () => marketData() },
   { slugs: [null], path: (_slug: string | null, language: Language) => salesPath(language), load: (_slug: string | null, language: Language) => salesData(language) },
+  { slugs: [null], path: (_slug: string | null, language: Language) => aboutDataPath(language), load: () => aboutData() },
 ];
 if (!loadMarket()) throw new Error("data/processed/market.json is missing. Run npm run data:market.");
 let bytes = 0;
@@ -87,7 +89,9 @@ for (const language of ["en", "ar"] satisfies Language[]) {
     mkdirSync(new URL(`.${path(null, language)}/`, dist), { recursive: true });
     for (const slug of names) {
       const data = JSON.parse(JSON.stringify(await load(slug, language))) as AreaData;
-      datePage(datesBefore, dates, path(slug, language), data, today);
+      // The small map is part of the design, so it doesn't change the page's date.
+      const { spot: _spot, ...figures } = data as AreaData & { spot?: unknown };
+      datePage(datesBefore, dates, path(slug, language), figures, today);
       const html = fillPage(template, {
         ...metaFor(data),
         language, path: path(slug, language), englishPath: path(slug, "en"), arabicPath: path(slug, "ar"),
@@ -136,7 +140,7 @@ const addresses = [{ en: "/", ar: "/ar", date: homeDate }, ...sets.flatMap(({ sl
 writeFileSync(new URL("sitemap.xml", dist), sitemap(addresses));
 writeFileSync(DATES, JSON.stringify(dates));
 console.log(`${Object.keys(dates).filter((path) => dates[path]!.hash !== datesBefore[path]?.hash).length} of ${Object.keys(dates).length} pages have new figures since the last build.`);
-console.log(`Wrote the home page in both languages, ${slugs.length * 2} area pages and ${buildingSlugs.length * 2} building pages, the calculator, the comparisons, the finder and the market page (${Math.round(bytes / addresses.length / 2 / 1024)} KB each on average) and sitemap.xml.`);
+console.log(`Wrote the home page in both languages, ${slugs.length * 2} area pages and ${buildingSlugs.length * 2} building pages, the calculator, the comparisons, the finder, the market page and the page about the data (${Math.round(bytes / addresses.length / 2 / 1024)} KB each on average) and sitemap.xml.`);
 
 const pictures = await drawCards(cards);
 console.log(`Wrote ${cards.length} preview pictures (${Math.round(pictures.bytes / cards.length / 1024)} KB each on average), ${pictures.drawn} of them newly drawn.`);

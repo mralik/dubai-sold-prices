@@ -86,7 +86,7 @@ html[data-wait] #root { visibility: hidden; }
   --glow-a: rgb(169 130 66 / 0.10);
   --glow-b: rgb(18 156 139 / 0.08);
   --glow-c: rgb(169 130 66 / 0.05);
-  --card-shadow: 0 1px 0 0 rgb(255 255 255 / 0.55) inset, 0 14px 32px -25px rgb(55 43 20 / 0.22);
+  --card-shadow: 0 1px 0 0 rgb(255 255 255 / 0.55) inset, 0 1px 2px 0 rgb(55 43 20 / 0.05);
   --sky-top: #e9dcc3;
   --sky-bottom: #f6efe2;
   --sky-edge: #a98242;
@@ -134,7 +134,7 @@ html[data-wait] #root { visibility: hidden; }
   --glow-a: rgb(25 179 160 / 0.10);
   --glow-b: rgb(184 148 82 / 0.09);
   --glow-c: rgb(63 80 160 / 0.10);
-  --card-shadow: 0 1px 0 0 rgb(255 255 255 / 0.035) inset, 0 16px 38px -22px rgb(0 0 0 / 0.55);
+  --card-shadow: 0 1px 0 0 rgb(255 255 255 / 0.035) inset, 0 1px 2px 0 rgb(0 0 0 / 0.3);
   --sky-top: #1a2540;
   --sky-bottom: #0b1120;
   --sky-edge: #b89452;
@@ -183,21 +183,14 @@ html[lang="ar"] :is(h1, .font-display) { line-height: 1.4 !important; }
   box-shadow: var(--card-shadow);
 }
 
-/* Static brass-to-teal edge reserved for the search box. */
-@utility glow-border {
-  position: relative;
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(120deg, var(--gold-400), var(--gulf-400), color-mix(in srgb, var(--gold-400) 25%, transparent), var(--gulf-400));
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-  }
+/* The title of a part of a page. */
+@utility section-title {
+  @apply font-display text-base font-bold text-ink-100 sm:text-lg;
+}
+
+/* The main figure in a small card. */
+@utility key-figure {
+  @apply font-display text-xl font-bold tracking-tight text-gold-200 tabular-nums sm:text-[1.75rem] sm:leading-9;
 }
 
 html.theme-transition, html.theme-transition * {
@@ -223,6 +216,9 @@ html.theme-transition, html.theme-transition * {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* The client report keeps its smaller titles, so its pages break where they did. */
+.report-paper .section-title { font-size: 0.875rem; line-height: 1.25rem; }
 
 /* Cards on the client report lose their frame. */
 .report-paper :is(.report-chart, .report-figures) .card {
@@ -329,4 +325,23 @@ html.theme-transition, html.theme-transition * {
 }
 [dir="rtl"] :is(.fade-start, .fade-end) {
   mask-image: linear-gradient(to left, transparent, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent);
+}
+
+/* The background of the small map on the area pages (AreaSpotMap). Drawn by data/mapPictures.ts. */
+.area-spot { background-color: var(--map-sea); background-repeat: no-repeat; background-image: url("./assets/map-light.svg"); }
+:root[data-theme="dark"] .area-spot { background-image: url("./assets/map-dark.svg"); }
+
+/* The footer is navy in both themes, a little lighter than the dark page above it. */
+.site-footer {
+  color-scheme: dark;
+  background: #101923;
+  --night-850: #18232f;
+  --ink-100: #f5f1e8;
+  --ink-300: #d3d8df;
+  --ink-400: #a8b2bf;
+  --ink-500: #8f9bab;
+  --line: #ffffff;
+  --gold-300: #cba970;
+  --gulf-300: #7ee8d8;
+  --gulf-400: #3fd3bd;
 }

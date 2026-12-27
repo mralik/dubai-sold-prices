@@ -14,7 +14,7 @@ export function BrowseAreas({ areas }: { areas: AreaPages }) {
   return (
     <section aria-labelledby="browse-heading">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="browse-heading" className="text-sm font-semibold text-ink-100">{t("Browse by area")}</h2>
+        <h2 id="browse-heading" className="section-title">{t("Browse by area")}</h2>
         <a href={areaPath(null, language)} className="focus-ring tap inline-flex items-center gap-1 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400">{t("See all {areas}", { areas: areasCount(areas.length) })}<ChevronRight className="size-4 rtl:-scale-x-100" aria-hidden /></a>
       </div>
       <ul className="mt-3 flex flex-wrap gap-2">

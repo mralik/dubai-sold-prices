@@ -49,7 +49,7 @@ export function BudgetCard({ result, onAsk }: { result: AskResult; onAsk: (quest
   const isBudget = budget.from === null && !isRent;
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="budget-heading">
-      <h2 id="budget-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100">
+      <h2 id="budget-heading" className="flex items-center gap-2 section-title">
         <Wallet className="size-4 text-ink-500" aria-hidden />
         {isList && budget.matching === 0 ? (isRent ? t("Areas with the lowest usual rents") : t("Areas with the lowest usual prices")) : limitHeading(budget)}
       </h2>

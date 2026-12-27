@@ -48,7 +48,7 @@ export function TrendChart({ result, printMode = false }: { result: AskResult; /
   return (
     <section className="card px-3 pt-5 pb-3 sm:px-6" aria-labelledby="chart-heading">
       <div className="px-2">
-        <h2 id="chart-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100">
+        <h2 id="chart-heading" className="flex items-center gap-2 section-title">
           <LineIcon className="size-4 text-ink-500" aria-hidden />
           {title}
         </h2>

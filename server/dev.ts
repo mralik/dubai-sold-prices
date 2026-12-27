@@ -8,6 +8,7 @@ import { buildingData } from "./buildingData";
 import { compareData } from "./compareAreas";
 import { findData } from "./findArea";
 import { salesData, salesFile } from "./salesRecords";
+import { aboutData } from "./aboutData";
 import { marketData } from "./market";
 import { rentBuyData } from "./rentOrBuy";
 import { getDb } from "./db";
@@ -41,6 +42,7 @@ app.get("/records/:file{[a-z0-9-]+\\.json}", async (c) => {
   return file ? c.json(file) : c.notFound();
 });
 
+app.get("/api/about-data", async (c) => c.json(await aboutData()));
 app.get("/api/market", async (c) => c.json(await marketData()));
 
 app.get("/api/find", async (c) => c.json(await findData(c.req.query("lang") === "ar" ? "ar" : "en")));

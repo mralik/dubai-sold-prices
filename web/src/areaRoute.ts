@@ -3,12 +3,12 @@
 
 import type { Language } from "./language";
 
-export interface AreaRoute { section: "areas" | "buildings" | "rent-or-buy" | "compare" | "find" | "market" | "sales"; language: Language; /** Null for the list. "buildings" for the page that compares those. */ slug: string | null }
+export interface AreaRoute { section: "areas" | "buildings" | "rent-or-buy" | "compare" | "find" | "market" | "sales" | "about-data"; language: Language; /** Null for the list. "buildings" for the page that compares those. */ slug: string | null }
 
 export function readAreaRoute(pathname: string): AreaRoute | null {
   const buildings = /^(\/ar)?\/compare\/buildings\/?$/.exec(pathname);
   if (buildings) return { section: "compare", language: buildings[1] ? "ar" : "en", slug: "buildings" };
-  const single = /^(\/ar)?\/(rent-or-buy|compare|find|market|sales)\/?$/.exec(pathname);
+  const single = /^(\/ar)?\/(rent-or-buy|compare|find|market|sales|about-data)\/?$/.exec(pathname);
   if (single) return { section: single[2] as AreaRoute["section"], language: single[1] ? "ar" : "en", slug: null };
   const match = /^(\/ar)?\/(areas|buildings)(?:\/([a-z0-9-]+))?\/?$/.exec(pathname);
   return match && { language: match[1] ? "ar" : "en", section: match[2] as AreaRoute["section"], slug: match[3] ?? null };
@@ -37,6 +37,9 @@ export const findPath = (language: Language): string => `${language === "ar" ? "
 
 /** The whole market by month. */
 export const marketPath = (language: Language): string => `${language === "ar" ? "/ar" : ""}/market`;
+
+/** Where the figures come from and what they can't show. A part of it can be opened, such as "privacy". */
+export const aboutDataPath = (language: Language, part?: "privacy"): string => `${language === "ar" ? "/ar" : ""}/about-data${part ? `#${part}` : ""}`;
 
 /** The map of all areas. */
 export const mapPath = (language: Language): string => areaPath("map", language);

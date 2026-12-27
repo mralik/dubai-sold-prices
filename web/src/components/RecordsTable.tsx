@@ -110,7 +110,7 @@ export function RecordsTable({ result, allHref = null }: { result: AskResult; /*
   return (
     <section className="card overflow-hidden" aria-label={title}>
       {records.length > 0 && <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 sm:px-7">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-100">
+        <h2 className="flex items-center gap-2 section-title">
           <Receipt className="size-4 text-ink-500" aria-hidden />
           {title}
         </h2>

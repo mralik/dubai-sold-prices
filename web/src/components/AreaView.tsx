@@ -12,6 +12,8 @@ import { salesPath } from "../sales";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
+import type { AreaSpot } from "../../../server/areaSpot";
+import { AreaSpotMap } from "./AreaSpotMap";
 import { OnTheWayCard } from "./OnTheWayCard";
 import { RentCard } from "./RentCard";
 import { SkipLink } from "./SkipLink";
@@ -35,7 +37,7 @@ export function AreaShell({ path, meta, children }: { /** This page's address in
 }
 
 export function Crumbs({ name, section = "areas" }: { name?: string; section?: AreaRoute["section"] | "compare-buildings" }) {
-  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : section === "compare-buildings" ? t("Compare buildings") : section === "find" ? t("Find areas") : section === "market" ? t("Market") : section === "sales" ? t("Sales records") : t("Rent or buy");
+  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : section === "compare-buildings" ? t("Compare buildings") : section === "find" ? t("Find areas") : section === "market" ? t("Market") : section === "sales" ? t("Sales records") : section === "about-data" ? t("About the data") : t("Rent or buy");
   const listPath = section === "areas" ? areaPath : buildingPath;
   const language = getLanguage();
   const link = "focus-ring tap rounded hover:text-gulf-300";
@@ -96,7 +98,7 @@ export function Tiles({ page }: { page: Pick<AreaPage, "main" | "mainYield" | "r
   const tiles = [
     { icon: Building2, label: t("Ready"), ...price(main.ready) },
     { icon: Coins, label: t("Off-plan"), ...price(main.offPlan) },
-    { icon: KeyRound, label: t("New rent a year"), ...(() => {
+    { icon: KeyRound, label: t("Annual rent"), ...(() => {
       const rent = page.rent?.rows.find((row) => row.type === main.type && row.rooms === main.rooms)?.new;
       return { value: dirhams(rent?.rent), hint: rent?.rent ? t("Median of new contracts") : t("Too few contracts") };
     })() },
@@ -104,12 +106,12 @@ export function Tiles({ page }: { page: Pick<AreaPage, "main" | "mainYield" | "r
   ];
   return (
     <section aria-labelledby="main-heading">
-      <h2 id="main-heading" className="text-sm font-semibold text-ink-100">{t("Most sold here: {home}", { home: main.home })}</h2>
+      <h2 id="main-heading" className="section-title">{t("Most sold here: {home}", { home: main.home })}</h2>
       <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map(({ icon: Icon, label, value, hint }) => (
-          <div key={label} className="card px-4 py-4 sm:px-5">
+          <div key={label} className="card row-span-3 grid grid-rows-subgrid gap-0 px-4 py-4 sm:px-5">
             <p className="flex items-center gap-2 text-xs font-medium text-ink-400"><Icon className="size-3.5 text-ink-500" aria-hidden />{label}</p>
-            <p className="mt-2 font-display text-lg font-bold tracking-tight text-gold-200 tabular-nums sm:text-2xl">{value}</p>
+            <p className="mt-2 key-figure">{value}</p>
             <p className="mt-1 text-xs text-ink-500">{hint}</p>
           </div>
         ))}
@@ -147,7 +149,7 @@ function HomeRow({ home }: { home: AreaHome }) {
 export function Homes({ page, building = false }: { page: Pick<AreaPage, "homes" | "otherSales">; building?: boolean }) {
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="homes-heading">
-      <h2 id="homes-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Table2 className="size-4 text-ink-500" aria-hidden />{t("Median prices by home")}</h2>
+      <h2 id="homes-heading" className="flex items-center gap-2 section-title"><Table2 className="size-4 text-ink-500" aria-hidden />{t("Median prices by home")}</h2>
       <p className="mt-1 text-xs text-ink-500">{t("Choose one to see the sales behind it.")}</p>
       <div className={`mt-4 hidden gap-x-4 pb-2 text-xs text-ink-500 sm:grid ${HOME_COLUMNS}`} aria-hidden><span>{t("Home")}</span><span>{t("Ready")}</span><span>{t("Off-plan")}</span></div>
       <ul className="mt-3 divide-y divide-line/[0.06] border-t border-line/[0.06] sm:mt-0">
@@ -201,7 +203,7 @@ function Projects({ page }: { page: AreaPage }) {
   if (page.projects.length === 0) return null;
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="projects-heading">
-      <h2 id="projects-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Building2 className="size-4 text-ink-500" aria-hidden />{t("Projects with the most sales")}</h2>
+      <h2 id="projects-heading" className="flex items-center gap-2 section-title"><Building2 className="size-4 text-ink-500" aria-hidden />{t("Projects with the most sales")}</h2>
       <ol className="mt-3 grid sm:grid-cols-2 sm:gap-x-10">
         {page.projects.map((project) => {
           const share = project.offPlan / project.count;
@@ -228,13 +230,14 @@ export function salesSummary(page: Pick<AreaPage, "sales" | "offPlan" | "ready" 
       : t("{sales} from {from} to {to}, {percent}% of them off-plan.", { ...dates, percent: Math.min(99, Math.max(1, Math.round((page.offPlan / page.sales) * 100))) });
 }
 
-export function AreaView({ page, onTheWay, wait, rentBuy, standing, meta }: { page: AreaPage; onTheWay: OnTheWayFigures | null; wait: number | null; rentBuy: string | null; standing: HomeStanding[]; meta: PageMeta | null }) {
+export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing, meta }: { page: AreaPage; spot?: AreaSpot | null; onTheWay: OnTheWayFigures | null; wait: number | null; rentBuy: string | null; standing: HomeStanding[]; meta: PageMeta | null }) {
   const language = getLanguage();
   const places = [...(page.parent ? [page.parent] : []), ...page.inside];
   return (
     <AreaShell path={(to) => areaPath(page.slug, to)} meta={meta}>
       <Crumbs name={page.name} />
-      <div className={TITLE_ROW}>
+      <div className="flex flex-col gap-5 md:flex-row md:justify-between md:gap-8">
+        <div className={`${TITLE_ROW} md:block`}>
         <div className="min-w-0">
           <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{page.name}{page.fullName && <span className="mt-1 block text-lg font-semibold tracking-normal text-ink-300 sm:text-2xl">{page.fullName}</span>}</h1>
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">
@@ -245,7 +248,9 @@ export function AreaView({ page, onTheWay, wait, rentBuy, standing, meta }: { pa
               <span>{[page.official.length ? t("Official area: {area}", { area: page.official.join(t(", ")) }) : "", page.subtitle ?? ""].filter(Boolean).join(" · ").replace(/^m/, "M")}</span></p>
           )}
         </div>
-        <CopyLink />
+        <div className="contents md:mt-5 md:block"><CopyLink /></div>
+        </div>
+        {spot && <AreaSpotMap spot={spot} name={page.name} />}
       </div>
       <SectionNav items={[page.main !== null && ["main-heading", t("Overview")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], page.trends.length > 0 && ["trends", t("By year")],
         page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")], onTheWay !== null && ["on-the-way-heading", t("Being built")], page.projects.length > 0 && ["projects-heading", t("Projects")]]} />
@@ -260,7 +265,7 @@ export function AreaView({ page, onTheWay, wait, rentBuy, standing, meta }: { pa
       <Projects page={page} />
       {page.questions.length > 0 && (
         <section aria-labelledby="ask-heading">
-          <h2 id="ask-heading" className="text-sm font-semibold text-ink-100">{t("Ask more about {place}", { place: page.name })}</h2>
+          <h2 id="ask-heading" className="section-title">{t("Ask more about {place}", { place: page.name })}</h2>
           <ul className="mt-3 flex flex-wrap gap-2">
             {page.questions.map((question) => <li key={question}><a href={askPath(question, language)} className={chip}><CornerDownRight className="size-3.5 shrink-0 text-ink-500 rtl:-scale-x-100" aria-hidden /><span className="first-letter:uppercase">{keepAmounts(question)}</span></a></li>)}
           </ul>
@@ -268,12 +273,12 @@ export function AreaView({ page, onTheWay, wait, rentBuy, standing, meta }: { pa
       )}
       {places.length > 0 && (
         <section aria-labelledby="near-heading">
-          <h2 id="near-heading" className="text-sm font-semibold text-ink-100">{t("In the same official area")}</h2>
+          <h2 id="near-heading" className="section-title">{t("In the same official area")}</h2>
           <ul className="mt-3 flex flex-wrap gap-2">{places.map((place) => <li key={place.slug}><a href={areaPath(place.slug, language)} className={chip}>{place.name}</a></li>)}</ul>
         </section>
       )}
       <section aria-labelledby="similar-heading">
-        <h2 id="similar-heading" className="text-sm font-semibold text-ink-100">{page.similar.length && page.main ? t("Closest median prices for {home}", { home: page.main.home }) : t("Other areas")}</h2>
+        <h2 id="similar-heading" className="section-title">{page.similar.length && page.main ? t("Closest median prices for {home}", { home: page.main.home }) : t("Other areas")}</h2>
         <ul className="mt-3 flex flex-wrap gap-2">
           {page.similar.map((place) => <li key={place.slug}><a href={areaPath(place.slug, language)} className={chip}>{place.name}</a></li>)}
           <li><a href={areaPath(null, language)} className={`${chip} font-semibold text-gulf-300`}>{t("All areas")}</a></li>

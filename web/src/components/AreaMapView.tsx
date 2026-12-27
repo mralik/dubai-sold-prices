@@ -292,7 +292,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
         </div>
       </div>
       <section className="card px-5 py-5 sm:px-7" aria-labelledby="ranked-heading">
-        <h2 id="ranked-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><List className="size-4 text-ink-500" aria-hidden />{t("{metric}, highest first: {home}", { metric: metricLabel, home: home.label })}</h2>
+        <h2 id="ranked-heading" className="flex items-center gap-2 section-title"><List className="size-4 text-ink-500" aria-hidden />{t("{metric}, highest first: {home}", { metric: metricLabel, home: home.label })}</h2>
         <ol className="mt-3 divide-y divide-line/[0.06]">
           {rows.map(({ place, value, sales }, i) => (
             <li key={place.slug}>

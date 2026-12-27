@@ -53,8 +53,8 @@ export function MarketView({ market: figures, meta }: { market: MarketFigures | 
   const tiles = [
     { icon: BarChart3, label: t("Homes sold"), value: num(last.sales), hint: before ? against(last.sales, before.sales, before.month, "count") : "" },
     { icon: Coins, label: t("Total value"), value: billions(last.value), hint: before ? against(last.value, before.value, before.month, "value") : "" },
-    { icon: Building2, label: t("Off-plan, of all sales"), value: percent(offPlanShare(last)), hint: was(offPlanShare) },
-    { icon: Landmark, label: t("Estimated mortgage share, ready homes"), value: percent(mortgageShare(last)), hint: was(mortgageShare) },
+    { icon: Building2, label: t("Off-plan share"), value: percent(offPlanShare(last)), hint: [t("Of all sales"), was(offPlanShare)].filter(Boolean).join(" · ") },
+    { icon: Landmark, label: t("Est. mortgage share"), value: percent(mortgageShare(last)), hint: [t("Ready homes only"), was(mortgageShare)].filter(Boolean).join(" · ") },
   ];
   const choice = (on: boolean) => `focus-ring tap rounded-full border px-3.5 py-1.5 text-sm transition ${on ? "border-gulf-400/50 bg-gulf-400/15 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`;
   const charts = [
@@ -79,13 +79,13 @@ export function MarketView({ market: figures, meta }: { market: MarketFigures | 
       </div>
 
       <section aria-labelledby="latest-heading">
-        <h2 id="latest-heading" className="mb-3 text-sm font-semibold text-ink-100">{named(monthLong(last.month))}</h2>
+        <h2 id="latest-heading" className="mb-3 section-title">{named(monthLong(last.month))}</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {tiles.map(({ icon: Icon, label, value, hint }) => (
-            <div key={label} className="card px-4 py-4 sm:px-5">
+            <div key={label} className="card row-span-3 grid grid-rows-subgrid gap-0 px-4 py-4 sm:px-5">
               <p className="flex items-start gap-2 text-xs font-medium text-ink-400"><Icon className="mt-px size-3.5 shrink-0 text-ink-500" aria-hidden />{label}</p>
-              <p className="mt-2 font-display text-lg font-bold tracking-tight text-gold-200 tabular-nums sm:text-2xl">{value}</p>
-              {hint && <p className="mt-1 text-xs leading-relaxed text-ink-400">{hint}</p>}
+              <p className="mt-2 key-figure">{value}</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-400">{hint}</p>
             </div>
           ))}
         </div>
@@ -102,7 +102,7 @@ export function MarketView({ market: figures, meta }: { market: MarketFigures | 
       {charts.map(({ kind, icon: Icon, title, note }) => (
         <section key={kind} className="card px-3 pt-5 pb-4 sm:px-6" aria-labelledby={`${kind}-heading`}>
           <div className="px-2">
-            <h2 id={`${kind}-heading`} className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Icon className="size-4 text-ink-500" aria-hidden />{title}</h2>
+            <h2 id={`${kind}-heading`} className="flex items-center gap-2 section-title"><Icon className="size-4 text-ink-500" aria-hidden />{title}</h2>
             <p className="mt-0.5 text-xs leading-relaxed text-ink-500">{[note, view === "years" && partYear ? t(kind === "sales" ? "{period} is not a full year, so its bar is lighter." : "{period} is not a full year, so its dots are hollow.", { period: partYear }) : ""].filter(Boolean).join(" ")}</p>
           </div>
           <div className="mt-4 min-h-72">
@@ -133,7 +133,7 @@ export function MarketView({ market: figures, meta }: { market: MarketFigures | 
       </section>
 
       <section className="card px-5 py-5 sm:px-7" aria-labelledby="how-heading">
-        <h2 id="how-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Info className="size-4 text-ink-500" aria-hidden />{t("How these are counted")}</h2>
+        <h2 id="how-heading" className="flex items-center gap-2 section-title"><Info className="size-4 text-ink-500" aria-hidden />{t("How these are counted")}</h2>
         <ul className="mt-3 max-w-3xl list-disc space-y-2 ps-5 text-sm leading-relaxed text-ink-300">
           <li>{t("Homes are apartments, villas and townhouses. Land, offices and shops aren't counted, and unusually low prices are left out.")}</li>
           <li>{t("A ready home counts as mortgaged when a mortgage was registered the same day for a home of the same size in the same building or project. The records don't link the two, so it's an estimate.")}</li>

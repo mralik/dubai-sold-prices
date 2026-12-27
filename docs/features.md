@@ -205,6 +205,10 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 - **Same sales as the answers.** "View all matching sales" under an answer opens exactly the sales behind it, and tests compare the counts. Comparisons, rents and yearly history have no such link, and neither do buildings whose sales the records list only under a larger project.
 - **No database reads.** The build writes one file for each area (`dist/records/`, from `server/salesRecords.ts`), and the browser filters it. The largest has about 15,700 sales and is under 200 KB compressed.
 
+## About the data
+
+`/about-data` (`/ar/about-data` in Arabic) says in plain words where the figures come from, how each kind is worked out, what the records can't show, how questions are read, and what happens to a visitor's details. Its dates and counts come from the data. When one of those rules changes, change its sentence in `web/src/components/AboutDataView.tsx` too. The footer of every page links to it and keeps the DLD credit, which the data licence asks for.
+
 ## Client report and share card
 
 Answers about sales, rents, rental yields and yearly figures can become a client report, in English or Arabic. A list of areas can't, but it can be shared as an image or a link. Select **Create client report**, add an agent name and, optionally, an agency and a note, then preview it. Agent details stay in the browser's local storage and are never sent to the API.
@@ -213,6 +217,8 @@ A sales report includes the key figures, the monthly chart, ten recent comparabl
 
 ## Design
 
+- **Menus:** from tablet width up, the header has Explore, Market, Sales records and Tools, with a line under the current page. Phones have one menu button. Both open before the page's code has loaded.
+- **Where an area is:** each area page opens with a small map of its part of Dubai, with up to three well-known places to find your way by (`server/areaSpot.ts`). The background is one picture for each theme, drawn by `npm run data:map-pictures`. Run it again after changing the map's colours or shapes; a test checks this.
 - **Themes:** light (desert sand) and dark (Dubai at night), following the system setting until you choose one with the header toggle.
 - **Accents:** gold and Gulf teal, a stylised Dubai skyline and a faint eight-point star pattern.
 - **Mobile:** the main price shows first, and sales show as compact cards on phones and as a table on larger screens.

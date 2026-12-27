@@ -38,7 +38,7 @@ export function PriceCheckCard({ result, onSize }: { result: AskResult; onSize?:
   const bar = active === null ? null : bars[active];
   return (
     <section className="card px-5 py-6 sm:px-7" aria-labelledby="price-check-heading">
-      <h2 id="price-check-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100">
+      <h2 id="price-check-heading" className="flex items-center gap-2 section-title">
         <Gauge className="size-4 text-ink-500" aria-hidden />
         {t("Asking price against past sales")}
       </h2>

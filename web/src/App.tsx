@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { withSize } from "./priceCheck";
-import { BadgeCheck, Building2, CalendarRange, Plus, RefreshCw } from "lucide-react";
+import { Plus } from "lucide-react";
 import { askQuestion, getMeta, setReadyAnswers, type AskResult, type Meta } from "./api";
 import { Header } from "./components/Header";
 import { SearchBox } from "./components/SearchBox";
@@ -153,15 +153,6 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
     }
   }, [result, meta, loading, refreshing, filters, linkData, language]);
 
-  const facts = meta
-    ? [
-        { icon: Building2, text: areasCount(meta.areaPages?.length ?? meta.areas.length) },
-        { icon: BadgeCheck, text: salesCount(meta.totalSales) },
-        { icon: CalendarRange, text: `${monthShort(meta.dataFrom)} – ${monthShort(meta.dataTo)}` },
-        { icon: RefreshCw, text: t("Updated monthly") },
-      ]
-    : [];
-
   const compactHero = Boolean(result) || loading;
   const ready = Boolean(meta || loading || result || error);
   const spots = (meta?.areaPages ?? []).filter((area) => area.spot);
@@ -213,24 +204,22 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
       {!compactHero && (
         <section id="main" tabIndex={-1} className="relative overflow-hidden outline-none">
           <div className="pattern pointer-events-none absolute inset-0 opacity-[0.035]" aria-hidden />
-          <div className="relative mx-auto grid max-w-6xl gap-x-6 gap-y-6 px-4 pt-8 sm:px-6 sm:pt-10 md:grid-cols-[minmax(0,1fr)_19rem] lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-x-10">
+          <div className="relative mx-auto grid max-w-6xl gap-x-6 gap-y-6 px-4 pt-9 sm:px-6 sm:pt-14 md:grid-cols-[minmax(0,1fr)_19rem] lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-x-10">
             <div className="min-w-0">
-              <h1 className="max-w-3xl text-3xl leading-[1.05] font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">
+              <h1 className="max-w-3xl text-3xl leading-[1.05] font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl xl:text-[3.5rem]">
                 {t("What did Dubai homes")} <span className="text-gold-300">{t("actually sell for?")}</span>
               </h1>
-              <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("See what homes sold and rented for. Ask a question, or explore the map.")}</p>
-              <div className={`mt-6 ${ready ? "" : "invisible"}`}>
+              <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-300 sm:text-lg">{t("See what homes sold and rented for. Ask a question, or explore the map.")}</p>
+              <div className={`mt-7 ${ready ? "" : "invisible"}`}>
                 <SearchBox value={question} onChange={onQuestionChange} onSubmit={(value) => void submit(value)} loading={loading} />
                 <Examples examples={((language === "ar" ? meta?.arabicExamples : null) ?? meta?.examples ?? []).slice(0, 4)} onPick={(q) => void submit(q)} />
-                {facts.length > 0 && (
-                  <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-xs text-ink-400">
-                    {facts.map(({ icon: Icon, text }) => (
-                      <li key={text} className="inline-flex items-center gap-1.5">
-                        <Icon className="size-3.5 text-ink-500" aria-hidden />
-                        {text}
-                      </li>
-                    ))}
-                  </ul>
+                {meta && (
+                  <div className="mt-7 text-ink-400">
+                    <p className="flex flex-wrap gap-x-8 gap-y-1 font-display text-lg font-bold text-ink-100 tabular-nums sm:text-xl">
+                      <span>{salesCount(meta.totalSales)}</span><span>{areasCount(meta.areaPages?.length ?? meta.areas.length)}</span>
+                    </p>
+                    <p className="mt-1 text-sm">{monthShort(meta.dataFrom)} – {monthShort(meta.dataTo)} · {t("Updated monthly")}</p>
+                  </div>
                 )}
               </div>
             </div>

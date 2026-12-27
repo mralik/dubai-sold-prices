@@ -19,13 +19,13 @@ export function StatTiles({ result }: { result: AskResult }) {
   ];
   return (
     <section aria-label={t("Key figures")} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {tiles.map(({ icon: Icon, label, value, hint }) => (
-        <div key={label} className="card px-4 py-4 sm:px-5">
+      {tiles.map(({ icon: Icon, label, value, hint }, i) => (
+        <div key={label} className="card row-span-3 grid grid-rows-subgrid gap-0 px-4 py-4 sm:px-5">
           <p className="flex items-center gap-2 text-xs font-medium text-ink-400">
             <Icon className="size-3.5 text-ink-500" aria-hidden />
             {label}
           </p>
-          <p className="mt-2 font-display text-lg font-bold tracking-tight text-gold-200 tabular-nums sm:text-2xl">{value}</p>
+          <p className={`mt-2 key-figure ${i === 3 ? "text-base! sm:text-xl! sm:leading-9!" : ""}`}>{value}</p>
           <p className="mt-1 text-xs text-ink-500">{hint}</p>
         </div>
       ))}

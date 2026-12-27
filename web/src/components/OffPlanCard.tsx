@@ -42,7 +42,7 @@ export function OffPlanCard({ history, dataTo }: { history: OffPlanHistory; data
   const head = "pb-2 text-start text-xs font-medium text-ink-400";
   return (
     <section id="off-plan-history" className="card scroll-mt-20 px-5 py-5 sm:px-7" aria-labelledby="off-plan-heading">
-      <h2 id="off-plan-heading" className="flex items-center gap-2 text-base font-semibold text-ink-100"><History className="size-4 text-gulf-300" aria-hidden />{t("Off-plan or ready: what happened before")}</h2>
+      <h2 id="off-plan-heading" className="flex items-center gap-2 section-title"><History className="size-4 text-gulf-300" aria-hidden />{t("Off-plan or ready: what happened before")}</h2>
       <ul className="mt-3 max-w-3xl space-y-1.5 text-sm leading-relaxed text-ink-300">{offPlanLines(history).map((line) => <li key={line}>{keepAmounts(line)}</li>)}</ul>
       <p className="mt-5 max-w-3xl text-xs leading-relaxed text-ink-400">{t("Price per sq ft of the same apartments, from their first year on sale to their first year after handover. Beside it, how ready homes moved over the same time.")}</p>
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-300" aria-hidden>
