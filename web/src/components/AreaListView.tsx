@@ -11,8 +11,10 @@ import { AreaShell, Crumbs } from "./AreaView";
 const COLUMNS = "sm:grid-cols-[minmax(0,1.5fr)_7rem_minmax(0,1fr)_4rem_1rem]";
 
 export type PlaceRow = Omit<AreaListRow, "arabicName">;
-/** There are hundreds of buildings, so the list starts short. */
-const FIRST_ROWS = 100;
+/** The list starts short, so it isn't a dozen screens long on a phone. */
+const FIRST_ROWS = 25;
+/** More rows are in the page but hidden, so search engines still find their links. */
+const FIRST_LINKS = 100;
 
 /** Every area or building page, most sales first, with a box to find one by name. */
 export function AreaListView({ kind = "areas", rows, meta }: { kind?: "areas" | "buildings"; rows: PlaceRow[]; meta: PageMeta | null }) {
@@ -24,7 +26,7 @@ export function AreaListView({ kind = "areas", rows, meta }: { kind?: "areas" | 
   const buildings = kind === "buildings";
   const path = buildings ? buildingPath : areaPath;
   const count = buildings ? buildingsCount(rows.length) : areasCount(rows.length);
-  const listed = all ? shown : shown.slice(0, FIRST_ROWS);
+  const listed = all ? shown : shown.slice(0, FIRST_LINKS);
   const button = "focus-ring inline-flex items-center gap-2 rounded-xl border border-gulf-400/40 bg-gulf-400/10 px-4 py-2 text-sm font-semibold text-gulf-300 hover:bg-gulf-400/20";
   return (
     <AreaShell path={(to) => path(null, to)} meta={meta}>
@@ -46,8 +48,8 @@ export function AreaListView({ kind = "areas", rows, meta }: { kind?: "areas" | 
       <section className="card px-5 py-5 sm:px-7" aria-label={buildings ? t("Buildings") : t("Areas")}>
         <div className={`hidden gap-x-4 pb-2 text-xs text-ink-500 sm:grid ${COLUMNS}`} aria-hidden><span>{t("Place")}</span><span>{t("Sales")}</span><span>{t("Median price of the home sold most")}</span><span className="text-end">{t("Yield")}</span></div>
         <ul className="divide-y divide-line/[0.06] sm:border-t sm:border-line/[0.06]">
-          {listed.map((row) => (
-            <li key={row.slug}>
+          {listed.map((row, i) => (
+            <li key={row.slug} hidden={!all && i >= FIRST_ROWS}>
               <a href={path(row.slug, language)} className={`focus-ring grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-lg py-3 hover:bg-line/[0.03] ${COLUMNS}`}>
                 <span className="min-w-0"><span className="block font-medium text-ink-100"><bdi>{row.name}</bdi>{row.fullName && <span className="font-normal text-ink-400"> · {row.fullName}</span>}</span>{row.subtitle && <span className="block truncate text-xs text-ink-500">{row.subtitle}</span>}</span>
                 <span className="text-end text-sm text-ink-300 tabular-nums sm:text-start">{salesCount(row.sales)}</span>
@@ -59,7 +61,7 @@ export function AreaListView({ kind = "areas", rows, meta }: { kind?: "areas" | 
           ))}
         </ul>
         {shown.length === 0 && <p className="py-6 text-sm text-ink-400" role="status">{buildings ? t("No building page with that name. Try the search on the home page, which also knows buildings with fewer sales.") : t("No area with that name. Try the search on the home page, which also knows buildings.")}</p>}
-        {listed.length < shown.length && <button type="button" onClick={() => setAll(true)} className="focus-ring mt-3 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400">{t("Show all {count}", { count: shown.length })}</button>}
+        {shown.length > FIRST_ROWS && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="focus-ring mt-1 rounded py-2 text-sm font-semibold text-gulf-300 hover:text-gulf-400">{all ? t("Show fewer") : t("Show all {count}", { count: shown.length })}</button>}
         <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
           {buildings && `${t("Buildings and projects with at least 30 sales in this period.")} `}
           {t("Median of ready and off-plan sales together.")} {t("Yield is the gross rental yield of ready homes, before charges, empty months, fees and tax.")}
