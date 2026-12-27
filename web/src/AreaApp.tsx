@@ -8,7 +8,7 @@ import type { BuildingPage } from "../../server/buildingPages";
 import type { AreaComparison } from "../../server/compareAreas";
 import type { HomeStanding } from "../../server/areaStanding";
 import type { FindPlace } from "../../server/findArea";
-import type { MarketMonth } from "../../server/market";
+import type { MarketFigures } from "../../server/market";
 import type { OnTheWayFigures } from "../../server/homesOnTheWay";
 import type { OffPlanHistory } from "../../server/offPlanHistory";
 import type { RentBuyPlace } from "../../server/rentOrBuy";
@@ -26,7 +26,7 @@ import { AreaListView, type PlaceRow } from "./components/AreaListView";
 import { AreaShell, AreaView, Crumbs } from "./components/AreaView";
 import { ErrorState } from "./components/States";
 
-export type AreaData = { meta: PageMeta } & ({ page: AreaPage; onTheWay: OnTheWayFigures | null; /** The usual time from first sale to handover, in years. */ wait: number | null; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; standing: HomeStanding[]; /** The buildings to compare with, for each kind of home. */ closest: Record<string, string[]> } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[]; offPlanHistory: OffPlanHistory | null } | { market: MarketMonth[] | null } | { notFound: true });
+export type AreaData = { meta: PageMeta } & ({ page: AreaPage; onTheWay: OnTheWayFigures | null; /** The usual time from first sale to handover, in years. */ wait: number | null; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; standing: HomeStanding[]; /** The buildings to compare with, for each kind of home. */ closest: Record<string, string[]> } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[]; offPlanHistory: OffPlanHistory | null } | { market: MarketFigures | null } | { notFound: true });
 
 /** The figures written into the page, if there are any. */
 export function embeddedAreaData(): AreaData | null {

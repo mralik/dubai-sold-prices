@@ -6,11 +6,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { withDuckDb } from "../data/duckdb";
 import { countMarket } from "../data/market";
 import { renderPage } from "../data/renderPage";
-import type { MarketMonth } from "../server/market";
+import type { MarketFigures, MarketMonth } from "../server/market";
 import { readAreaRoute } from "../web/src/areaRoute";
 import { MarketView } from "../web/src/components/MarketView";
 import { setLanguage } from "../web/src/language";
-import { against, billions, byYear, mortgageShare, offPlanShare, yearLine } from "../web/src/market";
+import { against, billions, byYear, monthsFor, mortgageShare, offPlanShare, readHomes, yearLine } from "../web/src/market";
 
 afterEach(() => setLanguage("en"));
 
@@ -19,6 +19,10 @@ const market: MarketMonth[] = [2025, 2026].flatMap((year) => Array.from({ length
   const sales = year === 2025 ? 1000 : 600;
   return { month: `${year}-${String(i + 1).padStart(2, "0")}`, sales, offPlan: sales / 2, value: sales * 2_000_000, mortgaged: year === 2025 ? 100 : 120 };
 }));
+
+/** Villas are a tenth of the sales, and all of those that are ready have a mortgage. */
+const villas = market.map((month) => ({ ...month, sales: month.sales / 10, offPlan: month.offPlan / 10, value: month.value / 10, mortgaged: month.offPlan / 10 }));
+const figures: MarketFigures = { apartments: market.map((month, i) => ({ month: month.month, sales: month.sales - villas[i]!.sales, offPlan: month.offPlan - villas[i]!.offPlan, value: month.value - villas[i]!.value, mortgaged: month.mortgaged - villas[i]!.mortgaged })), villas };
 
 describe("counting the market", () => {
   it("matches a mortgage to a sale of the same home on the same day, once", async () => {
@@ -38,13 +42,14 @@ describe("counting the market", () => {
         row("s6", "Sales", "Sell", "2026-11-02", "90.00"), row("m7", "Mortgages", "Mortgage Registration", "2026-11-02", "90.00"),
       ].join("\n"));
       await withDuckDb(async (db) => {
-        const sale = (id: string, day: string, registration = "ready") => `('${id}', '${day}', '${registration}', 1000000)`;
-        await db.run(`COPY (SELECT * FROM (VALUES ${[sale("s1", "2026-10-05"), sale("s2", "2026-10-06"), sale("s3", "2026-10-06"), sale("s4", "2026-10-07"), sale("s5", "2026-11-01", "off-plan"), sale("s6", "2026-11-02")].join(", ")}) t(transaction_id, instance_date, registration, price_aed)) TO '${history}' (FORMAT PARQUET)`);
+        const sale = (id: string, day: string, registration = "ready", type = "apartment") => `('${id}', '${day}', '${registration}', 1000000, '${type}')`;
+        await db.run(`COPY (SELECT * FROM (VALUES ${[sale("s1", "2026-10-05"), sale("s2", "2026-10-06"), sale("s3", "2026-10-06", "ready", "villa"), sale("s4", "2026-10-07"), sale("s5", "2026-11-01", "off-plan"), sale("s6", "2026-11-02")].join(", ")}) t(transaction_id, instance_date, registration, price_aed, property_type)) TO '${history}' (FORMAT PARQUET)`);
       });
-      expect(await countMarket(raw, history, ["s6"])).toEqual([
-        { month: "2026-10", sales: 4, offPlan: 0, value: 4_000_000, mortgaged: 2 },
-        { month: "2026-11", sales: 1, offPlan: 1, value: 1_000_000, mortgaged: 0 },
-      ]);
+      expect(await countMarket(raw, history, ["s6"])).toEqual({
+        apartments: [{ month: "2026-10", sales: 3, offPlan: 0, value: 3_000_000, mortgaged: 2 }, { month: "2026-11", sales: 1, offPlan: 1, value: 1_000_000, mortgaged: 0 }],
+        // A month without any still has its row, so the two lists line up.
+        villas: [{ month: "2026-10", sales: 1, offPlan: 0, value: 1_000_000, mortgaged: 0 }, { month: "2026-11", sales: 0, offPlan: 0, value: 0, mortgaged: 0 }],
+      });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -59,6 +64,21 @@ describe("the sums on the market page", () => {
     expect(offPlanShare(second!)).toBe(50);
     expect(mortgageShare(second!)).toBe(40);
     expect(mortgageShare({ sales: 5, offPlan: 5, value: 1, mortgaged: 0 })).toBe(0);
+  });
+
+  it("adds apartments and villas up to all homes", () => {
+    expect(monthsFor(figures, "all")).toEqual(market.map((month) => expect.objectContaining(month)));
+    expect(monthsFor(figures, "villas").at(-1)).toMatchObject({ month: "2026-11", sales: 60, mortgaged: 30 });
+  });
+
+  it("reads the kind of home from the address", () => {
+    expect(["", "#homes=villas", "#homes=apartments", "#homes=castles"].map(readHomes)).toEqual(["all", "villas", "apartments", "all"]);
+  });
+
+  it("names the homes in the sentence", () => {
+    expect(yearLine(villas, "villas")).toContain("660 villas and townhouses were sold: 40% fewer");
+    setLanguage("ar");
+    expect(yearLine(villas, "villas")).toContain("عدد الفلل ومنازل التاون هاوس المبيعة 660");
   });
 
   it("compares a part year with the same months only", () => {
@@ -84,13 +104,13 @@ describe("the market page", () => {
   });
 
   it("shows the newest month beside the same month a year earlier", async () => {
-    const html = await renderPage(<MarketView market={market} meta={null} />);
-    for (const text of ["November 2026", ">600<", "40% fewer than in November 2025", "AED 1.2B", ">50%<", ">40%<", "20% in November 2025", "an estimate", "not a forecast"]) expect(html).toContain(text);
+    const html = await renderPage(<MarketView market={figures} meta={null} />);
+    for (const text of ["November 2026", ">600<", "40% fewer than in November 2025", "AED 1.2B", ">50%<", ">40%<", "20% in November 2025", "an estimate", "not a forecast", "All homes", "Villas and townhouses"]) expect(html).toContain(text);
   });
 
   it("is in Arabic too", async () => {
     setLanguage("ar");
-    const html = await renderPage(<MarketView market={market} meta={null} />);
+    const html = await renderPage(<MarketView market={figures} meta={null} />);
     const main = html.slice(html.indexOf('id="main"'), html.indexOf("</main>")).replace(/<[^>]+>/g, " ");
     expect(main.slice(main.indexOf(">") + 1)).not.toMatch(/[A-Za-z]{2,}/);
     expect(html).toContain("1.2 مليار درهم");

@@ -15,10 +15,13 @@ export interface MarketMonth {
   mortgaged: number;
 }
 
-/** Oldest first. Null until data/market.ts has run, and with the sample data, which has no mortgages. */
-export function loadMarket(): MarketMonth[] | null {
+/** The same months in both lists, oldest first. */
+export interface MarketFigures { apartments: MarketMonth[]; villas: MarketMonth[] }
+
+/** Null until data/market.ts has run, and with the sample data, which has no mortgages. */
+export function loadMarket(): MarketFigures | null {
   const file = new URL("../data/processed/market.json", import.meta.url);
-  return DATA_MODE === "dld" && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) as MarketMonth[] : null;
+  return DATA_MODE === "dld" && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) as MarketFigures : null;
 }
 
 export async function marketData() {

@@ -178,6 +178,7 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 
 `/market` (`/ar/market` in Arabic) covers all of Dubai: the newest month beside the same month a year earlier, the last 24 months, and every year since 2015. The figures are in the page, so it reads no database rows.
 
+- **Apartments or villas.** A filter changes every figure and chart on the page, and the link keeps the choice (`/market#homes=villas`).
 - **Same sales as everywhere else.** Apartments, villas and townhouses, without the unusually low prices. A part year is compared only with the same months of the year before.
 - **Mortgages are an estimate.** The records don't link a mortgage to its sale. A ready sale counts when a mortgage was registered on the same day for a home of the same size in the same area, project and building, and two sales never share one mortgage (`data/market.ts`). The typical loan matched this way is 80% of the price, and under 1% of the loans since 2020 are larger than the price. About 1 in 20 ready sales has a matching mortgage in the two months after, which isn't counted.
 - **The rest aren't "cash".** Some loans are registered later or in another way, so the page doesn't call them that.

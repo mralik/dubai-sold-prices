@@ -1,4 +1,4 @@
-// Counts Dubai's home sales by month since 2015 for the market page (see server/market.ts):
+// Counts Dubai's home sales by month since 2015, apartments and villas apart, for the market page (see server/market.ts):
 //   data/processed/market.json
 //
 //   npm run data:market     (npm run data:history and data:update run this too)
@@ -11,7 +11,7 @@
 import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { MarketMonth } from "../server/market";
+import type { MarketFigures } from "../server/market";
 import type { SaleRecord } from "../server/sampleData";
 import { findUnusualSales } from "../server/unusual";
 import { rows, sqlString, withDuckDb } from "./duckdb";
@@ -21,31 +21,37 @@ import { newestExportGlob } from "./rawFiles";
 export const HOME_LOANS = ["Mortgage Registration", "Delayed Mortgage", "Lease to Own Registration", "Lease Finance Registration", "Delayed Sell Lease to Own Registration"];
 
 /** `input` is the raw export, and `unusual` the ids of sales at unusually low prices, which are left out as everywhere else. */
-export async function countMarket(input: string, history: string, unusual: Iterable<string>): Promise<MarketMonth[]> {
+export async function countMarket(input: string, history: string, unusual: Iterable<string>): Promise<MarketFigures> {
   const ids = [...unusual];
   return withDuckDb(async (db) => {
     await db.run("CREATE TEMP TABLE unusual (id VARCHAR)");
     for (let i = 0; i < ids.length; i += 1000) await db.run(`INSERT INTO unusual VALUES ${ids.slice(i, i + 1000).map((id) => `(${sqlString(id)})`).join(", ")}`);
-    const home = "trim(instance_date) AS day, trim(area_name_en) AS area, try_cast(procedure_area AS DOUBLE) AS size, coalesce(trim(project_name_en), '') AS project, coalesce(trim(building_name_en), '') AS building";
-    await db.run(`CREATE TEMP TABLE raw AS SELECT trim(transaction_id) AS id, trans_group_en AS kind, ${home}
+    const columns = "trim(instance_date) AS day, trim(area_name_en) AS area, try_cast(procedure_area AS DOUBLE) AS size, coalesce(trim(project_name_en), '') AS project, coalesce(trim(building_name_en), '') AS building";
+    await db.run(`CREATE TEMP TABLE raw AS SELECT trim(transaction_id) AS id, trans_group_en AS kind, ${columns}
       FROM read_csv_auto(${sqlString(input)}, header=true, all_varchar=true, null_padding=true)
       WHERE trans_group_en = 'Sales' OR (trans_group_en = 'Mortgages' AND procedure_name_en IN (${HOME_LOANS.map(sqlString).join(", ")}))`);
+    // Sales and loans of the same home are numbered, so each loan goes to one sale.
+    const home = "day, area, size, project, building";
     const found = await rows(db, `WITH sales AS (SELECT * FROM read_parquet(${sqlString(history)}) WHERE transaction_id NOT IN (SELECT id FROM unusual)),
-        sold AS (SELECT day, area, size, project, building, count(*) AS homes FROM raw JOIN sales ON transaction_id = id WHERE kind = 'Sales' AND registration = 'ready' GROUP BY ALL),
-        lent AS (SELECT day, area, size, project, building, count(*) AS loans FROM raw WHERE kind = 'Mortgages' GROUP BY ALL),
-        matched AS (SELECT substr(day, 1, 7) AS month, sum(least(homes, loans)) AS mortgaged FROM sold JOIN lent USING (day, area, size, project, building) GROUP BY 1)
-      SELECT substr(instance_date::VARCHAR, 1, 7) AS month, count(*)::INT AS sales, count(*) FILTER (WHERE registration = 'off-plan')::INT AS off_plan, sum(price_aed)::DOUBLE AS value, coalesce(any_value(mortgaged), 0)::INT AS mortgaged
-      FROM sales LEFT JOIN matched ON month = substr(instance_date::VARCHAR, 1, 7) GROUP BY 1 ORDER BY 1`);
-    return found.map((row) => ({ month: String(row.month), sales: Number(row.sales), offPlan: Number(row.off_plan), value: Number(row.value), mortgaged: Number(row.mortgaged) }));
+        sold AS (SELECT id, ${home}, row_number() OVER (PARTITION BY ${home} ORDER BY id) AS turn FROM raw JOIN sales ON transaction_id = id WHERE kind = 'Sales' AND registration = 'ready'),
+        lent AS (SELECT ${home}, row_number() OVER (PARTITION BY ${home} ORDER BY id) AS turn FROM raw WHERE kind = 'Mortgages'),
+        matched AS (SELECT id AS transaction_id, true AS mortgaged FROM sold JOIN lent USING (${home}, turn)),
+        months AS (SELECT DISTINCT substr(instance_date::VARCHAR, 1, 7) AS month FROM sales),
+        homes AS (SELECT * FROM sales LEFT JOIN matched USING (transaction_id))
+      SELECT kind, month, count(transaction_id)::INT AS sales, count(*) FILTER (WHERE registration = 'off-plan')::INT AS off_plan, coalesce(sum(price_aed), 0)::DOUBLE AS value, count(*) FILTER (WHERE mortgaged)::INT AS mortgaged
+      FROM months CROSS JOIN (VALUES ('apartments'), ('villas')) kinds(kind)
+      LEFT JOIN homes ON month = substr(instance_date::VARCHAR, 1, 7) AND (property_type = 'apartment') = (kind = 'apartments') GROUP BY ALL ORDER BY month`);
+    const only = (kind: string) => found.filter((row) => row.kind === kind).map((row) => ({ month: String(row.month), sales: Number(row.sales), offPlan: Number(row.off_plan), value: Number(row.value), mortgaged: Number(row.mortgaged) }));
+    return { apartments: only("apartments"), villas: only("villas") };
   });
 }
 
 export async function writeMarket(input: string, unusual: Iterable<string>): Promise<void> {
-  const months = await countMarket(input, resolve("data/processed/sales.history.parquet"), unusual);
+  const figures = await countMarket(input, resolve("data/processed/sales.history.parquet"), unusual);
   const out = resolve("data/processed/market.json");
-  await writeFile(`${out}.tmp`, JSON.stringify(months), "utf8");
+  await writeFile(`${out}.tmp`, JSON.stringify(figures), "utf8");
   await rename(`${out}.tmp`, out);
-  console.log(`Counted the Dubai market for ${months.length} months, ${months[0]?.month} to ${months.at(-1)?.month}.`);
+  console.log(`Counted the Dubai market for ${figures.apartments.length} months, ${figures.apartments[0]?.month} to ${figures.apartments.at(-1)?.month}.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

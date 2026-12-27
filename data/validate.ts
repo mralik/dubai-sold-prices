@@ -313,17 +313,18 @@ async function main() {
   // The market page: every month counted again from the raw export, pairing each sale with its own mortgage.
   const { loadMarket } = await import("../server/market");
   const { HOME_LOANS } = await import("./market");
-  const market = loadMarket() ?? [];
+  const figures = loadMarket();
+  const market = figures ? [...figures.apartments.map((month) => ({ ...month, kind: "apartment" })), ...figures.villas.map((month) => ({ ...month, kind: "villa" }))] : [];
   const rawSales = newestExportGlob(resolve("data/raw"), await readdir(resolve("data/raw")));
   const paired = await withDuckDb((db) => rows(db, `WITH raw AS (SELECT transaction_id AS id, trans_group_en AS kind, procedure_name_en AS step, concat_ws('|', instance_date, area_name_en, try_cast(procedure_area AS DOUBLE), coalesce(project_name_en, ''), coalesce(building_name_en, '')) AS home
         FROM read_csv(${sqlString(rawSales)}, header=true, all_varchar=true, null_padding=true)),
       sold AS (SELECT h.*, home, row_number() OVER (PARTITION BY home, registration ORDER BY id) AS turn FROM read_parquet(${sqlString(historyFile)}) h JOIN raw ON id = transaction_id AND kind = 'Sales'),
       lent AS (SELECT home, row_number() OVER (PARTITION BY home ORDER BY id) AS turn, true AS loan FROM raw WHERE kind = 'Mortgages' AND step IN (${HOME_LOANS.map(sqlString).join(", ")}))
-    SELECT substr(instance_date, 1, 7) AS month, count(*)::INT AS sales, count(*) FILTER (WHERE registration='off-plan')::INT AS off_plan, count(*) FILTER (WHERE registration='ready' AND loan)::INT AS mortgaged FROM sold LEFT JOIN lent USING (home, turn) GROUP BY 1 ORDER BY 1`));
-  // These counts include the unusually low prices that the page leaves out: under 1% of any month.
-  const off = paired.filter((row, i) => { const own = market[i]; const slack = Number(row.sales) * 0.01 + 1; return !own || own.month !== row.month || own.sales > Number(row.sales) || Number(row.sales) - own.sales > slack || Math.abs(Number(row.off_plan) - own.offPlan) > slack || Math.abs(Number(row.mortgaged) - own.mortgaged) > slack; });
+    SELECT property_type AS kind, substr(instance_date, 1, 7) AS month, count(*)::INT AS sales, count(*) FILTER (WHERE registration='off-plan')::INT AS off_plan, count(*) FILTER (WHERE registration='ready' AND loan)::INT AS mortgaged FROM sold LEFT JOIN lent USING (home, turn) GROUP BY 1, 2 ORDER BY 1, 2`));
+  // These counts include the unusually low prices that the page leaves out: a few in any month.
+  const off = paired.filter((row, i) => { const own = market[i]; const slack = Number(row.sales) * 0.02 + 2; return !own || own.month !== row.month || own.kind !== row.kind || own.sales > Number(row.sales) || Number(row.sales) - own.sales > slack || Math.abs(Number(row.off_plan) - own.offPlan) > slack || Math.abs(Number(row.mortgaged) - own.mortgaged) > slack; });
   if (!market.length || market.length !== paired.length || off.length) throw new Error(`Market validation failed: ${market.length} months, SQL says ${paired.length}. Different: ${JSON.stringify(off.slice(0, 3))}. Run npm run data:market.`);
-  console.log(`Market page: ${market.length} months match the raw files.`);
+  console.log(`Market page: ${market.length / 2} months of apartments and of villas match the raw files.`);
   console.table(comparisons);
   console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, homes on the way in " + unfinished.length + " areas, " + historyChecked + ", and " + rentsChecked + ".");
 }

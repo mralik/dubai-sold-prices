@@ -1,19 +1,29 @@
 import { BarChart3, Building2, ChevronDown, Coins, Info, Landmark, Map as MapIcon, Percent } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
-import type { MarketMonth } from "../../../server/market";
+import { lazy, Suspense, useEffect, useState } from "react";
+import type { MarketFigures, MarketMonth } from "../../../server/market";
 import type { PageMeta } from "../api";
 import { mapPath, marketPath } from "../areaRoute";
 import { monthLong, monthShort, num } from "../format";
 import { getLanguage, t } from "../language";
-import { against, billions, byYear, mortgageShare, offPlanShare, recentMonths, sameMonthLastYear, yearLine } from "../market";
+import { against, billions, byYear, HOMES, monthsFor, mortgageShare, offPlanShare, readHomes, recentMonths, sameMonthLastYear, yearLine, type Homes } from "../market";
 import { AreaShell, CopyLink, Crumbs, TITLE_ROW, ToolLink } from "./AreaView";
 
 const MarketChart = lazy(() => import("./MarketCharts").then((module) => ({ default: module.MarketChart })));
 
 /** The whole of Dubai by month and by year: sales, the off-plan share and the mortgage share. */
-export function MarketView({ market, meta }: { market: MarketMonth[] | null; meta: PageMeta | null }) {
+export function MarketView({ market: figures, meta }: { market: MarketFigures | null; meta: PageMeta | null }) {
+  const [homes, setHomes] = useState<Homes>(() => (typeof window === "undefined" ? "all" : readHomes(window.location.hash)));
   const [view, setView] = useState<"months" | "years">("months");
   const [tableOpen, setTableOpen] = useState(false);
+  const query = homes === "all" ? "" : `#homes=${homes}`;
+  // Keeps the choice when the visitor opens another page and comes back.
+  useEffect(() => { window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${query}`); }, [query]);
+  useEffect(() => {
+    const read = () => setHomes(readHomes(window.location.hash));
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  const market = figures && monthsFor(figures, homes);
   const last = market?.at(-1);
   const heading = <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("The Dubai property market, month by month")}</h1>;
   if (!market || !last) {
@@ -35,7 +45,10 @@ export function MarketView({ market, meta }: { market: MarketMonth[] | null; met
   const range = { from: fullName(periods[0]!.key), to: fullName(periods.at(-1)!.key) };
   const percent = (value: number) => `${Math.round(value)}%`;
   const was = (value: (month: MarketMonth) => number) => (before ? t("{value} in {month}", { value: percent(value(before)), month: monthLong(before.month) }) : "");
-  const yearSoFar = yearLine(market);
+  const yearSoFar = yearLine(market, homes);
+  const homesName = { all: t("All homes"), apartments: t("Apartments"), villas: t("Villas and townhouses") };
+  /** Says which homes a heading is about, once the visitor has chosen some. */
+  const named = (title: string) => (homes === "all" ? title : `${title} · ${homesName[homes]}`);
   const tiles = [
     { icon: BarChart3, label: t("Homes sold"), value: num(last.sales), hint: before ? against(last.sales, before.sales, before.month, "count") : "" },
     { icon: Coins, label: t("Total value"), value: billions(last.value), hint: before ? against(last.value, before.value, before.month, "value") : "" },
@@ -44,24 +57,28 @@ export function MarketView({ market, meta }: { market: MarketMonth[] | null; met
   ];
   const choice = (on: boolean) => `focus-ring tap rounded-full border px-3.5 py-1.5 text-sm transition ${on ? "border-gulf-400/50 bg-gulf-400/15 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`;
   const charts = [
-    { kind: "sales", icon: BarChart3, title: view === "months" ? t("Home sales by month") : t("Home sales by year"), note: "" },
-    { kind: "shares", icon: Percent, title: t("Off-plan and mortgage shares"), note: t("Off-plan is a share of all sales. Mortgages are a share of ready homes only.") },
+    { kind: "sales", icon: BarChart3, title: named(view === "months" ? t("Home sales by month") : t("Home sales by year")), note: "" },
+    { kind: "shares", icon: Percent, title: named(t("Off-plan and mortgage shares")), note: t("Off-plan is a share of all sales. Mortgages are a share of ready homes only.") },
   ] as const;
   const cell = "py-1.5 pe-4 whitespace-nowrap";
 
   return (
-    <AreaShell path={marketPath} meta={meta}>
+    <AreaShell path={(to) => marketPath(to) + query} meta={meta}>
       <Crumbs section="market" />
       <div className={TITLE_ROW}>
         <div>
           {heading}
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{yearSoFar ?? t("Home sales across Dubai, from official records.")}</p>
         </div>
-        <CopyLink />
+        <CopyLink query={query} />
+      </div>
+
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("Type")}>
+        {HOMES.map((item) => <button key={item} type="button" aria-pressed={homes === item} onClick={() => setHomes(item)} className={choice(homes === item)}>{homesName[item]}</button>)}
       </div>
 
       <section aria-labelledby="latest-heading">
-        <h2 id="latest-heading" className="mb-3 text-sm font-semibold text-ink-100">{monthLong(last.month)}</h2>
+        <h2 id="latest-heading" className="mb-3 text-sm font-semibold text-ink-100">{named(monthLong(last.month))}</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {tiles.map(({ icon: Icon, label, value, hint }) => (
             <div key={label} className="card px-4 py-4 sm:px-5">
