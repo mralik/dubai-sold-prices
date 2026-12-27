@@ -13,8 +13,10 @@ import { CARD_CSS, CARD_HEIGHT, CARD_WIDTH } from "../web/src/components/PlaceCa
 const KEPT = fileURLToPath(new URL("./cards/", import.meta.url));
 const TABS = 8;
 const QUALITY = 86;
-/** The site's own fonts, from the same place (web/index.html). */
-const FONTS = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=block";
+/** The site's own fonts (web/src/fonts.css), written into the page. They draw "AED" as the dirham symbol. */
+const SHEET = new URL("../web/src/fonts.css", import.meta.url);
+const FONTS = readFileSync(SHEET, "utf8").replace(/url\("([^"]+)"\)/g, (_, path: string) =>
+  `url("data:font/woff2;base64,${readFileSync(path.startsWith(".") ? new URL(path, SHEET) : new URL(`../node_modules/${path}`, import.meta.url)).toString("base64")}")`);
 const NEEDED = ['500 20px "Inter"', '600 20px "Inter"', '800 20px "Plus Jakarta Sans"', '500 20px "IBM Plex Sans Arabic"', '700 20px "IBM Plex Sans Arabic"'];
 
 /** Puts a card on the page, and makes a long name smaller until it fits its space. */
@@ -72,16 +74,14 @@ async function openTab(port: string) {
   await send("Emulation.setDeviceMetricsOverride", { width: CARD_WIDTH, height: CARD_HEIGHT, deviceScaleFactor: 1, mobile: false });
   const loaded = await run(`(async () => {
     const style = document.createElement("style"); style.textContent = ${JSON.stringify(CARD_CSS)};
-    const fonts = Object.assign(document.createElement("link"), { rel: "stylesheet", href: ${JSON.stringify(FONTS)} });
-    const ready = new Promise((resolve) => { fonts.onload = () => resolve(true); fonts.onerror = () => resolve(false); });
+    const fonts = document.createElement("style"); fonts.textContent = ${JSON.stringify(FONTS)};
     document.head.append(style, fonts);
     const script = document.createElement("script"); script.textContent = ${JSON.stringify(FIT)}; document.head.append(script);
-    if (!await ready) return false;
     const sets = await Promise.all(${JSON.stringify(NEEDED)}.map((font) => document.fonts.load(font, "Aa1 دبي")));
     return sets.every((set) => set.length > 0);
   })()`);
   // Without them Chrome would quietly draw every picture in another typeface.
-  if (loaded !== true) throw new Error("The site's fonts didn't load, so no preview pictures were drawn. Check the internet connection and build again.");
+  if (loaded !== true) throw new Error("The site's fonts didn't load, so no preview pictures were drawn. Run npm install and build again.");
   return async (html: string): Promise<{ picture: Buffer; overflows: boolean }> => {
     const overflows = await run(`(async () => { show(${JSON.stringify(html)}); await document.fonts.ready; return show(${JSON.stringify(html)}); })()`) === true;
     const { data } = await send("Page.captureScreenshot", { format: "jpeg", quality: QUALITY }) as { data: string };

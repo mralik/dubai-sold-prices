@@ -5,7 +5,7 @@ import type { OffPlanHistory } from "../../../server/offPlanHistory";
 import type { PageMeta } from "../api";
 import { areaPath, comparePath, findPath } from "../areaRoute";
 import { findMatches, lowestBudget, ordersFor, parseBudget, sideFor, usualBudget, usualYield, yieldFor, type Goal, type Match, type Order, type Status, type Wish } from "../findArea";
-import { aed, contractsCount, dirhams, monthLong, num, salesCount, signedPercent } from "../format";
+import { aed, contractsCount, dirhams, keepAmounts, monthLong, num, salesCount, signedPercent } from "../format";
 import { getLanguage, t } from "../language";
 import { AreaShell, CopyLink, TITLE_ROW, Crumbs } from "./AreaView";
 import { OffPlanCard } from "./OffPlanCard";
@@ -109,8 +109,8 @@ function AreaCard({ match, rank, wish, usual }: { match: Match; rank: number; wi
         {figures.map(([label, value]) => <div key={label}><dt className="text-xs text-ink-400">{label}</dt><dd className="mt-0.5 text-lg font-bold whitespace-nowrap text-ink-100 tabular-nums"><bdi>{value}</bdi></dd></div>)}
       </dl>
       <ul className="mt-4 space-y-1.5 border-t border-line/[0.06] pt-4 text-sm leading-relaxed text-ink-300">
-        {reasons.map((text) => <li key={text} className="flex gap-2"><Check className="mt-1 size-4 shrink-0 text-gulf-300" aria-hidden />{text}</li>)}
-        {history.map((text) => <li key={text} className="flex gap-2"><History className="mt-1 size-4 shrink-0 text-ink-500" aria-hidden />{text}</li>)}
+        {reasons.map((text) => <li key={text} className="flex gap-2"><Check className="mt-1 size-4 shrink-0 text-gulf-300" aria-hidden />{keepAmounts(text)}</li>)}
+        {history.map((text) => <li key={text} className="flex gap-2"><History className="mt-1 size-4 shrink-0 text-ink-500" aria-hidden />{keepAmounts(text)}</li>)}
         {cautions.map((text) => <li key={text} className="flex gap-2"><TriangleAlert className="mt-1 size-4 shrink-0 text-gold-300" aria-hidden /><span><span className="sr-only">{t("Keep in mind:")} </span>{text}</span></li>)}
       </ul>
     </li>
@@ -187,8 +187,8 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
             <label htmlFor="find-budget" className="text-xs font-medium text-ink-400">{goal === "rent" ? t("Most you'd pay a year") : t("Most you'd pay")}</label>
             <div className="relative mt-1" dir="ltr">
               <input id="find-budget" type="text" inputMode="decimal" autoComplete="off" value={typed ?? num(budget)} onChange={(event) => { setTyped(event.target.value); setAll(false); }} onBlur={() => { if (read !== null) setTyped(num(read)); }}
-                aria-invalid={invalid} aria-describedby={invalid ? "find-budget-error" : undefined} className={`${FIELD} pe-14 ${invalid ? "border-red-400" : "border-line/10"}`} />
-              <span className="pointer-events-none absolute top-3 right-3 text-sm text-ink-500" aria-hidden>{t("AED")}</span>
+                aria-invalid={invalid} aria-describedby={invalid ? "find-budget-error" : undefined} className={`${FIELD} ${getLanguage() === "en" ? "ps-10" : "pe-14"} ${invalid ? "border-red-400" : "border-line/10"}`} />
+              <span className={`pointer-events-none absolute top-3 text-sm text-ink-400 ${getLanguage() === "en" ? "left-3" : "right-3"}`} aria-hidden>{t("AED")}</span>
             </div>
             {invalid && <p id="find-budget-error" className="mt-1 text-xs text-ink-300">{t("Enter an amount, such as {example}.", { example: goal === "rent" ? "90,000" : "1,200,000" })}</p>}
           </div>

@@ -1,7 +1,7 @@
 import { AlertTriangle, FileCheck2, Info } from "lucide-react";
 import type { AskResult } from "../api";
 import { LOW_SAMPLE_WARNING, VERY_LOW_SAMPLE_WARNING } from "../../../server/thresholds";
-import { aed, perSqft, salesCount } from "../format";
+import { aed, keepAmounts, perSqft, salesCount } from "../format";
 import { isArabic, t } from "../language";
 
 function primaryMetric(result: AskResult): string | null {
@@ -28,7 +28,7 @@ export function AnswerCard({ result }: { result: AskResult }) {
           {result.filtered && <span className="rounded-full bg-gulf-400/10 px-2 py-0.5 font-medium text-gulf-300">{t("Changed with filters")}</span>}
         </p>
         {phoneMetric && <p className="mt-4 font-display text-4xl leading-none font-extrabold tracking-tight text-gold-200 sm:hidden">{phoneMetric}</p>}
-        <p className={`leading-relaxed text-pretty text-ink-100 ${phoneMetric ? "mt-3 text-base sm:mt-4 sm:font-display sm:text-3xl sm:leading-snug sm:font-semibold sm:tracking-tight" : "mt-4 font-display text-xl leading-snug font-semibold tracking-tight sm:text-3xl"}`}>{answer.headline}</p>
+        <p className={`leading-relaxed text-pretty text-ink-100 ${phoneMetric ? "mt-3 text-base sm:mt-4 sm:font-display sm:text-3xl sm:leading-snug sm:font-semibold sm:tracking-tight" : "mt-4 font-display text-xl leading-snug font-semibold tracking-tight sm:text-3xl"}`}>{keepAmounts(answer.headline)}</p>
         {result.registrationSplit && (
           <ul className="mt-4 space-y-1 text-base text-ink-200 sm:text-lg">
             <li data-split-line="off-plan">{result.registrationSplit.offPlan.line}</li>
@@ -40,7 +40,7 @@ export function AnswerCard({ result }: { result: AskResult }) {
             {answer.details.map((d) => (
               <li key={d} className="flex gap-2.5">
                 <span className="mt-2 size-1.5 shrink-0 rotate-45 bg-ink-500" aria-hidden />
-                {d}
+                {keepAmounts(d)}
               </li>
             ))}
           </ul>
@@ -56,7 +56,7 @@ export function AnswerCard({ result }: { result: AskResult }) {
             {[...(planner.note ? [planner.note] : []), ...warnings].map((w) => (
               <li key={w} className="flex items-start gap-2 rounded-xl border border-line/10 bg-line/[0.03] px-3 py-2 text-sm text-ink-300">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-                {w}
+                {keepAmounts(w)}
               </li>
             ))}
           </ul>

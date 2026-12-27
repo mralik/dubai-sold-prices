@@ -3,6 +3,9 @@ import { isArabic, t } from "./language";
 
 export const num = (n: number | null | undefined): string => (n === null || n === undefined ? "–" : Math.round(n).toLocaleString("en-US"));
 
+/** For sentences on the page: a line never ends between the dirham symbol and its number. */
+export const keepAmounts = (text: string): string => text.replace(/\bAED (?=\d)/g, "AED\u00a0");
+
 /** AED 1.1M, or 1.1 مليون درهم. */
 export const aed = (n: number | null | undefined): string => {
   if (n === null || n === undefined) return "–";

@@ -1,6 +1,7 @@
 import { AlertCircle, MessageCircleQuestion, RefreshCw } from "lucide-react";
 import type { AskResult } from "../api";
 import { t } from "../language";
+import { keepAmounts } from "../format";
 
 export { ThinkingSteps as LoadingState } from "./ThinkingSteps";
 
@@ -25,14 +26,14 @@ export function UnsupportedState({ result, onPick }: { result: AskResult; onPick
     <section className="card px-6 py-6 sm:px-8">
       <p className="flex items-start gap-3 font-display text-lg font-semibold text-ink-100">
         <MessageCircleQuestion className="mt-0.5 size-5 shrink-0 text-ink-400" aria-hidden />
-        {result.unsupported}
+        {result.unsupported && keepAmounts(result.unsupported)}
       </p>
       <p className="mt-2 text-sm text-ink-400">{result.suggestionsRelated ? t("Try one of these instead:") : result.suggestions?.length ? t("Which one do you mean?") : t("I answer questions about past sale prices, sales volumes and rents. Try one of these:")}</p>
       <ul className="mt-4 flex flex-wrap gap-2">
         {(result.suggestions?.length ? result.suggestions : SUGGESTIONS.map((question) => t(question))).map((q) => (
           <li key={q}>
             <button type="button" onClick={() => onPick(q)} className="focus-ring tap rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-sm text-ink-300 hover:border-gulf-400/40 hover:text-gulf-300">
-              {q}
+              {keepAmounts(q)}
             </button>
           </li>
         ))}

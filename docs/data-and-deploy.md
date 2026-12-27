@@ -106,7 +106,7 @@ A refresh loads only what changed, about 50,000 written rows: the month that lea
 
 A link to an area or building shows its own picture in WhatsApp, LinkedIn and similar apps: the name, the typical price of the home sold most, and its rent and yield where there are enough contracts. There is one per language, 1200 × 630 pixels and about 70 KB. Other pages keep the site's general picture.
 
-- **Made during the build.** `npm run cf:pages` draws them with the Google Chrome on this computer and the site's own fonts, so it needs Chrome (or `CHROME_PATH`) and an internet connection. It stops with a message if either is missing.
+- **Made during the build.** `npm run cf:pages` draws them with the Google Chrome on this computer and the site's own fonts, so it needs Chrome (or `CHROME_PATH`). It stops with a message if Chrome is missing.
 - **Only what changed is drawn.** Finished pictures stay in `data/cards/`, which isn't in Git. The first build takes about 20 seconds longer. After that, only places whose figures or design changed are drawn again.
 - **New figures, new address.** Apps keep the pictures they have seen, so the address ends in a code that changes with the picture.
 - **The figures** come from the page itself (`web/src/placeCard.ts`), and the design is in `web/src/components/PlaceCard.tsx`. The build names any picture whose text doesn't fit.

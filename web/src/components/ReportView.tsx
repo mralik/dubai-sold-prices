@@ -1,7 +1,7 @@
 import { AlertTriangle, Check, Copy, ExternalLink, Printer, X } from "lucide-react";
 import { useState } from "react";
 import type { AskResult } from "../api";
-import { aed, dateShort, dirhams, monthLong, num, perSqft, roomsLabel, today, typeLabel } from "../format";
+import { aed, dateShort, dirhams, keepAmounts, monthLong, num, perSqft, roomsLabel, today, typeLabel } from "../format";
 import { isArabic, t } from "../language";
 import { buildReportTitle, buildWhatsAppSummary, forClient, hasYears, initialSalesLines, reportDetails, reportKind, reportSources, selectComparables, type AgentDetails } from "../report";
 import { withinLabel } from "../budget";
@@ -95,14 +95,14 @@ export default function ReportView({ result, agent, onClose }: Props) {
           <h1 id="client-report-title" className="text-xl leading-tight font-bold sm:text-2xl">{title}</h1>
           {!summary && result.answer && (
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-              <p className="font-semibold">{result.answer.headline}</p>
-              {reportDetails(result).map((line) => <p key={line} className="mt-1.5 text-sm text-slate-600">{line}</p>)}
+              <p className="font-semibold">{keepAmounts(result.answer.headline)}</p>
+              {reportDetails(result).map((line) => <p key={line} className="mt-1.5 text-sm text-slate-600">{keepAmounts(line)}</p>)}
             </div>
           )}
           {summary && (result.priceCheck || result.budget || comparing) && result.answer && (
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
               <p className="text-xs font-semibold text-slate-500">{result.budget ? withinLabel(result.budget) : comparing ? t("Side by side") : t("Asking price against past sales")}</p>
-              <p className="mt-1 font-semibold">{result.answer.headline}</p>
+              <p className="mt-1 font-semibold">{keepAmounts(result.answer.headline)}</p>
               {(result.priceCheck || comparing) && <p className="mt-1 text-sm text-slate-600">{reportDetails(result).join(" ")}</p>}
             </div>
           )}
@@ -135,7 +135,7 @@ export default function ReportView({ result, agent, onClose }: Props) {
               </div>
             ))}
           </div>)}
-          {summary && !result.priceCheck && !comparing && initialSalesLines(result).map((line) => <p key={line} className="mt-3 text-sm text-slate-600">{line}</p>)}
+          {summary && !result.priceCheck && !comparing && initialSalesLines(result).map((line) => <p key={line} className="mt-3 text-sm text-slate-600">{keepAmounts(line)}</p>)}
           {summary && result.lowSample && (
             <div className="mt-5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-950" role="note">
               <p className="flex items-start gap-2 font-semibold"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{t(LOW_SAMPLE_WARNING)}</p>

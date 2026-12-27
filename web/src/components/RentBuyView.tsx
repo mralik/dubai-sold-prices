@@ -105,9 +105,9 @@ export function RentBuyView({ places, meta }: { places: RentBuyPlace[]; meta: Pa
           <input id={`rb-${key}`} type="text" inputMode={low < 0 ? "text" : "decimal"} autoComplete="off" dir="ltr" value={edits[key] ?? (["price", "rent", "service"].includes(key) ? num(input[key]) : String(input[key]))}
             onChange={(event) => setEdits((all) => ({ ...all, [key]: event.target.value }))}
             onBlur={() => { const value = read(key); if (edits[key] !== undefined && value !== null && value >= 1000) setEdits((all) => ({ ...all, [key]: num(value) })); }}
-            aria-invalid={bad} aria-describedby={`rb-${key}-hint`} className={`${box} pe-14 ${bad ? "border-red-400" : "border-line/10"}`} />
-          {/* The box reads left to right in both languages, so its unit is always on the right. */}
-          <span className="pointer-events-none absolute top-3 right-3 text-sm text-ink-500" aria-hidden>{unit}</span>
+            aria-invalid={bad} aria-describedby={`rb-${key}-hint`} className={`${box} ${unit === "AED" ? "ps-10" : "pe-14"} ${bad ? "border-red-400" : "border-line/10"}`} />
+          {/* The box reads left to right in both languages, so its unit is on the right. The dirham symbol goes before the amount. */}
+          <span className={`pointer-events-none absolute top-3 text-sm text-ink-400 ${unit === "AED" ? "left-3" : "right-3"}`} aria-hidden>{unit}</span>
         </div>
         <p id={`rb-${key}-hint`} className={`mt-1 text-xs leading-relaxed ${bad ? "text-red-400" : "text-ink-500"}`}>
           {bad ? t("Enter a number from {low} to {high}.", { low: num(low), high: num(high) })

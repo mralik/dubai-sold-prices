@@ -6,6 +6,7 @@ What each part of the site does, and the rules behind its figures. The [README](
 
 - **Plain-English questions.** "What did 1-bed apartments in JVC sell for?", "Compare JLT and JVC", "Villas in Arabian Ranches 3 last year". Nicknames like JVC, JLT and Downtown map to the official DLD area or community.
 - **Evidence, not guesses.** The headline, median, middle half and sale count are calculated in code from matching sales, and each sale is listed below the answer.
+- **The official dirham symbol.** English pages show prices with the UAE dirham symbol. The text underneath stays "AED", so copying, screen readers and search engines still get the currency code. Arabic pages write درهم.
 - **Off-plan and ready shown separately,** so one median doesn't mix two different markets.
 - **Building and project answers.** "2-bed apartments in Princess Tower", "Compare Forte and Il Primo". It knows about 5,500 names, finds one from part of its name ("Marina Gate 1"), and asks which you mean when a name is unclear.
 - **Filters on every answer.** Change the bedrooms, property type, off-plan or ready, period, or what is shown (price, price per sq ft, number of sales, rent or yield) with a tap, without retyping the question. A link keeps the changes. See [Filters](#filters).

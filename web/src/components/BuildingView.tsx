@@ -3,7 +3,7 @@ import type { HomeStanding } from "../../../server/areaStanding";
 import type { BuildingPage } from "../../../server/buildingPages";
 import type { PageMeta } from "../api";
 import { areaPath, askPath, buildingPath, compareBuildingsPath } from "../areaRoute";
-import { aed, dateShort, dirhams, num, roomsLabel, salesCount, typeLabel } from "../format";
+import { aed, dateShort, dirhams, keepAmounts, num, roomsLabel, salesCount, typeLabel } from "../format";
 import { getLanguage, t } from "../language";
 import { AreaShell, chip, CopyLink, TITLE_ROW, Crumbs, Homes, RentBuyLink, salesSummary, Tiles, ToolLink, Trends } from "./AreaView";
 import { SectionNav } from "./SectionNav";
@@ -109,7 +109,7 @@ export function BuildingView({ page, rentBuy, standing, closest, meta }: { page:
         <section aria-labelledby="ask-heading">
           <h2 id="ask-heading" className="text-sm font-semibold text-ink-100">{t("Ask more about this building")}</h2>
           <ul className="mt-3 flex flex-wrap gap-2">
-            {page.questions.map((question) => <li key={question}><a href={askPath(question, language)} className={chip}><CornerDownRight className="size-3.5 shrink-0 text-ink-500 rtl:-scale-x-100" aria-hidden /><bdi>{question}</bdi></a></li>)}
+            {page.questions.map((question) => <li key={question}><a href={askPath(question, language)} className={chip}><CornerDownRight className="size-3.5 shrink-0 text-ink-500 rtl:-scale-x-100" aria-hidden /><bdi>{keepAmounts(question)}</bdi></a></li>)}
           </ul>
         </section>
       )}

@@ -6,7 +6,7 @@ import type { HomeStanding } from "../../../server/areaStanding";
 import type { PageMeta } from "../api";
 import { areaPath, askPath, buildingPath, rentBuyPath } from "../areaRoute";
 import type { AreaRoute } from "../areaRoute";
-import { aed, dirhams, monthLong, num, salesCount } from "../format";
+import { aed, dirhams, keepAmounts, monthLong, num, salesCount } from "../format";
 import { getLanguage, t, type Language } from "../language";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { Footer } from "./Footer";
@@ -243,7 +243,7 @@ export function AreaView({ page, onTheWay, wait, rentBuy, standing, meta }: { pa
         <section aria-labelledby="ask-heading">
           <h2 id="ask-heading" className="text-sm font-semibold text-ink-100">{t("Ask more about {place}", { place: page.name })}</h2>
           <ul className="mt-3 flex flex-wrap gap-2">
-            {page.questions.map((question) => <li key={question}><a href={askPath(question, language)} className={chip}><CornerDownRight className="size-3.5 shrink-0 text-ink-500 rtl:-scale-x-100" aria-hidden /><span className="first-letter:uppercase">{question}</span></a></li>)}
+            {page.questions.map((question) => <li key={question}><a href={askPath(question, language)} className={chip}><CornerDownRight className="size-3.5 shrink-0 text-ink-500 rtl:-scale-x-100" aria-hidden /><span className="first-letter:uppercase">{keepAmounts(question)}</span></a></li>)}
           </ul>
         </section>
       )}

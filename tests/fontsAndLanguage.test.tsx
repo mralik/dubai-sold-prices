@@ -5,6 +5,7 @@ import { keepPreloads } from "../data/fontPreloads";
 import { Header } from "../web/src/components/Header";
 import { FindView } from "../web/src/components/FindView";
 import { findData } from "../server/findArea";
+import { keepAmounts } from "../web/src/format";
 import { getLanguage, setLanguage } from "../web/src/language";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -13,6 +14,17 @@ afterEach(() => { vi.unstubAllGlobals(); setLanguage("en"); });
 describe("fonts", () => {
   it("come from the site, never from Google", () => {
     for (const file of ["../web/index.html", "../web/src/index.css", "../web/src/fonts.css"]) expect(read(file)).not.toMatch(/googleapis|gstatic/);
+  });
+
+  it("draw AED as the dirham symbol, from the site's own copies", () => {
+    const css = read("../web/src/fonts.css");
+    for (const family of ["inter", "plus-jakarta-sans"]) {
+      expect(css).toContain(`url("./fonts/${family}-latin-wght-normal.woff2")`);
+      // The copy is the package's font plus one shape, so it's a little larger or smaller but never the same file.
+      const copy = readFileSync(new URL(`../web/src/fonts/${family}-latin-wght-normal.woff2`, import.meta.url));
+      expect(copy.subarray(0, 4).toString()).toBe("wOF2");
+      expect(copy.equals(readFileSync(new URL(`../node_modules/@fontsource-variable/${family}/files/${family}-latin-wght-normal.woff2`, import.meta.url)))).toBe(false);
+    }
   });
 
   it("loads early only the fonts of the page's language", () => {
@@ -61,5 +73,12 @@ describe("the saved language", () => {
     setLanguage("en");
     setLanguage("ar");
     expect(saved.get("language")).toBe("ar");
+  });
+});
+
+describe("the dirham symbol", () => {
+  it("never ends a line without its number", () => {
+    expect(keepAmounts("Is AED 85K fair, or AED 1.2M?")).toBe("Is AED\u00a085K fair, or AED\u00a01.2M?");
+    expect(keepAmounts("AED per sq ft")).toBe("AED per sq ft");
   });
 });
