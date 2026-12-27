@@ -7,10 +7,11 @@ import { ThemeProvider } from "./theme";
 import "./index.css";
 import { embeddedHomeData } from "./homeData";
 import { getLanguage } from "./language";
+import { isPopoverOpen } from "./popover";
 
 const root = document.getElementById("root")!;
 const show = (page: ReactNode) => {
-  const menuOpen = document.querySelector("#main-menu:popover-open") !== null;
+  const menuOpen = isPopoverOpen(document.getElementById("main-menu"));
   // Drawn at once, so a ready-made home page this visitor shouldn't see is gone before index.html's cover comes off.
   flushSync(() => createRoot(root).render(<StrictMode><ThemeProvider>{page}</ThemeProvider></StrictMode>));
   delete document.documentElement.dataset.wait;

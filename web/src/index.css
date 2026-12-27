@@ -315,7 +315,8 @@ html.theme-transition, html.theme-transition * {
 @media (prefers-reduced-motion: reduce) {
   .main-menu::backdrop { transition: none; }
 }
-/* Browsers from before 2024 can't open it. Its links are on the home page too. */
+/* Browsers from before 2024 have no popovers, so the button opens it (MenuButton). */
 @supports not selector(:popover-open) {
   .main-menu { display: none; }
+  .main-menu[data-open] { display: block; opacity: 1; translate: 0 0; }
 }

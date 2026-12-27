@@ -1,11 +1,12 @@
 import { lazy, Suspense } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fillPage } from "../data/pageFile";
 import { checkPage, renderPage } from "../data/renderPage";
 import { missingPage } from "../worker/pages";
 import { Header } from "../web/src/components/Header";
 import { activeLink } from "../web/src/components/MenuButton";
+import { hasPopover, isPopoverOpen } from "../web/src/popover";
 import { NotFoundView } from "../web/src/components/NotFoundView";
 import { setLanguage } from "../web/src/language";
 
@@ -75,6 +76,14 @@ describe("the menu on phones", () => {
     const hrefs = ["/#question", "/areas", "/buildings", "/areas/map", "/market"];
     expect(["/", "/areas", "/areas/jvc", "/areas/map", "/market/", "/buildings/luma-park-views", "/nowhere"].map((path) => activeLink(path, hrefs))).toEqual(["/#question", "/areas", "/areas", "/areas/map", "/market", "/buildings", null]);
     expect(activeLink("/ar/areas/jvc", ["/ar#question", "/ar/areas"])).toBe("/ar/areas");
+  });
+
+  it("doesn't stop the page in a browser without popovers", () => {
+    vi.stubGlobal("HTMLElement", class {});
+    const element = { matches: () => { throw new SyntaxError("':popover-open' is not a valid selector"); } } as unknown as Element;
+    expect(hasPopover()).toBe(false);
+    expect(isPopoverOpen(element)).toBe(false);
+    vi.unstubAllGlobals();
   });
 
   it("is opened by the browser, so it works before the code loads", () => {
