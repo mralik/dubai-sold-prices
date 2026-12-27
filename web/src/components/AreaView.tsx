@@ -179,6 +179,18 @@ export function Trends({ page }: { page: Pick<AreaPage, "trends"> }) {
   );
 }
 
+/** Price per sq ft, with ready and off-plan sales apart when a project has both. */
+export function ProjectPrices({ project }: { project: Pick<AreaPage["projects"][number], "count" | "offPlan" | "readyPsf" | "offPlanPsf"> }) {
+  const mixed = project.offPlan > 0 && project.offPlan < project.count;
+  const prices = [{ label: mixed ? t("Ready, per sq ft") : t("Median per sq ft"), psf: project.readyPsf }, { label: mixed ? t("Off-plan, per sq ft") : t("Median per sq ft"), psf: project.offPlanPsf }].filter(({ psf }) => psf !== null);
+  return (
+    <span className="flex shrink-0 flex-col gap-1 text-end">
+      {prices.map(({ label, psf }) => <span key={label}><span className="block font-semibold whitespace-nowrap text-ink-100 tabular-nums">{dirhams(psf)}</span><span className="block text-xs text-ink-500">{label}</span></span>)}
+      {prices.length === 0 && <span className="text-xs text-ink-500">{t("Too few sales")}</span>}
+    </span>
+  );
+}
+
 function Projects({ page }: { page: AreaPage }) {
   if (page.projects.length === 0) return null;
   return (
@@ -191,7 +203,7 @@ function Projects({ page }: { page: AreaPage }) {
           const content = (
             <span className="flex w-full min-w-0 items-start justify-between gap-4 py-3">
               <span className="min-w-0"><span className="block font-medium text-ink-100"><bdi>{project.name}</bdi></span><span className="block text-xs text-ink-500">{salesCount(project.count)} · {status}</span></span>
-              <span className="shrink-0 text-end"><span className="block font-semibold whitespace-nowrap text-ink-100 tabular-nums">{dirhams(project.medianPsf)}</span><span className="block text-xs text-ink-500">{t("Median per sq ft")}</span></span>
+              <ProjectPrices project={project} />
             </span>
           );
           const href = project.page ? buildingPath(project.page, getLanguage()) : project.question && askPath(project.question, getLanguage());

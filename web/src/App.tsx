@@ -81,7 +81,9 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
   const keepPlace = useRef(false);
 
   useEffect(() => {
-    if (!home) getMeta().then(setMeta).catch((e: Error) => setError(e.message));
+    // Before the effect below that opens a link.
+    if (home) setReadyAnswers(home.meta);
+    else getMeta().then(setMeta).catch((e: Error) => setError(e.message));
   }, [home]);
 
   useEffect(() => {
@@ -150,8 +152,6 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
       window.history.replaceState(null, "", next);
     }
   }, [result, meta, loading, refreshing, filters, linkData, language]);
-
-  useEffect(() => { if (meta) setReadyAnswers(meta); }, [meta]);
 
   const facts = meta
     ? [

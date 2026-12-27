@@ -15,12 +15,12 @@ function SizePrompt({ onSize }: { onSize: (size: number) => void }) {
       <label htmlFor="check-size" className="block text-sm font-semibold text-ink-100">{t("Know the size of the home?")}</label>
       <p id="check-size-hint" className="mt-0.5 text-sm text-ink-300">{t("Add it to compare only with homes of a similar size.")}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <input id="check-size" inputMode="numeric" autoComplete="off" dir="ltr" value={text} onChange={(event) => { setText(event.target.value); setWrong(false); }} placeholder="850" aria-describedby="check-size-hint" aria-invalid={wrong}
+        <input id="check-size" inputMode="text" autoComplete="off" dir="ltr" value={text} onChange={(event) => { setText(event.target.value); setWrong(false); }} placeholder="850" aria-describedby="check-size-hint" aria-invalid={wrong}
           className="focus-ring h-11 w-28 rounded-xl border border-line/15 bg-night-850 px-3 text-base text-ink-100 tabular-nums placeholder:text-ink-500" />
         <span className="text-sm text-ink-400">{t("sq ft")}</span>
         <button type="submit" className="focus-ring h-11 rounded-xl bg-gulf-300 px-4 text-sm font-semibold text-night-850 hover:opacity-90">{t("Compare")}</button>
       </div>
-      {wrong && <p role="alert" className="mt-2 text-sm text-ink-100">{t("Enter a size in sq ft, such as 850.")}</p>}
+      {wrong && <p role="alert" className="mt-2 text-sm text-ink-100">{t("Enter a size such as 850, or 79 sqm.")}</p>}
     </form>
   );
 }

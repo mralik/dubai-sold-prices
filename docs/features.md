@@ -72,7 +72,7 @@ Name the place, the price, and the bedrooms or the size. You can also give a pri
 
 - **Off-plan and ready stay apart.** If you don't say which, it uses ready homes and shows the off-plan result beside them.
 - **Size** narrows the comparison to homes within 15% of it. With fewer than 10 of those, it compares the price per sq ft instead. An answer without a size asks for it, and adding it asks the same question again.
-- **The verdict** has five steps, from the share of similar sales that were lower: much lower than most (below 10%), lower than most (below 25%), in the usual range, higher than most (above 75%) and much higher than most (above 90%). It never says a price is good or bad.
+- **The verdict** has five steps, from the share of similar sales that were lower: much lower than most (below 10%), lower than most (below 25%), in the usual range, higher than most (above 75%) and much higher than most (above 90%). Close to an edge it says the bottom (25 to 30%) or top (70 to 75%) of the usual range. It never says a price is good or bad.
 - **At least 10 similar sales** are needed. With fewer, it says so and gives no result.
 - **"Usual"** means the middle half of those sales.
 - **Unusually low prices** are left out, as in every other answer.
@@ -181,7 +181,7 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 `/market` (`/ar/market` in Arabic) covers all of Dubai: the newest month beside the same month a year earlier, the last 24 months, and every year since 2015. The figures are in the page, so it reads no database rows.
 
 - **Unfinished periods.** A year that isn't over is drawn as a lighter bar labelled "2026 so far", and an unfinished year or quarter as a hollow dot.
-- **Apartments or villas.** A filter changes every figure and chart on the page, and the link keeps the choice (`/market#homes=villas`).
+- **Apartments or villas.** A filter changes every figure and chart on the page, and the link keeps the choice (`/market#homes=villas`). `by=year` in the link opens the yearly charts.
 - **Same sales as everywhere else.** Apartments, villas and townhouses, without the unusually low prices. A part year is compared only with the same months of the year before.
 - **Prices, like for like.** Prices of ready homes by quarter since 2020, apartments and villas apart. Homes with the same number of bedrooms in the same project are compared only with each other, and one figure per quarter is fitted to all of them (`server/priceTrend.ts`). Off-plan homes are left out, as developers set those prices, and so are sales without a project name. In tests, re-drawing the projects moved the yearly change by about 1 point for apartments and 1.6 for villas, and later months moved past quarters by under 2%. Before 2020 there are too few sales: different methods gave very different answers. A new quarter shows once it has two months of sales.
 - **Mortgages are an estimate.** The records don't link a mortgage to its sale. A ready sale counts when a mortgage was registered on the same day for a home of the same size in the same area, project and building, and two sales never share one mortgage (`data/market.ts`). The typical loan matched this way is 80% of the price, and under 1% of the loans since 2020 are larger than the price. About 1 in 20 ready sales has a matching mortgage in the two months after, which isn't counted.

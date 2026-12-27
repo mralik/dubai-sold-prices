@@ -65,7 +65,9 @@ export interface AreaProject {
   name: string;
   count: number;
   offPlan: number;
-  medianPsf: number | null;
+  /** Median price per sq ft of each kind, null with fewer than 10 sales. Off-plan homes often cost more, so they're never mixed. */
+  readyPsf: number | null;
+  offPlanPsf: number | null;
   /** Null when the name alone could mean another building. */
   question: string | null;
   /** The project's own page, if it has one. */
@@ -204,7 +206,9 @@ async function projectsOf(place: Place): Promise<AreaProject[]> {
       const plan = demoPlan(text);
       return known !== null && plan.status === "ok" && plan.buildings?.length === 1 && plan.buildings[0] === known && plan.areas.length + plan.communities.length === 0 && plan.propertyType === "any" && plan.rooms === "any" && plan.registration === "any";
     });
-    return { name, count: sales.length, offPlan: sales.filter((sale) => sale.registration === "off-plan").length, medianPsf: medianOf(sales.map((sale) => sale.price_per_sqft)), question: question ?? null, page: (await buildingPageFor(key))?.slug ?? null };
+    const side = (registration: "ready" | "off-plan") => sideOf(sales.filter((sale) => sale.registration === registration));
+    const offPlan = side("off-plan");
+    return { name, count: sales.length, offPlan: offPlan.count, readyPsf: side("ready").psf, offPlanPsf: offPlan.psf, question: question ?? null, page: (await buildingPageFor(key))?.slug ?? null };
   }));
 }
 

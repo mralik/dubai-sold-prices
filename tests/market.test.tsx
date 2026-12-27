@@ -11,7 +11,7 @@ import { buildPriceTrend, type TrendSale } from "../server/priceTrend";
 import { readAreaRoute } from "../web/src/areaRoute";
 import { MarketView } from "../web/src/components/MarketView";
 import { setLanguage } from "../web/src/language";
-import { against, billions, byYear, monthsFor, mortgageShare, offPlanShare, priceLine, readHomes, yearLine } from "../web/src/market";
+import { against, billions, byYear, monthsFor, mortgageShare, offPlanShare, priceLine, readHomes, readSpan, marketHash, yearLine } from "../web/src/market";
 
 afterEach(() => setLanguage("en"));
 
@@ -107,6 +107,8 @@ describe("the sums on the market page", () => {
   });
 
   it("reads the kind of home from the address", () => {
+    expect(["", "#by=year", "#homes=villas&by=year", "#by=week"].map(readSpan)).toEqual(["months", "years", "years", "months"]);
+    expect([marketHash("all", "months"), marketHash("all", "years"), marketHash("villas", "years")]).toEqual(["", "#by=year", "#homes=villas&by=year"]);
     expect(["", "#homes=villas", "#homes=apartments", "#homes=castles"].map(readHomes)).toEqual(["all", "villas", "apartments", "all"]);
   });
 

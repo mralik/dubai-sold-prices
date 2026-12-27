@@ -98,17 +98,24 @@ export interface Snapshot {
   };
 }
 
-export const getMeta = () =>
-  fetch("/api/meta").then((r) => readJson<Meta>(r)).then((meta) => {
+/** The figures being fetched, for a link that opens an answer before they're here. */
+let metaLoading: Promise<unknown> | null = null;
+
+export const getMeta = (): Promise<Meta> => {
+  const loading = fetch("/api/meta").then((r) => readJson<Meta>(r)).then((meta) => {
     setHumanCheckKey(meta.turnstileSiteKey);
+    setReadyAnswers(meta);
     return meta;
   });
+  metaLoading = loading.catch(() => null);
+  return loading;
+};
 
 export const getSnapshot = (signal?: AbortSignal) => fetch(isArabic() ? "/api/snapshot?lang=ar" : "/api/snapshot", { signal }).then((r) => readJson<Snapshot>(r));
 
 /** How many of the examples have an answer written with the site (data/cfPages.tsx). */
 export const READY_ANSWERS = 4;
-let readyAnswers: Record<string, string> = {};
+let readyAnswers: Record<string, string> | null = null;
 
 /** The home page's examples open without a server call, so a first visit doesn't start with the human check. */
 export function setReadyAnswers({ examples, arabicExamples = [] }: Pick<Meta, "examples" | "arabicExamples">): void {
@@ -116,7 +123,10 @@ export function setReadyAnswers({ examples, arabicExamples = [] }: Pick<Meta, "e
 }
 
 async function readyAnswer(question: string, signal?: AbortSignal): Promise<AskResult | null> {
-  const address = readyAnswers[`${getLanguage()}|${question}`];
+  // A shared or refreshed link asks at once, before the page knows which answers are ready.
+  if (!readyAnswers) await metaLoading;
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  const address = readyAnswers?.[`${getLanguage()}|${question}`];
   if (!address) return null;
   try {
     const response = await fetch(address, { signal });

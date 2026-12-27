@@ -48,6 +48,14 @@ export interface BuildingPage extends BuildingLink {
 }
 
 const alike = (sale: Pick<BuildingSale, "property_type" | "rooms">, home: Pick<AreaHome, "type" | "rooms">) => sale.property_type === home.type && sale.rooms === home.rooms;
+/** How far apart two homes' prices per sq ft are, ready with ready or off-plan with off-plan. The kind sold most here comes first. */
+export function priceGap(own: AreaHome | null, other: AreaHome | null): number {
+  if (!own || !other) return 9;
+  const kinds = own.offPlan.count > own.ready.count ? (["offPlan", "ready"] as const) : (["ready", "offPlan"] as const);
+  const kind = kinds.find((item) => own[item].psf && other[item].psf);
+  return kind ? Math.abs(Math.log(other[kind].psf! / own[kind].psf!)) : 9;
+}
+
 const psf = (sales: { price_per_sqft: number }[]) => medianOf(sales.map((sale) => sale.price_per_sqft));
 
 const planFor = (key: string, type: string, rooms: string): QueryPlan => ({
@@ -94,7 +102,7 @@ export async function buildBuildingPages(): Promise<BuildingPage[]> {
     const page = areaPages.find((item) => item.kind === "area" && item.place === official) ?? areaPages.find((item) => item.kind === "community" && item.official.length === 1 && item.official[0] === official && !item.parent);
     return page ? { slug: page.slug, name: page.name, arabicName: page.arabicName } : null;
   };
-  const pages: (BuildingPage & { mainPsf: number | null; area: string })[] = [];
+  const pages: (BuildingPage & { area: string })[] = [];
   for (const place of places) {
     const ask = askableBuilding(place.key, place.name, place.areaName);
     const homes = homesFrom(place.sales, (home) => {
@@ -119,13 +127,12 @@ export async function buildBuildingPages(): Promise<BuildingPage[]> {
       trends: await trendsFor(homes, (home) => planFor(place.key, home.type, home.rooms), resolved),
       rent, parts: place.parts.filter((part) => part.count > 0).sort((a, b) => b.count - a.count).slice(0, MAX_PARTS).map(({ name, count }) => ({ name, count })),
       others: [], questions: questionsFor(place, ask, main, mainRent?.yield != null, mainRent?.new.rent ?? null),
-      mainPsf: main ? psf(place.sales.filter((sale) => alike(sale, main))) : null,
     });
   }
-  return pages.map(({ mainPsf, area, ...page }) => ({
+  return pages.map(({ area, ...page }) => ({
     ...page,
     others: pages.filter((other) => other.area === area && other.slug !== page.slug)
-      .map((other) => ({ other, same: other.main?.type === page.main?.type && other.main?.rooms === page.main?.rooms, gap: mainPsf && other.mainPsf ? Math.abs(Math.log(other.mainPsf / mainPsf)) : 9 }))
+      .map((other) => ({ other, same: other.main?.type === page.main?.type && other.main?.rooms === page.main?.rooms, gap: priceGap(page.main, other.main) }))
       .sort((a, b) => Number(b.same) - Number(a.same) || a.gap - b.gap).slice(0, MAX_OTHERS)
       .map(({ other: { slug, name, arabicName } }) => ({ slug, name, arabicName })),
   }));

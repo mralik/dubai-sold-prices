@@ -5,7 +5,7 @@ import type { PageMeta } from "../api";
 import { mapPath, marketPath } from "../areaRoute";
 import { monthLong, monthShort, num } from "../format";
 import { getLanguage, t } from "../language";
-import { against, billions, byYear, HOMES, monthsFor, mortgageShare, offPlanShare, readHomes, recentMonths, sameMonthLastYear, yearLine, type Homes } from "../market";
+import { against, billions, byYear, HOMES, marketHash, monthsFor, mortgageShare, offPlanShare, readHomes, readSpan, recentMonths, sameMonthLastYear, yearLine, type Homes, type MarketSpan } from "../market";
 import { PriceTrendCard } from "./PriceTrendCard";
 import { AreaShell, CopyLink, Crumbs, TITLE_ROW, ToolLink } from "./AreaView";
 
@@ -14,13 +14,13 @@ const MarketChart = lazy(() => import("./MarketCharts").then((module) => ({ defa
 /** The whole of Dubai by month and by year: sales, the off-plan share and the mortgage share. */
 export function MarketView({ market: figures, meta }: { market: MarketFigures | null; meta: PageMeta | null }) {
   const [homes, setHomes] = useState<Homes>(() => (typeof window === "undefined" ? "all" : readHomes(window.location.hash)));
-  const [view, setView] = useState<"months" | "years">("months");
+  const [view, setView] = useState<MarketSpan>(() => (typeof window === "undefined" ? "months" : readSpan(window.location.hash)));
   const [tableOpen, setTableOpen] = useState(false);
-  const query = homes === "all" ? "" : `#homes=${homes}`;
+  const query = marketHash(homes, view);
   // Keeps the choice when the visitor opens another page and comes back.
   useEffect(() => { window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${query}`); }, [query]);
   useEffect(() => {
-    const read = () => setHomes(readHomes(window.location.hash));
+    const read = () => { setHomes(readHomes(window.location.hash)); setView(readSpan(window.location.hash)); };
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, []);

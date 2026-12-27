@@ -22,6 +22,14 @@ export const HOMES: Homes[] = ["all", "apartments", "villas"];
 /** What the address asks for: #homes=villas */
 export const readHomes = (hash: string): Homes => HOMES.find((item) => item === new URLSearchParams(hash.replace(/^#/, "")).get("homes")) ?? "all";
 
+export type MarketSpan = "months" | "years";
+/** #by=year opens the yearly charts. */
+export const readSpan = (hash: string): MarketSpan => (new URLSearchParams(hash.replace(/^#/, "")).get("by") === "year" ? "years" : "months");
+export const marketHash = (homes: Homes, span: MarketSpan): string => {
+  const parts = [homes !== "all" && `homes=${homes}`, span === "years" && "by=year"].filter(Boolean);
+  return parts.length ? `#${parts.join("&")}` : "";
+};
+
 export const monthsFor = ({ apartments, villas }: MarketCounts, homes: Homes): MarketMonth[] =>
   homes === "all" ? apartments.map((month, i) => ({ ...addUp([month, villas[i]!], month.month), month: month.month })) : homes === "villas" ? villas : apartments;
 
