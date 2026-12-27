@@ -27,9 +27,10 @@ export function placeCard(page: AreaPage | BuildingPage): PlaceCardText | null {
   const ready = main.ready.median !== null && (mainYield !== null || main.offPlan.median === null || main.ready.count >= main.offPlan.count);
   const price = ready ? { label: t("Median ready price"), value: main.ready.median }
     : main.offPlan.median !== null ? { label: t("Median off-plan price"), value: main.offPlan.median } : { label: t("Median price"), value: main.all.median };
+  const psf = (ready ? main.ready : main.offPlan.median !== null ? main.offPlan : main.all).psf;
   const figures = [
     { label: price.label, value: aed(price.value) },
-    mainYield !== null && rent !== null ? { label: t("New rent a year"), value: aed(rent) } : { label: t("Median per sq ft"), value: dirhams(main.psf) },
+    mainYield !== null && rent !== null ? { label: t("New rent a year"), value: aed(rent) } : { label: t("Median per sq ft"), value: dirhams(psf) },
     ...(mainYield !== null ? [{ label: t("Gross yield"), value: `${mainYield.toFixed(1)}%` }] : []),
   ];
   const under = "areaName" in page ? page.areaName : page.fullName;

@@ -6,9 +6,22 @@ import { t } from "./language";
 
 export const DIAL_COLORS = { usual: "var(--gulf-400)", outside: "var(--night-600)", needle: "var(--ink-100)" };
 
-/** Where the price sits against the middle half of similar sales. */
-export function checkVerdict({ value, main }: PriceCheck): string {
-  return value > main.p75 ? t("Higher than usual") : value < main.p25 ? t("Lower than usual") : t("In the usual range");
+/** The verdict for a price or rent, from the share that was lower. It uses the same share as the dial and the sentence, so they can't disagree. */
+export const verdictFor = (lowerPct: number): string =>
+  lowerPct > 90 ? t("Much higher than most") : lowerPct > 75 ? t("Higher than most") : lowerPct < 10 ? t("Much lower than most") : lowerPct < 25 ? t("Lower than most") : t("In the usual range");
+
+export const checkVerdict = ({ main }: PriceCheck): string => verdictFor(main.lowerPct);
+
+/** The same question with the home's size added, in the language it was asked in. */
+export const withSize = (question: string, size: number): string => {
+  const start = question.trim().replace(/[?؟.\s]+$/, "");
+  return /[\u0600-\u06ff]/.test(question) ? `${start}، ${size} قدم مربع؟` : `${start}, ${size} sq ft?`;
+};
+
+/** "1,050 sq ft" as a number. Null when it can't be the size of a home. */
+export function readSizeText(text: string): number | null {
+  const size = Number(text.replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).replace(/[^\d.]/g, ""));
+  return size >= 150 && size <= 50_000 ? Math.round(size) : null;
 }
 
 /** A figure in the unit that was compared. */

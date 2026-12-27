@@ -25,7 +25,7 @@ export default function HomeMap({ areas }: { areas: NonNullable<Meta["areaPages"
     const sized = placed.map((place) => ({ ...place, x: place.x * SCALE, y: place.y * SCALE, r: radiusFor(place.sales, most, 17) * 0.9 })).sort((a, b) => b.r - a.r);
     const dots = spread(sized, 12);
     // Arabic letters are narrower, so an Arabic name needs less room than its length suggests.
-    return { dots, limits: limitsFor(placed.map((place) => place.psf), "psf"), labels: fitLabels(language === "ar" ? dots.map((dot) => ({ ...dot, name: dot.name.slice(0, Math.ceil(dot.name.length * 0.78)) })) : dots, WIDTH, HEIGHT, FONT, LABELS) };
+    return { dots, limits: limitsFor(placed.map((place) => place.psf), "readyPsf"), labels: fitLabels(language === "ar" ? dots.map((dot) => ({ ...dot, name: dot.name.slice(0, Math.ceil(dot.name.length * 0.78)) })) : dots, WIDTH, HEIGHT, FONT, LABELS) };
   }, [areas, language]);
 
   return (
@@ -43,7 +43,7 @@ export default function HomeMap({ areas }: { areas: NonNullable<Meta["areaPages"
       <p className="absolute end-0 top-0 z-10 rounded-es-lg bg-night-850/85 px-2 py-1 text-[10px] text-ink-400" dir="ltr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" lang="en" className="focus-ring rounded underline decoration-gold-400/40 underline-offset-2 hover:text-gold-400">OpenStreetMap contributors</a></p>
       <div className="flex items-center justify-between gap-3 border-t border-line/[0.06] px-4 py-3">
         <div className="min-w-0">
-          <h2 id="home-map-heading" className="text-sm font-semibold text-ink-100">{t("1-bed price per sq ft across Dubai")}</h2>
+          <h2 id="home-map-heading" className="text-sm font-semibold text-ink-100">{t("Ready 1-bed price per sq ft across Dubai")}</h2>
           <p className="mt-1 flex items-center gap-1.5 text-[11px] text-ink-400">
             {t("Lower")}{Array.from({ length: BANDS }, (_, i) => <span key={i} className="size-2.5 shrink-0 rounded-full" style={{ background: `var(--map-${i + 1})` }} aria-hidden />)}{t("Higher")}
           </p>

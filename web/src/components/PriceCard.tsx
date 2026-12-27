@@ -127,7 +127,7 @@ function PriceCheckBlock({ check, story, colors }: { check: NonNullable<AskResul
 
 /** The rent dial, in place of the median. */
 function RentCheckBlock({ check, story, colors }: { check: RentCheckResult; story: boolean; colors: CardColors }) {
-  return <DialBlock story={story} colors={colors} percent={check.main.lowerPct} label={check.monthly ? t("This rent, a year") : t("This rent")} value={dirhams(check.rent)} verdict={rentVerdict(check.rent, check.main)} share={lowerRents(check.main)}
+  return <DialBlock story={story} colors={colors} percent={check.main.lowerPct} label={check.monthly ? t("This rent, a year") : t("This rent")} value={dirhams(check.rent)} verdict={rentVerdict(check.main)} share={lowerRents(check.main)}
     median={t("Median {value}, from {sales}", { value: dirhams(check.main.median), sales: contractsCount(check.main.count) })} />;
 }
 

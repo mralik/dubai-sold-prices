@@ -19,7 +19,7 @@ What each part of the site does, and the rules behind its figures. The [README](
 - **A page for every area.** [JVC](https://dubai.thealik.com/areas/jvc), [Dubai Marina](https://dubai.thealik.com/areas/dubai-marina) and [98 more](https://dubai.thealik.com/areas), in both languages: prices by bedroom, yearly trends, rents, yields, the projects that sell most, and where the area stands among the others. See [Area pages](#area-pages).
 - **A page for busy buildings.** Each building or project with at least 30 sales in the last 12 months has its own page, such as [Princess Tower](https://dubai.thealik.com/buildings/princess-tower): prices by bedroom, latest sales, how it compares with its area and the other buildings there, and rents where there are enough contracts. See [Building pages](#building-pages).
 - **Rent or buy.** [A calculator](https://dubai.thealik.com/rent-or-buy) that compares what renting and buying the same home would cost, starting from the prices and rents of an area or building. See [Rent or buy](#rent-or-buy).
-- **A map to compare places.** The same kind of home across Dubai, by price per sq ft, rent, gross yield or price change in a year. Tap a circle for its figures and page. See [Map](#map).
+- **A map to compare places.** The same kind of home across Dubai, by ready or off-plan price per sq ft, rent, gross yield or price change in a year. Tap a circle for its figures and page. See [Map](#map).
 - **Find areas that fit.** [Say what you want](https://dubai.thealik.com/find): buy to live in, buy to rent out, or rent, with a home and a budget. It lists the areas that match past deals, with the reason for each and what to watch for. See [Finding areas](#finding-areas).
 - **The market by month.** [Sales across Dubai](https://dubai.thealik.com/market), their total value, the off-plan share and the share of ready homes bought with a mortgage, by month and by year since 2015, and how prices of ready homes have moved since 2020. See [Market](#market).
 - **Off-plan or ready.** Buyers can choose either, to live in or to rent out. Choosing off-plan shows how prices changed from launch to after handover in 437 finished projects, beside ready homes over the same time. See [Finding areas](#finding-areas).
@@ -70,7 +70,8 @@ Each answer has a row of filters built from its query plan. A change is applied 
 Name the place, the price, and the bedrooms or the size. You can also give a price per sq ft. The code in `server/priceCheck.ts` compares the price with sales in the same place, of the same type and bedrooms, over the last 12 months.
 
 - **Off-plan and ready stay apart.** If you don't say which, it uses ready homes and shows the off-plan result beside them.
-- **Size** narrows the comparison to homes within 15% of it. With fewer than 10 of those, it compares the price per sq ft instead.
+- **Size** narrows the comparison to homes within 15% of it. With fewer than 10 of those, it compares the price per sq ft instead. An answer without a size asks for it, and adding it asks the same question again.
+- **The verdict** has five steps, from the share of similar sales that were lower: much lower than most (below 10%), lower than most (below 25%), in the usual range, higher than most (above 75%) and much higher than most (above 90%). It never says a price is good or bad.
 - **At least 10 similar sales** are needed. With fewer, it says so and gives no result.
 - **"Usual"** means the middle half of those sales.
 - **Unusually low prices** are left out, as in every other answer.
@@ -108,7 +109,7 @@ Name the place, the bedrooms and the rent, for a year or a month. The code in `s
 Each area and community with at least 10 sales of one kind of home has a page, at `/areas/jvc` in English and `/ar/areas/jvc` in Arabic. `/areas` lists them all.
 
 - The figures come from the same tables and rules as the answers, and each row links to the question behind it.
-- **How it compares.** For each kind of home, a page shows where the area stands on price per sq ft, new rent, yield and yearly price change, such as "Lower than 63 of 81 other areas". It names the lowest and highest areas and marks the middle one.
+- **How it compares.** For each kind of home, a page shows where the area stands on price per sq ft (ready and off-plan apart), new rent, yield and yearly price change, such as "Lower than 63 of 81 other areas". It names the lowest and highest areas and marks the middle one.
   - An area counts with at least 20 sales or new contracts of that home, and both for a yield. A figure needs at least 10 other areas to be shown.
   - Areas that share sales with the page's own area are left out. The others can still overlap each other, such as Dubai Marina and JBR. Leaving out every larger area that holds another moves a position by 3 percentage points on average, and by 11 at most.
 - **Homes on the way** counts off-plan sales in projects that aren't handed over yet, by launch year, with the largest projects. The area's yearly rent contracts are beside it for scale.
@@ -164,7 +165,7 @@ Each area and community with at least 10 sales of one kind of home has a page, a
 
 ## Map
 
-`/areas/map` (`/ar/areas/map` in Arabic) shows one circle for every place with a page. Colour is the price per sq ft, yearly rent, gross yield or yearly price change of one kind of home, and size is how many of those homes sold.
+`/areas/map` (`/ar/areas/map` in Arabic) shows one circle for every place with a page. Colour is the ready or off-plan price per sq ft, yearly rent, gross yield or yearly price change of one kind of home, and size is how many of those homes sold.
 
 - **Same home everywhere.** Comparing all homes at once would mostly show where villas are, so you choose the home: studio to 3-bed apartments, or 3- and 4-bed villas. Places with fewer than 10 sales of it get a dashed outline and no figure.
 - **Price change** compares price per sq ft in the latest 12 months with the 12 before. The median of all sales moves whenever different buildings sell, so each project is compared only with itself, ready and off-plan apart, and the figure is the average of those changes, weighted by sales. A project needs 5 sales in each year, with median sizes within 15%, and a place needs 20 in each. Sales with no project name are left out: in one area they alone made 2-bed prices look 58% higher. A figure is also left out when re-drawing its sales at random shows it could be off by more than 5 points (a 90% range). New launches have no earlier price, so they don't count. See `server/priceChange.ts`.
@@ -178,6 +179,7 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 
 `/market` (`/ar/market` in Arabic) covers all of Dubai: the newest month beside the same month a year earlier, the last 24 months, and every year since 2015. The figures are in the page, so it reads no database rows.
 
+- **Unfinished periods.** A year that isn't over is drawn as a lighter bar labelled "2026 so far", and an unfinished year or quarter as a hollow dot.
 - **Apartments or villas.** A filter changes every figure and chart on the page, and the link keeps the choice (`/market#homes=villas`).
 - **Same sales as everywhere else.** Apartments, villas and townhouses, without the unusually low prices. A part year is compared only with the same months of the year before.
 - **Prices, like for like.** Prices of ready homes by quarter since 2020, apartments and villas apart. Homes with the same number of bedrooms in the same project are compared only with each other, and one figure per quarter is fitted to all of them (`server/priceTrend.ts`). Off-plan homes are left out, as developers set those prices, and so are sales without a project name. In tests, re-drawing the projects moved the yearly change by about 1 point for apartments and 1.6 for villas, and later months moved past quarters by under 2%. Before 2020 there are too few sales: different methods gave very different answers. A new quarter shows once it has two months of sales.

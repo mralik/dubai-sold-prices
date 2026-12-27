@@ -11,7 +11,7 @@ const FEW_DEALS = { area: 50, building: 20 };
 
 type Kind = keyof typeof FEW_DEALS;
 
-const labelOf = (measure: Measure) => (measure === "psf" ? t("Price per sq ft") : measure === "readyPsf" ? t("Ready price per sq ft") : measure === "offPlanPsf" ? t("Off-plan price per sq ft") : measure === "rent" ? t("New rent a year") : measure === "yield" ? t("Gross yield") : t("Price change in a year"));
+const labelOf = (measure: Measure) => (measure === "readyPsf" ? t("Ready price per sq ft") : measure === "offPlanPsf" ? t("Off-plan price per sq ft") : measure === "rent" ? t("New rent a year") : measure === "yield" ? t("Gross yield") : t("Price change in a year"));
 const show = (measure: Measure, value: number) => (measure === "yield" ? `${value.toFixed(1)}%` : measure === "change" ? signedPercent(value) : dirhams(value));
 
 /** "Higher than 53 of 78 other areas". Areas with the same value count as neither. */
@@ -110,7 +110,7 @@ export function StandingCard({ slug, name, similar, homes }: { slug: string; nam
           <a href={mapPath(language)} className={link}>{t("See them on a map")}<ChevronRight className="size-4 rtl:-scale-x-100" aria-hidden /></a>
         </div>
       )}
-      note={t("Higher isn't better or worse. An area is included with at least 20 sales or new contracts for this home, and a yield needs both. Areas that share sales with this one are left out. Prices per sq ft cover ready and off-plan homes, yields are before charges and tax, and a past price change isn't a forecast.")} />
+      note={t("Higher isn't better or worse. An area is included with at least 20 sales or new contracts for this home, and a yield needs both. Areas that share sales with this one are left out. Yields are before charges and tax, and a past price change isn't a forecast.")} />
   );
 }
 

@@ -3,11 +3,30 @@ import { useState } from "react";
 import type { AskResult } from "../api";
 import { num, salesCount } from "../format";
 import { t } from "../language";
-import { DIAL_COLORS, askedPrice, cheaperShare, checkFigure, checkVerdict } from "../priceCheck";
+import { DIAL_COLORS, askedPrice, cheaperShare, checkFigure, checkVerdict, readSizeText } from "../priceCheck";
 import { PriceDial } from "./PriceDial";
 
+/** Size changes a price more than anything else the records hold, and few visitors know they can give it. */
+function SizePrompt({ onSize }: { onSize: (size: number) => void }) {
+  const [text, setText] = useState("");
+  const [wrong, setWrong] = useState(false);
+  return (
+    <form className="mt-6 rounded-xl border border-gulf-400/30 bg-gulf-400/[0.06] px-4 py-4" onSubmit={(event) => { event.preventDefault(); const size = readSizeText(text); setWrong(size === null); if (size !== null) onSize(size); }}>
+      <label htmlFor="check-size" className="block text-sm font-semibold text-ink-100">{t("Know the size of the home?")}</label>
+      <p id="check-size-hint" className="mt-0.5 text-sm text-ink-300">{t("Add it to compare only with homes of a similar size.")}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <input id="check-size" inputMode="numeric" autoComplete="off" dir="ltr" value={text} onChange={(event) => { setText(event.target.value); setWrong(false); }} placeholder="850" aria-describedby="check-size-hint" aria-invalid={wrong}
+          className="focus-ring h-11 w-28 rounded-xl border border-line/15 bg-night-850 px-3 text-base text-ink-100 tabular-nums placeholder:text-ink-500" />
+        <span className="text-sm text-ink-400">{t("sq ft")}</span>
+        <button type="submit" className="focus-ring h-11 rounded-xl bg-gulf-300 px-4 text-sm font-semibold text-night-850 hover:opacity-90">{t("Compare")}</button>
+      </div>
+      {wrong && <p role="alert" className="mt-2 text-sm text-ink-100">{t("Enter a size in sq ft, such as 850.")}</p>}
+    </form>
+  );
+}
+
 /** Where an asking price sits among past sales of similar homes. */
-export function PriceCheckCard({ result }: { result: AskResult }) {
+export function PriceCheckCard({ result, onSize }: { result: AskResult; onSize?: (size: number) => void }) {
   const [active, setActive] = useState<number | null>(null);
   const check = result.priceCheck;
   if (!check) return null;
@@ -53,6 +72,7 @@ export function PriceCheckCard({ result }: { result: AskResult }) {
           )}
         </div>
       </div>
+      {onSize && check.sizeSqft === null && check.basis === "price" && <SizePrompt onSize={onSize} />}
       {bars.length > 0 && (
         <figure className="mt-7">
           <figcaption className="flex flex-wrap justify-between gap-2 text-xs text-ink-400">

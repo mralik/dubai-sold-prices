@@ -106,7 +106,31 @@ export const getMeta = () =>
 
 export const getSnapshot = (signal?: AbortSignal) => fetch(isArabic() ? "/api/snapshot?lang=ar" : "/api/snapshot", { signal }).then((r) => readJson<Snapshot>(r));
 
+/** How many of the examples have an answer written with the site (data/cfPages.tsx). */
+export const READY_ANSWERS = 4;
+let readyAnswers: Record<string, string> = {};
+
+/** The home page's examples open without a server call, so a first visit doesn't start with the human check. */
+export function setReadyAnswers({ examples, arabicExamples = [] }: Pick<Meta, "examples" | "arabicExamples">): void {
+  readyAnswers = Object.fromEntries([["en", examples], ["ar", arabicExamples]].flatMap(([language, list]) => (list as string[]).slice(0, READY_ANSWERS).map((question, i) => [`${language as string}|${question}`, `/answers/${language as string}-${i}.json`])));
+}
+
+async function readyAnswer(question: string, signal?: AbortSignal): Promise<AskResult | null> {
+  const address = readyAnswers[`${getLanguage()}|${question}`];
+  if (!address) return null;
+  try {
+    const response = await fetch(address, { signal });
+    const answer = response.ok ? await response.json() as AskResult : null;
+    return answer?.question === question ? answer : null;
+  } catch (error) {
+    if ((error as Error).name === "AbortError") throw error;
+    return null; // Local runs have no such files, so the server is asked.
+  }
+}
+
 export async function askQuestion(question: string, filters: Filters = {}, signal?: AbortSignal): Promise<AskResult> {
+  const ready = hasFilters(filters) ? null : await readyAnswer(question, signal);
+  if (ready) return ready;
   const post = () =>
     fetch("/api/ask", {
       method: "POST",

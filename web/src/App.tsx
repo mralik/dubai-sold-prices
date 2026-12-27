@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { BadgeCheck, Building2, CalendarRange, Plus, Zap } from "lucide-react";
-import { askQuestion, getMeta, type AskResult, type Meta } from "./api";
+import { withSize } from "./priceCheck";
+import { BadgeCheck, Building2, CalendarRange, Plus, RefreshCw } from "lucide-react";
+import { askQuestion, getMeta, setReadyAnswers, type AskResult, type Meta } from "./api";
 import { Header } from "./components/Header";
 import { SearchBox } from "./components/SearchBox";
 import { Examples } from "./components/Examples";
@@ -115,8 +116,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
     setRefreshing(source === "filter");
     setError(null);
     try {
-      // Short minimum so the AI steps are readable even when the answer is instant.
-      const [res] = await Promise.all([askQuestion(text, changes, controller.signal), new Promise((r) => setTimeout(r, source === "filter" ? 0 : 900))]);
+      const res = await askQuestion(text, changes, controller.signal);
       keepPlace.current = source === "filter";
       setResult(res);
     } catch (e) {
@@ -151,12 +151,14 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
     }
   }, [result, meta, loading, refreshing, filters, linkData, language]);
 
+  useEffect(() => { if (meta) setReadyAnswers(meta); }, [meta]);
+
   const facts = meta
     ? [
         { icon: Building2, text: areasCount(meta.areaPages?.length ?? meta.areas.length) },
         { icon: BadgeCheck, text: salesCount(meta.totalSales) },
         { icon: CalendarRange, text: `${monthShort(meta.dataFrom)} – ${monthShort(meta.dataTo)}` },
-        { icon: Zap, text: t("Answers in under a second") },
+        { icon: RefreshCw, text: t("Updated monthly") },
       ]
     : [];
 
@@ -289,7 +291,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
               <>
                 {staleData && <StaleDataNotice dataVersion={staleData} onLatest={() => meta && setLinkData(meta.dataTo)} />}
                 <AnswerCard result={result} />
-                <PriceCheckCard result={result} />
+                <PriceCheckCard result={result} onSize={(size) => void submit(withSize(result.question, size), "user", filters)} />
                 <RentCheckCard result={result} />
                 <BudgetCard result={result} onAsk={(q) => void submit(q)} />
                 <AgentReport result={result} shareHref={shareHref} />

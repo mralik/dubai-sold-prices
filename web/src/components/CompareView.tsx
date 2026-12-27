@@ -60,10 +60,10 @@ const wordsFor = (kind: CompareKind) => (kind === "areas" ? {
 
 interface Row { place: ComparePlace; slot: number; value: number | null; text: string; hint: string }
 
-function Measure({ icon: Icon, title, rows, colors }: { icon: LucideIcon; title: string; rows: Row[]; colors: readonly string[] }) {
+function Measure({ icon: Icon, title, rows, colors, wide = false }: { icon: LucideIcon; title: string; rows: Row[]; colors: readonly string[]; /** Fills the last line of the grid. */ wide?: boolean }) {
   const most = Math.max(...rows.map((row) => row.value ?? 0), 0);
   return (
-    <section className="card px-5 py-5" aria-label={title}>
+    <section className={`card px-5 py-5 ${wide ? "sm:col-span-2 lg:col-span-3" : ""}`} aria-label={title}>
       <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Icon className="size-4 text-ink-500" aria-hidden />{title}</h3>
       <ul className="mt-4 space-y-4">
         {rows.map(({ place, slot, value, text, hint }) => (
@@ -154,6 +154,10 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
     const side = home?.[status];
     return { value: side?.median ?? null, text: aed(side?.median), hint: !side?.count ? t("Too few sales") : side.median === null ? `${t("Too few sales")} · ${salesCount(side.count)}` : t("Median, {sales}", { sales: salesCount(side.count) }) };
   });
+  const perFoot = (status: Status) => rows((home) => {
+    const side = home?.[status];
+    return { value: side?.psf ?? null, text: dirhams(side?.psf), hint: side?.psf ? t("Median, {sales}", { sales: salesCount(side.count) }) : t("Too few sales") };
+  });
   const offPlanShare = (place: ComparePlace) => (place.offPlan === 0 ? t("All ready") : place.offPlan === place.sales ? t("All off-plan")
     : t("{percent}% off-plan", { percent: Math.min(99, Math.max(1, Math.round((place.offPlan / place.sales) * 100))) }));
 
@@ -220,10 +224,11 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
           <Measure icon={Building2} title={t("Ready price")} rows={price("ready")} colors={colors} />
           <Measure icon={Coins} title={t("Off-plan price")} rows={price("offPlan")} colors={colors} />
-          <Measure icon={Ruler} title={t("Price per sq ft")} colors={colors} rows={rows((home) => ({ value: home?.psf ?? null, text: dirhams(home?.psf), hint: home ? t("Ready and off-plan, {sales}", { sales: salesCount(home.sales) }) : t("Too few sales") }))} />
+          <Measure icon={Ruler} title={t("Ready price per sq ft")} rows={perFoot("ready")} colors={colors} />
+          <Measure icon={Ruler} title={t("Off-plan price per sq ft")} rows={perFoot("offPlan")} colors={colors} />
           <Measure icon={KeyRound} title={t("New rent a year")} colors={colors} rows={rows((home) => ({ value: home?.rent?.median ?? null, text: dirhams(home?.rent?.median), hint: home?.rent ? t("Median, {contracts}", { contracts: contractsCount(home.rent.count) }) : t("Too few contracts") }))} />
           <Measure icon={Percent} title={t("Gross yield")} colors={colors} rows={rows((home) => ({ value: home?.yield ?? null, text: `${home?.yield?.toFixed(1)}%`, hint: home?.yield ? t("Before charges and tax") : t("Not enough similar homes") }))} />
-          <Measure icon={Table2} title={t("All home sales")} colors={colors} rows={rows((_home, place) => ({ value: place.sales, text: salesCount(place.sales), hint: offPlanShare(place) }))} />
+          <Measure wide icon={Table2} title={t("All home sales")} colors={colors} rows={rows((_home, place) => ({ value: place.sales, text: salesCount(place.sales), hint: offPlanShare(place) }))} />
         </div>
         <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("Half sold for more and half for less. A price needs at least {count} sales.", { count: LOW_SAMPLE_THRESHOLD })} {words.note}</p>
       </section>

@@ -41,7 +41,7 @@ export function MarketView({ market: figures, meta }: { market: MarketFigures | 
   const lastYear = last.month.slice(0, 4);
   const partYear = last.month.endsWith("-12") ? null : lastYear;
   const periods = view === "months" ? recentMonths(market) : byYear(market);
-  const axisName = (key: string) => (view === "months" ? monthShort(key) : key);
+  const axisName = (key: string) => (view === "months" ? monthShort(key) : key === partYear ? t("{year} so far", { year: key }) : key);
   const fullName = (key: string) => (view === "months" ? monthLong(key) : key === partYear ? t("{year} so far", { year: key }) : key);
   const range = { from: fullName(periods[0]!.key), to: fullName(periods.at(-1)!.key) };
   const percent = (value: number) => `${Math.round(value)}%`;
@@ -103,10 +103,10 @@ export function MarketView({ market: figures, meta }: { market: MarketFigures | 
         <section key={kind} className="card px-3 pt-5 pb-4 sm:px-6" aria-labelledby={`${kind}-heading`}>
           <div className="px-2">
             <h2 id={`${kind}-heading`} className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Icon className="size-4 text-ink-500" aria-hidden />{title}</h2>
-            <p className="mt-0.5 text-xs leading-relaxed text-ink-500">{[note, view === "years" && partYear ? t("{period} is not a full year.", { period: fullName(partYear) }) : ""].filter(Boolean).join(" ")}</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-ink-500">{[note, view === "years" && partYear ? t(kind === "sales" ? "{period} is not a full year, so its bar is lighter." : "{period} is not a full year, so its dots are hollow.", { period: partYear }) : ""].filter(Boolean).join(" ")}</p>
           </div>
           <div className="mt-4 min-h-72">
-            <Suspense fallback={<div className="h-72" />}><MarketChart kind={kind} periods={periods} name={axisName} label={t("{title}, {from} to {to}. The figures are in the table below.", { title, ...range })} /></Suspense>
+            <Suspense fallback={<div className="h-72" />}><MarketChart kind={kind} partial={view === "years" ? partYear : null} periods={periods} name={axisName} label={t("{title}, {from} to {to}. The figures are in the table below.", { title, ...range })} /></Suspense>
           </div>
         </section>
       ))}

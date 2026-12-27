@@ -45,7 +45,7 @@ const ROOMS = ["studio", "1", "2", "3", "4", "5+"] as const;
 
 export interface AreaLink { slug: string; name: string; arabicName: string }
 
-export interface AreaSide { count: number; /** Null with fewer than 10 sales. */ median: number | null }
+export interface AreaSide { count: number; /** Null with fewer than 10 sales. */ median: number | null; /** Median price per sq ft, also null with fewer than 10. */ psf: number | null }
 
 export interface AreaHome {
   /** "1-bed apartments" */
@@ -53,8 +53,6 @@ export interface AreaHome {
   type: string;
   rooms: string;
   all: AreaSide;
-  /** Median price per sq ft, ready and off-plan together. */
-  psf: number;
   ready: AreaSide;
   offPlan: AreaSide;
   /** Set when the "initial sales" among the ready ones clearly move their median. */
@@ -121,7 +119,10 @@ export interface AreaListRow extends AreaLink {
 type PageSale = Pick<SaleRecord, "transaction_id" | "area_name_en" | "master_project" | "project_name" | "property_type" | "rooms" | "registration" | "price_aed" | "price_per_sqft">;
 
 export const medianOf = (values: number[]) => Math.round(percentile(values.sort((a, b) => a - b), 0.5)!);
-export const sideOf = (sales: Pick<PageSale, "price_aed">[]): AreaSide => ({ count: sales.length, median: sales.length < LOW_SAMPLE_THRESHOLD ? null : medianOf(sales.map((sale) => sale.price_aed)) });
+export const sideOf = (sales: Pick<PageSale, "price_aed" | "price_per_sqft">[]): AreaSide => {
+  const middle = (field: "price_aed" | "price_per_sqft") => (sales.length < LOW_SAMPLE_THRESHOLD ? null : medianOf(sales.map((sale) => sale[field])));
+  return { count: sales.length, median: middle("price_aed"), psf: middle("price_per_sqft") };
+};
 
 interface Place { kind: "area" | "community"; place: string; name: string; aliases: string[]; sales: PageSale[]; resolved: ResolvedPlace }
 
@@ -167,7 +168,7 @@ export function homesFrom(all: HomeSale[], questionFor: (home: string) => string
     const sales = all.filter((sale) => sale.property_type === type && sale.rooms === rooms);
     const initial = initialSalesIn(sales.filter((sale) => sale.registration === "ready"));
     return {
-      home: homeText(type, rooms), type, rooms, all: sideOf(sales), psf: sales.length ? medianOf(sales.map((sale) => sale.price_per_sqft)) : 0,
+      home: homeText(type, rooms), type, rooms, all: sideOf(sales),
       ready: sideOf(sales.filter((sale) => sale.registration === "ready")), offPlan: sideOf(sales.filter((sale) => sale.registration === "off-plan")),
       ...(initial ? { initial } : {}), question: null,
     };
@@ -289,13 +290,13 @@ export const areaList = (pages: AreaPage[]): AreaListRow[] => pages.map(({ slug,
   ({ slug, name, arabicName, fullName, subtitle, sales, home: main?.home ?? null, median: main?.all.median ?? null, yield: mainYield }));
 
 /** For links to the pages. A community that shares its page with an area is found under both names. */
-/** The small map on the home page shows this kind of home, which the most areas have. */
+/** The small map on the home page shows this kind of home, which the most areas have. Ready homes only: off-plan ones cost more per sq ft, so a mix would rank areas by how much is being built. */
 const spotOf = (page: AreaPage) => {
   const point = pointFor(page);
   const home = page.homes.find((item) => item.type === "apartment" && item.rooms === "1");
-  if (!point || !home) return null;
+  if (!point || !home || home.ready.psf === null) return null;
   const [x, y] = toMap(point.lat, point.lon);
-  return { x: Math.round(x), y: Math.round(y), sales: home.all.count, psf: home.psf };
+  return { x: Math.round(x), y: Math.round(y), sales: home.ready.count, psf: home.ready.psf };
 };
 
 export const areaDirectory = (pages: AreaPage[]) => pages.map((page) => ({

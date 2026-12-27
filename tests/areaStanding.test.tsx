@@ -8,11 +8,11 @@ import { setLanguage } from "../web/src/language";
 
 afterEach(() => setLanguage("en"));
 
-const side = (count: number) => ({ count, median: 1_000_000 });
+const side = (count: number, psf: number | null = 1000) => ({ count, median: 1_000_000, psf });
 const page = (slug: string, psf: number, more: { sales?: number; rent?: number; contracts?: number; ready?: number; yield?: number | null; inside?: string[] } = {}) => ({
   slug, kind: "area", place: slug, name: slug.toUpperCase(), arabicName: `منطقة ${slug}`,
   inside: (more.inside ?? []).map((item) => ({ slug: item, name: item, arabicName: item })),
-  homes: [{ home: "1-bed apartments", type: "apartment", rooms: "1", all: side(more.sales ?? 100), psf, ready: side(50), offPlan: side(50), question: null }],
+  homes: [{ home: "1-bed apartments", type: "apartment", rooms: "1", all: side((more.sales ?? 100) + 5), ready: side(more.sales ?? 100, psf), offPlan: side(5, null), question: null }],
   rent: more.rent ? { rows: [{ type: "apartment", rooms: "1", new: { count: more.contracts ?? 100, rent: more.rent }, sales: { count: more.ready ?? 100, price: 1_000_000 }, yield: more.yield ?? null }] } : null,
 }) as unknown as AreaPage;
 const crowd = (count: number) => Array.from({ length: count }, (_, i) => page(`a${String(i).padStart(2, "0")}`, 1000 + i * 100, { rent: 50_000 + i * 1000, yield: 5 + i / 10 }));
@@ -22,9 +22,9 @@ describe("where an area stands", () => {
   it("compares it with every other area, lowest first", () => {
     const own = page("own", 1250, { rent: 40_000, yield: 9 });
     const homes = areaStanding(own, [...crowd(12).reverse(), own], { "area:own": { "apartment:1": { change: 3, sales: 60, before: 50, projects: 4 } } }, "en");
-    expect(find(homes, "psf")).toMatchObject({ value: 1250, count: 100, lowest: { slug: "a00", value: 1000 }, highest: { slug: "a11", value: 2100 } });
-    expect(find(homes, "psf")!.others).toEqual(crowd(12).map((item) => item.homes[0]!.psf));
-    expect(standingText(find(homes, "psf")!)).toBe("Lower than 9 of 12 other areas");
+    expect(find(homes, "readyPsf")).toMatchObject({ value: 1250, count: 100, lowest: { slug: "a00", value: 1000 }, highest: { slug: "a11", value: 2100 } });
+    expect(find(homes, "readyPsf")!.others).toEqual(crowd(12).map((item) => item.homes[0]!.ready.psf));
+    expect(standingText(find(homes, "readyPsf")!)).toBe("Lower than 9 of 12 other areas");
     expect(standingText(find(homes, "rent")!)).toBe("The lowest of 13 areas");
     expect(standingText(find(homes, "yield")!)).toBe("The highest of 13 areas");
     // No other area has a price change to compare with.
@@ -35,14 +35,14 @@ describe("where an area stands", () => {
     const own = page("own", 1500, { inside: ["a00"] });
     const others = crowd(13);
     others[5] = page("a05", 1500, { inside: ["own"] });
-    expect(find(areaStanding(own, [own, ...others], {}, "en"), "psf")!.others).toHaveLength(11);
+    expect(find(areaStanding(own, [own, ...others], {}, "en"), "readyPsf")!.others).toHaveLength(11);
   });
 
   it("needs enough deals here, there, and enough areas", () => {
     const thin = page("own", 1500, { sales: MIN_COMPARED - 1, rent: 50_000, contracts: MIN_COMPARED - 1 });
     expect(areaStanding(thin, [thin, ...crowd(12)], {}, "en")).toEqual([]);
     const own = page("own", 1500);
-    expect(find(areaStanding(own, [own, page("thin", 1, { sales: MIN_COMPARED - 1 }), ...crowd(12)], {}, "en"), "psf")!.others).toHaveLength(12);
+    expect(find(areaStanding(own, [own, page("thin", 1, { sales: MIN_COMPARED - 1 }), ...crowd(12)], {}, "en"), "readyPsf")!.others).toHaveLength(12);
     expect(areaStanding(own, [own, ...crowd(MIN_OTHERS - 1)], {}, "en")).toEqual([]);
   });
 
@@ -51,6 +51,14 @@ describe("where an area stands", () => {
     expect(yieldFor(MIN_COMPARED - 1, 100)).toBeUndefined();
     expect(yieldFor(37, 90)).toMatchObject({ count: 37, deals: "sales" });
     expect(yieldFor(90, 25)).toMatchObject({ count: 25, deals: "contracts" });
+  });
+
+  it("keeps ready and off-plan prices apart", () => {
+    const both = (slug: string, ready: number, offPlan: number) => { const item = page(slug, ready); item.homes[0]!.offPlan = side(40, offPlan); return item; };
+    const own = both("own", 1000, 9000);
+    const homes = areaStanding(own, [own, ...Array.from({ length: 12 }, (_, i) => both(`b${i}`, 2000 + i, 3000 + i))], {}, "en");
+    expect(standingText(find(homes, "readyPsf")!)).toBe("The lowest of 13 areas");
+    expect(standingText(find(homes, "offPlanPsf")!)).toBe("The highest of 13 areas");
   });
 
   it("counts equal values as neither higher nor lower", () => {
@@ -64,7 +72,7 @@ describe("where an area stands", () => {
     for (const item of await getAreaPages()) for (const home of areaStanding(item, await getAreaPages(), {}, "en")) {
       const own = item.homes.find((row) => `${row.type}-${row.rooms}` === home.id)!;
       const rent = item.rent?.rows.find((row) => `${row.type}-${row.rooms}` === home.id);
-      const expected: Partial<Record<Measure, number | null | undefined>> = { psf: own.psf, rent: rent?.new.rent, yield: rent?.yield, change: undefined };
+      const expected: Partial<Record<Measure, number | null | undefined>> = { readyPsf: own.ready.psf, offPlanPsf: own.offPlan.psf, rent: rent?.new.rent, yield: rent?.yield, change: undefined };
       for (const standing of home.standings) { expect(standing.value).toBe(expected[standing.measure]); checked++; }
     }
     expect(checked).toBeGreaterThan(5);

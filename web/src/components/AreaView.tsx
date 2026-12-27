@@ -14,6 +14,7 @@ import { Header } from "./Header";
 import { OnTheWayCard } from "./OnTheWayCard";
 import { RentCard } from "./RentCard";
 import { SkipLink } from "./SkipLink";
+import { SectionNav } from "./SectionNav";
 import { StandingCard } from "./StandingCard";
 
 const HistoryChart = lazy(() => import("./HistoryChart").then((module) => ({ default: module.HistoryChart })));
@@ -164,7 +165,7 @@ export function Trends({ page }: { page: Pick<AreaPage, "trends"> }) {
   const trend = page.trends[chosen];
   if (!trend) return null;
   return (
-    <section aria-label={t("Prices by year")}>
+    <section id="trends" className="scroll-mt-32" aria-label={t("Prices by year")}>
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t("Home")}>
         {page.trends.map(({ home }, index) => (
           <button key={home} type="button" aria-pressed={index === chosen} onClick={() => setChosen(index)}
@@ -228,6 +229,8 @@ export function AreaView({ page, onTheWay, wait, rentBuy, standing, meta }: { pa
         </div>
         <CopyLink />
       </div>
+      <SectionNav items={[page.main !== null && ["main-heading", t("Overview")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], page.trends.length > 0 && ["trends", t("By year")],
+        page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")], onTheWay !== null && ["on-the-way-heading", t("Being built")], page.projects.length > 0 && ["projects-heading", t("Projects")]]} />
       <Tiles page={page} />
       <StandingCard key={`standing-${page.slug}`} slug={page.slug} name={page.name} similar={page.similar} homes={standing} />
       <Homes page={page} />

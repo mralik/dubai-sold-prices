@@ -20,7 +20,7 @@ describe("comparing buildings", () => {
       expect(compare.places[i]).toMatchObject({ name: page.name, detail: page.areaName, sales: page.sales, offPlan: page.offPlan });
       for (const home of page.homes) {
         const row = page.rent?.rows.find((item) => item.type === home.type && item.rooms === home.rooms);
-        expect(compare.places[i]!.homes.find((item) => item.id === `${home.type}-${home.rooms}`)).toMatchObject({ sales: home.all.count, psf: home.psf, ready: home.ready, offPlan: home.offPlan, yield: row?.yield ?? null, rent: row?.new.rent ? { median: row.new.rent } : null });
+        expect(compare.places[i]!.homes.find((item) => item.id === `${home.type}-${home.rooms}`)).toMatchObject({ sales: home.all.count, ready: home.ready, offPlan: home.offPlan, yield: row?.yield ?? null, rent: row?.new.rent ? { median: row.new.rent } : null });
       }
     }
   });

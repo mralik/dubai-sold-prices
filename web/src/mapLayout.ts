@@ -1,8 +1,8 @@
 // Works out how the area map is drawn: colour steps, circle sizes, circles that
 // would hide each other, and which names fit.
 
-export type MapMetric = "psf" | "rent" | "yield" | "change";
-const STEP: Record<Exclude<MapMetric, "change">, number> = { psf: 50, rent: 5_000, yield: 0.5 };
+export type MapMetric = "readyPsf" | "offPlanPsf" | "rent" | "yield" | "change";
+const STEP: Record<Exclude<MapMetric, "change">, number> = { readyPsf: 50, offPlanPsf: 50, rent: 5_000, yield: 0.5 };
 export const BANDS = 5;
 /** Price changes in percent. The same for every home, with "about the same" in the middle. */
 export const CHANGE_LIMITS = [-5, -2, 2, 5];

@@ -153,6 +153,8 @@ html[data-wait] #root { visibility: hidden; }
     font-feature-settings: "cv11", "ss01";
   }
   h1, h2, h3 { @apply font-display; }
+  /* Links to a section stop below the header and the section links. */
+  main h2[id] { scroll-margin-top: 8.5rem; }
   ::selection { background: rgb(18 156 139 / 0.25); }
 }
 

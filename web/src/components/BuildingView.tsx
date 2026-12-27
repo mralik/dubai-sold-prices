@@ -6,6 +6,7 @@ import { areaPath, askPath, buildingPath, compareBuildingsPath } from "../areaRo
 import { aed, dateShort, dirhams, num, roomsLabel, salesCount, typeLabel } from "../format";
 import { getLanguage, t } from "../language";
 import { AreaShell, chip, CopyLink, TITLE_ROW, Crumbs, Homes, RentBuyLink, salesSummary, Tiles, ToolLink, Trends } from "./AreaView";
+import { SectionNav } from "./SectionNav";
 import { RentCard } from "./RentCard";
 import { BuildingStandingCard } from "./StandingCard";
 
@@ -83,6 +84,8 @@ export function BuildingView({ page, rentBuy, standing, closest, meta }: { page:
         </div>
         <CopyLink />
       </div>
+      <SectionNav items={[page.main !== null && ["main-heading", t("Overview")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], ["latest-heading", t("Latest sales")],
+        page.trends.length > 0 && ["trends", t("By year")], page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")]]} />
       <Tiles page={page} />
       {standing.length > 0 ? <BuildingStandingCard key={`standing-${page.slug}`} slug={page.slug} name={page.name} area={page.areaName} closest={closest} line={line && mainHome ? { home: mainHome, text: line } : null} homes={standing} /> : <Comparison page={page} />}
       {standing.length === 0 && mainHome && closest[mainHome] && (

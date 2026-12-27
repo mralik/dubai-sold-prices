@@ -12,10 +12,10 @@ import { setLanguage } from "../web/src/language";
 afterEach(() => setLanguage("en"));
 
 const all = async () => (await compareData("en")).compare;
-const side = (median: number | null) => ({ count: median === null ? 3 : 20, median });
+const side = (median: number | null) => ({ count: median === null ? 3 : 20, median, psf: median === null ? null : 1000 });
 const place = (name: string, homes: { id: string; sales?: number; ready?: number | null; offPlan?: number | null; yield?: number }[]): ComparePlace => ({
   slug: name.toLowerCase(), name, detail: null, sales: 100, offPlan: 40,
-  homes: homes.map((home) => ({ id: home.id, home: home.id, sales: home.sales ?? 20, psf: 1000, ready: side(home.ready ?? null), offPlan: side(home.offPlan ?? null), rent: null, yield: home.yield ?? null, years: {} })),
+  homes: homes.map((home) => ({ id: home.id, home: home.id, sales: home.sales ?? 20, ready: side(home.ready ?? null), offPlan: side(home.offPlan ?? null), rent: null, yield: home.yield ?? null, years: {} })),
 });
 
 describe("the figures", () => {
@@ -27,7 +27,7 @@ describe("the figures", () => {
       expect(places[i]!.homes).toHaveLength(page.homes.length);
       for (const home of page.homes) {
         const row = page.rent?.rows.find((item) => item.type === home.type && item.rooms === home.rooms);
-        expect(places[i]!.homes.find((item) => item.id === `${home.type}-${home.rooms}`)).toMatchObject({ sales: home.all.count, psf: home.psf, ready: home.ready, offPlan: home.offPlan, yield: row?.yield ?? null, rent: row?.new.rent ? { median: row.new.rent } : null });
+        expect(places[i]!.homes.find((item) => item.id === `${home.type}-${home.rooms}`)).toMatchObject({ sales: home.all.count, ready: home.ready, offPlan: home.offPlan, yield: row?.yield ?? null, rent: row?.new.rent ? { median: row.new.rent } : null });
       }
     }
   });

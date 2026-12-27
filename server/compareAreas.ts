@@ -21,8 +21,6 @@ export interface CompareHome {
   id: string;
   home: string;
   sales: number;
-  /** Median price per sq ft, ready and off-plan together. */
-  psf: number;
   ready: AreaSide;
   offPlan: AreaSide;
   /** New contracts. Null with too few of them. */
@@ -54,10 +52,10 @@ type Page = Pick<AreaPage, "slug" | "name" | "sales" | "offPlan" | "rent"> & { h
 function placeFrom(page: Page, history: PlaceHistory | undefined, years: string[]): ComparePlace {
   return {
     slug: page.slug, name: page.name, detail: page.detail, sales: page.sales, offPlan: page.offPlan,
-    homes: page.homes.map(({ type, rooms, home, all, psf, ready, offPlan }) => {
+    homes: page.homes.map(({ type, rooms, home, all, ready, offPlan }) => {
       const row = page.rent?.rows.find((item) => item.type === type && item.rooms === rooms);
       return {
-        id: homeId({ type, rooms }), home, sales: all.count, psf, ready, offPlan,
+        id: homeId({ type, rooms }), home, sales: all.count, ready, offPlan,
         rent: row?.new.rent ? { count: row.new.count, median: row.new.rent } : null, yield: row?.yield ?? null,
         years: { ready: yearlyPrices(history, `${type}|${rooms}|ready`, years), offPlan: yearlyPrices(history, `${type}|${rooms}|off-plan`, years) },
       };

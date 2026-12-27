@@ -10,12 +10,12 @@ import { setLanguage } from "../web/src/language";
 
 afterEach(() => setLanguage("en"));
 
-const side = (count: number) => ({ count, median: null });
+const side = (count: number) => ({ count, median: null, psf: null });
 interface Options { area?: string; ready?: number; offPlan?: number; offPlanPsf?: number; rent?: number; contracts?: number; yield?: number; prefix?: string }
 function building(slug: string, psf: number, { area = "Marina", ready = 12, offPlan = 0, offPlanPsf = 3000, rent, contracts = 30, yield: value, prefix = slug }: Options = {}) {
   const sale = (registration: "ready" | "off-plan", price_per_sqft: number, i: number) => ({ transaction_id: `${prefix}-${registration}-${i}`, property_type: "apartment", rooms: "1", registration, price_per_sqft }) as BuildingSale;
   const sales = [...Array.from({ length: ready }, (_, i) => sale("ready", psf, i)), ...Array.from({ length: offPlan }, (_, i) => sale("off-plan", offPlanPsf, i))];
-  const home = { home: "1-bed apartments", type: "apartment", rooms: "1", all: side(sales.length), psf, ready: side(ready), offPlan: side(offPlan), question: null } as AreaHome;
+  const home = { home: "1-bed apartments", type: "apartment", rooms: "1", all: side(sales.length), ready: side(ready), offPlan: side(offPlan), question: null } as AreaHome;
   const rents = rent ? { rows: [{ type: "apartment", rooms: "1", new: { count: contracts, rent }, sales: { count: ready, price: 1 }, yield: value ?? null }] } : null;
   return comparedBuilding({ area, sales }, { slug, name: slug.toUpperCase(), arabicName: `مبنى ${slug}`, homes: [home], rent: rents as unknown as BuildingPage["rent"] });
 }

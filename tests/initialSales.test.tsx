@@ -47,7 +47,7 @@ describe("initial sales", () => {
 
   it("stay in the figures of a page, with a note in both languages", () => {
     const homes = homesFrom([...sales(14, 2_000_000, 11), ...sales(16, 3_000_000, 41)], () => null);
-    expect(homes[0]!.ready).toEqual({ count: 30, median: 3_000_000 });
+    expect(homes[0]!.ready).toEqual({ count: 30, median: 3_000_000, psf: expect.any(Number) });
     const page = () => renderToStaticMarkup(<Homes page={{ homes, otherSales: 0 }} />);
     expect(page()).toContain("16 of the 30 ready sales are recorded as initial sales");
     setLanguage("ar");

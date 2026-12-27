@@ -53,7 +53,12 @@ describe("figures on the map", () => {
     const map = await mapOf();
     const jvc = map.places.find((place) => place.slug === "jvc")!.homes["apartment:1"]!;
     const { summary } = await ask("1-bed apartments in JVC");
-    expect(jvc).toMatchObject({ sales: summary!.count, psf: summary!.medianPricePerSqft });
+    expect(jvc.sales).toBe(summary!.count);
+    for (const [status, key] of [["ready", "readyPsf"], ["off-plan", "offPlanPsf"]] as const) {
+      const only = (await ask(`${status} 1-bed apartments in JVC`)).summary!;
+      if (only.count >= 10) expect(jvc[key]).toBe(only.medianPricePerSqft);
+      else expect(jvc[key]).toBeNull();
+    }
     const rent = (await ask("Rental yield for 1-bed apartments in JVC")).rent!.rows[0]!;
     expect(jvc).toMatchObject({ rent: rent.new.rent, yield: rent.yield });
   });
@@ -61,7 +66,7 @@ describe("figures on the map", () => {
   it("leave out homes with fewer than 10 sales", async () => {
     for (const place of (await mapOf()).places) for (const home of Object.values(place.homes)) {
       expect(home.sales).toBeGreaterThanOrEqual(10);
-      expect(home.psf).toBeGreaterThan(0);
+      for (const psf of [home.readyPsf, home.offPlanPsf]) if (psf !== null) expect(psf).toBeGreaterThan(0);
     }
   });
 
@@ -76,7 +81,7 @@ describe("figures on the map", () => {
 describe("how it is drawn", () => {
   it("splits values into round, even groups", () => {
     const values = Array.from({ length: 50 }, (_, i) => 1000 + i * 40);
-    const limits = limitsFor(values, "psf");
+    const limits = limitsFor(values, "readyPsf");
     expect(limits).toHaveLength(4);
     for (const limit of limits) expect(limit % 50).toBe(0);
     const sizes = [1, 2, 3, 4, 5].map((band) => values.filter((value) => bandOf(value, limits) === band).length);

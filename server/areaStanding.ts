@@ -10,10 +10,9 @@ export const MIN_COMPARED = 20;
 /** Fewer other areas than this say little about where one stands. */
 export const MIN_OTHERS = 10;
 
-export const MEASURES = ["psf", "rent", "yield", "change"] as const;
-type AreaMeasure = (typeof MEASURES)[number];
-/** Buildings keep ready and off-plan prices apart (buildingStanding.ts). */
-export type Measure = AreaMeasure | "readyPsf" | "offPlanPsf";
+/** Ready and off-plan prices stay apart, because the mix differs from area to area. */
+export const MEASURES = ["readyPsf", "offPlanPsf", "rent", "yield", "change"] as const;
+export type Measure = (typeof MEASURES)[number];
 
 export interface StandingEnd { slug: string; name: string; value: number }
 
@@ -34,10 +33,13 @@ export interface HomeStanding { /** "apartment-1" */ id: string; home: string; s
 
 export type Figure = Pick<Standing, "value" | "count" | "deals">;
 
-function figureOf(page: AreaPage, home: Pick<AreaHome, "type" | "rooms">, measure: AreaMeasure, changes: PriceChanges): Figure | null {
+function figureOf(page: AreaPage, home: Pick<AreaHome, "type" | "rooms">, measure: Measure, changes: PriceChanges): Figure | null {
   const own = page.homes.find((item) => item.type === home.type && item.rooms === home.rooms);
   if (!own) return null;
-  if (measure === "psf") return own.all.count < MIN_COMPARED ? null : { value: own.psf, count: own.all.count, deals: "sales" };
+  if (measure === "readyPsf" || measure === "offPlanPsf") {
+    const { psf, count } = measure === "readyPsf" ? own.ready : own.offPlan;
+    return psf === null || count < MIN_COMPARED ? null : { value: psf, count, deals: "sales" };
+  }
   if (measure === "change") {
     const found = changes[`${page.kind}:${page.place}`]?.[`${home.type}:${home.rooms}`];
     return found ? { value: found.change, count: found.sales, deals: "sales" } : null;

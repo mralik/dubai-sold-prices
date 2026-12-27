@@ -140,7 +140,7 @@ describe("the market page", () => {
 
   it("shows the newest month beside the same month a year earlier", async () => {
     const html = await renderPage(<MarketView market={figures} meta={null} />);
-    for (const text of ["November 2026", ">600<", "40% fewer than in November 2025", "AED 1.2B", ">50%<", ">40%<", "20% in November 2025", "an estimate", "not a forecast", "All homes", "Villas and townhouses", "Prices of ready homes since Q1 2020", "Q4 2026 is not a full quarter."]) expect(html).toContain(text);
+    for (const text of ["November 2026", ">600<", "40% fewer than in November 2025", "AED 1.2B", ">50%<", ">40%<", "20% in November 2025", "an estimate", "not a forecast", "All homes", "Villas and townhouses", "Prices of ready homes since Q1 2020", "Q4 2026 is not a full quarter, so its dots are hollow."]) expect(html).toContain(text);
   });
 
   it("is in Arabic too", async () => {

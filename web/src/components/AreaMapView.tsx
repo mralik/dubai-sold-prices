@@ -9,7 +9,7 @@ import { chartText, getLanguage, t } from "../language";
 import { bandOf, fitLabels, limitsFor, radiusFor, spread, type MapMetric } from "../mapLayout";
 import { AreaShell, Crumbs } from "./AreaView";
 
-const METRICS: { key: MapMetric; label: () => string }[] = [{ key: "psf", label: () => t("Price per sq ft") }, { key: "rent", label: () => t("Rent") }, { key: "yield", label: () => t("Yield") }, { key: "change", label: () => t("Price change") }];
+const METRICS: { key: MapMetric; label: () => string }[] = [{ key: "readyPsf", label: () => t("Ready price per sq ft") }, { key: "offPlanPsf", label: () => t("Off-plan price per sq ft") }, { key: "rent", label: () => t("Rent") }, { key: "yield", label: () => t("Yield") }, { key: "change", label: () => t("Price change") }];
 const MAX_ZOOM = 6;
 const FIRST_ROWS = 10;
 /** A tap this close to a circle, in pixels, counts as a tap on it. */
@@ -20,7 +20,7 @@ const BUTTONS = { left: 0, right: 56, top: 0, bottom: 100 };
 const BELOW_HEADER = 120;
 const OSM_LINK = "font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 hover:text-gold-400";
 
-const show = (value: number | null, metric: MapMetric): string => (value === null ? "–" : metric === "change" ? signedPercent(value) : metric === "yield" ? `${value.toFixed(1)}%` : metric === "psf" ? perSqft(value) : dirhams(value));
+const show = (value: number | null, metric: MapMetric): string => (value === null ? "–" : metric === "change" ? signedPercent(value) : metric === "yield" ? `${value.toFixed(1)}%` : metric === "readyPsf" || metric === "offPlanPsf" ? perSqft(value) : dirhams(value));
 const short = (value: number, metric: MapMetric): string => (metric === "change" ? signedPercent(value, 0) : metric === "yield" ? `${value}%` : num(value));
 /** Rises and falls have two colours that meet in grey. The rest run from light to dark. */
 const colour = (band: number, metric: MapMetric): string => `var(--map-${metric === "change" ? "change-" : ""}${band})`;
@@ -48,7 +48,7 @@ function Choice({ label, options, value, onChange }: { label: string; options: {
 }
 
 function Legend({ limits, metric, home }: { limits: number[]; metric: MapMetric; home: string }) {
-  const title = metric === "psf" ? t("AED per sq ft, {home}", { home }) : metric === "rent" ? t("AED a year, {home}", { home }) : metric === "change" ? t("Price change in a year, {home}", { home }) : t("Gross yield, {home}", { home });
+  const title = metric === "readyPsf" ? t("Ready, AED per sq ft, {home}", { home }) : metric === "offPlanPsf" ? t("Off-plan, AED per sq ft, {home}", { home }) : metric === "rent" ? t("AED a year, {home}", { home }) : metric === "change" ? t("Price change in a year, {home}", { home }) : t("Gross yield, {home}", { home });
   const range = (text: string) => <bdi dir="ltr">{text}</bdi>;
   const rows: [number, ReactNode][] = limits.length === 0 ? [] : [
     [bandOf(-Infinity, limits), t("Under {value}", { value: short(limits[0]!, metric) })],
@@ -77,7 +77,7 @@ function Details({ place, home, metric, changes }: { place: MapPlace | null; hom
       <p className="mt-1 text-xs text-ink-400 first-letter:uppercase">{home.label}{figures && <> · {salesCount(figures.sales)}</>}</p>
       {figures ? (
         <dl className="mt-3 space-y-1.5 text-sm">
-          {([["psf", t("Price per sq ft")], ["rent", t("New rent a year")], ["yield", t("Gross yield")], ...(changes ? [["change", t("Price change in a year")] as const] : [])] as const).map(([key, label]) => (
+          {([["readyPsf", t("Ready price per sq ft")], ["offPlanPsf", t("Off-plan price per sq ft")], ["rent", t("New rent a year")], ["yield", t("Gross yield")], ...(changes ? [["change", t("Price change in a year")] as const] : [])] as const).map(([key, label]) => (
             <div key={key} className="flex items-baseline justify-between gap-3">
               <dt className="text-ink-400">{label}</dt>
               <dd className={`whitespace-nowrap tabular-nums ${key === metric ? "font-bold text-ink-100" : "text-ink-300"}`}>{show(figures[key], key)}</dd>
@@ -98,7 +98,7 @@ function Details({ place, home, metric, changes }: { place: MapPlace | null; hom
 export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null }) {
   const language = getLanguage();
   const changes = useMemo(() => map.places.some((place) => Object.values(place.homes).some((figures) => figures.change !== null)), [map]);
-  const [metric, setMetric] = useState<MapMetric>("psf");
+  const [metric, setMetric] = useState<MapMetric>("readyPsf");
   const [homeKey, setHomeKey] = useState(() => (map.homes.find((home) => home.key === "apartment:1") ?? map.homes[0])?.key ?? "");
   const [view, setView] = useState(WHOLE);
   const [active, setActive] = useState<string | null>(null);
@@ -120,15 +120,17 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
 
   const home = map.homes.find((item) => item.key === homeKey) ?? { key: "", label: "" };
   const valueOf = (figures: MapFigures | undefined) => figures?.[metric] ?? null;
-  const ranked = map.places.flatMap((place) => { const value = valueOf(place.homes[homeKey]); return value === null ? [] : [{ place, value, sales: place.homes[homeKey]!.sales }]; }).sort((a, b) => b.value - a.value || b.sales - a.sales);
+  // Circles and the list count the sales behind the figure shown.
+  const salesOf = (home: MapFigures | undefined) => (metric === "readyPsf" ? home?.readySales : metric === "offPlanPsf" ? home?.offPlanSales : home?.sales) ?? 0;
+  const ranked = map.places.flatMap((place) => { const value = valueOf(place.homes[homeKey]); return value === null ? [] : [{ place, value, sales: salesOf(place.homes[homeKey]) }]; }).sort((a, b) => b.value - a.value || b.sales - a.sales);
   const limits = limitsFor(ranked.map((row) => row.value), metric);
 
   // Circles and names are laid out in screen pixels, so they keep their size when zoomed.
   const scale = (width / MAP_WIDTH) * view.zoom;
   const { dots, labels } = useMemo(() => {
-    const most = Math.max(...map.places.map((place) => place.homes[homeKey]?.sales ?? 0));
+    const most = Math.max(...map.places.map((place) => salesOf(place.homes[homeKey])));
     const largest = Math.min(26, Math.max(15, width / 26)) * Math.min(1.4, 1 + (view.zoom - 1) * 0.12);
-    const sized = map.places.map((place) => ({ place, name: place.name, known: place.known, value: place.homes[homeKey]?.[metric] ?? null, sales: place.homes[homeKey]?.sales ?? 0, x: place.x * scale, y: place.y * scale, r: 0 }))
+    const sized = map.places.map((place) => ({ place, name: place.name, known: place.known, value: place.homes[homeKey]?.[metric] ?? null, sales: salesOf(place.homes[homeKey]), x: place.x * scale, y: place.y * scale, r: 0 }))
       .map((dot) => ({ ...dot, skip: dot.value === null, r: dot.value === null ? 3.5 : radiusFor(dot.sales, most, largest) }))
       // Large circles first, so small ones are drawn on top and stay reachable.
       .sort((a, b) => b.r - a.r);
@@ -290,7 +292,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
         {ranked.length > FIRST_ROWS && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="focus-ring mt-3 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400">{all ? t("Show fewer") : t("Show all {count}", { count: ranked.length })}</button>}
         <div className="mt-4 space-y-1.5 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
           <p>{t("Each circle marks roughly where a place is, not its boundary. Circles that would cover each other are moved slightly apart.")}</p>
-          <p>{t("Medians, from at least 10 sales or contracts.")} {t("Prices put ready and off-plan sales together. Rent is what new contracts cost a year.")} {t("Yield is the gross rental yield of ready homes, before charges, empty months, fees and tax.")}</p>
+          <p>{t("Medians, from at least 10 sales or contracts.")} {t("Ready and off-plan prices are kept apart, because off-plan homes often cost more per sq ft. Rent is what new contracts cost a year.")} {t("Yield is the gross rental yield of ready homes, before charges, empty months, fees and tax.")}</p>
           {changes && <p>{t("Price change is in price per sq ft, from the 12 months before to the latest 12. Each project is compared only with itself, ready and off-plan apart, so a change in which buildings sold doesn't count. New launches have no earlier price to compare. Figures that could be off by more than 5 points are left out. It describes past sales and isn't a forecast.")}</p>}
           {without > 0 && <p>{t("Places with too few to show: {count}.", { count: without })}</p>}
           {map.missing.length > 0 && <p>{t("Not on the map yet:")} {map.missing.map((place, i) => <span key={place.slug}>{i > 0 && " · "}<a href={areaPath(place.slug, language)} className={OSM_LINK}>{place.name}</a></span>)}</p>}

@@ -14,6 +14,8 @@ import { MAP_SLUG, pointFor } from "../server/areaMap";
 import { getAreaPages } from "../server/areaPages";
 import { compareData } from "../server/compareAreas";
 import { findData } from "../server/findArea";
+import type { AskResult } from "../server/ask";
+import { READY_ANSWERS } from "../web/src/api";
 import { loadMarket, marketData } from "../server/market";
 import { rentBuyData } from "../server/rentOrBuy";
 import { buildingData } from "../server/buildingData";
@@ -101,6 +103,15 @@ for (const language of ["en", "ar"] satisfies Language[]) {
     body: await renderPage(<App home={home} />), data: home, dataId: "home-data",
   });
   checkPage(homeHtml, homePath);
+  // The answers to the examples on the home page (see askQuestion in web/src/api.ts).
+  const examples = ((language === "ar" ? home.meta.arabicExamples : home.meta.examples) ?? []).slice(0, READY_ANSWERS);
+  mkdirSync(new URL("answers/", dist), { recursive: true });
+  for (const [i, question] of examples.entries()) {
+    const response = await api.request("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, language }) });
+    const answer = await response.json() as AskResult;
+    if (!response.ok || answer.unsupported || answer.question !== question) throw new Error(`The example "${question}" has no answer.`);
+    writeFileSync(new URL(`answers/${language}-${i}.json`, dist), JSON.stringify(answer));
+  }
   writeFileSync(new URL(language === "ar" ? "ar.html" : "index.html", dist), homeHtml);
   // For addresses the site doesn't have. The Worker sends it (worker/pages.ts).
   const missing = JSON.parse(JSON.stringify({ meta: await pageMeta(), notFound: true })) as AreaData;

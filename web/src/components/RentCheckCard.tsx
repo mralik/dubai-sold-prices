@@ -64,9 +64,9 @@ export function RentCheckCard({ result }: { result: AskResult }) {
       </h2>
       <div className="mt-5 grid items-center gap-8 md:grid-cols-2 print:grid-cols-2">
         <div className="mx-auto w-full max-w-72 text-center">
-          <PriceDial percent={main.lowerPct} label={`${verdict(rent, main)}. ${lowerShare(main)}`} colors={DIAL_COLORS} />
+          <PriceDial percent={main.lowerPct} label={`${verdict(main)}. ${lowerShare(main)}`} colors={DIAL_COLORS} />
           <div dir="ltr" className="mt-1 flex justify-between text-xs text-ink-400" aria-hidden><span>{t("Lower")}</span><span>{t("Higher")}</span></div>
-          <p className="mt-2 font-display text-2xl font-bold text-ink-100">{verdict(rent, main)}</p>
+          <p className="mt-2 font-display text-2xl font-bold text-ink-100">{verdict(main)}</p>
           <p className="mt-1 text-sm text-ink-300">{lowerShare(main)}</p>
         </div>
         <dl className="space-y-3">

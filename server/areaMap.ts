@@ -21,7 +21,7 @@ export const MAP_SLUG = "map";
 /** A kind of home needs prices in this many places to be offered. */
 const MIN_PLACES = 5;
 
-export interface MapFigures { /** Sales of this kind of home. */ sales: number; psf: number; rent: number | null; yield: number | null; /** Percent, on a year earlier. */ change: number | null; /** What the change compares. */ compared: Omit<PriceChange, "change"> | null }
+export interface MapFigures { /** Sales of this kind of home. */ sales: number; readySales: number; offPlanSales: number; /** Median price per sq ft. Null with fewer than 10 sales. */ readyPsf: number | null; offPlanPsf: number | null; rent: number | null; yield: number | null; /** Percent, on a year earlier. */ change: number | null; /** What the change compares. */ compared: Omit<PriceChange, "change"> | null }
 
 export interface MapPlace {
   slug: string;
@@ -60,7 +60,7 @@ export function areaMap(pages: AreaPage[], language: "en" | "ar", changes: Price
     const homes = page.homes.filter((home) => keys.includes(`${home.type}:${home.rooms}`)).map((home): [string, MapFigures] => {
       const rent = page.rent?.rows.find((row) => row.type === home.type && row.rooms === home.rooms);
       const found = changes[`${page.kind}:${page.place}`]?.[`${home.type}:${home.rooms}`];
-      return [`${home.type}:${home.rooms}`, { sales: home.all.count, psf: home.psf, rent: rent?.new.rent ?? null, yield: rent?.yield ?? null, change: found?.change ?? null, compared: found ? { sales: found.sales, before: found.before, projects: found.projects } : null }];
+      return [`${home.type}:${home.rooms}`, { sales: home.all.count, readySales: home.ready.count, offPlanSales: home.offPlan.count, readyPsf: home.ready.psf, offPlanPsf: home.offPlan.psf, rent: rent?.new.rent ?? null, yield: rent?.yield ?? null, change: found?.change ?? null, compared: found ? { sales: found.sales, before: found.before, projects: found.projects } : null }];
     });
     return [{
       slug: page.slug, name: nameOf(page), subtitle: arabic ? page.subtitle && arabicPlace(page.subtitle) : page.fullName ?? page.subtitle, known: page.subtitle === null, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10,

@@ -1,7 +1,7 @@
 import { ChevronDown, TrendingUp } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import type { MarketFigures } from "../../../server/market";
-import { signedPercent } from "../format";
+import { salesCount, signedPercent } from "../format";
 import { t } from "../language";
 import { priceLine, quarterName, type Homes } from "../market";
 
@@ -23,10 +23,10 @@ export function PriceTrendCard({ prices, homes, lastMonth }: { prices: MarketFig
       <div className="px-2">
         <h2 id="prices-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100"><TrendingUp className="size-4 text-ink-500" aria-hidden />{t("Prices of ready homes since {quarter}", { quarter: from })}</h2>
         <ul className="mt-2 space-y-1 text-sm leading-relaxed text-ink-300">{lines.map((line) => <li key={line.name}>{priceLine(line.prices, line.name)}</li>)}</ul>
-        <p className="mt-2 max-w-3xl text-xs leading-relaxed text-ink-500">{t("Change in price per sq ft. Each project is compared only with itself, so the lines don't move just because more expensive homes sold.")}{partial && ` ${t("{period} is not a full quarter.", { period: to })}`}</p>
+        <p className="mt-2 max-w-3xl text-xs leading-relaxed text-ink-500">{t("Change in price per sq ft. Each project is compared only with itself, so the lines don't move just because more expensive homes sold.")}{partial && ` ${t("{period} is not a full quarter, so its dots are hollow.", { period: to })}`}</p>
       </div>
       <div className="mt-4 min-h-72">
-        <Suspense fallback={<div className="h-72" />}><PriceTrendChart lines={lines} label={t("Change in the price of ready homes, {from} to {to}. The figures are in the table below.", { from, to })} /></Suspense>
+        <Suspense fallback={<div className="h-72" />}><PriceTrendChart lines={lines} partial={partial ? last.quarter : null} label={t("Change in the price of ready homes, {from} to {to}. The figures are in the table below.", { from, to })} /></Suspense>
       </div>
       <div className="mt-3 px-2">
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="focus-ring tap inline-flex items-center gap-1.5 rounded-md text-sm font-semibold text-gulf-300 hover:text-gulf-400">
@@ -40,7 +40,7 @@ export function PriceTrendCard({ prices, homes, lastMonth }: { prices: MarketFig
                 {[...lines[0]!.prices].reverse().map(({ quarter }) => (
                   <tr key={quarter} className="border-t border-line/[0.06]">
                     <th scope="row" className="py-1.5 pe-4 text-start font-medium whitespace-nowrap">{quarterName(quarter)}</th>
-                    {lines.map((line) => { const found = line.prices.find((item) => item.quarter === quarter); return <td key={line.name} className="py-1.5 pe-4">{found ? signedPercent(found.change, 0) : "–"}</td>; })}
+                    {lines.map((line) => { const found = line.prices.find((item) => item.quarter === quarter); return <td key={line.name} className="py-1.5 pe-4">{found ? <>{signedPercent(found.change, 0)}<span className="block text-xs text-ink-500">{salesCount(found.sales)}</span></> : "–"}</td>; })}
                   </tr>
                 ))}
               </tbody>
