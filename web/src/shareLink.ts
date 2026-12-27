@@ -4,6 +4,11 @@ import { hasArabic, t, type Language } from "./language";
 
 const DATA_VERSION = /^\d{4}-(0[1-9]|1[0-2])$/;
 
+export const homePath = (language: Language): string => (language === "ar" ? "/ar" : "/");
+
+/** Asks a question from any page, without saying which month's data it had. */
+export const questionPath = (question: string, language: Language): string => `${homePath(language)}?${new URLSearchParams({ q: question })}`;
+
 /** The address of an answer on this site. The Arabic home page is /ar. */
 export function answerPath(question: string, dataVersion: string, language: Language = "en", filters: Filters = {}): string {
   const params = new URLSearchParams();
@@ -12,7 +17,7 @@ export function answerPath(question: string, dataVersion: string, language: Lang
   // An Arabic question opens in Arabic, unless its link says otherwise.
   if (language === "en" && hasArabic(question)) params.set("lang", language);
   for (const key of FILTER_KEYS) if (filters[key]) params.set(key, filters[key]);
-  return `${language === "ar" ? "/ar" : "/"}?${params.toString()}`;
+  return `${homePath(language)}?${params.toString()}`;
 }
 
 export function answerUrl(origin: string, question: string, dataVersion: string, language: Language = "en", filters: Filters = {}): string {

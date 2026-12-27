@@ -1,8 +1,9 @@
 import { Receipt, TriangleAlert } from "lucide-react";
 import { withinLabel } from "../budget";
 import type { AskResult } from "../api";
-import { aed, dateShort, num, roomsLabel, typeLabel } from "../format";
-import { t } from "../language";
+import { buildingPath } from "../areaRoute";
+import { dateShort, dirhams, num, roomsLabel, typeLabel } from "../format";
+import { getLanguage, t } from "../language";
 
 type Sale = AskResult["records"][number];
 
@@ -10,6 +11,14 @@ function Tag({ children, warn = false }: { children: string; warn?: boolean }) {
   return (
     <span className={`rounded-md border px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${warn ? "border-gold-400/40 bg-gold-400/10 text-gold-200" : "border-line/10 bg-line/[0.03] text-ink-400"}`}>{children}</span>
   );
+}
+
+/** False for a sale registered without a project name. */
+const hasProject = (sale: Sale) => !/^(?:Unspecified|مشروع غير محدد$)/.test(sale.project_name);
+
+function Project({ sale }: { sale: Sale }) {
+  const name = <bdi>{sale.project_name}</bdi>;
+  return sale.page ? <a href={buildingPath(sale.page, getLanguage())} className="focus-ring rounded text-gulf-300 hover:text-gulf-400">{name}</a> : name;
 }
 
 /** Sales as cards on phones and as a table on larger screens. */
@@ -21,18 +30,18 @@ function Sales({ sales, notCounted = false }: { sales: Sale[]; notCounted?: bool
         {sales.map((r) => (
           <li key={r.transaction_id} className="flex items-start justify-between gap-3 px-5 py-3">
             <div className="min-w-0">
-              <p className="truncate font-medium text-ink-100">{r.area_name_en}</p>
+              <p className="font-medium text-ink-100">{hasProject(r) ? <Project sale={r} /> : r.area_name_en}</p>
+              <p className="mt-0.5 text-xs text-ink-400">{hasProject(r) ? r.area_name_en : t("No project name")} · {r.registration === "off-plan" ? t("Off-plan") : t("Ready")}</p>
               <p className="mt-0.5 text-xs text-ink-400">
                 {typeLabel(r.property_type)} · {roomsLabel(r.rooms)} · {num(r.size_sqft)} {t("sq ft")}
               </p>
               <p className="mt-0.5 flex items-center gap-2 text-xs text-ink-500">
                 {dateShort(r.instance_date)}
-                {r.registration === "off-plan" && <Tag>{t("Off-plan")}</Tag>}
                 {notCounted && <Tag warn>{t("Not counted")}</Tag>}
               </p>
             </div>
             <div className="shrink-0 text-end">
-              <p className="font-semibold text-gold-200 tabular-nums">{aed(r.price_aed)}</p>
+              <p className="font-semibold text-gold-200 tabular-nums">{dirhams(r.price_aed)}</p>
               <p className="text-xs text-ink-500 tabular-nums">{num(r.price_per_sqft)}/{t("sq ft")}</p>
             </div>
           </li>
@@ -58,7 +67,7 @@ function Sales({ sales, notCounted = false }: { sales: Sale[]; notCounted?: bool
                 <td className="px-5 py-3 whitespace-nowrap text-ink-400 tabular-nums sm:px-7">{dateShort(r.instance_date)}</td>
                 <td className="px-3 py-3">
                   <span className="font-medium text-ink-100">{r.area_name_en}</span>
-                  <span className="block text-xs text-ink-500">{r.project_name}</span>
+                  <span className="block text-xs text-ink-500">{hasProject(r) ? <Project sale={r} /> : t("No project name")}</span>
                 </td>
                 <td className="px-3 py-3 whitespace-nowrap text-ink-300">
                   {typeLabel(r.property_type)} · {roomsLabel(r.rooms)}
@@ -66,7 +75,7 @@ function Sales({ sales, notCounted = false }: { sales: Sale[]; notCounted?: bool
                   {notCounted && <span className="ms-2"><Tag warn>{t("Not counted")}</Tag></span>}
                 </td>
                 <td className="px-3 py-3 text-end text-ink-300 tabular-nums">{num(r.size_sqft)}</td>
-                <td className="px-3 py-3 text-end font-semibold text-gold-200 tabular-nums">{aed(r.price_aed)}</td>
+                <td className="px-3 py-3 text-end font-semibold whitespace-nowrap text-gold-200 tabular-nums">{dirhams(r.price_aed)}</td>
                 <td className="px-5 py-3 text-end text-ink-300 tabular-nums sm:px-7">{num(r.price_per_sqft)}</td>
               </tr>
             ))}

@@ -5,9 +5,12 @@ import { projectSubtitle } from "../server/projectLabel";
 import { MAP_HEIGHT, MAP_WIDTH } from "../server/mapFrame";
 import type { Meta } from "../web/src/api";
 import { Header } from "../web/src/components/Header";
+import { Examples } from "../web/src/components/Examples";
 import HomeMap from "../web/src/components/HomeMap";
 import { HomeTools } from "../web/src/components/HomeTools";
+import { SearchBox } from "../web/src/components/SearchBox";
 import { setLanguage } from "../web/src/language";
+import { readAnswerSearch } from "../web/src/shareLink";
 
 afterEach(() => setLanguage("en"));
 
@@ -37,9 +40,23 @@ describe("the home page", () => {
 
   it("links to each tool, in the visitor's language", () => {
     const links = () => [...renderToStaticMarkup(<HomeTools onCheckPrice={() => undefined} />).matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
-    expect(links()).toEqual(["/find", "/rent-or-buy", "/compare", "/areas", "/buildings"]);
+    expect(links()).toEqual(["/find", "#question", "/rent-or-buy", "/compare", "/areas", "/buildings"]);
     setLanguage("ar");
-    expect(links()).toEqual(["/ar/find", "/ar/rent-or-buy", "/ar/compare", "/ar/areas", "/ar/buildings"]);
+    expect(links()).toEqual(["/ar/find", "#question", "/ar/rent-or-buy", "/ar/compare", "/ar/areas", "/ar/buildings"]);
+  });
+
+  it("can be asked before its code has loaded", () => {
+    const question = "Is AED 1.2M fair for a 1-bed apartment in JVC?";
+    const html = () => renderToStaticMarkup(<><Examples examples={[question]} onPick={() => undefined} /><SearchBox value="" onChange={() => undefined} onSubmit={() => undefined} loading={false} /></>);
+    const link = /<a href="([^"]+)"/.exec(html())![1]!;
+    expect(link.startsWith("/?q=")).toBe(true);
+    expect(readAnswerSearch(link.slice(1)).question).toBe(question);
+    expect(html()).toMatch(/<form[^>]*action="\/"/);
+    expect(html()).toMatch(/<input[^>]*name="q"/);
+    expect(html()).not.toMatch(/<button[^>]*disabled=/);
+    setLanguage("ar");
+    expect(html()).toMatch(/<a href="\/ar\?q=/);
+    expect(html()).toMatch(/<form[^>]*action="\/ar"/);
   });
 
   it("has no English in Arabic", async () => {

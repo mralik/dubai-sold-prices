@@ -1,3 +1,4 @@
+import { AskLink } from "./AskLink";
 import { Suspense, useEffect, useState } from "react";
 import { getSnapshot, type Snapshot } from "../api";
 import { marketPath } from "../areaRoute";
@@ -80,7 +81,7 @@ export default function HomeSnapshot({ onAsk, initial }: Props) {
             <ol className="mt-3 divide-y divide-line/10">
               {snapshot.busiest.map((place, index) => (
                 <li key={`${place.kind}-${place.officialName}`}>
-                  <button type="button" onClick={() => onAsk(place.question)} className="focus-ring flex w-full min-w-0 items-center gap-3 rounded-xl py-3 text-start hover:bg-line/[0.03]">
+                  <AskLink question={place.question} onAsk={onAsk} className="focus-ring flex w-full min-w-0 items-center gap-3 rounded-xl py-3 text-start hover:bg-line/[0.03]">
                     <span className="w-5 shrink-0 font-display text-sm font-bold text-ink-500">{index + 1}</span>
                     <span className="min-w-0 flex-1">
                       <PlaceName place={place} />
@@ -89,7 +90,7 @@ export default function HomeSnapshot({ onAsk, initial }: Props) {
                     <span className="shrink-0">
                       <Spark values={place.sparkline} label={t("{place} sales over 6 months", { place: place.name })} />
                     </span>
-                  </button>
+                  </AskLink>
                 </li>
               ))}
             </ol>
@@ -106,14 +107,14 @@ export default function HomeSnapshot({ onAsk, initial }: Props) {
               {registration.ready > 0 && <span className="h-full min-w-0 flex-1 bg-gold-400" />}
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              <button type="button" onClick={() => onAsk(registration.offPlanQuestion)} className="focus-ring rounded-xl border border-line/10 px-3 py-3 text-start hover:border-gulf-400/40">
+              <AskLink question={registration.offPlanQuestion} onAsk={onAsk} className="focus-ring block rounded-xl border border-line/10 px-3 py-3 text-start hover:border-gulf-400/40">
                 <span className="block text-xs text-ink-500">{t("Off-plan")}</span>
                 <span className="mt-1 block font-semibold text-ink-100">{registration.offPlanShare}% · {salesCount(registration.offPlan)}</span>
-              </button>
-              <button type="button" onClick={() => onAsk(registration.readyQuestion)} className="focus-ring rounded-xl border border-line/10 px-3 py-3 text-start hover:border-gold-400/40">
+              </AskLink>
+              <AskLink question={registration.readyQuestion} onAsk={onAsk} className="focus-ring block rounded-xl border border-line/10 px-3 py-3 text-start hover:border-gold-400/40">
                 <span className="block text-xs text-ink-500">{t("Ready")}</span>
                 <span className="mt-1 block font-semibold text-ink-100">{registration.readyShare}% · {salesCount(registration.ready)}</span>
-              </button>
+              </AskLink>
             </div>
           </section>
         </div>
@@ -154,9 +155,9 @@ function LaunchList({ launches, onAsk }: { launches: Snapshot["launches"]; onAsk
         <ul className="mt-1 grid lg:grid-cols-2 lg:gap-x-10">
           {launches.map((launch) => (
             <li key={`${launch.name}-${launch.registration}-${launch.propertyType}-${launch.rooms}`}>
-              <button type="button" onClick={() => onAsk(launch.question)} className="focus-ring flex w-full min-w-0 rounded-xl py-2.5 text-start hover:bg-line/[0.03]">
+              <AskLink question={launch.question} onAsk={onAsk} className="focus-ring flex w-full min-w-0 rounded-xl py-2.5 text-start hover:bg-line/[0.03]">
                 <span className="min-w-0 font-medium text-ink-100">{launch.name} · {launch.detail}</span>
-              </button>
+              </AskLink>
             </li>
           ))}
         </ul>
@@ -175,10 +176,10 @@ function ChangeList({ title, places, onAsk }: { title: string; places: Snapshot[
         <ul className="mt-1 divide-y divide-line/10">
           {places.map((place) => (
             <li key={`${place.kind}-${place.officialName}`}>
-              <button type="button" onClick={() => onAsk(place.question)} className="focus-ring flex w-full min-w-0 items-start justify-between gap-3 rounded-xl py-2.5 text-start hover:bg-line/[0.03]">
+              <AskLink question={place.question} onAsk={onAsk} className="focus-ring flex w-full min-w-0 items-start justify-between gap-3 rounded-xl py-2.5 text-start hover:bg-line/[0.03]">
                 <PlaceName place={place} />
                 <span dir="ltr" className={`shrink-0 font-semibold ${place.changePct > 0 ? "text-gulf-300" : "text-gold-300"}`}>{changeLabel(place.changePct)}</span>
-              </button>
+              </AskLink>
             </li>
           ))}
         </ul>

@@ -1,6 +1,7 @@
 import { ArrowRight, Loader2, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { t } from "../language";
+import { t, useLanguage } from "../language";
+import { homePath } from "../shareLink";
 
 interface Props {
   value: string;
@@ -10,6 +11,7 @@ interface Props {
 }
 
 export function SearchBox({ value, onChange, onSubmit, loading }: Props) {
+  const language = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   // From the fullest to the shortest. The box shows the first that fits, so none is cut off.
   const hints = [t("Ask anything, e.g. 2-bed in JVC, or a building name"), t("Ask anything, e.g. 2-bed in JVC"), t("e.g. 2-bed in JVC")];
@@ -48,9 +50,12 @@ export function SearchBox({ value, onChange, onSubmit, loading }: Props) {
   return (
     <form
       role="search"
+      // The address and the box's name let a question be sent before the page's code has loaded.
+      action={homePath(language)}
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit(value);
+        if (value.trim().length < 3) inputRef.current?.focus();
+        else onSubmit(value);
       }}
       className="glow-border relative flex items-center rounded-2xl bg-night-850/90 p-2 shadow-[0_18px_40px_-24px_rgb(0_0_0/0.55)] backdrop-blur-xl transition focus-within:shadow-[0_20px_45px_-22px_rgb(14_140_127/0.32)]"
     >
@@ -59,18 +64,19 @@ export function SearchBox({ value, onChange, onSubmit, loading }: Props) {
       <input
         ref={inputRef}
         id="question"
+        name="q"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         maxLength={300}
         autoComplete="off"
         dir={value ? "auto" : undefined}
         placeholder={hints[fits]}
-        className="min-w-0 flex-1 bg-transparent px-3 py-3.5 text-base text-ink-100 placeholder:text-ink-500 focus:outline-none sm:text-lg"
+        className="min-w-0 flex-1 scroll-mt-32 bg-transparent px-3 py-3.5 text-base text-ink-100 placeholder:text-ink-500 focus:outline-none sm:text-lg"
       />
       <kbd className="me-2 hidden rounded-md border border-line/10 px-1.5 py-0.5 text-[11px] text-ink-500 md:inline">/</kbd>
       <button
         type="submit"
-        disabled={loading || value.trim().length < 3}
+        disabled={loading}
         className="focus-ring inline-flex shrink-0 items-center gap-2 rounded-xl bg-gold-400 px-4 py-3 text-sm font-semibold text-on-accent transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 sm:px-6"
       >
         {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />}

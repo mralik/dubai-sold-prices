@@ -29,7 +29,7 @@ import type { HomeData } from "./homeData";
 import { lazyPart } from "./lazyPart";
 import { hasArabic, isArabic, setLanguage, t, useLanguage, type Language } from "./language";
 import type { Filters } from "../../server/filters";
-import { answerPath, answerUrl, dataVersionsDiffer, readAnswerSearch, readFilterSearch } from "./shareLink";
+import { answerPath, answerUrl, dataVersionsDiffer, readAnswerSearch, readFilterSearch, homePath } from "./shareLink";
 
 const TrendChart = lazy(() => import("./components/TrendChart").then((module) => ({ default: module.TrendChart })));
 const HistoryChart = lazy(() => import("./components/HistoryChart").then((module) => ({ default: module.HistoryChart })));
@@ -53,7 +53,6 @@ const MAP_SPACE = <div className="card aspect-[1/1.21] animate-pulse bg-line/[0.
 /** Empty while the ready-made pages are written. */
 const addressSearch = (): string => (typeof window === "undefined" ? "" : window.location.search);
 
-const homePath = (): string => (isArabic() ? "/ar" : "/");
 
 interface Props {
   /** From a ready-made page. Without it the figures are fetched. */
@@ -135,7 +134,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
   const changeLanguage = (next: Language) => {
     setLanguage(next);
     if (result || loading) void submit(result?.question ?? question, "language", filters);
-    else window.history.replaceState(null, "", homePath());
+    else window.history.replaceState(null, "", homePath(isArabic() ? "ar" : "en"));
   };
 
   useEffect(() => {
@@ -175,7 +174,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
       setError(null);
       setLoading(false);
       setLinkData(null);
-      window.history.replaceState(null, "", homePath());
+      window.history.replaceState(null, "", homePath(isArabic() ? "ar" : "en"));
     }
   };
   /** Puts a price question in the search box, with the price selected, ready to change. */
@@ -197,7 +196,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
     setRefreshing(false);
     setError(null);
     setLinkData(null);
-    window.history.replaceState(null, "", homePath());
+    window.history.replaceState(null, "", homePath(isArabic() ? "ar" : "en"));
     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
 
@@ -208,7 +207,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
   return (
     <div className="backdrop min-h-dvh overflow-x-clip">
       <SkipLink />
-      <Header meta={meta} homeHref={homePath()} onLanguage={changeLanguage} />
+      <Header meta={meta} homeHref={homePath(isArabic() ? "ar" : "en")} onLanguage={changeLanguage} />
 
       {!compactHero && (
         <section id="main" tabIndex={-1} className="relative overflow-hidden outline-none">
@@ -221,7 +220,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
               <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("See what homes sold and rented for. Ask a question, or explore the map.")}</p>
               <div className={`mt-6 ${ready ? "" : "invisible"}`}>
                 <SearchBox value={question} onChange={onQuestionChange} onSubmit={(value) => void submit(value)} loading={loading} />
-                <Examples examples={((language === "ar" ? meta?.arabicExamples : null) ?? meta?.examples ?? []).slice(0, 4)} onPick={(q) => void submit(q)} disabled={loading} />
+                <Examples examples={((language === "ar" ? meta?.arabicExamples : null) ?? meta?.examples ?? []).slice(0, 4)} onPick={(q) => void submit(q)} />
                 {facts.length > 0 && (
                   <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-xs text-ink-400">
                     {facts.map(({ icon: Icon, text }) => (

@@ -35,7 +35,7 @@ function LanguageToggle({ onChange, href }: { onChange?: (next: Language) => voi
 
 export function Logo() {
   return (
-    <span aria-hidden className="grid size-9 place-items-center rounded-xl border border-line/10 bg-line/[0.04] text-ink-300">
+    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl border border-line/10 bg-line/[0.04] text-ink-300">
       <Building2 className="size-5" />
     </span>
   );
@@ -48,15 +48,15 @@ export function Header({ meta, onLanguage, languageHref, homeHref = "/" }: { met
   return (
     <header className="sticky top-0 z-30 border-b border-line/[0.06] bg-night-900/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <a href={homeHref} className="focus-ring tap flex items-center gap-3 rounded-xl">
+        <a href={homeHref} className="focus-ring tap flex min-w-0 items-center gap-2 rounded-xl sm:gap-3">
           <Logo />
-          {/* On a phone only the logo shows, so the name is kept for screen readers. */}
-          <span className="sr-only leading-tight sm:not-sr-only sm:block">
-            <span className="block font-display text-[15px] font-bold whitespace-nowrap text-ink-100">{t("Dubai Sold Prices")}</span>
+          {/* On a narrow phone the name takes two lines. The Arabic one would need three, so there only the logo shows. */}
+          <span className={`block min-w-0 leading-tight ${language === "ar" ? "max-[359px]:sr-only" : ""}`}>
+            <span className="block font-display text-[13px] leading-[1.15] font-bold text-ink-100 min-[400px]:text-[15px] min-[400px]:leading-tight min-[400px]:whitespace-nowrap">{t("Dubai Sold Prices")}</span>
             <span className="hidden text-[11px] tracking-wide text-ink-400 sm:block">{t("Dubai sales evidence")}</span>
           </span>
         </a>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex shrink-0 items-center gap-2 text-xs">
           <a href={findPath(language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 lg:block">{t("Find")}</a>
           <a href={areaPath(null, language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 md:block">{t("Areas")}</a>
           {/* The Arabic links are wider, so some wait for more room. Until then they're in the menu. */}
@@ -66,7 +66,7 @@ export function Header({ meta, onLanguage, languageHref, homeHref = "/" }: { met
           <a href={comparePath(language)} className="focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-300 hover:text-gulf-300 lg:block">{t("Compare")}</a>
           <a href={rentBuyPath(language)} className={`focus-ring hidden rounded-lg px-2 py-1.5 text-sm font-semibold whitespace-nowrap text-ink-300 hover:text-gulf-300 ${language === "ar" ? "xl:block" : "lg:block"}`}>{t("Rent or buy")}</a>
           {meta && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-line/[0.03] px-3 max-[374px]:hidden py-1.5 whitespace-nowrap text-ink-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-line/[0.03] px-3 max-sm:hidden py-1.5 whitespace-nowrap text-ink-300">
               <Database className="size-3.5 text-ink-500" aria-hidden />
               {meta.sampleData ? t("Sample data") : (
                 <>
@@ -83,7 +83,7 @@ export function Header({ meta, onLanguage, languageHref, homeHref = "/" }: { met
           )}
           <LanguageToggle onChange={onLanguage} href={languageHref} />
           <ThemeToggle />
-          <MenuButton />
+          <MenuButton meta={meta} />
         </div>
       </div>
     </header>

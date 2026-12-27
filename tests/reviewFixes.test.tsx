@@ -3,9 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "../server/app";
 import { askQuestion, READY_ANSWERS, setReadyAnswers, type AskResult, type Meta } from "../web/src/api";
 import type { AreaHome } from "../server/areaPages";
+import { buildingPageIndex } from "../server/buildingDirectory";
 import { priceGap } from "../server/buildingPages";
 import { ProjectPrices } from "../web/src/components/AreaView";
 import { PriceCheckCard } from "../web/src/components/PriceCheckCard";
+import { RecordsTable } from "../web/src/components/RecordsTable";
 import { SectionNav } from "../web/src/components/SectionNav";
 import { ThinkingSteps } from "../web/src/components/ThinkingSteps";
 import { setLanguage } from "../web/src/language";
@@ -112,6 +114,32 @@ describe("prices of a project", () => {
     expect(priceGap(home(1000, 2000), home(1000, 4000))).toBe(0);
     expect(priceGap(home(1000, 2000, 2), home(1000, 4000))).toBeCloseTo(Math.log(2));
     expect(priceGap(home(1000, null), home(null, 1000))).toBe(9);
+  });
+});
+
+describe("the sales behind an answer", () => {
+  it("name each project, link the ones with a page, and give the exact price", async () => {
+    const pages = await buildingPageIndex();
+    for (const language of ["en", "ar"] as const) {
+      const result = await ask(CHECK, language);
+      setLanguage(language);
+      expect(result.records.length).toBeGreaterThan(0);
+      const linked = result.records.filter((sale) => sale.page);
+      expect(linked.every((sale) => Object.values(pages).some(([slug]) => slug === sale.page))).toBe(true);
+      const sale = { ...result.records[0]!, page: "luma-park-views", price_aed: 1332988 };
+      const html = renderToStaticMarkup(<RecordsTable result={{ ...result, records: [sale] }} />);
+      // Once for phones and once for larger screens.
+      expect(html.split(`href="${language === "ar" ? "/ar" : ""}/buildings/luma-park-views"`)).toHaveLength(3);
+      expect(html.split("1,332,988")).toHaveLength(3);
+      expect(html.split(sale.project_name)).toHaveLength(3);
+    }
+  });
+
+  it("show the area when the project has no name", async () => {
+    const result = await ask(CHECK);
+    const html = renderToStaticMarkup(<RecordsTable result={{ ...result, records: [{ ...result.records[0]!, page: undefined, project_name: "Unspecified project" }] }} />);
+    expect(html).not.toContain("Unspecified");
+    expect(html).toContain("No project name");
   });
 });
 

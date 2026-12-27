@@ -9,7 +9,7 @@ import { AREAS, EVERYDAY_NAMES } from "./areas";
 import { claudePlan, CLAUDE_MODEL, estimateCostUsd, PlannerError } from "./claudePlanner";
 import { budgetInPlaces, findAreas, type BudgetResult } from "./budget";
 import { buildingPageFor, type BuildingLink } from "./buildingDirectory";
-import { loadBuildingSales, mergeSales } from "./buildings";
+import { buildingKey, loadBuildingSales, mergeSales, tidyName } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
 import { asksAboutPrice, asksWithLimits, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, unusedPhrases } from "./demoPlanner";
@@ -25,7 +25,7 @@ import { DATA_INFO } from "./dataMode";
 import type { SaleRecord } from "./sampleData";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 import { resolvedPlacesForQuestion, saleMatchesPlace, type ResolvedPlace } from "./placeLabels";
-import { projectSubtitle } from "./projectLabel";
+import { isBlankPlaceName, projectSubtitle } from "./projectLabel";
 import { checkRent, type RentCheck } from "./rentCheck";
 import { answerRentLimit } from "./rentLimit";
 import { isWithin } from "./limits";
@@ -34,6 +34,9 @@ import { isUnusual, unusualNote } from "./unusual";
 
 /** How one answer was read. "assisted": the built-in reader ("demo"), with an AI model's help on the wording. The site's default is never "assisted". */
 export type PlannerMode = "claude" | "demo" | "assisted";
+
+/** A sale listed under an answer, with the address of its building's page if it has one. */
+export type AnswerSale = SaleRecord & { page?: string };
 
 export interface AskResult {
   question: string;
@@ -53,9 +56,9 @@ export interface AskResult {
   series: SeriesPoint[];
   seriesKeys: string[];
   seriesCounts: Record<string, number>[];
-  records: SaleRecord[];
+  records: AnswerSale[];
   /** Matching sales at unusually low prices. They're in no figure above. */
-  unusual?: { count: number; records: SaleRecord[] };
+  unusual?: { count: number; records: AnswerSale[] };
   truncated: boolean;
   warnings: string[];
   dataAsOf: string;
@@ -230,7 +233,7 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     ...(plan.buildings?.length === 1 && resolvedPlaces.length === 1 ? { buildingPage: await buildingPageFor(plan.buildings[0]!) } : {}),
     registrationSplit: null,
     history: null as History | null,
-    areas: [] as AreaSummary[], series: [] as SeriesPoint[], seriesKeys: [] as string[], seriesCounts: [] as Record<string, number>[], records: [] as SaleRecord[],
+    areas: [] as AreaSummary[], series: [] as SeriesPoint[], seriesKeys: [] as string[], seriesCounts: [] as Record<string, number>[], records: [] as AnswerSale[],
   };
 
   const refuse = (reason: string): AskResult => ({ ...base, unsupported: reason, sql: null, answer: null, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started });
@@ -308,10 +311,14 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
   let rows = matching.filter((sale) => !isUnusual(sale.transaction_id));
   const unusual = matching.filter((sale) => isUnusual(sale.transaction_id));
   // The latest sales for the table, from the rows already loaded (newest first).
-  const latest = (sales: SaleRecord[]) => [...sales]
+  const latest = (sales: SaleRecord[]): Promise<AnswerSale[]> => Promise.all([...sales]
     .sort((a, b) => b.instance_date.localeCompare(a.instance_date) || b.transaction_id.localeCompare(a.transaction_id))
     .slice(0, ROW_LIMIT)
-    .map(({ building_keys: _found, ...sale }) => sale);
+    .map(async ({ building_keys: _found, ...sale }) => {
+      if (isBlankPlaceName(sale.project_name)) return sale;
+      const page = await buildingPageFor(buildingKey(sale.project_name, sale.area_name_en));
+      return { ...sale, project_name: tidyName(sale.project_name), ...(page ? { page: page.slug } : {}) };
+    }));
   const checked = plan.asking ? checkPrice(rows, plan, placeLabels) : null;
   if (plan.asking && !checked) {
     const [place] = resolvedPlaces;
@@ -324,7 +331,7 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     yearly = await loadYearly();
   }
   // With a price limit, the figures cover every matching sale but the table lists only those within it.
-  const records = latest(limits ? rows.filter((sale) => isWithin(sale.price_aed, limits)) : rows);
+  const records = await latest(limits ? rows.filter((sale) => isWithin(sale.price_aed, limits)) : rows);
 
   const summary = summarize(rows);
   const labels = resolvedPlaces.map((place) => placeLabel(place, rows));
@@ -381,7 +388,7 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     seriesKeys: keys,
     seriesCounts: counts,
     records,
-    ...(unusual.length > 0 && !checked ? { unusual: { count: unusual.length, records: latest(unusual) } } : {}),
+    ...(unusual.length > 0 && !checked ? { unusual: { count: unusual.length, records: await latest(unusual) } } : {}),
     truncated: (budget ? budget.budget.rows.reduce((sum, row) => sum + row.within, 0) : rows.length) > ROW_LIMIT,
     timingMs: Date.now() - started,
   };

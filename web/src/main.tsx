@@ -10,9 +10,12 @@ import { getLanguage } from "./language";
 
 const root = document.getElementById("root")!;
 const show = (page: ReactNode) => {
+  const menuOpen = document.querySelector("#main-menu:popover-open") !== null;
   // Drawn at once, so a ready-made home page this visitor shouldn't see is gone before index.html's cover comes off.
   flushSync(() => createRoot(root).render(<StrictMode><ThemeProvider>{page}</ThemeProvider></StrictMode>));
   delete document.documentElement.dataset.wait;
+  // The menu can be opened before this code has loaded.
+  if (menuOpen) document.getElementById("main-menu")?.showPopover();
 };
 
 // The "not found" page can be at any address, but always has its data in it.

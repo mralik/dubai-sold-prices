@@ -5,6 +5,7 @@ import { fillPage } from "../data/pageFile";
 import { checkPage, renderPage } from "../data/renderPage";
 import { missingPage } from "../worker/pages";
 import { Header } from "../web/src/components/Header";
+import { activeLink } from "../web/src/components/MenuButton";
 import { NotFoundView } from "../web/src/components/NotFoundView";
 import { setLanguage } from "../web/src/language";
 
@@ -65,8 +66,20 @@ describe("the menu on phones", () => {
     for (const [language, start] of [["en", ""], ["ar", "/ar"]] as const) {
       setLanguage(language);
       const menu = /<nav id="main-menu"[\s\S]*?<\/nav>/.exec(renderToStaticMarkup(<Header meta={null} />))![0];
-      expect([...menu.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual(["find", "areas", "buildings", "areas/map", "market", "compare", "rent-or-buy"].map((path) => `${start}/${path}`));
+      expect([...menu.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual([`${start || "/"}#question`, ...["areas", "buildings", "areas/map", "market", "find", "compare", "rent-or-buy"].map((path) => `${start}/${path}`)]);
       if (language === "ar") expect(menu.replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
     }
+  });
+
+  it("marks the page the visitor is on", () => {
+    const hrefs = ["/#question", "/areas", "/buildings", "/areas/map", "/market"];
+    expect(["/", "/areas", "/areas/jvc", "/areas/map", "/market/", "/buildings/luma-park-views", "/nowhere"].map((path) => activeLink(path, hrefs))).toEqual(["/#question", "/areas", "/areas", "/areas/map", "/market", "/buildings", null]);
+    expect(activeLink("/ar/areas/jvc", ["/ar#question", "/ar/areas"])).toBe("/ar/areas");
+  });
+
+  it("is opened by the browser, so it works before the code loads", () => {
+    const html = renderToStaticMarkup(<Header meta={null} />);
+    expect(html).toMatch(/<button[^>]*popoverTarget="main-menu"/i);
+    expect(html).toMatch(/<nav[^>]*id="main-menu"[^>]*popover="auto"/);
   });
 });
