@@ -4,7 +4,7 @@ import { withDuckDb } from "../data/duckdb";
 import { ask } from "../server/ask";
 import "../server/db";
 import { demoPlan, rentQuestion } from "../server/demoPlanner";
-import { shareBelow, SPREAD_POINTS } from "../server/rentCheck";
+import { rentPosition, SPREAD_POINTS } from "../server/rentCheck";
 import { generateRents, generateSales } from "../server/sampleData";
 
 const rent = (question: string) => demoPlan(question).rentCheck;
@@ -51,17 +51,17 @@ describe("reading a rent to check", () => {
 describe("the share of lower rents", () => {
   it("is exact when every rent is known", () => {
     const rents = Array.from({ length: 20 }, (_, i) => 50_000 + i * 1000);
-    expect(shareBelow(rents, 20, 55_000)).toBe(28); // 5 lower, 1 the same
-    expect([49_999, 50_000, 69_000, 69_001].map((value) => shareBelow(rents, 20, value))).toEqual([0, 3, 98, 100]);
-    expect(shareBelow(Array(12).fill(60_000), 12, 60_000)).toBe(50);
+    expect(rentPosition(rents, 20, 55_000)).toEqual({ lowerPct: 25, higherPct: 70, rank: 28 }); // 5 lower, 1 the same
+    expect([49_999, 50_000, 69_000, 69_001].map((value) => rentPosition(rents, 20, value).lowerPct)).toEqual([0, 0, 95, 100]);
+    expect(rentPosition(Array(12).fill(60_000), 12, 60_000)).toEqual({ lowerPct: 0, higherPct: 0, rank: 50 });
   });
 
   it("reads between evenly spaced points", () => {
     const points = Array.from({ length: SPREAD_POINTS }, (_, i) => i * 1000);
-    expect([10_000, 10_500, 20_000].map((value) => shareBelow(points, 5000, value))).toEqual([25, 26, 50]);
-    // A quarter of contracts at one round figure: the middle of that stretch.
+    expect([10_000, 10_500, 20_000].map((value) => rentPosition(points, 5000, value).lowerPct)).toEqual([25, 26, 50]);
+    // A quarter of contracts at one round figure: from a quarter to a half of the way.
     const lump = points.map((point, i) => (i >= 10 && i <= 20 ? 10_000 : point));
-    expect(shareBelow(lump, 5000, 10_000)).toBe(38);
+    expect(rentPosition(lump, 5000, 10_000)).toEqual({ lowerPct: 25, higherPct: 50, rank: 38 });
   });
 });
 
@@ -86,7 +86,7 @@ describe("the whole answer (sample data)", () => {
   const contracts = generateRents(generateSales()).filter((row) => row.area === "Jumeirah Village Circle" && row.type === "apartment" && row.rooms === "1" && row.start_date >= "2025-11-01");
   const share = (kind: string, value: number) => {
     const rents = contracts.filter((row) => row.kind === kind).map((row) => row.rent);
-    return ((rents.filter((x) => x < value).length + rents.filter((x) => x === value).length / 2) / rents.length) * 100;
+    return (rents.filter((x) => x < value).length / rents.length) * 100;
   };
 
   it("is close to a direct count for new and renewed contracts", async () => {

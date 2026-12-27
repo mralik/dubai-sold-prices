@@ -1,8 +1,9 @@
 import { AlertTriangle, FileCheck2, Info } from "lucide-react";
 import type { AskResult } from "../api";
 import { LOW_SAMPLE_WARNING, VERY_LOW_SAMPLE_WARNING } from "../../../server/thresholds";
-import { aed, keepAmounts, perSqft, salesCount } from "../format";
+import { aed, dirhams, keepAmounts, num, perSqft, salesCount } from "../format";
 import { isArabic, t } from "../language";
+import { askedPrice, cheaperShare, checkFigure, gapText } from "../priceCheck";
 
 function primaryMetric(result: AskResult): string | null {
   if (!result.summary || result.summary.count === 0 || result.areas.length > 1 || result.priceCheck || result.budget) return null;
@@ -11,11 +12,48 @@ function primaryMetric(result: AskResult): string | null {
   return aed(result.summary.medianPrice);
 }
 
+/** A price check at a glance: the price, how far it is from the median, and what it was compared with. */
+function PriceAnswer({ result, check }: { result: AskResult; check: NonNullable<AskResult["priceCheck"]> }) {
+  const { main } = check;
+  const { summary } = result;
+  const range = `${checkFigure(check, main.p25)} – ${checkFigure(check, main.p75)}`.replace(/ /g, "\u00a0").replace("–\u00a0", "– ");
+  const byFoot = check.basis === "psf";
+  const figures = [
+    { label: byFoot ? t("Median per sq ft") : t("Median price"), value: checkFigure(check, main.median) },
+    { label: t("Usual range"), value: range },
+    byFoot ? { label: t("Median price"), value: aed(summary?.medianPrice ?? null) } : { label: t("Median per sq ft"), value: dirhams(summary?.medianPricePerSqft ?? null) },
+    { label: t("Similar sales"), value: num(main.count) },
+  ];
+  // Where, what and when. The last one is the asking price, which is shown below in full.
+  const [place, ...home] = result.interpretation.slice(0, 5);
+  return (
+    <>
+      <p className="mt-4 font-semibold text-ink-100"><bdi>{place}</bdi></p>
+      <p className="mt-0.5 text-sm text-ink-400">{home.join(" · ")}</p>
+      <p className="mt-4 font-display text-4xl leading-none font-extrabold tracking-tight text-gold-200 sm:text-5xl">{askedPrice(check)}</p>
+      {check.sizeSqft !== null && <p className="mt-2 text-sm text-ink-300">{t("For {size} sq ft", { size: num(check.sizeSqft) })}{byFoot ? ` · ${perSqft(check.value)}` : ""}</p>}
+      <p className="mt-3 text-lg font-semibold text-ink-100 sm:text-xl">{gapText(check)}</p>
+      <p className="mt-1 text-ink-300">{cheaperShare(check)}</p>
+      <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-line/[0.07] pt-5 sm:grid-cols-4">
+        {figures.map((figure) => (
+          <div key={figure.label} className="min-w-0">
+            <dt className="text-xs text-ink-400">{figure.label}</dt>
+            <dd className="mt-1 font-display text-lg font-bold tracking-tight text-ink-100 tabular-nums">{figure.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
 export function AnswerCard({ result }: { result: AskResult }) {
   const { answer, warnings, planner, summary } = result;
   if (!answer) return null;
   const empty = summary?.count === 0;
   const phoneMetric = primaryMetric(result);
+  const check = result.priceCheck;
+  // The first line of a price check gives the median and the gap, which are shown as figures.
+  const details = check ? answer.details.slice(1) : answer.details;
   return (
     <section className="card overflow-hidden" aria-labelledby="answer-heading">
       <div className="px-5 py-6 sm:px-8 sm:py-7">
@@ -28,16 +66,16 @@ export function AnswerCard({ result }: { result: AskResult }) {
           {result.filtered && <span className="rounded-full bg-gulf-400/10 px-2 py-0.5 font-medium text-gulf-300">{t("Changed with filters")}</span>}
         </p>
         {phoneMetric && <p className="mt-4 font-display text-4xl leading-none font-extrabold tracking-tight text-gold-200 sm:hidden">{phoneMetric}</p>}
-        <p className={`leading-relaxed text-pretty text-ink-100 ${phoneMetric ? "mt-3 text-base sm:mt-4 sm:font-display sm:text-3xl sm:leading-snug sm:font-semibold sm:tracking-tight" : "mt-4 font-display text-xl leading-snug font-semibold tracking-tight sm:text-3xl"}`}>{keepAmounts(answer.headline)}</p>
+        {check ? <PriceAnswer result={result} check={check} /> : <p className={`leading-relaxed text-pretty text-ink-100 ${phoneMetric ? "mt-3 text-base sm:mt-4 sm:font-display sm:text-3xl sm:leading-snug sm:font-semibold sm:tracking-tight" : "mt-4 font-display text-xl leading-snug font-semibold tracking-tight sm:text-3xl"}`}>{keepAmounts(answer.headline)}</p>}
         {result.registrationSplit && (
           <ul className="mt-4 space-y-1 text-base text-ink-200 sm:text-lg">
             <li data-split-line="off-plan">{result.registrationSplit.offPlan.line}</li>
             <li data-split-line="ready">{result.registrationSplit.ready.line}</li>
           </ul>
         )}
-        {answer.details.length > 0 && (
+        {details.length > 0 && (
           <ul className="mt-4 space-y-2 text-ink-300">
-            {answer.details.map((d) => (
+            {details.map((d) => (
               <li key={d} className="flex gap-2.5">
                 <span className="mt-2 size-1.5 shrink-0 rotate-45 bg-ink-500" aria-hidden />
                 {keepAmounts(d)}

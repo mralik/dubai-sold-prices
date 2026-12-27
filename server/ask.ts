@@ -258,7 +258,7 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     const checked = await checkRent(plan, resolvedPlaces);
     if ("refusal" in checked) return { ...refuse(checked.refusal), ...(checked.suggestions ? { suggestions: checked.suggestions } : {}) };
     warnings.push(...checked.warnings);
-    return { ...base, plan: checked.plan, interpretation: describePlan(checked.plan, placeLabels), unsupported: null, sql: checked.sql, answer: checked.answer, history: checked.history, rent: checked.rent, rentCheck: checked.check, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started };
+    return { ...base, plan: checked.plan, filters: filterChoices(checked.plan), interpretation: describePlan(checked.plan, placeLabels), unsupported: null, sql: checked.sql, answer: checked.answer, history: checked.history, rent: checked.rent, rentCheck: checked.check, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started };
   }
   if (plan.rentLimit) {
     const limited = await answerRentLimit(plan, resolvedPlaces);
@@ -372,7 +372,8 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
   return {
     ...base,
     plan,
-    ...(checked ? { priceCheck: checked.check } : {}),
+    // The homes that were compared, which the question may not have named.
+    ...(checked ? { priceCheck: checked.check, filters: filterChoices(plan) } : {}),
     ...(budget ? { budget: budget.budget } : {}),
     history: yearly?.history ?? null,
     rent,

@@ -91,13 +91,15 @@ function periodOf(plan: QueryPlan): string {
 export function filterChoices(plan: QueryPlan): FilterChoices {
   const bedrooms = ["any", "studio", "1", "2", "3", "4", "5+"];
   const [periods, shows] = [periodsFor(plan), showFor(plan)];
+  // A check compares one type and one status, so once those are known "any" would only lead back to them.
+  const only = (value: string, options: string[]) => ({ value, options: (plan.asking || plan.rentCheck) && value !== "any" ? options.filter((option) => option !== "any") : options });
   return {
     ...(shows.length > 1 ? { show: { value: plan.rentals ?? { median_price: "price", median_price_per_sqft: "psf", count: "sales" }[plan.metric], options: shows } } : {}),
     // Several bedroom counts are being compared, so none of them is chosen.
     beds: { value: plan.compareRooms ? "" : plan.rooms, options: needsBeds(plan) ? bedrooms.slice(1) : bedrooms },
     // DLD records townhouses as villas.
-    type: { value: plan.propertyType, options: ["any", "apartment", "villa", ...(DATA_INFO.mode === "dld" ? [] : ["townhouse"])] },
-    ...(plan.rentals ? {} : { status: { value: plan.registration, options: ["any", "off-plan", "ready"] } }),
+    type: only(plan.propertyType, ["any", "apartment", "villa", ...(DATA_INFO.mode === "dld" ? [] : ["townhouse"])]),
+    ...(plan.rentals ? {} : { status: only(plan.registration, ["any", "off-plan", "ready"]) }),
     ...(periods.length > 1 ? { period: { value: periodOf(plan), options: periods } } : {}),
   };
 }

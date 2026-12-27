@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ChevronRight, Receipt, TriangleAlert } from "lucide-react";
 import { withinLabel } from "../budget";
 import type { AskResult } from "../api";
@@ -21,13 +22,17 @@ function Project({ sale }: { sale: Sale }) {
   return sale.page ? <a href={buildingPath(sale.page, getLanguage())} className="focus-ring rounded text-gulf-300 hover:text-gulf-400">{name}</a> : name;
 }
 
+/** Phones start with this many, because each sale is a card there. */
+const PHONE_FIRST = 8;
+
 /** Sales as cards on phones and as a table on larger screens. */
 function Sales({ sales, notCounted = false }: { sales: Sale[]; notCounted?: boolean }) {
+  const [all, setAll] = useState(false);
   return (
     <>
       {/* Phones: one compact card per sale */}
       <ul className="mt-4 divide-y divide-line/[0.05] border-t border-line/[0.06] sm:hidden">
-        {sales.map((r) => (
+        {(all ? sales : sales.slice(0, PHONE_FIRST)).map((r) => (
           <li key={r.transaction_id} className="flex items-start justify-between gap-3 px-5 py-3">
             <div className="min-w-0">
               <p className="font-medium text-ink-100">{hasProject(r) ? <Project sale={r} /> : r.area_name_en}</p>
@@ -47,6 +52,9 @@ function Sales({ sales, notCounted = false }: { sales: Sale[]; notCounted?: bool
           </li>
         ))}
       </ul>
+      {!all && sales.length > PHONE_FIRST && (
+        <button type="button" onClick={() => setAll(true)} className="focus-ring block min-h-12 w-full border-t border-line/[0.06] px-5 text-sm font-semibold text-gulf-300 sm:hidden">{t("Show all {count}", { count: num(sales.length) })}</button>
+      )}
 
       {/* Larger screens: full table */}
       <div className="mt-4 hidden overflow-x-auto sm:block">

@@ -7,5 +7,5 @@ import { verdictFor } from "./priceCheck";
 export type RentCheckResult = NonNullable<AskResult["rentCheck"]>;
 export type RentGroup = RentCheckResult["main"];
 
-export const rentVerdict = (group: RentGroup): string => verdictFor(group.lowerPct);
+export const rentVerdict = (group: RentGroup): string => verdictFor(group.rank);
 export const lowerRents = (group: RentGroup): string => t(group.kind === "new" ? "{percent}% of new rents were lower" : "{percent}% of renewed rents were lower", { percent: group.lowerPct });

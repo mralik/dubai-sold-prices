@@ -1,4 +1,4 @@
-import { ArrowRight, List, Minus, Plus, RotateCcw } from "lucide-react";
+import { ArrowRight, ChevronDown, List, Minus, Plus, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import type { AreaMap, MapFigures, MapPlace } from "../../../server/areaMap";
 import { MAP_HEIGHT, MAP_WIDTH } from "../../../server/mapFrame";
@@ -36,7 +36,16 @@ const zoomAt = (view: View, to: number, x: number, y: number): View => {
 
 function Choice({ label, options, value, onChange }: { label: string; options: { key: string; label: string }[]; value: string; onChange: (key: string) => void }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+    <>
+    {/* Phones: a menu, which leaves the room to the map. */}
+    <label className="relative block min-w-0 sm:hidden">
+      <span className="text-xs font-medium text-ink-400">{label}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)} className="focus-ring mt-1 block min-h-11 w-full cursor-pointer appearance-none truncate rounded-xl border border-line/15 bg-night-850 py-2 ps-3 pe-8 text-base text-ink-100">
+        {options.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+      </select>
+      <ChevronDown className="pointer-events-none absolute end-2.5 bottom-3.5 size-4 text-ink-500" aria-hidden />
+    </label>
+    <div role="group" aria-label={label} className="hidden flex-wrap gap-2 sm:flex">
       {options.map((option) => (
         <button key={option.key} type="button" aria-pressed={option.key === value} onClick={() => onChange(option.key)}
           className={`focus-ring tap rounded-full border px-3.5 py-1.5 text-sm transition first-letter:uppercase ${option.key === value ? "border-gulf-400/50 bg-gulf-400/15 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40 hover:text-gulf-300"}`}>
@@ -44,6 +53,7 @@ function Choice({ label, options, value, onChange }: { label: string; options: {
         </button>
       ))}
     </div>
+    </>
   );
 }
 
@@ -204,7 +214,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
           {meta ? t("The same kind of home, compared across Dubai. Sales from {from} to {to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) }) : t("The same kind of home, compared across Dubai.")}
         </p>
       </div>
-      <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3 sm:block sm:space-y-3">
         <Choice label={t("What to show")} options={METRICS.filter((item) => item.key !== "change" || changes).map((item) => ({ key: item.key, label: item.label() }))} value={metric} onChange={(key) => setMetric(key as MapMetric)} />
         <Choice label={t("Kind of home")} options={map.homes} value={homeKey} onChange={setHomeKey} />
       </div>

@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { arabicSentence } from "../server/arabic/write";
 import { ask } from "../server/ask";
 import { query } from "../server/database";
 import "../server/db";
@@ -6,6 +9,7 @@ import { asksAboutPrice, demoPlan } from "../server/demoPlanner";
 import { validatePlan } from "../server/plan";
 import { checkPrice, formatAsking } from "../server/priceCheck";
 import type { SaleRecord } from "../server/sampleData";
+import { AnswerCard } from "../web/src/components/AnswerCard";
 
 const asking = (question: string) => demoPlan(question).asking;
 
@@ -52,17 +56,23 @@ describe("checking a price", () => {
   const plan = planFor("Is AED 1M fair for a 1-bed in JVC?");
   const hundred = Array.from({ length: 100 }, (_, i) => sale(600_000 + i * 10_000));
 
-  it("counts lower sales, and half of those at the same price", () => {
+  it("counts the lower and higher sales, and points the dial between those at the same price", () => {
     const { check } = checkPrice(hundred, plan, ["JVC"])!; // 40 lower, 1 equal, 59 higher
-    expect(check.main).toMatchObject({ registration: "ready", count: 100, median: 1_095_000, lowerPct: 41, gapPct: -9 });
-    expect(checkPrice(Array.from({ length: 20 }, () => sale(1_000_000)), plan, ["JVC"])!.check.main.lowerPct).toBe(50);
+    expect(check.main).toMatchObject({ registration: "ready", count: 100, median: 1_095_000, lowerPct: 40, higherPct: 59, rank: 41, gapPct: -9 });
+    expect(checkPrice(hundred, plan, ["JVC"])!.answer.headline).toContain("lower than 59% of sale prices");
+    const same = checkPrice(Array.from({ length: 20 }, () => sale(1_000_000)), plan, ["JVC"])!;
+    expect(same.check.main).toMatchObject({ lowerPct: 0, higherPct: 0, rank: 50 });
+    expect(same.answer.headline).toContain("is the same as every sale price");
+    expect(arabicSentence(same.answer.headline)).toContain("مساوٍ لكل أسعار بيع");
   });
 
   it("says 0% or 100% only when it's true of every sale", () => {
     const at = (price: number) => checkPrice([...hundred, ...hundred, ...hundred], { ...plan, asking: { price, perSqft: false, sizeSqft: null } }, ["JVC"])!;
     expect(at(599_000).check.main.lowerPct).toBe(0);
-    expect(at(600_000).check.main.lowerPct).toBe(1);
+    expect(at(600_000).check.main).toMatchObject({ lowerPct: 0, higherPct: 99 });
     expect(at(1_590_000).check.main.lowerPct).toBe(99);
+    expect(at(599_000).answer.headline).toContain("lower than every sale price");
+    expect(at(600_000).answer.headline).toContain("lower than 99% of sale prices");
     expect(at(1_600_000).check.main.lowerPct).toBe(100);
     expect(at(1_600_000).answer.headline).toContain("higher than every sale price");
   });
@@ -114,9 +124,27 @@ describe("the whole answer", () => {
       [main.registration, result.plan.dateFrom, result.plan.dateTo],
     );
     expect(main.count).toBe(direct!.total);
-    expect(main.lowerPct).toBe(Math.round(((direct!.lower + direct!.same / 2) / direct!.total) * 100));
+    expect(main.lowerPct).toBe(Math.round((direct!.lower / direct!.total) * 100));
     expect(result.summary).toMatchObject({ count: main.count, medianPrice: main.median });
     expect(new Set(result.records.map((record) => record.registration))).toEqual(new Set([main.registration]));
     expect(result.plan.registration).toBe(main.registration);
+  });
+
+  it("shows the homes it compared in the filters", async () => {
+    const result = await ask("Is AED 1.2M fair for a 1-bed in JVC?");
+    expect(result.filters).toMatchObject({ type: { value: "apartment", options: expect.not.arrayContaining(["any"]) }, status: { value: "ready", options: ["off-plan", "ready"] } });
+    const offPlan = await ask("Is AED 1.2M fair for a 1-bed in JVC?", "en", { status: "off-plan" });
+    expect(offPlan.priceCheck!.main.registration).toBe("off-plan");
+    expect(offPlan.filters!.status!.value).toBe("off-plan");
+    expect((await ask("Is AED 85K a fair rent for a 1-bed in JVC?")).filters!.type).toMatchObject({ value: "apartment", options: expect.not.arrayContaining(["any"]) });
+    // Any other question can still cover every kind of home.
+    expect((await ask("What did 1-beds in JVC sell for?")).filters!.status).toEqual({ value: "any", options: ["any", "off-plan", "ready"] });
+  });
+
+  it("leads with the price and the figures, each shown once", async () => {
+    const result = await ask("Is AED 1.2M fair for a 1-bed apartment in JVC?");
+    const words = renderToStaticMarkup(createElement(AnswerCard, { result })).replace(/<[^>]+>/g, " ");
+    for (const text of ["the median", "Usual range", "Similar sales", `${result.priceCheck!.main.lowerPct}% of similar sales were lower`, "Ready only"]) expect(words.split(text), text).toHaveLength(2);
+    expect(words).not.toContain(result.answer!.headline);
   });
 });

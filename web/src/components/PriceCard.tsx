@@ -121,13 +121,13 @@ function DialBlock({ percent, label, value, verdict, share, median, story, color
 }
 
 function PriceCheckBlock({ check, story, colors }: { check: NonNullable<AskResult["priceCheck"]>; story: boolean; colors: CardColors }) {
-  return <DialBlock story={story} colors={colors} percent={check.main.lowerPct} label={t("Asking price")} value={askedPrice(check)} attributes={{ "data-asking-price": check.price }} verdict={checkVerdict(check)} share={cheaperShare(check)}
+  return <DialBlock story={story} colors={colors} percent={check.main.rank} label={t("Asking price")} value={askedPrice(check)} attributes={{ "data-asking-price": check.price }} verdict={checkVerdict(check)} share={cheaperShare(check)}
     median={t("Median {value}, from {sales}", { value: checkFigure(check, check.main.median), sales: salesCount(check.main.count) })} />;
 }
 
 /** The rent dial, in place of the median. */
 function RentCheckBlock({ check, story, colors }: { check: RentCheckResult; story: boolean; colors: CardColors }) {
-  return <DialBlock story={story} colors={colors} percent={check.main.lowerPct} label={check.monthly ? t("This rent, a year") : t("This rent")} value={dirhams(check.rent)} verdict={rentVerdict(check.main)} share={lowerRents(check.main)}
+  return <DialBlock story={story} colors={colors} percent={check.main.rank} label={check.monthly ? t("This rent, a year") : t("This rent")} value={dirhams(check.rent)} verdict={rentVerdict(check.main)} share={lowerRents(check.main)}
     median={t("Median {value}, from {sales}", { value: dirhams(check.main.median), sales: contractsCount(check.main.count) })} />;
 }
 

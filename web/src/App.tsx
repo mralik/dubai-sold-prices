@@ -295,7 +295,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
                 <RentCheckCard result={result} />
                 <BudgetCard result={result} onAsk={(q) => void submit(q)} />
                 <AgentReport result={result} shareHref={shareHref} />
-                {result.summary && result.summary.count > 0 && (result.areas.length > 1 ? <SideBySide result={result} /> : <StatTiles result={result} />)}
+                {result.summary && result.summary.count > 0 && (result.areas.length > 1 ? <SideBySide result={result} /> : !result.priceCheck && <StatTiles result={result} />)}
                 <RentCard result={result} />
                 <AreaPageLink result={result} areas={meta?.areaPages ?? []} />
                 <Interpretation result={result} />

@@ -9,6 +9,7 @@
 import { percentile } from "./aggregate";
 import { formatAed, formatNumber, subject, type Answer } from "./answer";
 import { periodLabel, type QueryPlan } from "./plan";
+import { positionOf, positionText, type Position } from "./position";
 import { SIZE_BAND } from "./sizeBand";
 import type { SaleRecord } from "./sampleData";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
@@ -16,11 +17,9 @@ import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 export { SIZE_BAND };
 const BARS = 18;
 
-export interface PriceGroup {
+export interface PriceGroup extends Position {
   registration: "off-plan" | "ready";
   count: number;
-  /** Share of these sales with a lower price, 0 to 100. Only 0 or 100 when it's none or all of them. */
-  lowerPct: number;
   /** In dirhams, or dirhams per sq ft when `basis` is "psf". */
   median: number;
   p25: number;
@@ -69,12 +68,10 @@ function place(similar: Similar, registration: PriceGroup["registration"]): Pric
   const { value } = similar;
   const lower = values.filter((v) => v < value).length;
   const higher = values.filter((v) => v > value).length;
-  // Sales at exactly this price count as half lower, half higher.
-  const share = ((lower + (values.length - lower - higher) / 2) / values.length) * 100;
   const median = percentile(values, 0.5)!;
   return {
     registration, count: values.length, median,
-    lowerPct: higher === values.length ? 0 : lower === values.length ? 100 : Math.min(99, Math.max(1, Math.round(share))),
+    ...positionOf(lower, higher, values.length),
     p25: percentile(values, 0.25)!, p75: percentile(values, 0.75)!,
     gapPct: Math.round((value / median - 1) * 100),
   };
@@ -150,8 +147,7 @@ function writeCheck(plan: QueryPlan, check: PriceCheck, asking: Asking, placeLab
   const what = basis === "price" ? `${price} is`
     : asking.perSqft ? `${price} per sq ft is`
       : `${price} for ${size} is AED ${formatNumber(Math.round(check.value))} per sq ft,`;
-  const position = main.lowerPct === 100 ? "higher than every sale price" : main.lowerPct === 0 ? "lower than every sale price"
-    : main.lowerPct >= 50 ? `higher than ${main.lowerPct}% of sale prices` : `lower than ${100 - main.lowerPct}% of sale prices`;
+  const position = positionText(main, "sale price");
   const months = plan.dateFrom === plan.dateTo ? `in ${periodLabel(plan.dateFrom, plan.dateTo)}` : `between ${periodLabel(plan.dateFrom, plan.dateTo).replace(" – ", " and ")}`;
   const median = `${basis === "psf" ? `AED ${formatNumber(Math.round(main.median))}` : formatAed(main.median)}${unit}`;
   return {

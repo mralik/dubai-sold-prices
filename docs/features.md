@@ -73,9 +73,11 @@ Name the place, the price, and the bedrooms or the size. You can also give a pri
 
 - **Off-plan and ready stay apart.** If you don't say which, it uses ready homes and shows the off-plan result beside them.
 - **Size** narrows the comparison to homes within 15% of it. With fewer than 10 of those, it compares the price per sq ft instead. An answer without a size asks for it, and adding it asks the same question again.
-- **The verdict** has five steps, from the share of similar sales that were lower: much lower than most (below 10%), lower than most (below 25%), in the usual range, higher than most (above 75%) and much higher than most (above 90%). Close to an edge it says the bottom (25 to 30%) or top (70 to 75%) of the usual range. It never says a price is good or bad.
+- **The verdict** has five steps, from where the price sits among similar sales, with those at exactly the same price counted as half lower: much lower than most (below 10%), lower than most (below 25%), in the usual range, higher than most (above 75%) and much higher than most (above 90%). Close to an edge it says the bottom (25 to 30%) or top (70 to 75%) of the usual range. It never says a price is good or bad.
 - **At least 10 similar sales** are needed. With fewer, it says so and gives no result.
 - **"Usual"** means the middle half of those sales.
+- **"74% of similar sales were lower"** counts only sales below the price. Those at exactly the same price are neither lower nor higher. Rent checks work the same way.
+- **The filters** show the type and status that were compared, also when the question didn't name them.
 - **Unusually low prices** are left out, as in every other answer.
 
 These rules came from measuring 5,943 real sales. The typical gap between a home's price and the median of its group was 11.6% with off-plan and ready mixed, 9.6% with them apart, and 7.7% with a similar size as well.

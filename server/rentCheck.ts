@@ -9,6 +9,7 @@ import { formatNumber, subject, type Answer } from "./answer";
 import type { History } from "./history";
 import type { ResolvedPlace } from "./placeLabels";
 import type { QueryPlan } from "./plan";
+import { positionOf, positionText, type Position } from "./position";
 import { contractWord, loadRentPlaces, mainType, missingRents, periodText, periodTitle, RECENT, rentHistory, rentRows, type RentPlace, type RentResult } from "./rents";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 
@@ -17,11 +18,9 @@ export const SPREAD_POINTS = 41;
 
 export type RentAsked = NonNullable<QueryPlan["rentCheck"]>;
 
-export interface RentGroup {
+export interface RentGroup extends Position {
   kind: "new" | "renewed";
   count: number;
-  /** Share of these contracts with a lower rent, 0 to 100. Only 0 or 100 when it's none or all of them. */
-  lowerPct: number;
   /** Whether every contract was counted, or the share was read from evenly spaced points. */
   exact: boolean;
   median: number;
@@ -45,22 +44,16 @@ export interface RentCheck {
   other: RentGroup | null;
 }
 
-/**
- * Share of rents below `value`, from sorted rents or evenly spaced points of them.
- * Contracts at exactly this rent count as half lower, half higher.
- */
-export function shareBelow(points: number[], count: number, value: number): number {
+/** Where `value` sits among sorted rents, or evenly spaced points of them. */
+export function rentPosition(points: number[], count: number, value: number): Position {
   const last = points.length - 1;
-  if (value < points[0]!) return 0;
-  if (value > points[last]!) return 100;
   const lower = points.filter((point) => point < value).length;
-  const same = points.filter((point) => point === value).length;
-  let share: number;
-  if (points.length === count) share = (lower + same / 2) / count;
+  const higher = points.filter((point) => point > value).length;
+  if (points.length === count || lower === points.length || higher === points.length) return positionOf(lower, higher, points.length);
   // The points are 0%, 2.5%, 5% and so on, so a repeated one covers a stretch.
-  else if (same > 0) share = (lower + (same - 1) / 2) / last;
-  else share = (lower - 1 + (value - points[lower - 1]!) / (points[lower]! - points[lower - 1]!)) / last;
-  return Math.min(99, Math.max(1, Math.round(share * 100)));
+  if (lower + higher < points.length) return positionOf(lower, higher, last);
+  const below = lower - 1 + (value - points[lower - 1]!) / (points[lower]! - points[lower - 1]!);
+  return positionOf(below, last - below, last);
 }
 
 const at = (points: number[], share: number): number => {
@@ -75,17 +68,13 @@ function group(data: RentPlace, type: string, rooms: string, kind: RentGroup["ki
   const points = data.spread?.[key];
   if (count < LOW_SAMPLE_THRESHOLD || !points) return null;
   return {
-    kind, count, median, p25, p75, exact: points.length === count, lowerPct: shareBelow(points, count, rent),
+    kind, count, median, p25, p75, exact: points.length === count, ...rentPosition(points, count, rent),
     from: at(points, 0.025), to: at(points, 0.975), gapPct: Math.round((rent / median - 1) * 100),
   };
 }
 
 const money = (value: number) => `AED ${formatNumber(Math.round(value))}`;
-const position = ({ lowerPct, exact, kind }: RentGroup): string => {
-  if (lowerPct === 0 || lowerPct === 100) return `${lowerPct === 0 ? "lower" : "higher"} than every ${kind} rent`;
-  const about = exact ? "" : "about ";
-  return lowerPct >= 50 ? `higher than ${about}${lowerPct}% of ${kind} rents` : `lower than ${about}${100 - lowerPct}% of ${kind} rents`;
-};
+const position = (group: RentGroup): string => positionText(group, `${group.kind} rent`, group.exact ? "" : "about ");
 const gapText = ({ gapPct, median, count, kind }: RentGroup): string =>
   `${gapPct === 0 ? "about the same as" : `${Math.abs(gapPct)}% ${gapPct > 0 ? "above" : "below"}`} the median of ${money(median)}, from ${contractWord(kind, count)}.`;
 

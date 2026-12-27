@@ -7,11 +7,11 @@ import { t } from "./language";
 
 export const DIAL_COLORS = { usual: "var(--gulf-400)", outside: "var(--night-600)", needle: "var(--ink-100)" };
 
-/** The verdict for a price or rent, from the share that was lower. It uses the same share as the dial and the sentence, so they can't disagree. */
-export const verdictFor = (lowerPct: number): string =>
-  lowerPct > 90 ? t("Much higher than most") : lowerPct > 75 ? t("Higher than most") : lowerPct < 10 ? t("Much lower than most") : lowerPct < 25 ? t("Lower than most") : lowerPct >= 70 ? t("Top of the usual range") : lowerPct <= 30 ? t("Bottom of the usual range") : t("In the usual range");
+/** The verdict for a price or rent, from where the dial points. */
+export const verdictFor = (rank: number): string =>
+  rank > 90 ? t("Much higher than most") : rank > 75 ? t("Higher than most") : rank < 10 ? t("Much lower than most") : rank < 25 ? t("Lower than most") : rank >= 70 ? t("Top of the usual range") : rank <= 30 ? t("Bottom of the usual range") : t("In the usual range");
 
-export const checkVerdict = ({ main }: PriceCheck): string => verdictFor(main.lowerPct);
+export const checkVerdict = ({ main }: PriceCheck): string => verdictFor(main.rank);
 
 /** The same question with the home's size added, in the language it was asked in. */
 export const withSize = (question: string, size: number): string => {
@@ -45,5 +45,9 @@ export const checkFigure = (check: PriceCheck, value: number): string => (check.
 
 /** What was asked, with every digit the visitor gave. */
 export const askedPrice = (check: PriceCheck): string => (check.basis === "psf" && check.sizeSqft === null ? perSqft(check.price) : check.price % 10_000 === 0 ? aed(check.price) : dirhams(check.price));
+
+/** "20% above the median". */
+export const gapText = ({ main: { gapPct } }: PriceCheck): string =>
+  gapPct === 0 ? t("About the same as the median") : t(gapPct > 0 ? "{percent}% above the median" : "{percent}% below the median", { percent: Math.abs(gapPct) });
 
 export const cheaperShare = (check: PriceCheck): string => t("{percent}% of similar sales were lower", { percent: check.main.lowerPct });

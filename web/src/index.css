@@ -320,3 +320,13 @@ html.theme-transition, html.theme-transition * {
   .main-menu { display: none; }
   .main-menu[data-open] { display: block; opacity: 1; translate: 0 0; }
 }
+
+/* A row that scrolls sideways fades where there is more of it. */
+.fade-end { --fade-end: 2.5rem; }
+.fade-start { --fade-start: 2.5rem; }
+.fade-start, .fade-end {
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent);
+}
+[dir="rtl"] :is(.fade-start, .fade-end) {
+  mask-image: linear-gradient(to left, transparent, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent);
+}
