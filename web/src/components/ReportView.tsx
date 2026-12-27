@@ -8,6 +8,7 @@ import { withinLabel } from "../budget";
 import { comparedGroups, SPLIT_TOGETHER } from "../compared";
 import { isDldData } from "../dataSource";
 import { SourceCredit } from "./Footer";
+import { Logo } from "./Header";
 import { HistoryChart } from "./HistoryChart";
 import { RentCard } from "./RentCard";
 import { RentCheckCard } from "./RentCheckCard";
@@ -81,8 +82,8 @@ export default function ReportView({ result, agent, onClose }: Props) {
       <article className="report-paper mx-auto max-w-[210mm] bg-white px-5 py-7 text-slate-900 shadow-2xl sm:px-10 sm:py-10">
         <header className="report-block flex flex-wrap items-start justify-between gap-5 border-b border-slate-200 pb-6">
           <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-amber-700 uppercase">{t("Dubai Sold Prices")}</p>
-            <p className="mt-2 text-xl font-bold">{agent.name}</p>
+            <p className="flex items-center gap-2.5 font-display text-[15px] font-bold"><Logo />{t("Sold in Dubai")}</p>
+            <p className="mt-4 text-xl font-bold">{agent.name}</p>
             {agent.agency && <p className="text-sm text-slate-600">{agent.agency}</p>}
           </div>
           <div className="text-end">

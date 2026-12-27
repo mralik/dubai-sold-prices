@@ -37,7 +37,7 @@ function visible(element: ReactElement): string {
   const labels = [...html.matchAll(/(?:aria-label|placeholder|title)="([^"]*)"/g)].map((match) => match[1]);
   return [html.replace(/<pre[\s\S]*?<\/pre>/g, "").replace(/<[^>]+lang="en"[\s\S]*?<\/p>/g, "").replace(/<[^>]+>/g, " "), ...labels].join(" ");
 }
-const latin = (text: string) => (text.replace(/&\w+;|&#\w+;/g, " ").match(/[A-Za-z]{3,}/g) ?? []).filter((word) => !/^(?:SQL|PDF|data|dubai|https?|Ali|Kalantari|Dubai|Sample|Tower)$/.test(word));
+const latin = (text: string) => (text.replace(/thealik\.com/g, " ").replace(/&\w+;|&#\w+;/g, " ").match(/[A-Za-z]{3,}/g) ?? []).filter((word) => !/^(?:SQL|PDF|data|dubai|https?|Dubai|Sample|Tower)$/.test(word));
 
 describe("the Arabic page", () => {
   it("has Arabic for every t(\"...\")", () => {

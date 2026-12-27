@@ -8,7 +8,7 @@ import type { RentHeadline } from "../../server/rents";
 import { LINE_COLORS } from "./lineColors";
 import { LOW_SAMPLE_THRESHOLD } from "../../server/thresholds";
 
-export const APP_NAME = "Dubai Sold Prices";
+export const APP_NAME = "Sold in Dubai";
 export { DLD_SOURCE_LINE } from "./dataSource";
 import { DLD_SOURCE_URL, RENT_SOURCE_URL, sourceTextLines } from "./dataSource";
 import { fitText, limitText, shareOf, sizeText, usualLabel, usualValue, withinLabel } from "./budget";

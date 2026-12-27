@@ -17,14 +17,14 @@ describe("the Arabic home page", () => {
     setLanguage("ar");
     const html = fillPage(template, { ...homeMeta(), language: "ar", path: "/ar", englishPath: "/", arabicPath: "/ar", body: "", data: {} });
     expect(html).toContain('<html lang="ar" dir="rtl"');
-    expect(html).toContain('<link rel="canonical" href="https://dubai.thealik.com/ar" />');
+    expect(html).toContain('<link rel="canonical" href="https://soldindubai.com/ar" />');
     expect(html.match(/hreflang=/g)).toHaveLength(3);
     expect(html).toContain("/og-ar.png");
     for (const [, text] of html.matchAll(/<(?:title|meta (?:name="description"|property="og:(?:title|description|site_name|image:alt)") content=")[>]?([^<"]+)/g)) expect(text).not.toMatch(/[A-Za-z]/);
   });
 
   it("matches the English title and description in index.html", () => {
-    expect(template).toContain(`<title>${homeMeta().title}</title>`);
+    expect(template).toContain(`<title>${homeMeta().title.replace("&", "&amp;")}</title>`);
     expect(template).toContain(`<meta name="description" content="${homeMeta().description}" />`);
     expect(template).toContain(`<meta property="og:title" content="${homeMeta().socialTitle}" />`);
   });

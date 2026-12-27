@@ -60,9 +60,9 @@ describe("preview pictures", () => {
   it("replace the site's picture on their page only", () => {
     const template = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
     const page = { title: "", description: "", language: "en" as const, path: "/areas/jvc", englishPath: "/areas/jvc", arabicPath: "/ar/areas/jvc", body: "", data: {} };
-    const html = fillPage(template, { ...page, image: { url: "https://dubai.thealik.com/cards/en/areas/jvc.jpg?v=1", alt: 'JVC "1-bed"' } });
-    expect(html.match(/property="og:image" content="([^"]*)"/)![1]).toBe("https://dubai.thealik.com/cards/en/areas/jvc.jpg?v=1");
+    const html = fillPage(template, { ...page, image: { url: "https://soldindubai.com/cards/en/areas/jvc.jpg?v=1", alt: 'JVC "1-bed"' } });
+    expect(html.match(/property="og:image" content="([^"]*)"/)![1]).toBe("https://soldindubai.com/cards/en/areas/jvc.jpg?v=1");
     expect(html).toContain('property="og:image:alt" content="JVC &quot;1-bed&quot;"');
-    expect(fillPage(template, page)).toContain('content="https://dubai.thealik.com/og.png?v=2"');
+    expect(fillPage(template, page)).toContain('content="https://soldindubai.com/og.png?v=3"');
   });
 });

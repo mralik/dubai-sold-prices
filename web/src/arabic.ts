@@ -6,7 +6,7 @@ import { LOW_SAMPLE_WARNING, VERY_LOW_SAMPLE_WARNING } from "../../server/thresh
 export const ARABIC_NAME = "أسعار بيع العقارات في دبي";
 
 export const ARABIC: Record<string, string> = {
-  "Dubai Sold Prices": ARABIC_NAME,
+  "Sold in Dubai": ARABIC_NAME,
   "Switch to light theme": "التبديل إلى المظهر الفاتح",
   "Switch to dark theme": "التبديل إلى المظهر الداكن",
   "Sample data": "بيانات تجريبية",
@@ -429,9 +429,9 @@ export const ARABIC: Record<string, string> = {
   "Home page": "الصفحة الرئيسية",
   "Menu": "القائمة",
   "Skip to content": "انتقل إلى المحتوى",
-  "Ask in plain English": "اسأل بالعربية",
+  "Dubai Property Prices, Sales & Rental Data": "بيانات المبيعات والإيجارات",
   "Ask what Dubai homes actually sold for, in plain English. Built on Dubai Land Department open data.": "اسأل بالعربية بكم بيعت منازل دبي فعليًا. من البيانات المفتوحة لدائرة الأراضي والأملاك في دبي.",
-  "Dubai Sold Prices: what did Dubai homes actually sell for?": "أسعار بيع العقارات في دبي: بكم بيعت منازل دبي فعليًا؟",
+  "Sold in Dubai: what did Dubai homes actually sell for?": "أسعار بيع العقارات في دبي: بكم بيعت منازل دبي فعليًا؟",
   "Page not found": "الصفحة غير موجودة",
   "This page doesn't exist.": "هذه الصفحة غير موجودة.",
   "We can't find that page": "لم نعثر على هذه الصفحة",

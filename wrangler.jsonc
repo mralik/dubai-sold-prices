@@ -1,4 +1,4 @@
-// Cloudflare Worker for https://dubai.thealik.com. See docs/data-and-deploy.md.
+// Cloudflare Worker for https://soldindubai.com. See docs/data-and-deploy.md.
 // The account is picked at login (or with CLOUDFLARE_ACCOUNT_ID), so no account ID is stored here.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -6,8 +6,14 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  // Only reachable on the custom domain: the answer cache and Turnstile are tied to it.
-  "routes": [{ "pattern": "dubai.thealik.com", "custom_domain": true }],
+  // Only reachable on the custom domains: the answer cache and Turnstile are tied to it.
+  // The other two redirect to soldindubai.com with rules in the Cloudflare dashboard (docs/data-and-deploy.md).
+  // They stay here so that Cloudflare keeps their DNS records and certificates.
+  "routes": [
+    { "pattern": "soldindubai.com", "custom_domain": true },
+    { "pattern": "www.soldindubai.com", "custom_domain": true },
+    { "pattern": "dubai.thealik.com", "custom_domain": true }
+  ],
   "workers_dev": false,
   "preview_urls": false,
   "assets": {

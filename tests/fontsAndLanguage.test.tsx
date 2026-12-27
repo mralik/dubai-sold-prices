@@ -46,8 +46,8 @@ describe("the share image", () => {
 describe("for screen readers", () => {
   it("the logo link has its name, on phones too", () => {
     const logo = /<a href="\/"[\s\S]*?<\/a>/.exec(renderToStaticMarkup(<Header meta={null} />))![0];
-    expect(logo).toContain("Dubai Sold Prices");
-    expect(logo).not.toMatch(/sr-only|class="hidden[^"]*">Dubai Sold Prices/);
+    expect(logo).toContain("Sold in Dubai");
+    expect(logo).not.toMatch(/sr-only|class="hidden[^"]*">Sold in Dubai/);
   });
 
   it("the Find page's list has a real heading, with the count announced inside it", async () => {

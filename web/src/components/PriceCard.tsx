@@ -5,6 +5,7 @@ import type { AskResult } from "../api";
 import { aed, contractsCount, dirhams, num, perSqft, salesCount } from "../format";
 import { isArabic, t } from "../language";
 import { leadingSides } from "../compared";
+import { LOGO } from "../logo";
 import { APP_NAME, CARD_COLORS, cardFigures, cardFilters, cardPeriod, cardPlaceName, cardPlaces, cardSourceLines, comparisonCallout, isAreaList, showLowSample, trendSeries, type CardColors, type CardFigures } from "../shareCard";
 import { lowerRents, rentVerdict, type RentCheckResult } from "../rentCheck";
 import { askedPrice, cheaperShare, checkFigure, checkVerdict } from "../priceCheck";
@@ -209,7 +210,7 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
       <div style={{ position: "relative", zIndex: 1, flex: 1, minHeight: 0, overflow: "hidden", padding: story ? "96px 76px 0" : "54px 76px 0" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 24 }}>
           <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 12, fontSize: 20, letterSpacing: "0.2em", fontWeight: 700, color: colors.gold }}>
-            <Star size={22} color={colors.gold} />
+            <svg viewBox="4 2 40 42" width={38} height={40} aria-hidden><path d={LOGO.arch} fill={colors.ink} /><path d={LOGO.tower} fill={colors.gold} /></svg>
             {t(APP_NAME).toUpperCase()}
           </p>
           <p style={{ margin: 0, fontSize: 26, color: colors.muted }}>{cardPeriod(result)}</p>

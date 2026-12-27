@@ -31,7 +31,7 @@ export function setLanguage(next: Language, remember = true): void {
     document.documentElement.translate = next !== "ar";
     document.querySelector('meta[name="google"]')?.remove();
     if (next === "ar") document.head.append(Object.assign(document.createElement("meta"), { name: "google", content: "notranslate" }));
-    document.title = next === "ar" ? `${ARABIC_NAME} · اسأل بالعربية` : "Dubai Sold Prices · Ask in plain English";
+    document.title = next === "ar" ? `${ARABIC_NAME} | بيانات المبيعات والإيجارات` : "Sold in Dubai | Dubai Property Prices, Sales & Rental Data";
     if (remember) rememberLanguage(next);
   }
   for (const listener of listeners) listener();

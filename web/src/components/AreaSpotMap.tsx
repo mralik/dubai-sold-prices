@@ -28,6 +28,7 @@ export function AreaSpotMap({ spot, name }: { spot: AreaSpot; name: string }) {
           </g>
           <circle cx={width / 2} cy={height / 2} r={32} fill="var(--gulf-400)" opacity={0.18} />
           <circle cx={width / 2} cy={height / 2} r={12} fill="var(--gulf-300)" stroke="var(--map-land)" strokeWidth={4} />
+          <text x={width / 2} y={height / 2 - 22} textAnchor="middle" fontSize={23} fontWeight={700} fill="var(--ink-100)" stroke="var(--map-land)" strokeWidth={5} strokeLinejoin="round" paintOrder="stroke">{chartText(name)}</text>
         </svg>
       </div>
       {/* The link covers the whole map. */}

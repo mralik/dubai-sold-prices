@@ -105,8 +105,8 @@ describe("the page itself", () => {
     const html = fillPage(template, { ...areaPageMeta(data.page), language: "ar", path: "/ar/areas/jvc", englishPath: "/areas/jvc", arabicPath: "/ar/areas/jvc", body: "<p>$1 body</p>", data: { ...data, page } });
     expect(html).toContain('<html lang="ar" dir="rtl"');
     expect(html).toContain("<title>JVC property prices");
-    expect(html).toContain('<link rel="canonical" href="https://dubai.thealik.com/ar/areas/jvc" />');
-    expect(html).toContain('hreflang="en" href="https://dubai.thealik.com/areas/jvc"');
+    expect(html).toContain('<link rel="canonical" href="https://soldindubai.com/ar/areas/jvc" />');
+    expect(html).toContain('hreflang="en" href="https://soldindubai.com/areas/jvc"');
     expect(html).toContain('<div id="root"><p>$1 body</p></div>');
     const saved = /<script type="application\/json" id="area-data">([\s\S]*?)<\/script>/.exec(html)![1]!;
     expect(JSON.parse(saved)).toEqual(JSON.parse(JSON.stringify({ ...data, page })));
@@ -119,8 +119,8 @@ describe("the page itself", () => {
   it("puts both languages in the sitemap", () => {
     const xml = sitemap([{ en: "/", ar: "/ar", date: "2026-12-01" }, { en: "/areas/jvc", ar: "/ar/areas/jvc", date: "2026-12-26" }]);
     expect(xml.match(/<loc>/g)).toHaveLength(4);
-    expect(xml).toContain("<loc>https://dubai.thealik.com/ar</loc>\n    <lastmod>2026-12-01</lastmod>");
-    expect(xml).toContain("<loc>https://dubai.thealik.com/ar/areas/jvc</loc>");
+    expect(xml).toContain("<loc>https://soldindubai.com/ar</loc>\n    <lastmod>2026-12-01</lastmod>");
+    expect(xml).toContain("<loc>https://soldindubai.com/ar/areas/jvc</loc>");
   });
 
   it("orders the list by sales", async () => {

@@ -9,78 +9,78 @@ import { t } from "./language";
 export const areaTitle = (page: Pick<AreaPage, "name" | "fullName">): string => (page.fullName ? `${page.name} (${page.fullName})` : page.name);
 
 export const areaPageMeta = (page: AreaPage): { title: string; description: string } => ({
-  title: `${t("{place} property prices, rents and yields", { place: areaTitle(page) })} · ${t("Dubai Sold Prices")}`,
+  title: `${t("{place} property prices, rents and yields", { place: areaTitle(page) })} · ${t("Sold in Dubai")}`,
   description: t("What homes in {place} sold for from {from} to {to}, from {sales}. Prices by bedroom, yearly trends, rents and gross yields from official records.", {
     place: areaTitle(page), from: monthLong(page.period.from), to: monthLong(page.period.to), sales: salesCount(page.sales),
   }),
 });
 
 export const areaListMeta = (): { title: string; description: string } => ({
-  title: `${t("Dubai property prices by area")} · ${t("Dubai Sold Prices")}`,
+  title: `${t("Dubai property prices by area")} · ${t("Sold in Dubai")}`,
   description: t("Compare Dubai areas by past home sales, median price and gross rental yield, from official records."),
 });
 
 export const areaMapMeta = (): { title: string; description: string } => ({
-  title: `${t("Map of Dubai property prices, rents and yields")} · ${t("Dubai Sold Prices")}`,
+  title: `${t("Map of Dubai property prices, rents and yields")} · ${t("Sold in Dubai")}`,
   description: t("Compare Dubai areas on a map by price per sq ft, rent, gross rental yield and yearly price change for the same kind of home, from official records."),
 });
 
 export const buildingPageMeta = (page: BuildingPage): { title: string; description: string } => ({
-  title: `${t("{place} sold prices, {area}", { place: page.name, area: page.areaName })} · ${t("Dubai Sold Prices")}`,
+  title: `${t("{place} sold prices, {area}", { place: page.name, area: page.areaName })} · ${t("Sold in Dubai")}`,
   description: t("What homes in {place} sold for from {from} to {to}, from {sales}. Prices by bedroom, latest sales and how they compare with {area}, from official records.", {
     place: page.name, area: page.areaName, from: monthLong(page.period.from), to: monthLong(page.period.to), sales: salesCount(page.sales),
   }),
 });
 
 export const buildingListMeta = (): { title: string; description: string } => ({
-  title: `${t("Dubai sold prices by building")} · ${t("Dubai Sold Prices")}`,
+  title: `${t("Dubai sold prices by building")} · ${t("Sold in Dubai")}`,
   description: t("Find a Dubai building or project and see what its homes sold for, from official records."),
 });
 
 export const rentBuyMeta = (): { title: string; description: string } => ({
-  title: `${t("Rent or buy in Dubai? Calculator")} · ${t("Dubai Sold Prices")}`,
+  title: `${t("Rent or buy in Dubai? Calculator")} · ${t("Sold in Dubai")}`,
   description: t("Compare the cost of renting and buying the same home in Dubai, starting from real sale prices and rents by area and building."),
 });
 
 export const compareMeta = (): { title: string; description: string } => ({
-  title: `${t("Compare Dubai areas: prices, rents and yields")} · ${t("Dubai Sold Prices")}`,
+  title: `${t("Compare Dubai areas: prices, rents and yields")} · ${t("Sold in Dubai")}`,
   description: t("Compare 2 to 4 Dubai areas side by side: sold prices, rents, gross yields and price history for the same kind of home, from official records."),
 });
 
 export const compareBuildingsMeta = (): { title: string; description: string } => ({
-  title: `${t("Compare Dubai buildings: prices, rents and yields")} · ${t("Dubai Sold Prices")}`,
+  title: `${t("Compare Dubai buildings: prices, rents and yields")} · ${t("Sold in Dubai")}`,
   description: t("Compare 2 to 4 Dubai buildings or projects side by side: sold prices, rents, gross yields and price history for the same kind of home, from official records."),
 });
 
 export const findMeta = (): { title: string; description: string } => ({
-  title: `${t("Find a Dubai area for your budget")} · ${t("Dubai Sold Prices")}`,
+  title: `${t("Find a Dubai area for your budget")} · ${t("Sold in Dubai")}`,
   description: t("Choose whether to buy, rent out or rent, a home and a budget, and see which Dubai areas match past deals and why, from official records."),
 });
 
 export const marketMeta = (): { title: string; description: string } => ({
-  title: `${t("Dubai property market: sales, off-plan and mortgages")} · ${t("Dubai Sold Prices")}`,
+  title: `${t("Dubai property market: sales, off-plan and mortgages")} · ${t("Sold in Dubai")}`,
   description: t("Dubai home sales by month and by year, with the share sold off-plan and the share of ready homes bought with a mortgage, from official records."),
 });
 
 export const salesMeta = (): { title: string; description: string } => ({
-  title: `${t("Dubai home sales records: every sale, with filters")} · ${t("Dubai Sold Prices")}`,
+  title: `${t("Dubai home sales records: every sale, with filters")} · ${t("Sold in Dubai")}`,
   description: t("Browse registered Dubai home sales one by one. Filter by area, building, bedrooms, price, size and date, from official records."),
 });
 
 export const aboutDataMeta = (): { title: string; description: string } => ({
-  title: `${t("About the data")} · ${t("Dubai Sold Prices")}`,
+  title: `${t("About the data")} · ${t("Sold in Dubai")}`,
   description: t("Where the figures come from, how they're worked out, and what they can't tell you."),
 });
 
 /** The home page's, which index.html already has in English. */
 export const homeMeta = (): { title: string; description: string; socialTitle: string } => ({
-  title: `${t("Dubai Sold Prices")} · ${t("Ask in plain English")}`,
+  title: `${t("Sold in Dubai")} | ${t("Dubai Property Prices, Sales & Rental Data")}`,
   description: t("Ask what Dubai homes actually sold for, in plain English. Built on Dubai Land Department open data."),
   socialTitle: `${t("What did Dubai homes")} ${t("actually sell for?")}`,
 });
 
 export const notFoundMeta = (): { title: string; description: string } => ({
-  title: `${t("Page not found")} · ${t("Dubai Sold Prices")}`,
+  title: `${t("Page not found")} · ${t("Sold in Dubai")}`,
   description: t("This page doesn't exist."),
 });
 

@@ -30,7 +30,7 @@ describe("a ready-made page", () => {
 
 describe("an address with no file", () => {
   const assets = { fetch: async (request: Request) => new Response(`page ${new URL(request.url).pathname}`, { headers: { "content-type": "text/html", "x-frame-options": "DENY" } }) };
-  const open = (path: string, init: RequestInit = { headers: { accept: "text/html,*/*" } }) => missingPage(new Request(`https://dubai.thealik.com${path}`, init), assets);
+  const open = (path: string, init: RequestInit = { headers: { accept: "text/html,*/*" } }) => missingPage(new Request(`https://soldindubai.com${path}`, init), assets);
 
   it("shows the page in the address's language, still as a 404", async () => {
     const english = (await open("/areas/nowhere"))!;

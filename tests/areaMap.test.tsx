@@ -121,7 +121,7 @@ describe("the map page", () => {
     expect(mapPath("ar")).toBe("/ar/areas/map");
     expect(readAreaRoute("/areas/map")).toEqual({ section: "areas", language: "en", slug: "map" });
     const data = await areaData("map", "en") as AreaData;
-    expect(metaFor(data).title).toBe("Map of Dubai property prices, rents and yields · Dubai Sold Prices");
+    expect(metaFor(data).title).toBe("Map of Dubai property prices, rents and yields · Sold in Dubai");
   });
 
   it("links every place and credits OpenStreetMap", async () => {

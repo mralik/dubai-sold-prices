@@ -99,7 +99,7 @@ describe("the building page", () => {
     const [page] = await getBuildingPages();
     const data = await buildingData(page!.slug, "ar") as AreaData;
     const html = fillPage(template, { ...metaFor(data), language: "ar", path: buildingPath(page!.slug, "ar"), englishPath: buildingPath(page!.slug, "en"), arabicPath: buildingPath(page!.slug, "ar"), body: "", data });
-    expect(html).toContain(`<link rel="canonical" href="https://dubai.thealik.com/ar/buildings/${page!.slug}" />`);
+    expect(html).toContain(`<link rel="canonical" href="https://soldindubai.com/ar/buildings/${page!.slug}" />`);
   });
 
   it("leaves no English on an Arabic page, apart from names", async () => {

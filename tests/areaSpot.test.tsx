@@ -31,6 +31,7 @@ describe("the small map on an area page", () => {
     const html = renderToStaticMarkup(<AreaSpotMap spot={{ x: 400, y: 500, near: [] }} name="دبي مارينا" />);
     expect(html).toContain('href="/ar/areas/map"');
     expect(html).toContain("دبي مارينا على خريطة دبي");
+    expect(html).toMatch(/<text[^>]*>[^<]*دبي\sمارينا/);
     expect(html).toContain("openstreetmap.org/copyright");
   });
 

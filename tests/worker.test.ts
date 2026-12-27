@@ -14,7 +14,7 @@ describe("rows read by a request", () => {
 });
 
 describe("the shared question limit", () => {
-  const request = (headers: Record<string, string>) => new Request("https://dubai.thealik.com/api/ask", { method: "POST", headers });
+  const request = (headers: Record<string, string>) => new Request("https://soldindubai.com/api/ask", { method: "POST", headers });
   it("counts each human-check pass apart, and falls back to the address", async () => {
     const keys: string[] = [];
     const limiter = { limit: async ({ key }: { key: string }) => { keys.push(key); return { success: keys.length < 3 }; } };

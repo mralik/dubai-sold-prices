@@ -15,7 +15,7 @@ const TABS = 8;
 const QUALITY = 86;
 /** The site's own fonts (web/src/fonts.css), written into the page. They draw "AED" as the dirham symbol. */
 const SHEET = new URL("../web/src/fonts.css", import.meta.url);
-const FONTS = readFileSync(SHEET, "utf8").replace(/url\("([^"]+)"\)/g, (_, path: string) =>
+export const FONTS = readFileSync(SHEET, "utf8").replace(/url\("([^"]+)"\)/g, (_, path: string) =>
   `url("data:font/woff2;base64,${readFileSync(path.startsWith(".") ? new URL(path, SHEET) : new URL(`../node_modules/${path}`, import.meta.url)).toString("base64")}")`);
 const NEEDED = ['500 20px "Inter"', '600 20px "Inter"', '800 20px "Plus Jakarta Sans"', '500 20px "IBM Plex Sans Arabic"', '700 20px "IBM Plex Sans Arabic"'];
 

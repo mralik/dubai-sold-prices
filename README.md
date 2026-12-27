@@ -1,10 +1,12 @@
-# Dubai Sold Prices
+<img src="docs/logo.svg" width="72" height="72" alt="">
+
+# Sold in Dubai
 
 [![CI](https://github.com/mralik/dubai-sold-prices/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mralik/dubai-sold-prices/actions/workflows/ci.yml)
 
 Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer comes from Dubai Land Department (DLD) sales records: the median price, the middle range, the number of sales, a monthly chart and the sales behind it.
 
-**[Try the live app](https://dubai.thealik.com)** · [Read the case study](https://thealik.com/work/dubai-sold-prices/)
+**[Try the live app](https://soldindubai.com)** · [Read the case study](https://thealik.com/work/dubai-sold-prices/)
 
 ![Home page with the search box beside a map of 1-bed prices, above cards for the main tools](docs/screenshots/home-snapshot.jpg)
 
@@ -13,10 +15,10 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Answers questions with evidence.** "What did 1-bed apartments in JVC sell for?" gives a median, the usual range and the sales themselves, with off-plan and ready homes apart.
 - **Checks a price or a rent.** "Is AED 1.2M fair for a 1-bed apartment in JVC?" shows where it sits among past deals for similar homes.
 - **Covers rents, gross yields and yearly prices** since 2015.
-- **Follows the market.** [Monthly sales, prices, the off-plan share and the mortgage share](https://dubai.thealik.com/market) for all of Dubai since 2015.
-- **Shows the records.** [Every sale](https://dubai.thealik.com/sales) in an area, with filters for building, price, size and date.
-- **Helps people choose.** An [area finder](https://dubai.thealik.com/find), a [map](https://dubai.thealik.com/areas/map), side-by-side [comparisons](https://dubai.thealik.com/compare) and a [rent-or-buy calculator](https://dubai.thealik.com/rent-or-buy).
-- **Has a page for each area and busy building,** such as [JVC](https://dubai.thealik.com/areas/jvc) and [Princess Tower](https://dubai.thealik.com/buildings/princess-tower).
+- **Follows the market.** [Monthly sales, prices, the off-plan share and the mortgage share](https://soldindubai.com/market) for all of Dubai since 2015.
+- **Shows the records.** [Every sale](https://soldindubai.com/sales) in an area, with filters for building, price, size and date.
+- **Helps people choose.** An [area finder](https://soldindubai.com/find), a [map](https://soldindubai.com/areas/map), side-by-side [comparisons](https://soldindubai.com/compare) and a [rent-or-buy calculator](https://soldindubai.com/rent-or-buy).
+- **Has a page for each area and busy building,** such as [JVC](https://soldindubai.com/areas/jvc) and [Princess Tower](https://soldindubai.com/buildings/princess-tower).
 - **Works in Arabic,** right to left, from the question to the printed report.
 - **Gives agents something to send:** share cards, printable client reports and links that reopen the same answer.
 - **Says no when it should.** It refuses forecasts and investment advice, and warns when there are too few sales.

@@ -56,6 +56,6 @@ describe("the footer", () => {
 
   it("keeps the credit the data licence asks for, and who built the site", async () => {
     const html = renderToStaticMarkup(<Footer meta={await real()} />);
-    for (const text of ["Source: Dubai Land Department", 'href="https://data.dubai/en/l/470061"', "Open Data License", "Not affiliated with or endorsed by", "not a valuation", "Ali Kalantari", "Data to November 2026", "142,620 sales"]) expect(html, text).toContain(text);
+    for (const text of ["Source: Dubai Land Department", 'href="https://data.dubai/en/l/470061"', "Open Data License", "Not affiliated with or endorsed by", "not a valuation", ">thealik.com<", "Data to November 2026", "142,620 sales"]) expect(html, text).toContain(text);
   });
 });

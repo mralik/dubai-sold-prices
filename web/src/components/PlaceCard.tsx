@@ -46,8 +46,8 @@ export function PlaceCard({ card }: { card: PlaceCardText }) {
       <Skyline className="sky" colors={{ top: sky.skyTop, bottom: sky.skyBottom, edge: sky.skyEdge, light: sky.skyLight, glow: "transparent" }} />
       <div className="brand">
         <svg width="50" height="50" viewBox="4 2 40 42"><path d={LOGO.arch} fill={LOGO_COLORS.arch} /><path d={LOGO.tower} fill={LOGO_COLORS.tower} /></svg>
-        <span className="display">{t("Dubai Sold Prices")}</span>
-        <span className="site"><bdi dir="ltr">dubai.thealik.com</bdi></span>
+        <span className="display">{t("Sold in Dubai")}</span>
+        <span className="site"><bdi dir="ltr">soldindubai.com</bdi></span>
       </div>
       <div className="title">
         <h1 className="name display"><bdi>{card.name}</bdi></h1>

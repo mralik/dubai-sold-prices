@@ -46,9 +46,9 @@ export function Footer({ meta }: { meta: PageMeta | null }) {
             <div className="flex items-start gap-3">
               <Logo />
               <div>
-                <p className="font-display font-bold text-ink-100">{t("Dubai Sold Prices")}</p>
+                <p className="font-display font-bold text-ink-100">{t("Sold in Dubai")}</p>
                 {isArabic()
-                  ? <p className="mt-1 text-xs text-ink-500" lang="en" dir="ltr">Dubai Sold Prices</p>
+                  ? <p className="mt-1 text-xs text-ink-500" lang="en" dir="ltr">Sold in Dubai</p>
                   : <p className="font-arabic text-xs text-ink-500" lang="ar" dir="rtl">{ARABIC_NAME}</p>}
               </div>
             </div>
@@ -72,8 +72,8 @@ export function Footer({ meta }: { meta: PageMeta | null }) {
         </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line/10 pt-6 text-xs">
-          <p>© {new Date().getFullYear()} {t("Dubai Sold Prices")}</p>
-          <p>{t("Built in Dubai by")} <Go item={["Ali Kalantari", "https://thealik.com", true]} className={`${LINK} font-semibold text-ink-100`} /></p>
+          <p>© {new Date().getFullYear()} {t("Sold in Dubai")}</p>
+          <p>{t("Built in Dubai by")} <Go item={["thealik.com", "https://thealik.com", true]} className={`${LINK} font-semibold text-ink-100`} /></p>
         </div>
       </div>
     </footer>

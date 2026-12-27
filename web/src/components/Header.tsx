@@ -51,7 +51,7 @@ export function Header({ meta, onLanguage, languageHref, homeHref = "/" }: { met
           <Logo />
           {/* On a narrow phone the name takes two lines. The Arabic one would need three, so there only the logo shows. */}
           <span className={`block min-w-0 leading-tight ${language === "ar" ? "max-[359px]:sr-only" : ""}`}>
-            <span className="block font-display text-[13px] leading-[1.15] font-bold text-ink-100 min-[400px]:text-[15px] min-[400px]:leading-tight min-[400px]:whitespace-nowrap">{t("Dubai Sold Prices")}</span>
+            <span className="block font-display text-[13px] leading-[1.15] font-bold text-ink-100 min-[400px]:text-[15px] min-[400px]:leading-tight min-[400px]:whitespace-nowrap lg:text-[17px]">{t("Sold in Dubai")}</span>
           </span>
         </a>
         <div className="flex shrink-0 items-center gap-2 text-xs md:gap-3">

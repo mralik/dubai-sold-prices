@@ -87,6 +87,10 @@ A new version takes a while to reach all of Cloudflare, so it tries for up to tw
 
 Questions are limited to 30 a minute for each visitor. `server/app.ts` counts them in memory, separately in each copy of the Worker, so on Cloudflare `worker/rateLimit.ts` adds a count the copies share (`ratelimits` in `wrangler.jsonc`). That count is approximate and kept per Cloudflare location. Bots are kept out by the human check, not by this limit.
 
+### Addresses
+
+The site is at `soldindubai.com`. `www.soldindubai.com` and the old `dubai.thealik.com` also belong to this Worker, so Cloudflare keeps their DNS records and certificates, and a redirect rule in each zone (Rules, Redirect Rules) sends them to the same path on `soldindubai.com` with a 301. Redirect rules run before the Worker. "Always Use HTTPS" is on for `soldindubai.com`, so `http://` links switch to `https://`. The Turnstile widget must list every address where questions can be asked.
+
 ### Monthly data refresh
 
 data.dubai publishes a new export about once a month. Download the newest [sales](https://data.dubai/en/l/470061) and [rent](https://data.dubai/en/l/468586) CSV files, put all of them in `data/raw/`, then:
