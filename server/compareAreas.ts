@@ -2,6 +2,7 @@
 //
 // They're the same figures as on each place's own page, so the two always agree.
 
+import { areaHomes } from "./areaHomes";
 import { pageMeta } from "./areaData";
 import { arabicHomes } from "./arabic/homes";
 import { arabicPeriod } from "./arabic/write";
@@ -30,7 +31,10 @@ export interface CompareHome {
   years: { ready?: CompareYear[]; offPlan?: CompareYear[] };
 }
 
-export interface ComparePlace { slug: string; name: string; /** The long form of an area's short name, or the area a building is in. */ detail: string | null; sales: number; offPlan: number; homes: CompareHome[] }
+/** How many homes an area has, from its own page. `per100` is null with too few apartments in settled projects. */
+export interface CompareStock { now: number; building: number; per100: number | null; sold: number; dubai: number }
+
+export interface ComparePlace { slug: string; name: string; /** The long form of an area's short name, or the area a building is in. */ detail: string | null; sales: number; offPlan: number; homes: CompareHome[]; /** Null where the official lists have too few homes, and for buildings. */ stock: CompareStock | null }
 
 export type CompareKind = "areas" | "buildings";
 
@@ -49,8 +53,15 @@ function yearlyPrices(history: PlaceHistory | undefined, key: string, years: str
 
 type Page = Pick<AreaPage, "slug" | "name" | "sales" | "offPlan" | "rent"> & { homes: AreaHome[]; detail: string | null };
 
-function placeFrom(page: Page, history: PlaceHistory | undefined, years: string[]): ComparePlace {
+function stockIn(place: string): CompareStock | null {
+  const homes = areaHomes(place);
+  const sum = (counts: number[]) => counts.reduce((total, count) => total + count, 0);
+  return homes && { now: sum(homes.now), building: sum(homes.building), per100: homes.per100, sold: homes.sold, dubai: homes.dubai };
+}
+
+function placeFrom(page: Page, history: PlaceHistory | undefined, years: string[], stock: CompareStock | null = null): ComparePlace {
   return {
+    stock,
     slug: page.slug, name: page.name, detail: page.detail, sales: page.sales, offPlan: page.offPlan,
     homes: page.homes.map(({ type, rooms, home, all, ready, offPlan }) => {
       const row = page.rent?.rows.find((item) => item.type === type && item.rooms === rooms);
@@ -75,7 +86,7 @@ async function build(kind: CompareKind): Promise<AreaComparison & { arabic: Name
     const pages = await getAreaPages();
     return {
       ...common, arabic: new Map(pages.map((page) => [page.slug, { name: page.arabicName, detail: null }])),
-      places: pages.map((page) => placeFrom({ ...page, detail: page.fullName }, history.get(placeKey({ kind: page.kind, name: page.place })), years)),
+      places: pages.map((page) => placeFrom({ ...page, detail: page.fullName }, history.get(placeKey({ kind: page.kind, name: page.place })), years, stockIn(placeKey({ kind: page.kind, name: page.place })))),
     };
   }
   const pages = await getBuildingPages();

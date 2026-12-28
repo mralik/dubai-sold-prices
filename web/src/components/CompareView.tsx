@@ -1,11 +1,12 @@
-import { ArrowLeftRight, Building2, ChevronDown, ChevronRight, Coins, KeyRound, Percent, Ruler, Table2, X, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Building2, ChevronDown, ChevronRight, Coins, Construction, DoorOpen, KeyRound, Percent, Repeat, Ruler, Table2, X, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
-import type { AreaComparison, CompareHome, CompareKind, ComparePlace } from "../../../server/compareAreas";
+import type { AreaComparison, CompareHome, CompareKind, ComparePlace, CompareStock } from "../../../server/compareAreas";
+import { MIN_AREA_HOMES } from "../../../server/homeCounts";
 import type { History } from "../../../server/history";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import type { PageMeta } from "../api";
 import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath } from "../areaRoute";
-import { aed, contractsCount, dirhams, monthLong, salesCount } from "../format";
+import { aed, contractsCount, dirhams, monthLong, num, salesCount } from "../format";
 import { getLanguage, t } from "../language";
 import { useTheme } from "../theme";
 import { AreaShell, chip, CopyLink, TITLE_ROW, Crumbs } from "./AreaView";
@@ -105,6 +106,15 @@ export function findings(places: ComparePlace[], id: string): string[] {
   return [...prices, ...(clear ? [t("The highest gross yield is in {place}, at {percent}%.", { place: yields[0]!.name, percent: yields[0]!.percent })] : [])];
 }
 
+/** What the unfinished homes would add to the ones there now. */
+export function addedHint({ now, building }: Pick<CompareStock, "now" | "building">): string {
+  const added = building / now;
+  if (building === 0) return t("No recent unfinished projects");
+  if (now < MIN_AREA_HOMES) return t("Few homes here yet");
+  if (added >= 2) return t("{times} times the homes now, if all are finished", { times: added.toFixed(1) });
+  return added < 0.01 ? t("Adds under 1%, if all are finished") : t("Adds {percent}%, if all are finished", { percent: Math.round(added * 100) });
+}
+
 function yearly(compare: AreaComparison, places: ComparePlace[], id: string, status: Status): History {
   return {
     measure: "sales", metric: "median_price", partial: compare.partial, readyOnly: status === "ready",
@@ -160,6 +170,10 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
   });
   const offPlanShare = (place: ComparePlace) => (place.offPlan === 0 ? t("All ready") : place.offPlan === place.sales ? t("All off-plan")
     : t("{percent}% off-plan", { percent: Math.min(99, Math.max(1, Math.round((place.offPlan / place.sales) * 100))) }));
+
+  // The whole area, whichever kind of home is chosen above.
+  const stock = (read: (stock: CompareStock) => Pick<Row, "value" | "text" | "hint">) => rows((_home, place) => (place.stock ? read(place.stock) : { value: null, text: "", hint: t("Not enough official data") }));
+  const dubai = places.find((place) => place.stock)?.stock?.dubai;
 
   const lines = { ready: yearly(compare, places, id, "ready"), offPlan: yearly(compare, places, id, "offPlan") };
   const available = (["ready", "offPlan"] as const).filter((status) => hasLine(lines[status]));
@@ -232,6 +246,19 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
         </div>
         <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("Half sold for more and half for less. A price needs at least {count} sales.", { count: LOW_SAMPLE_THRESHOLD })} {words.note}</p>
       </section>
+
+      {dubai !== undefined && (
+        <section aria-labelledby="supply-heading">
+          <h2 id="supply-heading" className="section-title">{t("Homes and sales activity")}</h2>
+          <p className="mt-1 text-sm text-ink-400">{t("All homes in each area, not only the kind chosen above.")}</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
+            <Measure icon={DoorOpen} title={t("Homes now")} colors={colors} rows={stock(({ now }) => ({ value: now, text: num(now), hint: t("Finished homes") }))} />
+            <Measure icon={Construction} title={t("Being built")} colors={colors} rows={stock((own) => ({ value: own.building, text: num(own.building), hint: addedHint(own) }))} />
+            <Measure icon={Repeat} title={t("Sales per 100 apartments, last 12 months")} colors={colors} rows={stock(({ per100, sold }) => ({ value: per100, text: per100?.toFixed(1) ?? "", hint: per100 === null ? t("Too few older apartments") : t("From {sales} of ready homes.", { sales: salesCount(sold) }).replace(/\.$/, "") }))} />
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("Counted from the Dubai Land Department's lists of units, buildings and projects. Some homes may be missing. Sales per 100 covers apartments in projects finished at least two years ago, and across Dubai it's {dubai}. A higher figure isn't better by itself.", { dubai: dubai.toFixed(1) })}</p>
+        </section>
+      )}
 
       {status && (
         <section aria-label={t("Prices by year")}>

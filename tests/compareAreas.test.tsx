@@ -6,7 +6,7 @@ import { compareData, type ComparePlace } from "../server/compareAreas";
 import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import { metaFor } from "../web/src/areaMeta";
 import { comparePath, readAreaRoute } from "../web/src/areaRoute";
-import { commonHome, findings, readCompareAddress } from "../web/src/components/CompareView";
+import { addedHint, commonHome, CompareView, findings, readCompareAddress } from "../web/src/components/CompareView";
 import { setLanguage } from "../web/src/language";
 
 afterEach(() => setLanguage("en"));
@@ -14,7 +14,7 @@ afterEach(() => setLanguage("en"));
 const all = async () => (await compareData("en")).compare;
 const side = (median: number | null) => ({ count: median === null ? 3 : 20, median, psf: median === null ? null : 1000 });
 const place = (name: string, homes: { id: string; sales?: number; ready?: number | null; offPlan?: number | null; yield?: number }[]): ComparePlace => ({
-  slug: name.toLowerCase(), name, detail: null, sales: 100, offPlan: 40,
+  slug: name.toLowerCase(), name, detail: null, sales: 100, offPlan: 40, stock: null,
   homes: homes.map((home) => ({ id: home.id, home: home.id, sales: home.sales ?? 20, ready: side(home.ready ?? null), offPlan: side(home.offPlan ?? null), rent: null, yield: home.yield ?? null, years: {} })),
 });
 
@@ -115,5 +115,34 @@ describe("the page", () => {
     const page = (await getAreaPages()).find((item) => item.main && item.similar.length > 1)!;
     const html = renderToStaticMarkup(<AreaContent data={await areaData(page.slug, "en") as unknown as AreaData} />);
     expect(html).toContain(`/compare#areas=${page.slug},${page.similar[0]!.slug},${page.similar[1]!.slug}&amp;home=`);
+  });
+});
+
+describe("homes and sales activity", () => {
+  const stocked = (name: string, stock: ComparePlace["stock"]): ComparePlace => ({ ...place(name, [{ id: "apartment-1", ready: 1_000_000 }]), stock });
+  const page = (places: ComparePlace[]) => renderToStaticMarkup(<CompareView compare={{ kind: "areas", years: [], partial: null, places }} meta={null} />);
+  const big = stocked("Big", { now: 56_125, building: 31_765, per100: 7.5, sold: 1982, dubai: 6.8 });
+
+  it("shows the homes, and a dash where the lists have too few", () => {
+    const html = page([big, stocked("New", { now: 269, building: 12_587, per100: null, sold: 0, dubai: 6.8 }), stocked("Old", null)]);
+    for (const text of ["Homes and sales activity", "56,125", "31,765", "Adds 57%, if all are finished", ">7.5<", "From 1,982 sales of ready homes<", "across Dubai it&#x27;s 6.8", "Few homes here yet", "Too few older apartments", "Not enough official data"]) expect(html).toContain(text);
+  });
+
+  it("is left out when none of the areas has them", () => {
+    expect(page([stocked("Old", null), stocked("Older", null)])).not.toContain("Homes and sales activity");
+  });
+
+  it("says what the unfinished homes would add", () => {
+    expect(addedHint({ now: 1000, building: 0 })).toBe("No recent unfinished projects");
+    expect(addedHint({ now: 1000, building: 5 })).toContain("under 1%");
+    expect(addedHint({ now: 1000, building: 2500 })).toBe("2.5 times the homes now, if all are finished");
+  });
+
+  it("is in Arabic too", () => {
+    setLanguage("ar");
+    const html = page([big, stocked("New", { now: 269, building: 0, per100: null, sold: 0, dubai: 6.8 }), stocked("Old", null)]);
+    const section = html.slice(html.indexOf('id="supply-heading"'), html.indexOf('id="pages-heading"')).replace(/^[^>]*>/, "").replace(/<[^>]*(>|$)/g, " ").replace(/Big|New|Old/g, "");
+    expect(section).toContain("56,125");
+    expect(section).not.toMatch(/[A-Za-z]/);
   });
 });
