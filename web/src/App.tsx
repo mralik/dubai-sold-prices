@@ -19,6 +19,7 @@ import { allSalesHref } from "./sales";
 import { RecordsTable } from "./components/RecordsTable";
 import { AgentReport } from "./components/AgentReport";
 import { HomeTools } from "./components/HomeTools";
+import { BusinessCard } from "./components/BusinessCard";
 import { HowItWorks } from "./components/HowItWorks";
 import { askPath } from "./areaRoute";
 import { Footer } from "./components/Footer";
@@ -304,7 +305,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
             )}
             </div>
           )}
-          {!loading && !result && !error && <div className="order-3"><HowItWorks meta={meta} /></div>}
+          {!loading && !result && !error && <div className="order-3"><HowItWorks meta={meta} /><div className="mt-10"><BusinessCard /></div></div>}
         </div>
       </main>
 

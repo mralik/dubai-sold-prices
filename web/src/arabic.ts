@@ -564,6 +564,10 @@ export const ARABIC: Record<string, string> = {
   "Coverage {from}–{to}, with yearly figures since {year}.": "تغطي البيانات من {from} إلى {to}، مع أرقام سنوية منذ {year}.",
   "Rents cover {from}–{to}, with yearly figures since {year}.": "تغطي الإيجارات من {from} إلى {to}، مع أرقام سنوية منذ {year}.",
   "For information only, not a valuation, financial advice or investment advice.": "للمعلومات فقط، وليست تقييمًا عقاريًا أو نصيحة مالية أو استثمارية.",
+  "Need property insights for your business?": "هل تحتاج إلى تحليلات عقارية لعملك؟",
+  "Custom property dashboards, market reports and data integrations for Dubai real estate agencies and proptech companies, by the person who built this site.": "لوحات بيانات عقارية وتقارير سوق وربط بيانات مصممة لمكاتب العقارات وشركات التقنية العقارية في دبي، من مطوّر هذا الموقع.",
+  "Discuss a project": "لنتحدث عن مشروعك",
+  "View the case study": "اطلع على دراسة المشروع",
   "Case study": "دراسة المشروع",
   "Source code": "الكود المصدري",
 

@@ -7,6 +7,7 @@ import { mapPath, marketPath } from "../areaRoute";
 import { monthLong, monthShort, num } from "../format";
 import { getLanguage, t } from "../language";
 import { against, billions, byYear, HOMES, marketHash, monthsFor, mortgageShare, offPlanShare, readHomes, readSpan, recentMonths, sameMonthLastYear, yearLine, type Homes, type MarketSpan } from "../market";
+import { BusinessCard } from "./BusinessCard";
 import { CompletionsCard } from "./CompletionsCard";
 import { MortgageBandsCard } from "./MortgageCards";
 import { PriceTrendCard } from "./PriceTrendCard";
@@ -148,6 +149,7 @@ export function MarketView({ market: figures, completions = null, meta }: { mark
         </ul>
       </section>
       <ToolLink icon={MapIcon} href={mapPath(getLanguage())}>{t("See prices and yearly changes by area on the map")}</ToolLink>
+      <BusinessCard />
     </AreaShell>
   );
 }

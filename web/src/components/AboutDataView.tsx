@@ -6,6 +6,7 @@ import { aboutDataPath, marketPath, privacyPath, termsPath } from "../areaRoute"
 import { BUILDINGS_SOURCE_URL, CHARGES_SOURCE_URL, DLD_SOURCE_URL, NOT_AFFILIATED_LINE, PROJECT_SOURCE_URL, RENT_SOURCE_URL, UNITS_SOURCE_URL } from "../dataSource";
 import { dateShort, monthLong, salesCount } from "../format";
 import { getLanguage, t } from "../language";
+import { BusinessCard } from "./BusinessCard";
 import { AreaShell, Crumbs } from "./AreaView";
 import { SectionNav } from "./SectionNav";
 
@@ -134,6 +135,7 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
       <Part id="privacy" icon={LockKeyhole} title={t("Privacy")}>
         <p className="mt-4 max-w-3xl leading-relaxed text-ink-300">{t("No accounts, no advertising, and no search history kept by this site.")} <a href={privacyPath(language)} className={LINK}>{t("Privacy policy")}</a> · <a href={termsPath(language)} className={LINK}>{t("Terms of use")}</a></p>
       </Part>
+      <BusinessCard />
     </AreaShell>
   );
 }
