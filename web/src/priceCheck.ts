@@ -2,6 +2,7 @@
 
 import { decimalCommas } from "../../server/decimals";
 import type { PriceCheck } from "../../server/priceCheck";
+import type { AskResult } from "./api";
 import { aed, dirhams, perSqft } from "./format";
 import { t } from "./language";
 
@@ -18,6 +19,36 @@ export const withSize = (question: string, size: number): string => {
   const start = question.trim().replace(/[?؟.\s]+$/, "");
   return /[\u0600-\u06ff]/.test(question) ? `${start}، ${size} قدم مربع؟` : `${start}, ${size} sq ft?`;
 };
+
+/** The same question about one building. The area stays, and says where the building is. "In" keeps "Dubai Hills, Park Lane" from reading as Hills Park. */
+export const withBuilding = (question: string, name: string): string => {
+  const start = question.trim().replace(/[?؟.\s]+$/, "");
+  return /[\u0600-\u06ff]/.test(question) ? `${start}، في ${name}؟` : `${start}, in ${name}?`;
+};
+
+export interface AskedYield { /** In percent. */ value: number; /** The usual one here, at the median price. */ usual: number; /** The yearly rent used, or null for a price per sq ft. */ rent: number | null }
+
+/**
+ * The gross yield if a ready home is bought at the asking price and let at the usual new rent here.
+ * Null when that rent doesn't suit the home, or the price is too far from the usual to mean much.
+ */
+export function yieldAtPrice({ priceCheck: check, rent }: Pick<AskResult, "priceCheck" | "rent">): AskedYield | null {
+  const [row, ...others] = rent?.rows ?? [];
+  if (!check || check.main.registration !== "ready" || !row || others.length > 0 || row.yield === null || !row.new.rent) return null;
+  const ratio = check.value / check.main.median;
+  if (ratio < 0.7 || ratio > 1.5) return null;
+  const { rent: yearly, psf } = row.new;
+  const percent = (rentUsed: number) => Math.round((rentUsed / check.price) * 1000) / 10;
+  // "AED 1,400 per sq ft" has no whole price, so rent per sq ft is set against it.
+  if (check.basis === "psf" && check.sizeSqft === null) return psf ? { value: percent(psf), usual: row.yield, rent: null } : null;
+  if (check.sizeSqft === null) return { value: percent(yearly), usual: row.yield, rent: yearly };
+  if (!psf) return null;
+  // Rent per sq ft only carries over to a home of about the usual size.
+  const relative = check.sizeSqft / (yearly / psf);
+  if (relative < 0.7 || relative > 1.4) return null;
+  const sized = Math.round((psf * check.sizeSqft) / 1000) * 1000;
+  return { value: percent(sized), usual: row.yield, rent: sized };
+}
 
 const SIZE_TEXT = /^(\d{1,3}(?:[,٬ ]\d{3})+|\d+)([.٫]\d+)?\s*(.*)$/;
 const FEET = /^(?:sq\.? ?f(?:oo|ee)?t\.?|square (?:foot|feet)|ft|ft2|ft²|feet|قدم|قدم²|قدم مربعة?)$/;

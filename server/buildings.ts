@@ -150,7 +150,8 @@ const BED_WORD = /^(?:beds?|bedrooms?|br|bhk|bd|b)$/;
 function numbersFit(tokens: Token[], to: number): boolean {
   const next = tokens[to];
   if (/^(?:\d|one|two|three|four|five)$/.test(tokens[to - 1]!.text) && next && BED_WORD.test(next.text)) return false;
-  return !(next && /^\d{1,3}$/.test(next.text) && !(tokens[to + 1] && BED_WORD.test(tokens[to + 1]!.text)));
+  // "Bloom Towers, 850 sq ft" gives a size, not the name of an 850th tower.
+  return !(next && /^\d{1,3}$/.test(next.text) && !(tokens[to + 1] && (BED_WORD.test(tokens[to + 1]!.text) || /^(?:sq|sqft|sqm|square)$/.test(tokens[to + 1]!.text))));
 }
 
 export interface BuildingMatch extends Span { options: Building[] }

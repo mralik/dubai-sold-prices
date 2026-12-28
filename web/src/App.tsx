@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { withSize } from "./priceCheck";
+import { withBuilding, withSize } from "./priceCheck";
 import { Plus } from "lucide-react";
 import { askQuestion, getMeta, setReadyAnswers, type AskResult, type Meta } from "./api";
 import { Header } from "./components/Header";
@@ -288,7 +288,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
               <>
                 {staleData && <StaleDataNotice dataVersion={staleData} onLatest={() => meta && setLinkData(meta.dataTo)} />}
                 <AnswerCard result={result} />
-                <PriceCheckCard result={result} onSize={(size) => void submit(withSize(result.question, size), "user", filters)} />
+                <PriceCheckCard result={result} onSize={(size) => void submit(withSize(result.question, size), "user", filters)} onBuilding={(name) => void submit(withBuilding(result.question, name), "user", filters)} />
                 <RentCheckCard result={result} />
                 <BudgetCard result={result} onAsk={(q) => void submit(q)} />
                 <AgentReport result={result} shareHref={shareHref} />

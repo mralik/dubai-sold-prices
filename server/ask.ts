@@ -20,7 +20,7 @@ import { assist, ASSIST_MODEL, assistantReady, isUnsure } from "./assist";
 import { clarify, correctionNote, similarPlaces } from "./wording";
 import { initialSalesNote } from "./initialSales";
 import { loadHistory, writeHistoryAnswer, type History } from "./history";
-import { checkPrice, formatAsking, tooFewToCheck, type PriceCheck } from "./priceCheck";
+import { buildingsToCheck, checkPrice, formatAsking, tooFewToCheck, type PriceCheck } from "./priceCheck";
 import { addMonths, describePlan, monthLabel, priceLimits, validatePlan, type QueryPlan } from "./plan";
 import { DATA_INFO } from "./dataMode";
 import type { SaleRecord } from "./sampleData";
@@ -339,6 +339,7 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
   }
   if (checked) {
     ({ rows, plan } = checked);
+    if (resolvedPlaces.length === 1 && resolvedPlaces[0]!.kind !== "building") checked.check.buildings = buildingsToCheck(rows);
     warnings.push(...checked.warnings);
     yearly = await loadYearly();
   }

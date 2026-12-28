@@ -451,6 +451,7 @@ export function arabicResult(result: AskResult, reading: ArabicReading | null): 
       ...result.budget, check: result.budget.check && say(result.budget.check),
       rows: result.budget.rows.map((row) => ({ ...row, name: place(row.name), subtitle: row.subtitle && place(row.subtitle), question: row.question && say(row.question) })),
     } } : {}),
+    ...(result.priceCheck?.buildings ? { priceCheck: { ...result.priceCheck, buildings: result.priceCheck.buildings.map((building) => ({ ...building, shown: place(building.name.replace(/ in .+$/, "")) })) } } : {}),
     ...(result.rent ? { rent: {
       ...result.rent, period: arabicPeriod(result.rent.period),
       rows: result.rent.rows.map((row) => ({ ...row, place: place(row.place), home: arabicHomes(row.home, false) ?? row.home })),

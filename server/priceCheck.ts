@@ -8,6 +8,7 @@
 
 import { percentile } from "./aggregate";
 import { formatAed, formatNumber, subject, type Answer } from "./answer";
+import { buildingKey, buildingName, buildingSlugIsShared, canonicalBuilding } from "./buildings";
 import { periodLabel, type QueryPlan } from "./plan";
 import { positionOf, positionText, type Position } from "./position";
 import { SIZE_BAND } from "./sizeBand";
@@ -41,6 +42,8 @@ export interface PriceCheck {
   /** The same check against the other status, when the question didn't name one. */
   other: PriceGroup | null;
   bars: { from: number; to: number; count: number }[];
+  /** Buildings and projects in this place with enough of these sales to check against, busiest first. Left out when a building was named. */
+  buildings?: { name: string; /** The name in Arabic, on an Arabic page. */ shown?: string; count: number }[];
 }
 
 export type Asking = NonNullable<QueryPlan["asking"]>;
@@ -95,6 +98,21 @@ export interface CheckedPrice {
   plan: QueryPlan;
   answer: Answer;
   warnings: string[];
+}
+
+/** Projects with enough of the compared sales for a check of their own. */
+export function buildingsToCheck(rows: SaleRecord[]): NonNullable<PriceCheck["buildings"]> {
+  const found = new Map<string, { name: string; key: string; area: string; count: number }>();
+  for (const { project_name, area_name_en } of rows) {
+    const key = canonicalBuilding(buildingKey(project_name, area_name_en));
+    if (!key) continue;
+    const known = found.get(key);
+    if (known) known.count++;
+    else found.set(key, { name: buildingName(key), key, area: area_name_en, count: 1 });
+  }
+  return [...found.values()].filter(({ count }) => count >= LOW_SAMPLE_THRESHOLD).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    // A name used in two areas is only clear with its area.
+    .map(({ name, key, area, count }) => ({ name: buildingSlugIsShared(key) ? `${name} in ${area}` : name, count }));
 }
 
 /** Null when there are too few similar sales. */
