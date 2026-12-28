@@ -316,14 +316,30 @@ async function main() {
   const figures = loadMarket();
   const market = figures ? [...figures.apartments.map((month) => ({ ...month, kind: "apartment" })), ...figures.villas.map((month) => ({ ...month, kind: "villa" }))] : [];
   const rawSales = newestExportGlob(resolve("data/raw"), await readdir(resolve("data/raw")));
-  const paired = await withDuckDb((db) => rows(db, `WITH raw AS (SELECT transaction_id AS id, trans_group_en AS kind, procedure_name_en AS step, concat_ws('|', instance_date, area_name_en, try_cast(procedure_area AS DOUBLE), coalesce(project_name_en, ''), coalesce(building_name_en, '')) AS home
+  const pairing = `WITH raw AS (SELECT transaction_id AS id, trans_group_en AS kind, procedure_name_en AS step, concat_ws('|', instance_date, area_name_en, try_cast(procedure_area AS DOUBLE), coalesce(project_name_en, ''), coalesce(building_name_en, '')) AS home
         FROM read_csv(${sqlString(rawSales)}, header=true, all_varchar=true, null_padding=true)),
       sold AS (SELECT h.*, home, row_number() OVER (PARTITION BY home, registration ORDER BY id) AS turn FROM read_parquet(${sqlString(historyFile)}) h JOIN raw ON id = transaction_id AND kind = 'Sales'),
-      lent AS (SELECT home, row_number() OVER (PARTITION BY home ORDER BY id) AS turn, true AS loan FROM raw WHERE kind = 'Mortgages' AND step IN (${HOME_LOANS.map(sqlString).join(", ")}))
+      lent AS (SELECT home, row_number() OVER (PARTITION BY home ORDER BY id) AS turn, true AS loan FROM raw WHERE kind = 'Mortgages' AND step IN (${HOME_LOANS.map(sqlString).join(", ")}))`;
+  const paired = await withDuckDb((db) => rows(db, `${pairing}
     SELECT property_type AS kind, substr(instance_date, 1, 7) AS month, count(*)::INT AS sales, count(*) FILTER (WHERE registration='off-plan')::INT AS off_plan, count(*) FILTER (WHERE registration='ready' AND loan)::INT AS mortgaged FROM sold LEFT JOIN lent USING (home, turn) GROUP BY 1, 2 ORDER BY 1, 2`));
   // These counts include the unusually low prices that the page leaves out: a few in any month.
   const off = paired.filter((row, i) => { const own = market[i]; const slack = Number(row.sales) * 0.02 + 2; return !own || own.month !== row.month || own.kind !== row.kind || own.sales > Number(row.sales) || Number(row.sales) - own.sales > slack || Math.abs(Number(row.off_plan) - own.offPlan) > slack || Math.abs(Number(row.mortgaged) - own.mortgaged) > slack; });
   if (!market.length || market.length !== paired.length || off.length) throw new Error(`Market validation failed: ${market.length} months, SQL says ${paired.length}. Different: ${JSON.stringify(off.slice(0, 3))}. Run npm run data:market.`);
+  // The last 12 months' mortgages by price and by area, counted the same way.
+  const { loadAreaMortgages } = await import("../server/mortgages");
+  const { MIN_READY_SALES, PRICE_BANDS } = await import("../server/thresholds");
+  const areaMortgages = loadAreaMortgages();
+  if (!areaMortgages) throw new Error("data/processed/areaMortgages.json is missing. Run npm run data:market.");
+  const since = addMonths(market.at(-1)!.month, -11);
+  const leftOut = ["", ...JSON.parse(await readFile(resolve("data/processed/unusual.json"), "utf8")) as string[]].map(sqlString).join(", ");
+  const recount = (by: string) => withDuckDb((db) => rows(db, `${pairing} SELECT property_type = 'apartment' AS flat, ${by} AS part, count(*)::INT AS ready, count(*) FILTER (WHERE loan)::INT AS mortgaged FROM sold LEFT JOIN lent USING (home, turn) WHERE registration = 'ready' AND substr(instance_date, 1, 7) >= '${since}' AND transaction_id NOT IN (${leftOut}) GROUP BY 1, 2`));
+  const [byPrice, byArea] = await Promise.all([recount(`CASE ${PRICE_BANDS.slice(1).map((end, i) => `WHEN price_aed < ${end} THEN ${i}`).join(" ")} ELSE ${PRICE_BANDS.length - 1} END`), recount("area_name_en")]);
+  // The sales must match exactly. Which of two equal homes got the only loan can differ, so a loan or two may move.
+  const agrees = (own: { ready: number; mortgaged: number } | null | undefined, row: Record<string, unknown>) => (own ? Number(row.ready) === own.ready && Math.abs(Number(row.mortgaged) - own.mortgaged) <= 2 : Number(row.ready) < MIN_READY_SALES);
+  const kindOf = (row: Record<string, unknown>) => (row.flat ? "apartments" : "villas");
+  const wrongShares = [...byPrice.filter((row) => !agrees(figures!.bands[kindOf(row)][Number(row.part)], row)), ...byArea.filter((row) => !agrees(areaMortgages.places[`area:${row.part}`]?.[kindOf(row)], row))];
+  if (!byArea.length || wrongShares.length) throw new Error(`Mortgage validation failed. Different: ${JSON.stringify(wrongShares.slice(0, 3))}. Run npm run data:market.`);
+  console.log(`Mortgage shares: ${byPrice.length} price bands and ${Object.keys(areaMortgages.places).length} places match the raw files.`);
   console.log(`Market page: ${market.length / 2} months of apartments and of villas match the raw files.`);
   // The price trend: with its own figures taken away, no quarter may be left above or below the homes' usual prices.
   const priceQuarters = Object.entries(figures!.prices).flatMap(([homes, list]) => list.map((item) => ({ homes, ...item })));

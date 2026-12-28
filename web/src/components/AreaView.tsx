@@ -14,6 +14,8 @@ import { Footer } from "./Footer";
 import { Header } from "./Header";
 import type { AreaSpot } from "../../../server/areaSpot";
 import { AreaSpotMap } from "./AreaSpotMap";
+import type { MortgageFigures } from "../../../server/mortgages";
+import { AreaMortgageCard } from "./MortgageCards";
 import { OnTheWayCard } from "./OnTheWayCard";
 import { RentCard } from "./RentCard";
 import { SkipLink } from "./SkipLink";
@@ -230,7 +232,7 @@ export function salesSummary(page: Pick<AreaPage, "sales" | "offPlan" | "ready" 
       : t("{sales} from {from} to {to}, {percent}% of them off-plan.", { ...dates, percent: Math.min(99, Math.max(1, Math.round((page.offPlan / page.sales) * 100))) });
 }
 
-export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing, meta }: { page: AreaPage; spot?: AreaSpot | null; onTheWay: OnTheWayFigures | null; wait: number | null; rentBuy: string | null; standing: HomeStanding[]; meta: PageMeta | null }) {
+export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing, mortgages = null, meta }: { page: AreaPage; spot?: AreaSpot | null; mortgages?: MortgageFigures | null; onTheWay: OnTheWayFigures | null; wait: number | null; rentBuy: string | null; standing: HomeStanding[]; meta: PageMeta | null }) {
   const language = getLanguage();
   const places = [...(page.parent ? [page.parent] : []), ...page.inside];
   return (
@@ -253,7 +255,7 @@ export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing,
         {spot && <AreaSpotMap spot={spot} name={page.name} />}
       </div>
       <SectionNav items={[page.main !== null && ["main-heading", t("Overview")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], page.trends.length > 0 && ["trends", t("By year")],
-        page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")], onTheWay !== null && ["on-the-way-heading", t("Being built")], page.projects.length > 0 && ["projects-heading", t("Projects")]]} />
+        page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")], mortgages !== null && ["mortgage-heading", t("Mortgages")], onTheWay !== null && ["on-the-way-heading", t("Being built")], page.projects.length > 0 && ["projects-heading", t("Projects")]]} />
       <Tiles page={page} />
       <StandingCard key={`standing-${page.slug}`} slug={page.slug} name={page.name} similar={page.similar} homes={standing} />
       <Homes page={page} />
@@ -261,6 +263,7 @@ export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing,
       <Trends key={page.slug} page={page} />
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />
       {rentBuy && <RentBuyLink place={`area:${page.slug}`} home={rentBuy} />}
+      {mortgages && <AreaMortgageCard figures={mortgages} from={page.period.from} to={page.period.to} />}
       {onTheWay && <OnTheWayCard figures={onTheWay} wait={wait} />}
       <Projects page={page} />
       {page.questions.length > 0 && (

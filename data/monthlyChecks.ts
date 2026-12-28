@@ -8,6 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MarketFigures, MarketMonth } from "../server/market";
+import type { AreaMortgages } from "../server/mortgages";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 
 export interface Finding { level: "stop" | "warn" | "info"; text: string }
@@ -118,10 +119,12 @@ export async function compareWithLive(live: string, next: string, places: string
     const is = count(next, file);
     if (was) add(is < was * 0.95 ? "stop" : "info", `${n(is)} ${label} (live: ${n(was)}).`);
   }
+  const mortgageAreas = (dir: string) => (existsSync(join(dir, "areaMortgages.json")) ? Object.keys(json<AreaMortgages>(dir, "areaMortgages.json").places).length : 0);
+  if (mortgageAreas(live)) add(mortgageAreas(next) < mortgageAreas(live) * 0.85 ? "stop" : "info", `${n(mortgageAreas(next))} places with a mortgage share (live: ${n(mortgageAreas(live))}).`);
   const handovers = (dir: string) => (existsSync(join(dir, "offPlanHistory.json")) ? json<{ years: unknown[] } | null>(dir, "offPlanHistory.json")?.years.length ?? 0 : 0);
   if (handovers(live)) add(handovers(next) < handovers(live) ? "stop" : "info", `${handovers(next)} handover years in the off-plan history (live: ${handovers(live)}).`);
   // The mortgage share comes from matching records, so a change in how they're written would break it quietly.
-  const market = (dir: string): MarketFigures => (existsSync(join(dir, "market.json")) ? json<MarketFigures>(dir, "market.json") : { apartments: [], villas: [], prices: { apartments: [], villas: [] } });
+  const market = (dir: string): MarketFigures => (existsSync(join(dir, "market.json")) ? json<MarketFigures>(dir, "market.json") : { apartments: [], villas: [], prices: { apartments: [], villas: [] }, bands: { apartments: [], villas: [] } });
   const [oldFigures, newFigures] = [market(live), market(next)];
   for (const homes of ["apartments", "villas"] as const) {
     const [oldMarket, newMarket] = [oldFigures[homes], newFigures[homes]];

@@ -6,6 +6,7 @@ import { mapPath, marketPath } from "../areaRoute";
 import { monthLong, monthShort, num } from "../format";
 import { getLanguage, t } from "../language";
 import { against, billions, byYear, HOMES, marketHash, monthsFor, mortgageShare, offPlanShare, readHomes, readSpan, recentMonths, sameMonthLastYear, yearLine, type Homes, type MarketSpan } from "../market";
+import { MortgageBandsCard } from "./MortgageCards";
 import { PriceTrendCard } from "./PriceTrendCard";
 import { AreaShell, CopyLink, Crumbs, TITLE_ROW, ToolLink } from "./AreaView";
 
@@ -93,6 +94,7 @@ export function MarketView({ market: figures, meta }: { market: MarketFigures | 
       </section>
 
       <PriceTrendCard prices={figures.prices} homes={homes} lastMonth={last.month} />
+      <MortgageBandsCard bands={figures.bands} homes={homes} title={named(t("Estimated mortgage share by price"))} from={market.at(-12)!.month} to={last.month} />
 
       <div className="flex flex-wrap gap-2" role="group" aria-label={t("Period")}>
         <button type="button" aria-pressed={view === "months"} onClick={() => setView("months")} className={choice(view === "months")}>{t("Last 24 months")}</button>

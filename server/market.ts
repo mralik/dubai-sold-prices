@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { DATA_MODE } from "./dataMode";
 import { pageMeta } from "./areaData";
+import type { MortgageBands } from "./mortgages";
 import type { QuarterPrice } from "./priceTrend";
 
 export interface MarketMonth {
@@ -18,7 +19,7 @@ export interface MarketMonth {
 
 /** The same months in both lists, oldest first. */
 export interface MarketCounts { apartments: MarketMonth[]; villas: MarketMonth[] }
-export interface MarketFigures extends MarketCounts { /** Ready homes only, by quarter (see server/priceTrend.ts). */ prices: { apartments: QuarterPrice[]; villas: QuarterPrice[] } }
+export interface MarketFigures extends MarketCounts { /** Ready homes only, by quarter (see server/priceTrend.ts). */ prices: { apartments: QuarterPrice[]; villas: QuarterPrice[] }; /** The last 12 months, by price (see server/mortgages.ts). */ bands: MortgageBands }
 
 /** Null until data/market.ts has run, and with the sample data, which has no mortgages. */
 export function loadMarket(): MarketFigures | null {

@@ -5,6 +5,7 @@ import { areaMap, MAP_SLUG } from "./areaMap";
 import { areaSpot } from "./areaSpot";
 import { areaStanding } from "./areaStanding";
 import { onTheWay } from "./homesOnTheWay";
+import { mortgagesIn } from "./mortgages";
 import { placeKey } from "./history";
 import { loadOffPlanHistory } from "./offPlanHistory";
 import { loadPriceChanges } from "./priceChange";
@@ -24,5 +25,7 @@ export async function areaData(slug: string | null, language: "en" | "ar") {
   if (slug === null) return { meta: await pageMeta(), rows: language === "ar" ? arabicAreaList(areaList(pages)) : areaList(pages) };
   if (slug === MAP_SLUG) return { meta: await pageMeta(), map: areaMap(pages, language, await loadPriceChanges()) };
   const page = pages.find((item) => item.slug === slug);
-  return page ? { spot: areaSpot(page, pages, language), onTheWay: await onTheWay(placeKey({ kind: page.kind, name: page.place }), language), wait: loadOffPlanHistory()?.wait ?? null, meta: await pageMeta(), page: language === "ar" ? arabicAreaPage(page) : page, rentBuy: await rentBuyHome(`area:${page.slug}`), standing: areaStanding(page, pages, await loadPriceChanges(), language) } : null;
+  if (!page) return null;
+  const place = placeKey({ kind: page.kind, name: page.place });
+  return { spot: areaSpot(page, pages, language), mortgages: mortgagesIn(place), onTheWay: await onTheWay(place, language), wait: loadOffPlanHistory()?.wait ?? null, meta: await pageMeta(), page: language === "ar" ? arabicAreaPage(page) : page, rentBuy: await rentBuyHome(`area:${page.slug}`), standing: areaStanding(page, pages, await loadPriceChanges(), language) };
 }

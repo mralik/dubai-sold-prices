@@ -820,6 +820,17 @@ export const ARABIC: Record<string, string> = {
 
   // The market page
   "Market": "السوق",
+  "Estimated mortgage share by price": "نسبة الرهن التقديرية حسب السعر",
+  "Ready homes sold from {from} to {to}.": "المساكن الجاهزة المبيعة من {from} إلى {to}.",
+  "Highest at {band}: about {percent}% of ready sales had a matching mortgage.": "أعلى نسبة عند سعر {band}: نحو {percent}% من صفقات المساكن الجاهزة يقابلها رهن مسجّل.",
+  "Under {price}": "أقل من {price}",
+  "{count} of {total} ready sales": "{count} من أصل {total} صفقة جاهزة",
+  "An estimate, explained below. A share needs at least {count} ready sales.": "رقم تقديري، وطريقة حسابه موضحة أدناه. ولا تُعرض النسبة إلا مع {count} صفقة جاهزة على الأقل.",
+  "Mortgages": "الرهون",
+  "Bought with a mortgage": "مشتراة برهن عقاري",
+  "Estimated share of ready homes sold from {from} to {to}.": "النسبة التقديرية من المساكن الجاهزة المبيعة من {from} إلى {to}.",
+  "All of Dubai: {percent}%": "دبي كلها: {percent}%",
+  "A home counts when a mortgage was registered the same day for one of the same size in the same building or project. The other buyers didn't all pay cash: some loans are registered later or in another way.": "يُحسب المسكن إذا سُجل في اليوم نفسه رهن لمسكن بالمساحة نفسها في المبنى أو المشروع نفسه. ولا يعني ذلك أن بقية المشترين دفعوا نقدًا، فبعض القروض يُسجَّل لاحقًا أو بطريقة أخرى.",
   "See the whole market": "شاهد السوق كاملًا",
   "The Dubai property market, month by month": "سوق العقارات في دبي شهرًا بشهر",
   "Dubai property market: sales, off-plan and mortgages": "سوق العقارات في دبي: الصفقات والبيع على الخارطة والرهن العقاري",

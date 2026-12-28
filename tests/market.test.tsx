@@ -10,6 +10,8 @@ import type { MarketFigures, MarketMonth } from "../server/market";
 import { buildPriceTrend, type TrendSale } from "../server/priceTrend";
 import { readAreaRoute } from "../web/src/areaRoute";
 import { MarketView } from "../web/src/components/MarketView";
+import { AreaMortgageCard, bandName, bandsFor } from "../web/src/components/MortgageCards";
+import { countAreas, countBands, mortgagesIn, type ReadySale } from "../server/mortgages";
 import { setLanguage } from "../web/src/language";
 import { against, billions, byYear, monthsFor, mortgageShare, offPlanShare, priceLine, readHomes, readSpan, marketHash, yearLine } from "../web/src/market";
 
@@ -27,7 +29,8 @@ function trend(changes: number[]) { return ["2020-1", "2025-3", "2025-4", "2026-
 /** Villas are a tenth of the sales, and all of those that are ready have a mortgage. */
 const villas = market.map((month) => ({ ...month, sales: month.sales / 10, offPlan: month.offPlan / 10, value: month.value / 10, mortgaged: month.offPlan / 10 }));
 const figures: MarketFigures = { apartments: market.map((month, i) => ({ month: month.month, sales: month.sales - villas[i]!.sales, offPlan: month.offPlan - villas[i]!.offPlan, value: month.value - villas[i]!.value, mortgaged: month.mortgaged - villas[i]!.mortgaged })), villas,
-  prices: { apartments: trend([0, 30, 50, 60, 52]), villas: trend([0, 60, 100, 140, 132]) } };
+  prices: { apartments: trend([0, 30, 50, 60, 52]), villas: trend([0, 60, 100, 140, 132]) },
+  bands: { apartments: [300, 200, 150, 120, 100, 40].map((ready, i) => ({ ready, mortgaged: ready * [0.3, 0.5, 0.4, 0.4, 0.2, 0.1][i]! })), villas: [10, 100, 200, 400, 100, 60].map((ready, i) => ({ ready, mortgaged: ready * [0, 0.3, 0.7, 0.8, 0.6, 0.4][i]! })) } };
 
 describe("counting the market", () => {
   it("matches a mortgage to a sale of the same home on the same day, once", async () => {
@@ -45,13 +48,18 @@ describe("counting the market", () => {
         // Off-plan, and a sale at an unusually low price.
         row("s5", "Sales", "Sell - Pre registration", "2026-11-01", "80.00"), row("m6", "Mortgages", "Mortgage Registration", "2026-11-01", "80.00"),
         row("s6", "Sales", "Sell", "2026-11-02", "90.00"), row("m7", "Mortgages", "Mortgage Registration", "2026-11-02", "90.00"),
+        // Some areas file their homes under "Development".
+        row("s7", "Sales", "Sell Development", "2026-11-03", "75.00"), row("m8", "Mortgages", "Development Mortgage", "2026-11-03", "75.00"), row("m9", "Mortgages", "Modify Development Mortgage", "2026-11-03", "75.00"),
       ].join("\n"));
       await withDuckDb(async (db) => {
-        const sale = (id: string, day: string, registration = "ready", type = "apartment") => `('${id}', '${day}', '${registration}', 1000000, '${type}')`;
-        await db.run(`COPY (SELECT * FROM (VALUES ${[sale("s1", "2026-10-05"), sale("s2", "2026-10-06"), sale("s3", "2026-10-06", "ready", "villa"), sale("s4", "2026-10-07"), sale("s5", "2026-11-01", "off-plan"), sale("s6", "2026-11-02")].join(", ")}) t(transaction_id, instance_date, registration, price_aed, property_type)) TO '${history}' (FORMAT PARQUET)`);
+        const sale = (id: string, day: string, registration = "ready", type = "apartment") => `('${id}', '${day}', '${registration}', 1000000, '${type}', 'Marsa Dubai', NULL, 'P')`;
+        await db.run(`COPY (SELECT * FROM (VALUES ${[sale("s1", "2026-10-05"), sale("s2", "2026-10-06"), sale("s3", "2026-10-06", "ready", "villa"), sale("s4", "2026-10-07"), sale("s5", "2026-11-01", "off-plan"), sale("s6", "2026-11-02"), sale("s7", "2026-11-03")].join(", ")}) t(transaction_id, instance_date, registration, price_aed, property_type, area_name_en, master_project, project_name)) TO '${history}' (FORMAT PARQUET)`);
       });
-      expect(await countMarket(raw, history, ["s6"])).toEqual({
-        apartments: [{ month: "2026-10", sales: 3, offPlan: 0, value: 3_000_000, mortgaged: 2 }, { month: "2026-11", sales: 1, offPlan: 1, value: 1_000_000, mortgaged: 0 }],
+      const { ready, ...counts } = await countMarket(raw, history, ["s6"]);
+      expect(ready).toHaveLength(5);
+      expect(ready.filter(({ mortgaged }) => mortgaged)).toHaveLength(3);
+      expect(counts).toEqual({
+        apartments: [{ month: "2026-10", sales: 3, offPlan: 0, value: 3_000_000, mortgaged: 2 }, { month: "2026-11", sales: 2, offPlan: 1, value: 2_000_000, mortgaged: 1 }],
         // A month without any still has its row, so the two lists line up.
         villas: [{ month: "2026-10", sales: 1, offPlan: 0, value: 1_000_000, mortgaged: 0 }, { month: "2026-11", sales: 0, offPlan: 0, value: 0, mortgaged: 0 }],
       });
@@ -162,5 +170,40 @@ describe("the market page", () => {
 
   it("says so when there are no figures", () => {
     expect(renderToStaticMarkup(<MarketView market={null} meta={null} />)).toContain("sample data");
+  });
+});
+
+describe("mortgages by price and by area", () => {
+  const sold = (count: number, mortgaged: number, more: Partial<ReadySale> = {}): ReadySale[] => Array.from({ length: count }, (_, i) => ({ area_name_en: "Marsa Dubai", master_project: null, project_name: "P", property_type: "apartment", price_aed: 1_500_000, mortgaged: i < mortgaged, ...more }) as ReadySale);
+
+  it("puts a price on a boundary into the band that starts there", () => {
+    const { apartments, villas } = countBands([...sold(1, 1, { price_aed: 999_999 }), ...sold(1, 0, { price_aed: 1_000_000 }), ...sold(1, 1, { price_aed: 10_000_000, property_type: "villa" })]);
+    expect(apartments.map(({ ready }) => ready)).toEqual([1, 1, 0, 0, 0, 0]);
+    expect(villas.at(-1)).toEqual({ ready: 1, mortgaged: 1 });
+  });
+
+  it("keeps an area's apartments and villas apart, and leaves out those with under 100 ready sales", () => {
+    const all = countAreas([...sold(100, 40), ...sold(99, 90, { property_type: "villa" }), ...sold(50, 10, { area_name_en: "Mirdif" })]);
+    expect(all.places).toEqual({ "area:Marsa Dubai": { apartments: { ready: 100, mortgaged: 40 }, villas: null } });
+    expect(all.dubai).toEqual({ apartments: { ready: 150, mortgaged: 50 }, villas: { ready: 99, mortgaged: 90 } });
+    expect(mortgagesIn("area:Mirdif", all)).toBeNull();
+    const html = renderToStaticMarkup(<AreaMortgageCard figures={mortgagesIn("area:Marsa Dubai", all)!} from="2025-12" to="2026-11" />);
+    for (const text of ["40%", "40 of 100 ready sales", "All of Dubai: 33%", "didn&#x27;t all pay cash"]) expect(html).toContain(text);
+    expect(html).not.toContain("Villas");
+  });
+
+  it("shows shares by price for the chosen homes, but not from too few sales", () => {
+    expect(bandsFor(figures.bands, "all")[1]).toEqual({ ready: 300, mortgaged: 130 });
+    expect([0, 3, 5].map(bandName)).toEqual(["Under AED 1M", "AED 3M to AED 5M", "AED 10M or more"]);
+    const html = renderToStaticMarkup(<MarketView market={figures} meta={null} />);
+    expect(html).toContain("Estimated mortgage share by price");
+    expect(html).toContain("Highest at AED 3M to AED 5M: about 71% of ready sales had a matching mortgage.");
+    expect(renderToStaticMarkup(<MarketView market={{ ...figures, bands: { ...figures.bands, villas: figures.bands.villas.map(() => ({ ready: 0, mortgaged: 0 })) } }} meta={null} />)).toContain("Too few sales · 40 sales");
+  });
+
+  it("has no Latin words in Arabic", () => {
+    setLanguage("ar");
+    const all = countAreas([...sold(100, 40), ...sold(100, 90, { property_type: "villa" })]);
+    expect(renderToStaticMarkup(<AreaMortgageCard figures={mortgagesIn("area:Marsa Dubai", all)!} from="2025-12" to="2026-11" />).replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
   });
 });
