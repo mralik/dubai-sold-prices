@@ -76,22 +76,27 @@ function plannedEnds(list: { sales: number; project: RegisteredProject | undefin
   return { asOf, registered: list.filter(({ project }) => project).length, middle: progress.length < 3 ? null : Math.round(percentile(progress.sort((a, b) => a - b), 0.5)!), ends: [...ends].sort(([a], [b]) => order(a) - order(b)).map(([year, sales]) => ({ year, sales })) };
 }
 
-/** `lastRents` holds the start of each project's 5 latest rents, under its name in lower case. `to` is the last month of the records. */
-export function buildHomesOnTheWay(all: WaitingSale[], lastRents: Map<string, string[]>, to: string, rented: (place: string) => number | null, register: ProjectRegister | null = null): HomesOnTheWay {
-  const projects = new Map<string, WaitingSale[]>();
+/** The projects that aren't finished yet, with their off-plan sales. */
+function waitingProjects<Sale extends WaitingSale>(all: Sale[], lastRents: Map<string, string[]>, to: string, register: ProjectRegister | null): { key: string; launch: string; sales: Sale[] }[] {
+  const projects = new Map<string, Sale[]>();
   for (const sale of all) if (!isBlankPlaceName(sale.project_name)) push(projects, projectKey(sale.project_name), sale);
-
   const active = `${addMonths(to, 1 - QUIET_MONTHS)}-01`;
-  const places = new Map<string, Map<string, { launch: string; sales: WaitingSale[] }>>();
-  for (const [key, own] of projects) {
-    const offPlan = own.filter((sale) => sale.registration === "off-plan");
-    if (offPlan.length === 0) continue;
-    const dates = offPlan.map((sale) => sale.instance_date).sort();
+  return [...projects].flatMap(([key, own]) => {
+    const sales = own.filter((sale) => sale.registration === "off-plan");
+    if (sales.length === 0) return [];
+    const dates = sales.map((sale) => sale.instance_date).sort();
     const launch = dates[0]!;
     const official = register?.projects.get(key);
     const finished = official ? official.state !== "building" : own.filter((sale) => sale.registration === "ready" && sale.instance_date > launch).length >= FINISHED_AFTER
       || (lastRents.get(key) ?? []).filter((start) => start > launch).length >= FINISHED_AFTER;
-    if (finished || dates.at(-1)! < active) continue;
+    return finished || dates.at(-1)! < active ? [] : [{ key, launch, sales }];
+  });
+}
+
+/** `lastRents` holds the start of each project's 5 latest rents, under its name in lower case. `to` is the last month of the records. */
+export function buildHomesOnTheWay(all: WaitingSale[], lastRents: Map<string, string[]>, to: string, rented: (place: string) => number | null, register: ProjectRegister | null = null): HomesOnTheWay {
+  const places = new Map<string, Map<string, { launch: string; sales: WaitingSale[] }>>();
+  for (const { key, launch, sales: offPlan } of waitingProjects(all, lastRents, to, register)) {
     for (const sale of offPlan) {
       const communities = COMMUNITY_DEFINITIONS.filter((community) => community.values.includes(sale.master_project ?? "") || (community.projects ?? []).includes(sale.project_name));
       for (const place of [placeKey({ kind: "area", name: sale.area_name_en }), ...communities.map(({ name }) => placeKey({ kind: "community", name }))]) {
@@ -118,6 +123,28 @@ export function buildHomesOnTheWay(all: WaitingSale[], lastRents: Map<string, st
       rented: rented(place),
     }]];
   }));
+}
+
+/** All of Dubai: off-plan sales in unfinished projects, and those projects, by planned end year. */
+export interface CityCompletions { sales: number; projects: number; planned: Planned; /** Projects by the same years. */ projectEnds: Planned["ends"] }
+/** A project with both kinds of home counts once in each. */
+export interface Completions { all: CityCompletions; apartments: CityCompletions; villas: CityCompletions }
+
+/** The same projects as on the area pages. Null without a register, which has the dates. */
+export function buildCompletions(all: (WaitingSale & Pick<SaleRecord, "property_type">)[], lastRents: Map<string, string[]>, to: string, register: ProjectRegister | null): Completions | null {
+  if (!register) return null;
+  const waiting = waitingProjects(all, lastRents, to, register);
+  const count = (counts: (type: string) => boolean): CityCompletions => {
+    const list = waiting.map(({ key, sales }) => ({ project: register.projects.get(key), sales: sales.filter((sale) => counts(sale.property_type)).length })).filter(({ sales }) => sales > 0);
+    return { sales: list.reduce((sum, { sales }) => sum + sales, 0), projects: list.length, planned: plannedEnds(list, register.asOf), projectEnds: plannedEnds(list.map(({ project }) => ({ project, sales: 1 })), register.asOf).ends };
+  };
+  return { all: count(() => true), apartments: count((type) => type === "apartment"), villas: count((type) => type !== "apartment") };
+}
+
+/** Null without a register, and with the sample data. */
+export function loadCompletions(): Completions | null {
+  const file = new URL("../data/processed/completions.json", import.meta.url);
+  return DATA_MODE === "dld" && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) as Completions | null : null;
 }
 
 /** Empty until data/homesOnTheWay.ts has run, and with the sample data, which covers too few years. */

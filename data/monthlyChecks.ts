@@ -7,7 +7,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { HomesOnTheWay } from "../server/homesOnTheWay";
+import type { Completions, HomesOnTheWay } from "../server/homesOnTheWay";
 import type { ServiceCharges } from "../server/serviceCharges";
 import type { MarketFigures, MarketMonth } from "../server/market";
 import type { AreaMortgages } from "../server/mortgages";
@@ -148,6 +148,11 @@ export async function compareWithLive(live: string, next: string, places: string
   if (oldRegister && !newRegister) add("stop", "The live data uses the project register, but the new data has none. Put the newest projects_*.csv in data/raw/.");
   else if (newRegister && newRegister.slice(0, 7) <= after.to) add("warn", `The project register is from ${newRegister}, but sales end in ${after.to}. Download the newest one too, or publish with older project progress.`);
   else if (newRegister) add("info", `The project register is from ${newRegister}.`);
+  const upcoming = (dir: string) => (existsSync(join(dir, "completions.json")) ? json<Completions | null>(dir, "completions.json")?.all.sales ?? 0 : 0);
+  if (upcoming(live)) {
+    const ratio = upcoming(next) / upcoming(live);
+    limit(ratio, [0.8, 0.9, 1.1, 1.25], `${n(upcoming(next))} off-plan sales in unfinished projects on the market page (${change(ratio)}).`);
+  }
   const charged = (dir: string) => (existsSync(join(dir, "serviceCharges.json")) ? Object.keys(json<ServiceCharges | null>(dir, "serviceCharges.json")?.buildings ?? {}).length : 0);
   if (charged(live)) add(charged(next) < charged(live) * 0.85 ? "stop" : "info", `${n(charged(next))} buildings with a service charge (live: ${n(charged(live))}).${charged(next) ? "" : " Put the newest oa_service_charges_*.csv in data/raw/."}`);
   const chargesDate = exportedOn(next, "serviceCharges.json");

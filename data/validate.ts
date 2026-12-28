@@ -315,6 +315,20 @@ async function main() {
         OR (project NOT IN (SELECT project FROM official) AND project NOT IN (SELECT project FROM ready) AND project NOT IN (SELECT project FROM let))) GROUP BY 1 HAVING count(*) >= ${MIN_ON_THE_WAY}`));
   const wrong = unfinished.filter((row) => { const own = waiting.find(([place]) => place === row.place)?.[1]; return own?.sales !== Number(row.sales) || own.projects !== Number(row.projects); });
   if (waiting.length !== unfinished.length || wrong.length) throw new Error(`Homes on the way validation failed: ${waiting.length} areas, SQL says ${unfinished.length}. Different: ${JSON.stringify(wrong.slice(0, 3))}. Run npm run data:rents.`);
+  // Upcoming completions on the market page: every year, for apartments and villas apart, from the raw register.
+  const { loadCompletions } = await import("../server/homesOnTheWay");
+  const completions = loadCompletions();
+  if (register) {
+    const counted = await withDuckDb((db) => rows(db, `WITH official AS (${official}), dates AS (SELECT lower(trim(t.project_name_en)) AS project, any_value(p.project_end_date)[1:10] AS ends FROM read_csv(${sqlString(newestExportGlob(resolve("data/raw"), rawNames))}, all_varchar=true, header=true) t
+          JOIN read_csv(${sqlString(register.path)}, all_varchar=true, header=true) p ON p.project_number::DOUBLE = t.project_number::DOUBLE WHERE t.trans_group_en='Sales' GROUP BY 1),
+        s AS (SELECT lower(trim(project_name)) AS project, property_type, instance_date AS d FROM read_parquet(${sqlString(historyFile)}) WHERE registration='off-plan'),
+        active AS (SELECT project FROM s GROUP BY 1 HAVING max(d) >= '${addMonths(latest, 1 - QUIET_MONTHS)}-01')
+      SELECT CASE WHEN property_type='apartment' THEN 'apartments' ELSE 'villas' END AS kind, CASE WHEN ends < '${register.exportedOn}' THEN 'past' ELSE ends[1:4] END AS year, count(*)::INT AS sales, count(DISTINCT project)::INT AS projects
+      FROM s JOIN official USING (project) JOIN active USING (project) JOIN dates USING (project) WHERE status IN ('ACTIVE', 'NOT_STARTED', 'PENDING', 'CONDITIONAL_ACTIVATING') AND ends IS NOT NULL AND ends <> '' GROUP BY 1, 2`));
+    const own = (["apartments", "villas"] as const).flatMap((kind) => (completions?.[kind].planned.ends ?? []).filter(({ year }) => year !== "none").map(({ year, sales }) => ({ kind, year: String(year), sales, projects: completions![kind].projectEnds.find((item) => item.year === year)?.sales })));
+    const wrongYears = own.filter((year) => { const row = counted.find((item) => item.kind === year.kind && item.year === year.year); return Number(row?.sales) !== year.sales || Number(row?.projects) !== year.projects; });
+    if (own.length === 0 || own.length !== counted.length || wrongYears.length) throw new Error(`Upcoming completions differ: ${own.length} years, SQL says ${counted.length}. Different: ${JSON.stringify(wrongYears.slice(0, 3))}. Run npm run data:rents.`);
+  }
   // Construction progress on building pages: read again from the raw register, for names that need no tidying.
   const { loadOfficialProjects } = await import("../server/officialProjects");
   const officialProjects = loadOfficialProjects();
@@ -402,7 +416,7 @@ async function main() {
   if (leftOver.length !== priceQuarters.length || !leftOver.length || wrongQuarters.length) throw new Error(`Price trend validation failed: ${leftOver.length} of ${priceQuarters.length} quarters found. Different: ${JSON.stringify(wrongQuarters.slice(0, 3))}. Run npm run data:market.`);
   console.log(`Price trend: ${leftOver.length} quarters fit the sales, with at most ${(Math.max(...leftOver.map((row) => Math.abs(Number(row.gap)))) * 100).toFixed(2)}% left over.`);
   console.table(comparisons);
-  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, homes on the way in " + unfinished.length + " areas, construction progress of " + progressChecked + " projects, service charges of " + chargesChecked + " buildings, " + historyChecked + ", and " + rentsChecked + ".");
+  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, homes on the way in " + unfinished.length + " areas, upcoming completions by year, construction progress of " + progressChecked + " projects, service charges of " + chargesChecked + " buildings, " + historyChecked + ", and " + rentsChecked + ".");
 }
 
 main().catch((error: unknown) => {

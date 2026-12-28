@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { buildHomesOnTheWay, type OnTheWayFigures, type RegisteredProject, type WaitingSale } from "../server/homesOnTheWay";
+import { buildCompletions, buildHomesOnTheWay, type CityCompletions, type OnTheWayFigures, type RegisteredProject, type WaitingSale } from "../server/homesOnTheWay";
 import { stateOf } from "../data/projects";
+import { busiestYear, CompletionsCard } from "../web/src/components/CompletionsCard";
 import { endRows, launchRows, OnTheWayCard } from "../web/src/components/OnTheWayCard";
 import { setLanguage } from "../web/src/language";
 
@@ -97,5 +98,37 @@ describe("the card", () => {
     setLanguage("ar");
     const html = renderToStaticMarkup(<OnTheWayCard figures={{ ...figures, planned }} wait={3.3} />);
     expect(html.replace(/<bdi>[^<]*<\/bdi>/g, "").replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
+  });
+});
+
+describe("upcoming completions across Dubai", () => {
+  const register = { asOf: "2026-12-01", projects: new Map<string, RegisteredProject>([
+    ["a", { state: "building", progress: 80, planned: "2026-12-31" }], ["b", { state: "building", progress: 20, planned: "2027-06-30" }], ["c", { state: "building", progress: 10, planned: "2027-09-30" }],
+    ["d", { state: "finished", progress: 100, planned: "2027-01-01" }], ["e", { state: "building", progress: 50, planned: "2025-01-01" }],
+  ]) };
+  const of = (type: "apartment" | "villa", list: WaitingSale[]) => list.map((sale) => ({ ...sale, property_type: type }));
+  const all = [...of("apartment", [...sales(6, "2026-01-01", "A"), ...sales(8, "2026-01-01", "B"), ...sales(9, "2026-01-01", "C"), ...sales(50, "2026-01-01", "D"), ...sales(3, "2026-01-01", "E", "off-plan", { area_name_en: "Business Bay" })]), ...of("villa", sales(2, "2026-01-01", "B"))];
+  const found = buildCompletions(all, new Map(), "2026-11", register)!;
+
+  it("counts sales and projects by year, for each kind of home", () => {
+    expect(found.all).toMatchObject({ sales: 28, projects: 4, planned: { ends: [{ year: "past", sales: 3 }, { year: 2026, sales: 6 }, { year: 2027, sales: 19 }] }, projectEnds: [{ year: "past", sales: 1 }, { year: 2026, sales: 1 }, { year: 2027, sales: 2 }] });
+    expect([found.apartments.sales, found.villas.sales, found.villas.projects]).toEqual([26, 2, 1]);
+    expect(buildCompletions(all, new Map(), "2026-11", null)).toBeNull();
+  });
+
+  it("names the year with the most, not dates that have passed", () => {
+    expect(busiestYear(found.all)).toEqual({ year: 2027, sales: 19, projects: 2 });
+    expect(busiestYear(found.villas)).toBeNull();
+  });
+
+  const card = (figures: CityCompletions) => renderToStaticMarkup(<CompletionsCard figures={figures} title="Upcoming completions" />);
+  it("shows each year with its projects, the source and what isn't counted", () => {
+    for (const text of ["in 4 projects", "planned for 2027: 19 sales in 2 projects", "Rest of 2026", "6 sales · 1 project<", "19 sales · 2 projects", "Date has passed", "https://data.dubai/en/l/467654", "1 Dec 2026"]) expect(card(found.all)).toContain(text);
+    expect(card(found.all)).not.toMatch(/null|NaN|undefined|\blate\b/);
+  });
+
+  it("leaves no English in Arabic", () => {
+    setLanguage("ar");
+    expect(renderToStaticMarkup(<CompletionsCard figures={found.all} title="" />).replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
   });
 });

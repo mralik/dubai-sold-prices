@@ -12,7 +12,7 @@ import type { FindPlace } from "../../server/findArea";
 import type { MarketFigures } from "../../server/market";
 import type { MortgageFigures } from "../../server/mortgages";
 import type { SalesPlace } from "../../server/saleRows";
-import type { OnTheWayFigures } from "../../server/homesOnTheWay";
+import type { Completions, OnTheWayFigures } from "../../server/homesOnTheWay";
 import type { OffPlanHistory } from "../../server/offPlanHistory";
 import type { RentBuyPlace } from "../../server/rentOrBuy";
 import { salesPath } from "./sales";
@@ -33,7 +33,7 @@ import { AreaListView, type PlaceRow } from "./components/AreaListView";
 import { AreaShell, AreaView, Crumbs } from "./components/AreaView";
 import { ErrorState } from "./components/States";
 
-export type AreaData = { meta: PageMeta } & ({ page: AreaPage; spot: AreaSpot | null; mortgages: MortgageFigures | null; onTheWay: OnTheWayFigures | null; /** The usual time from first sale to handover, in years. */ wait: number | null; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { aboutData: true } | { legal: "privacy" | "terms" } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; /** The area and building on the sales page, if it lists exactly the same sales. */ sales: [area: string, building: string] | null; standing: HomeStanding[]; /** The buildings to compare with, for each kind of home. */ closest: Record<string, string[]> } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[]; offPlanHistory: OffPlanHistory | null } | { market: MarketFigures | null } | { salesPlaces: SalesPlace[] } | { notFound: true });
+export type AreaData = { meta: PageMeta } & ({ page: AreaPage; spot: AreaSpot | null; mortgages: MortgageFigures | null; onTheWay: OnTheWayFigures | null; /** The usual time from first sale to handover, in years. */ wait: number | null; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { aboutData: true } | { legal: "privacy" | "terms" } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; /** The area and building on the sales page, if it lists exactly the same sales. */ sales: [area: string, building: string] | null; standing: HomeStanding[]; /** The buildings to compare with, for each kind of home. */ closest: Record<string, string[]> } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[]; offPlanHistory: OffPlanHistory | null } | { market: MarketFigures | null; completions: Completions | null } | { salesPlaces: SalesPlace[] } | { notFound: true });
 
 /** The figures written into the page, if there are any. */
 export function embeddedAreaData(): AreaData | null {
@@ -49,7 +49,7 @@ export function AreaContent({ data }: { data: AreaData }) {
   if ("calculator" in data) return <RentBuyView places={data.calculator} meta={data.meta} />;
   if ("compare" in data) return <CompareView compare={data.compare} meta={data.meta} />;
   if ("find" in data) return <FindView places={data.find} history={data.offPlanHistory} meta={data.meta} />;
-  if ("market" in data) return <MarketView market={data.market} meta={data.meta} />;
+  if ("market" in data) return <MarketView market={data.market} completions={data.completions} meta={data.meta} />;
   if ("aboutData" in data) return <AboutDataView meta={data.meta} />;
   if ("legal" in data) return data.legal === "privacy" ? <PrivacyView meta={data.meta} /> : <TermsView meta={data.meta} />;
   if ("salesPlaces" in data) return <SalesView places={data.salesPlaces} meta={data.meta} />;

@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { DATA_MODE } from "./dataMode";
 import { pageMeta } from "./areaData";
+import { loadCompletions } from "./homesOnTheWay";
 import type { MortgageBands } from "./mortgages";
 import type { QuarterPrice } from "./priceTrend";
 
@@ -28,5 +29,5 @@ export function loadMarket(): MarketFigures | null {
 }
 
 export async function marketData() {
-  return { meta: await pageMeta(), market: loadMarket() };
+  return { meta: await pageMeta(), market: loadMarket(), completions: loadCompletions() };
 }

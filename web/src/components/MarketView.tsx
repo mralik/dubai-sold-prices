@@ -1,11 +1,13 @@
 import { BarChart3, Building2, ChevronDown, Coins, Info, Landmark, Map as MapIcon, Percent } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
+import type { Completions } from "../../../server/homesOnTheWay";
 import type { MarketFigures, MarketMonth } from "../../../server/market";
 import type { PageMeta } from "../api";
 import { mapPath, marketPath } from "../areaRoute";
 import { monthLong, monthShort, num } from "../format";
 import { getLanguage, t } from "../language";
 import { against, billions, byYear, HOMES, marketHash, monthsFor, mortgageShare, offPlanShare, readHomes, readSpan, recentMonths, sameMonthLastYear, yearLine, type Homes, type MarketSpan } from "../market";
+import { CompletionsCard } from "./CompletionsCard";
 import { MortgageBandsCard } from "./MortgageCards";
 import { PriceTrendCard } from "./PriceTrendCard";
 import { AreaShell, CopyLink, Crumbs, TITLE_ROW, ToolLink } from "./AreaView";
@@ -13,7 +15,7 @@ import { AreaShell, CopyLink, Crumbs, TITLE_ROW, ToolLink } from "./AreaView";
 const MarketChart = lazy(() => import("./MarketCharts").then((module) => ({ default: module.MarketChart })));
 
 /** The whole of Dubai by month and by year: sales, the off-plan share and the mortgage share. */
-export function MarketView({ market: figures, meta }: { market: MarketFigures | null; meta: PageMeta | null }) {
+export function MarketView({ market: figures, completions = null, meta }: { market: MarketFigures | null; completions?: Completions | null; meta: PageMeta | null }) {
   const [homes, setHomes] = useState<Homes>(() => (typeof window === "undefined" ? "all" : readHomes(window.location.hash)));
   const [view, setView] = useState<MarketSpan>(() => (typeof window === "undefined" ? "months" : readSpan(window.location.hash)));
   const [tableOpen, setTableOpen] = useState(false);
@@ -95,6 +97,7 @@ export function MarketView({ market: figures, meta }: { market: MarketFigures | 
 
       <PriceTrendCard prices={figures.prices} homes={homes} lastMonth={last.month} />
       <MortgageBandsCard bands={figures.bands} homes={homes} title={named(t("Estimated mortgage share by price"))} from={market.at(-12)!.month} to={last.month} />
+      {completions && completions[homes].sales > 0 && <CompletionsCard figures={completions[homes]} title={named(t("Upcoming completions"))} />}
 
       <div className="flex flex-wrap gap-2" role="group" aria-label={t("Period")}>
         <button type="button" aria-pressed={view === "months"} onClick={() => setView("months")} className={choice(view === "months")}>{t("Last 24 months")}</button>

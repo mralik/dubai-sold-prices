@@ -1,5 +1,6 @@
 // Works out how many off-plan homes sold in each area aren't handed over yet (see server/homesOnTheWay.ts):
 //   data/processed/homesOnTheWay.json
+//   data/processed/completions.json     the same for all of Dubai, by planned end year, for the market page
 // and saves the official record of each building's project (see server/officialProjects.ts):
 //   data/processed/officialProjects.json
 // and the approved service charge of each building (see server/serviceCharges.ts):
@@ -18,12 +19,12 @@ import { readServiceCharges } from "./serviceCharges";
 
 export async function writeHomesOnTheWay(): Promise<void> {
   // Loaded late: it needs the building files, which an update may just have written.
-  const { buildHomesOnTheWay, FINISHED_AFTER } = await import("../server/homesOnTheWay");
-  type Sales = Parameters<typeof buildHomesOnTheWay>[0];
+  const { buildCompletions, buildHomesOnTheWay, FINISHED_AFTER } = await import("../server/homesOnTheWay");
+  type Sales = Parameters<typeof buildCompletions>[0];
   const file = (name: string) => resolve("data/processed", name);
   const { to } = JSON.parse(await readFile(file("sales.parquet.meta.json"), "utf8")) as { to: string };
   const { sales, rents } = await withDuckDb(async (db) => ({
-    sales: await rows(db, `SELECT instance_date, area_name_en, master_project, project_name, registration FROM read_parquet(${sqlString(file("sales.history.parquet"))})`) as unknown as Sales,
+    sales: await rows(db, `SELECT instance_date, area_name_en, master_project, project_name, registration, property_type FROM read_parquet(${sqlString(file("sales.history.parquet"))})`) as unknown as Sales,
     rents: existsSync(file("rents.parquet")) ? await rows(db, `SELECT lower(trim(project)) AS project, max(start_date, ${FINISHED_AFTER}) AS starts FROM read_parquet(${sqlString(file("rents.parquet"))}) WHERE trim(project) <> '' GROUP BY 1`) as { project: string; starts: string[] }[] : [],
   }));
   const figures = existsSync(file("rentFigures.json")) ? JSON.parse(await readFile(file("rentFigures.json"), "utf8")) as Record<string, RentPlace> : {};
@@ -33,9 +34,10 @@ export async function writeHomesOnTheWay(): Promise<void> {
   };
   const read = await readProjectRegister();
   if (!read) console.warn("No project register in data/raw/, so finished projects are found from the sales and rents alone.");
-  const found = buildHomesOnTheWay(sales, new Map(rents.map(({ project, starts }) => [project, starts])), to, rented, read?.register);
+  const lastRents = new Map(rents.map(({ project, starts }) => [project, starts]));
+  const found = buildHomesOnTheWay(sales, lastRents, to, rented, read?.register);
   const charges = await readServiceCharges(read?.official ?? null);
-  for (const [name, data] of [["homesOnTheWay.json", found], ["officialProjects.json", read?.official ?? null], ["serviceCharges.json", charges]] as const) {
+  for (const [name, data] of [["homesOnTheWay.json", found], ["officialProjects.json", read?.official ?? null], ["serviceCharges.json", charges], ["completions.json", buildCompletions(sales, lastRents, to, read?.register ?? null)]] as const) {
     await writeFile(`${file(name)}.tmp`, JSON.stringify(data), "utf8");
     await rename(`${file(name)}.tmp`, file(name));
   }

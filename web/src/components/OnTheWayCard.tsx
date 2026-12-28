@@ -18,10 +18,11 @@ export function launchRows(launches: OnTheWayFigures["launches"]): { label: stri
 
 /** The year of the register and the three after it are shown one by one. Later ones share a row. */
 export function endRows({ asOf, ends }: NonNullable<OnTheWayFigures["planned"]>): { label: string; sales: number }[] {
-  const last = Number(asOf.slice(0, 4)) + 4;
+  const current = Number(asOf.slice(0, 4));
+  const last = current + 4;
   const later = ends.reduce((sum, { year, sales }) => sum + (typeof year === "number" && year >= last ? sales : 0), 0);
   const labels = { past: t("Date has passed"), none: t("No date given") };
-  const rows = ends.filter(({ year }) => typeof year !== "number" || year < last).map(({ year, sales }) => ({ label: typeof year === "number" ? String(year) : labels[year], sales }));
+  const rows = ends.filter(({ year }) => typeof year !== "number" || year < last).map(({ year, sales }) => ({ label: typeof year !== "number" ? labels[year] : year === current ? t("Rest of {year}", { year }) : String(year), sales }));
   if (later) rows.splice(ends.at(-1)!.year === "none" ? -1 : rows.length, 0, { label: t("{year} or later", { year: last }), sales: later });
   return rows;
 }
