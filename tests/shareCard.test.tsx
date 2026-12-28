@@ -61,8 +61,10 @@ describe("share card", () => {
     const answer = renderToStaticMarkup(createElement(AnswerCard, { result }));
     expect(card).toContain(result.registrationSplit!.offPlan.line);
     expect(card).toContain(result.registrationSplit!.ready.line);
-    expect(answer).toContain(result.registrationSplit!.offPlan.line);
-    expect(answer).toContain(result.registrationSplit!.ready.line);
+    // The answer has them as two tiles, with the same words.
+    const words = answer.replace(/<[^>]+>/g, "|").replace(/\u00a0/g, " ");
+    for (const { line } of [result.registrationSplit!.ready, result.registrationSplit!.offPlan]) for (const part of line.split(" · ")) expect(words).toContain(part);
+    expect(answer.indexOf('data-split-line="ready"')).toBeLessThan(answer.indexOf('data-split-line="off-plan"'));
   });
 
   it("stays hidden when the answer is unsupported or has no sales", () => {

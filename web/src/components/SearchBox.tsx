@@ -14,7 +14,7 @@ export function SearchBox({ value, onChange, onSubmit, loading }: Props) {
   const language = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   // From the fullest to the shortest. The box shows the first that fits, so none is cut off.
-  const hints = [t("Ask anything, e.g. 2-bed in JVC, or a building name"), t("Ask anything, e.g. 2-bed in JVC"), t("e.g. 2-bed in JVC")];
+  const hints = [t("Search prices, rents, areas or buildings, e.g. 2-bed in JVC"), t("Search prices, rents or areas, e.g. 2-bed in JVC"), t("Search homes, e.g. 2-bed in JVC"), t("e.g. 2-bed in JVC")];
   const [fits, setFits] = useState(hints.length - 1);
   const all = hints.join("\n");
 
@@ -27,7 +27,7 @@ export function SearchBox({ value, onChange, onSubmit, loading }: Props) {
       pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const room = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       const first = all.split("\n").findIndex((hint) => pen.measureText(hint).width <= room);
-      setFits(first === -1 ? 2 : first);
+      setFits(first === -1 ? all.split("\n").length - 1 : first);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(input);

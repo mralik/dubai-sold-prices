@@ -5,6 +5,7 @@
 // so a visit reads no database rows and runs no Worker code. Locally they come
 // from /api/areas (server/dev.ts).
 
+import { loadAreaMortgages } from "./mortgages";
 import { percentile } from "./aggregate";
 import { AREAS } from "./areas";
 import { arabicHomes } from "./arabic/homes";
@@ -303,11 +304,13 @@ const spotOf = (page: AreaPage) => {
   return { x: Math.round(x), y: Math.round(y), sales: home.ready.count, psf: home.ready.psf };
 };
 
-export const areaDirectory = (pages: AreaPage[]) => pages.map((page) => ({
+export const areaDirectory = (pages: AreaPage[], mortgages = loadAreaMortgages()) => pages.map((page) => ({
   slug: page.slug, name: page.name, arabicName: page.arabicName,
   // An official name that needs explaining isn't one people look for.
   wellKnown: page.subtitle === null,
   spot: spotOf(page),
+  /** Its page has an estimated mortgage share. */
+  mortgages: mortgages?.places[`${page.kind}:${page.place}`] !== undefined,
   places: [`${page.kind}:${page.place}`, ...(page.kind === "community" ? page.official.filter((area) => !pages.some((other) => other.place === area)).map((area) => `area:${area}`) : [])],
 }));
 

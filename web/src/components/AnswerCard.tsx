@@ -46,6 +46,28 @@ function PriceAnswer({ result, check }: { result: AskResult; check: NonNullable<
   );
 }
 
+/** The two kinds of sale side by side, because the figure above mixes them and they often cost different amounts. */
+function SplitTiles({ split }: { split: NonNullable<AskResult["registrationSplit"]> }) {
+  return (
+    <div className="mt-5">
+      <p className="text-sm text-ink-400">{t("That mixes ready and off-plan homes. Apart, they were:")}</p>
+      <dl className="mt-2.5 grid max-w-2xl grid-cols-2 gap-3">
+        {([["ready", split.ready.line], ["off-plan", split.offPlan.line]] as const).map(([kind, line]) => {
+          // "Ready · AED 1.51M · 597 sales", already in the page's language.
+          const [label, figure, count] = line.split(" · ");
+          return (
+            <div key={kind} data-split-line={kind} className="min-w-0 rounded-xl border border-line/10 bg-line/[0.03] px-3 py-3.5 sm:px-4">
+              <dt className="text-sm font-semibold text-ink-300">{label}</dt>
+              <dd className="mt-1 font-display text-xl font-bold tracking-tight text-ink-100 tabular-nums sm:text-2xl rtl:max-sm:text-base">{keepAmounts(figure ?? "")}</dd>
+              <dd className="mt-0.5 text-xs text-ink-400">{count}</dd>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  );
+}
+
 export function AnswerCard({ result }: { result: AskResult }) {
   const { answer, warnings, planner, summary } = result;
   if (!answer) return null;
@@ -68,10 +90,7 @@ export function AnswerCard({ result }: { result: AskResult }) {
         {phoneMetric && <p className="mt-4 font-display text-4xl leading-none font-extrabold tracking-tight text-gold-200 sm:hidden">{phoneMetric}</p>}
         {check ? <PriceAnswer result={result} check={check} /> : <p className={`leading-relaxed text-pretty text-ink-100 ${phoneMetric ? "mt-3 text-base sm:mt-4 sm:font-display sm:text-3xl sm:leading-snug sm:font-semibold sm:tracking-tight" : "mt-4 font-display text-xl leading-snug font-semibold tracking-tight sm:text-3xl"}`}>{keepAmounts(answer.headline)}</p>}
         {result.registrationSplit && (
-          <ul className="mt-4 space-y-1 text-base text-ink-200 sm:text-lg">
-            <li data-split-line="off-plan">{result.registrationSplit.offPlan.line}</li>
-            <li data-split-line="ready">{result.registrationSplit.ready.line}</li>
-          </ul>
+          <SplitTiles split={result.registrationSplit} />
         )}
         {details.length > 0 && (
           <ul className="mt-4 space-y-2 text-ink-300">

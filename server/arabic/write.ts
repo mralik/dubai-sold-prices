@@ -299,6 +299,7 @@ const SENTENCES: [RegExp, Write][] = [
 
   // Questions the data can't answer (demoPlanner.ts, ask.ts)
   rule("I can only report past sales and rents, not predict the future\\.", () => "أعرض المبيعات والإيجارات السابقة فقط، ولا أتوقع المستقبل."),
+  rule("Search can't answer mortgage questions, because the records don't say how a buyer paid\\. This site does estimate how many ready homes were bought with a mortgage\\.", () => "لا يجيب البحث عن أسئلة الرهن العقاري، لأن السجلات لا تذكر كيف دفع المشتري. لكن الموقع يقدّر نسبة المساكن الجاهزة المشتراة برهن عقاري."),
   rule("This data only covers sales transactions\\.", () => "تغطي هذه البيانات صفقات البيع فقط."),
   rule("I can show past sale prices, but I can't give investment advice\\.", () => "يمكنني عرض أسعار البيع السابقة، لكن لا يمكنني تقديم نصائح استثمارية."),
   rule("This data only covers sale prices and rents, not fees or charges\\.", () => "تغطي هذه البيانات أسعار البيع والإيجارات فقط، لا الرسوم."),

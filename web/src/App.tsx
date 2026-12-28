@@ -282,7 +282,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
           {!loading && !error && result && (
             <div className={`flex flex-col gap-5 transition-opacity ${refreshing ? "opacity-50" : ""}`}>
             {result.unsupported ? (
-              <UnsupportedState result={result} onPick={(q) => void submit(q)} />
+              <UnsupportedState result={result} areas={meta?.areaPages ?? []} onPick={(q) => void submit(q)} />
             ) : (
               <>
                 {staleData && <StaleDataNotice dataVersion={staleData} onLatest={() => meta && setLinkData(meta.dataTo)} />}

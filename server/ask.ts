@@ -13,7 +13,7 @@ import { buildingPageFor, type BuildingLink } from "./buildingDirectory";
 import { buildingKey, loadBuildingSales, mergeSales, tidyName } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
-import { asksAboutPrice, asksWithLimits, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, unusedPhrases } from "./demoPlanner";
+import { asksAboutPrice, asksWithLimits, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, unusedPhrases, MORTGAGE_REASON } from "./demoPlanner";
 import { applyFilters, filterChoices } from "./applyFilters";
 import { hasFilters, type FilterChoices, type Filters } from "./filters";
 import { assist, ASSIST_MODEL, assistantReady, isUnsure } from "./assist";
@@ -48,6 +48,8 @@ export interface AskResult {
   unsupported: string | null;
   /** Questions to try instead, when a building name was unclear. */
   suggestions?: string[];
+  /** For a mortgage question: the place it names, such as "area:Mirdif", or null. Its page may have an estimate. */
+  mortgagePlace?: string | null;
   /** True when the suggestions are other questions, not choices for an unclear name. */
   suggestionsRelated?: boolean;
   sql: string | null;
@@ -251,6 +253,11 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     const similar = plan.unsupportedReason.startsWith("I don't recognise") ? similarPlaces(question) : [];
     if (similar.length) return { ...refused, suggestions: similar };
     const related = relatedQuestions(question);
+    if (plan.unsupportedReason === MORTGAGE_REASON) {
+      const named = related.length ? demoPlan(related[0]!) : null;
+      const places = named ? [...named.areas.map((name) => `area:${name}`), ...named.communities.map((name) => `community:${name}`)] : [];
+      return { ...refused, suggestions: related, suggestionsRelated: true, mortgagePlace: places.length === 1 ? places[0]! : null };
+    }
     return related.length ? { ...refused, suggestions: related, suggestionsRelated: true } : refused;
   }
 

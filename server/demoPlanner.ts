@@ -14,9 +14,13 @@ const DATA_END = DATA_INFO.to;
 
 const NUMBER_WORDS: Record<string, string> = { one: "1", two: "2", three: "3", four: "4", five: "5" };
 
+/** The page shows links to the estimates under this (web/src/components/States.tsx). */
+export const MORTGAGE_REASON = "Search can't answer mortgage questions, because the records don't say how a buyer paid. This site does estimate how many ready homes were bought with a mortgage.";
+
 const UNSUPPORTED: [RegExp, string][] = [
   [/\b(predict|prediction|forecast|will .*\b(rise|fall|go up|go down|increase|drop)|next year|in the future)\b/, "I can only report past sales and rents, not predict the future."],
-  [/\b(mortgage|mortgages|loan|gift)\b/, "This data only covers sales transactions."],
+  [/\b(?:mortgag\w*|loans?|cash (?:buy(?:er|ing)s?|purchases?|sales?|deals?|transactions?)|all[- ]cash|(?:pay|pays|paid|paying|buy|buying|bought|purchased) (?:in |with |by |for )?cash)\b/, MORTGAGE_REASON],
+  [/\bgift\b/, "This data only covers sales transactions."],
   [/\b(buy|invest|good investment|should i)\b/, "I can show past sale prices, but I can't give investment advice."],
   [/\b(service charges?|maintenance (?:charges?|fees?)|fees?)\b/, "This data only covers sale prices and rents, not fees or charges."],
   [/\bwho\s+(?:bought|buys|sold|sells|owns?|is (?:buying|selling))\b/, "The sales records don't identify buyers, sellers or owners."],
