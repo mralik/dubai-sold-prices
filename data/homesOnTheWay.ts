@@ -5,6 +5,8 @@
 //   data/processed/officialProjects.json
 // and the approved service charge of each building (see server/serviceCharges.ts):
 //   data/processed/serviceCharges.json
+// and the number of homes in each building (see server/buildingHomes.ts):
+//   data/processed/buildingHomes.json
 //
 //   tsx data/homesOnTheWay.ts     (npm run data:history, data:rents and data:update run this too)
 
@@ -13,6 +15,7 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { RECENT, type RentPlace } from "../server/rents";
+import { readBuildingHomes } from "./buildingHomes";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 import { readProjectRegister } from "./projects";
 import { readServiceCharges } from "./serviceCharges";
@@ -36,8 +39,8 @@ export async function writeHomesOnTheWay(): Promise<void> {
   if (!read) console.warn("No project register in data/raw/, so finished projects are found from the sales and rents alone.");
   const lastRents = new Map(rents.map(({ project, starts }) => [project, starts]));
   const found = buildHomesOnTheWay(sales, lastRents, to, rented, read?.register);
-  const charges = await readServiceCharges(read?.official ?? null);
-  for (const [name, data] of [["homesOnTheWay.json", found], ["officialProjects.json", read?.official ?? null], ["serviceCharges.json", charges], ["completions.json", buildCompletions(sales, lastRents, to, read?.register ?? null)]] as const) {
+  const [charges, homes] = [await readServiceCharges(read?.official ?? null), await readBuildingHomes(read?.official ?? null)];
+  for (const [name, data] of [["homesOnTheWay.json", found], ["officialProjects.json", read?.official ?? null], ["serviceCharges.json", charges], ["buildingHomes.json", homes], ["completions.json", buildCompletions(sales, lastRents, to, read?.register ?? null)]] as const) {
     await writeFile(`${file(name)}.tmp`, JSON.stringify(data), "utf8");
     await rename(`${file(name)}.tmp`, file(name));
   }

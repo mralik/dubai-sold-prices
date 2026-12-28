@@ -43,3 +43,25 @@ export function newestChargesFile(dir: string, fileNames: string[]): { path: str
   const name = fileNames.filter((file) => CHARGES_FILE.test(file)).sort().at(-1);
   return name ? { path: resolve(dir, name), exportedOn: CHARGES_FILE.exec(name)![1]! } : null;
 }
+
+const UNITS_FILE = /^units_((\d{4}-\d{2}-\d{2})_\d{2}-\d{2}-\d{2})_\d+\.csv$/;
+
+/** Every part of the newest list of units, or none. */
+export function newestUnitsCsvs(fileNames: string[]): string[] {
+  const stamp = fileNames.flatMap((name) => UNITS_FILE.exec(name)?.[1] ?? []).sort().at(-1);
+  return stamp ? fileNames.filter((name) => UNITS_FILE.exec(name)?.[1] === stamp).sort() : [];
+}
+
+/** One pattern for the newest list of units and the day it was exported, or null when there is none. */
+export function newestUnitsGlob(dir: string, fileNames: string[]): { path: string; exportedOn: string } | null {
+  const match = UNITS_FILE.exec(newestUnitsCsvs(fileNames)[0] ?? "");
+  return match ? { path: resolve(dir, `units_${match[1]}_*.csv`), exportedOn: match[2]! } : null;
+}
+
+const BUILDINGS_FILE = /^buildings_(\d{4}-\d{2}-\d{2})_\d{2}-\d{2}-\d{2}_\d+\.csv$/;
+
+/** The newest list of buildings and the day it was exported, or null when there is none. */
+export function newestBuildingsFile(dir: string, fileNames: string[]): { path: string; exportedOn: string } | null {
+  const name = fileNames.filter((file) => BUILDINGS_FILE.test(file)).sort().at(-1);
+  return name ? { path: resolve(dir, name), exportedOn: BUILDINGS_FILE.exec(name)![1]! } : null;
+}

@@ -8,11 +8,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Completions, HomesOnTheWay } from "../server/homesOnTheWay";
+import type { BuildingHomes } from "../server/buildingHomes";
 import type { ServiceCharges } from "../server/serviceCharges";
 import type { MarketFigures, MarketMonth } from "../server/market";
 import type { AreaMortgages } from "../server/mortgages";
 import { rows, sqlString, withDuckDb } from "./duckdb";
-import { newestChargesFile, newestProjectsFile } from "./rawFiles";
+import { newestBuildingsFile, newestChargesFile, newestProjectsFile, newestUnitsGlob } from "./rawFiles";
 
 export interface Finding { level: "stop" | "warn" | "info"; text: string }
 export interface SalesMeta { from: string; to: string; kept: number; dropped: Record<string, number>; areas: string[]; rents?: { windowFrom: string; windowTo: string } }
@@ -34,16 +35,18 @@ export function missingParts(files: { name: string; size: number }[]): string[] 
   return problems;
 }
 
-/** The day the live or new data's service charges or project progress were exported, or null when there are none. */
-export function exportedOn(dir: string, file: "serviceCharges.json" | "officialProjects.json"): string | null {
-  return existsSync(join(dir, file)) ? json<{ asOf: string } | null>(dir, file)?.asOf ?? null : null;
+/** The day the live or new data's service charges, project progress or home counts were exported, or null when there are none. */
+export function exportedOn(dir: string, file: "serviceCharges.json" | "officialProjects.json" | "buildingHomes.json", field: "asOf" | "villasAsOf" = "asOf"): string | null {
+  return existsSync(join(dir, file)) ? json<Record<string, string> | null>(dir, file)?.[field] ?? null : null;
 }
 
-/** The two files beside sales and rents. Both are needed for a monthly update, and a newer one is reason enough for it. */
+/** The files beside sales and rents. All are needed for a monthly update, and a newer one is reason enough for it. */
 export function otherFiles(names: string[], live: string): { problems: string[]; newer: boolean; found: string } {
   const files = [
     { label: "project register", pattern: "projects_*.csv", url: "https://data.dubai/en/l/467654", date: newestProjectsFile("", names)?.exportedOn, live: exportedOn(live, "officialProjects.json") },
     { label: "service charges", pattern: "oa_service_charges_*.csv", url: "https://data.dubai/en/l/466633", date: newestChargesFile("", names)?.exportedOn, live: exportedOn(live, "serviceCharges.json") },
+    { label: "units", pattern: "units_*.csv", url: "https://data.dubai/en/l/470193", date: newestUnitsGlob("", names)?.exportedOn, live: exportedOn(live, "buildingHomes.json") },
+    { label: "buildings", pattern: "buildings_*.csv", url: "https://data.dubai/en/l/459613", date: newestBuildingsFile("", names)?.exportedOn, live: exportedOn(live, "buildingHomes.json", "villasAsOf") },
   ];
   return {
     problems: files.filter((file) => !file.date).map((file) => `No ${file.pattern} file in data/raw/ (${file.label}). Download it from ${file.url}`),
@@ -160,6 +163,8 @@ export async function compareWithLive(live: string, next: string, places: string
     const old = (today.getTime() - Date.parse(chargesDate)) / 86_400_000 > OLD_CHARGES_DAYS;
     add(old ? "warn" : "info", `The service charges are from ${chargesDate}.${old ? " That's over six months ago, so look for a newer list on https://data.dubai/en/l/466633. The site keeps showing these with their date." : ""}`);
   }
+  const counted = (dir: string) => (existsSync(join(dir, "buildingHomes.json")) ? Object.keys(json<BuildingHomes | null>(dir, "buildingHomes.json")?.buildings ?? {}).length : 0);
+  if (counted(live)) add(counted(next) < counted(live) * 0.85 ? "stop" : "info", `${n(counted(next))} buildings with a number of homes (live: ${n(counted(live))}).${counted(next) ? "" : " Put the newest units_*.csv and buildings_*.csv in data/raw/."}`);
   const mortgageAreas = (dir: string) => (existsSync(join(dir, "areaMortgages.json")) ? Object.keys(json<AreaMortgages>(dir, "areaMortgages.json").places).length : 0);
   if (mortgageAreas(live)) add(mortgageAreas(next) < mortgageAreas(live) * 0.85 ? "stop" : "info", `${n(mortgageAreas(next))} places with a mortgage share (live: ${n(mortgageAreas(live))}).`);
   const handovers = (dir: string) => (existsSync(join(dir, "offPlanHistory.json")) ? json<{ years: unknown[] } | null>(dir, "offPlanHistory.json")?.years.length ?? 0 : 0);

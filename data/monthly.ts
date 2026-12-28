@@ -14,7 +14,7 @@ import { writeHistorySql } from "./d1History";
 import { writeRentSql } from "./d1Rents";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 import { D1, fingerprint, LIVE, PROCESSED, READY, replaceFolder, type Ready, type Totals } from "./liveCopy";
-import { newestRentGlob, newestTransactionCsvs } from "./rawFiles";
+import { newestRentGlob, newestTransactionCsvs, newestUnitsCsvs } from "./rawFiles";
 
 /** D1's free plan allows 100,000 written rows a day. */
 const MAX_WRITES = 95_000;
@@ -61,7 +61,7 @@ function checkRawFiles(): boolean {
   const rentStamp = /rent_contracts_(.+)_\*\.csv$/.exec(newestRentGlob(raw, names) ?? "")?.[1];
   const rents = rentStamp ? names.filter((name) => name.startsWith(`rent_contracts_${rentStamp}_`)) : [];
   const others = otherFiles(names, LIVE);
-  const problems = [...missingParts(sized(sales)), ...missingParts(sized(rents)), ...others.problems];
+  const problems = [...missingParts(sized(sales)), ...missingParts(sized(rents)), ...missingParts(sized(newestUnitsCsvs(names))), ...others.problems];
   if (problems.length) throw new Stop(problems.join("\n"));
   say(`Newest files: ${sales.length} for sales (${sales[0]!.slice(13, 23)}), ${rents.length} for rents (${rentStamp?.slice(0, 10) ?? "none"}), ${others.found}.`);
 

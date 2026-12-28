@@ -11,6 +11,10 @@ export const RENT_SOURCE_URL = "https://data.dubai/en/l/468586";
 export const PROJECT_SOURCE_URL = "https://data.dubai/en/l/467654";
 /** Approved service charges, building by building. */
 export const CHARGES_SOURCE_URL = "https://data.dubai/en/l/466633";
+/** Every registered unit, for the number of homes. */
+export const UNITS_SOURCE_URL = "https://data.dubai/en/l/470193";
+/** Every registered building. Villas are here, not in the units. */
+export const BUILDINGS_SOURCE_URL = "https://data.dubai/en/l/459613";
 export const NOT_AFFILIATED_LINE = "Not affiliated with or endorsed by Dubai Land Department.";
 
 /** True when the figures come from the real DLD data, not the synthetic sample. */

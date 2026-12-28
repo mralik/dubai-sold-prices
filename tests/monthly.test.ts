@@ -64,18 +64,24 @@ describe("the project register and service charges", () => {
     return dir;
   };
 
-  it("are both needed, even when the live data has none yet", () => {
+  const lists = ["units_2026-12-25_13-53-20_0001.csv", "units_2026-12-25_13-53-20_0002.csv", "buildings_2026-12-25_12-56-23_0001.csv"];
+
+  it("are all needed, even when the live data has none yet", () => {
     const empty = copy("no-others", {});
     expect(otherFiles([register], empty).problems.join()).toMatch(/oa_service_charges.*466633/);
     expect(otherFiles([charges], empty).problems.join()).toMatch(/projects_.*467654/);
-    expect(otherFiles([register, charges], empty)).toMatchObject({ problems: [], newer: true });
+    expect(otherFiles([register, charges], empty).problems.join()).toMatch(/units_.*470193.*buildings_.*459613/);
+    expect(otherFiles([register, charges, ...lists], empty)).toMatchObject({ problems: [], newer: true });
   });
 
-  it("start an update when either is newer than the live one", () => {
+  it("start an update when any is newer than the live one", () => {
     const same = copy("others", { "officialProjects.json": "2026-12-01", "serviceCharges.json": "2026-09-22" });
-    expect(otherFiles([register, charges], same).newer).toBe(false);
-    expect(otherFiles([register, charges, "oa_service_charges_2026-12-20_09-00-00_0001.csv"], same).newer).toBe(true);
-    expect(otherFiles([register, charges, "projects_2027-01-02_15-09-39_0001.csv"], same).newer).toBe(true);
+    writeFileSync(join(same, "buildingHomes.json"), JSON.stringify({ asOf: "2026-12-25", villasAsOf: "2026-12-25" }));
+    expect(otherFiles([register, charges, ...lists], same).newer).toBe(false);
+    expect(otherFiles([register, charges, ...lists, "oa_service_charges_2026-12-20_09-00-00_0001.csv"], same).newer).toBe(true);
+    expect(otherFiles([register, charges, ...lists, "projects_2027-01-02_15-09-39_0001.csv"], same).newer).toBe(true);
+    expect(otherFiles([register, charges, ...lists, "units_2027-01-25_13-53-20_0001.csv"], same).newer).toBe(true);
+    expect(otherFiles([register, charges, ...lists, "buildings_2027-01-25_12-56-23_0001.csv"], same).newer).toBe(true);
   });
 
   it("warn when the service charges are over six months old", async () => {

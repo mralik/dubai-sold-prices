@@ -11,6 +11,8 @@ import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
 import type { ResolvedPlace } from "./placeLabels";
 import type { QueryPlan } from "./plan";
+import { loadBuildingHomes, salesPer100 } from "./buildingHomes";
+import type { HomesFigures } from "./homeCounts";
 import { officialProject, type OfficialFigures } from "./officialProjects";
 import { serviceCharge } from "./serviceCharges";
 import { formatAsking } from "./priceCheck";
@@ -43,6 +45,8 @@ export interface BuildingPage extends BuildingLink {
   otherSales: number;
   main: AreaHome | null;
   mainYield: number | null;
+  /** The number of homes by bedrooms, and sales per 100 homes. Null when the registers don't agree. */
+  stock: HomesFigures | null;
   comparison: AreaComparison | null;
   latest: Pick<BuildingSale, "transaction_id" | "instance_date" | "property_type" | "rooms" | "registration" | "size_sqft" | "price_aed" | "price_per_sqft">[];
   trends: AreaPage["trends"];
@@ -95,6 +99,16 @@ function questionsFor(place: BuildingPlace, ask: string | null, main: AreaHome |
   ].filter((text) => readsAs(text, place.key));
 }
 
+/** Buildings needed before one is compared with the middle of them. */
+const MIN_COMPARED = 20;
+
+function stockOf(key: string, ready: number): HomesFigures | null {
+  const all = loadBuildingHomes();
+  const own = all?.buildings[key];
+  if (!all || !own) return null;
+  return { ...own, asOf: all.asOf < all.villasAsOf ? all.asOf : all.villasAsOf, per100: salesPer100(own, officialProject(key), ready, DATA_INFO.to.slice(0, 7)), usual: null };
+}
+
 export async function buildBuildingPages(): Promise<BuildingPage[]> {
   const [places, areaPages] = await Promise.all([getBuildings(), getAreaPages()]);
   const inArea = new Map<string, AreaSale[]>();
@@ -134,11 +148,14 @@ export async function buildBuildingPages(): Promise<BuildingPage[]> {
       latest: latestFirst(place.sales).slice(0, LATEST_SALES),
       trends: await trendsFor(homes, (home) => planFor(place.key, home.type, home.rooms), resolved),
       rent, parts: place.parts.filter((part) => part.count > 0).sort((a, b) => b.count - a.count).slice(0, MAX_PARTS).map(({ name, count }) => ({ name, count })),
+      stock: stockOf(place.key, place.sales.length - offPlan),
       others: [], questions: questionsFor(place, ask, main, mainRent?.yield != null, mainRent?.new.rent ?? null),
     });
   }
+  const rates = pages.flatMap((page) => page.stock?.per100 ?? []);
+  const usual = rates.length >= MIN_COMPARED ? { per100: Math.round(medianOf(rates)! * 10) / 10, buildings: rates.length } : null;
   return pages.map(({ area, ...page }) => ({
-    ...page,
+    ...page, stock: page.stock?.per100 != null ? { ...page.stock, usual } : page.stock,
     others: pages.filter((other) => other.area === area && other.slug !== page.slug)
       .map((other) => ({ other, same: other.main?.type === page.main?.type && other.main?.rooms === page.main?.rooms, gap: priceGap(page.main, other.main) }))
       .sort((a, b) => Number(b.same) - Number(a.same) || a.gap - b.gap).slice(0, MAX_OTHERS)

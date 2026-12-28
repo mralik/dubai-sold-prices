@@ -7,6 +7,7 @@ import { aed, dateShort, dirhams, keepAmounts, num, roomsLabel, salesCount, type
 import { getLanguage, t } from "../language";
 import { AreaShell, chip, CopyLink, TITLE_ROW, Crumbs, Homes, RentBuyLink, SalesLink, salesSummary, Tiles, ToolLink, Trends } from "./AreaView";
 import { ConstructionCard, FinishedLine } from "./ConstructionCard";
+import { HomesCard } from "./HomesCard";
 import { SectionNav } from "./SectionNav";
 import { RentCard } from "./RentCard";
 import { ServiceChargeCard } from "./ServiceChargeCard";
@@ -88,7 +89,7 @@ export function BuildingView({ page, rentBuy, sales = null, standing, closest, m
         <CopyLink />
       </div>
       <SectionNav items={[page.main !== null && ["main-heading", t("Overview")], page.project?.state === "building" && ["construction-heading", t("Being built")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], ["latest-heading", t("Latest sales")],
-        page.trends.length > 0 && ["trends", t("By year")], page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")], page.service !== null && ["service-heading", t("Service charge")]]} />
+        page.stock !== null && ["stock-heading", t("Number of homes")], page.trends.length > 0 && ["trends", t("By year")], page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")], page.service !== null && ["service-heading", t("Service charge")]]} />
       <Tiles page={page} />
       {page.project && <ConstructionCard project={page.project} />}
       {standing.length > 0 ? <BuildingStandingCard key={`standing-${page.slug}`} slug={page.slug} name={page.name} area={page.areaName} closest={closest} line={line && mainHome ? { home: mainHome, text: line } : null} homes={standing} /> : <Comparison page={page} />}
@@ -98,6 +99,7 @@ export function BuildingView({ page, rentBuy, sales = null, standing, closest, m
       <Homes page={page} building />
       <LatestSales page={page} />
       {sales && <SalesLink area={sales[0]} building={sales[1]} />}
+      {page.stock && <HomesCard homes={page.stock} ready={page.ready} building={page.project?.state === "building"} />}
       <Trends key={page.slug} page={page} />
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} service={page.service} />
       {page.service && <ServiceChargeCard service={page.service} />}

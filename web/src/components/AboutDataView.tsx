@@ -1,8 +1,9 @@
+import { MIN_HOMES } from "../../../server/homeCounts";
 import { Calculator, ChevronDown, CircleHelp, Database, EyeOff, LockKeyhole, MessageSquareText, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { PageMeta } from "../api";
 import { aboutDataPath, marketPath, privacyPath, termsPath } from "../areaRoute";
-import { CHARGES_SOURCE_URL, DLD_SOURCE_URL, NOT_AFFILIATED_LINE, PROJECT_SOURCE_URL, RENT_SOURCE_URL } from "../dataSource";
+import { BUILDINGS_SOURCE_URL, CHARGES_SOURCE_URL, DLD_SOURCE_URL, NOT_AFFILIATED_LINE, PROJECT_SOURCE_URL, RENT_SOURCE_URL, UNITS_SOURCE_URL } from "../dataSource";
 import { dateShort, monthLong, salesCount } from "../format";
 import { getLanguage, t } from "../language";
 import { AreaShell, Crumbs } from "./AreaView";
@@ -69,7 +70,7 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
         {meta.sampleData
           ? <p className="mt-4 leading-relaxed text-ink-300">{t("All figures are synthetic and for illustration only; the sample runs to {month}.", { month: monthLong(meta.dataTo) })}</p>
           : <List items={[
-            <>{t("Sales and rents are official records of the Dubai Land Department, published on data.dubai under its Open Data License.")}{" "}<a href={DLD_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Sales records")}</a> · <a href={RENT_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Rent contracts")}</a> · <a href={PROJECT_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Project register")}</a> · <a href={CHARGES_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Service charges")}</a></>,
+            <>{t("Sales and rents are official records of the Dubai Land Department, published on data.dubai under its Open Data License.")}{" "}<a href={DLD_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Sales records")}</a> · <a href={RENT_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Rent contracts")}</a> · <a href={PROJECT_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Project register")}</a> · <a href={CHARGES_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Service charges")}</a> · <a href={UNITS_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Registered units")}</a> · <a href={BUILDINGS_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Registered buildings")}</a></>,
             <>{t("Coverage {from}–{to}, with yearly figures since {year}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo), year: meta.historyFrom ?? "" })} {t("That's {sales}, the latest on {date}.", { sales: salesCount(meta.totalSales), date: dateShort(meta.latestTransactionDate) })}</>,
             ...(meta.rents ? [t("Rents cover {from}–{to}, with yearly figures since {year}.", { from: monthLong(meta.rents.windowFrom), to: monthLong(meta.rents.windowTo), year: meta.rents.from })] : []),
             t("New records are added about once a month, after they're published. Counts for recent months may still rise as late registrations arrive."),
@@ -86,6 +87,7 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
           [t("Off-plan and ready"), t("Compared apart wherever both have enough sales, because off-plan homes often cost more per sq ft.")],
           [t("Gross yield"), t("A year's median rent on new contracts, divided by the median price of ready homes. It's before service charges, empty months, fees and tax.")],
           [t("Service charge"), t("What an owner pays a year to run and maintain the building. It's the approved budget per sq ft, without parking, and only shown when a building has one clear figure.")],
+          [t("Sales per 100 homes"), t("Sales of ready homes in the last 12 months for every 100 homes in the building. Only shown for buildings of {homes} or more homes, finished at least two years ago.", { homes: MIN_HOMES })],
           [t("Yield after service charges"), t("The gross yield once the building's approved service charge is taken off the rent. Repairs, empty months, other fees and tax still aren't counted. Only shown for buildings with an official charge.")],
           [t("Price change"), t("On the map and the market page, each project is compared only with itself. Yearly medians on other pages cover whatever sold that year, so part of a change can come from different homes selling.")],
           [t("Mortgage share"), t("An estimate. A ready home counts when a mortgage was registered the same day for a home of the same size in the same building or project.")],
