@@ -32,20 +32,22 @@ export function AnswerFilters({ result, filters, busy, onChange }: { result: Ask
           </button>
         )}
       </div>
-      <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+      <div className="mt-2 flex flex-wrap gap-2">
         {ORDER.map((key) => {
           const choice = shown[key];
           if (!choice) return null;
           // While the new answer loads, the filter already shows the visitor's choice.
           const value = busy && filters[key] && choice.options.includes(filters[key]) ? filters[key] : choice.value;
           return (
-            <span key={key} className="relative min-w-0 max-w-full last:odd:col-span-2">
+            // On phones each one is as wide as its own choice needs, and they share what's left of the row, so none is cut off.
+            <span key={key} className="relative min-w-0 max-w-full max-sm:flex-auto">
+              <span className={`block h-0 overflow-hidden ps-3 pe-8 text-base whitespace-nowrap sm:hidden ${filters[key] ? "font-semibold" : ""}`} aria-hidden>{optionLabel(key, value, result)}</span>
               <select aria-label={NAMES[key]()} value={value} onChange={(event) => onChange(withFilter(filters, shown, key, event.target.value))}
-                className={`focus-ring min-h-11 w-full max-w-full cursor-pointer appearance-none truncate rounded-full border bg-night-850 py-2 ps-3 pe-7 text-base first-letter:uppercase sm:w-auto sm:ps-3.5 sm:pe-9 sm:text-sm ${filters[key] ? "border-gulf-400/50 font-semibold text-gulf-300" : "border-line/15 text-ink-300 hover:border-gulf-400/40"}`}>
+                className={`focus-ring min-h-11 w-full max-w-full cursor-pointer max-sm:w-0 max-sm:min-w-full appearance-none truncate rounded-full border bg-night-850 py-2 ps-3 pe-7 text-base first-letter:uppercase sm:w-auto sm:ps-3.5 sm:pe-9 sm:text-sm ${filters[key] ? "border-gulf-400/50 font-semibold text-gulf-300" : "border-line/15 text-ink-300 hover:border-gulf-400/40"}`}>
                 {!choice.options.includes(value) && <option value={value} disabled>{optionLabel(key, value, result)}</option>}
                 {choice.options.map((option) => <option key={option} value={option}>{optionLabel(key, option, result)}</option>)}
               </select>
-              <ChevronDown className="pointer-events-none absolute end-2 sm:end-3 top-1/2 size-4 -translate-y-1/2 text-ink-500" aria-hidden />
+              <ChevronDown className="pointer-events-none absolute end-2.5 sm:end-3 top-1/2 size-4 -translate-y-1/2 text-ink-500" aria-hidden />
             </span>
           );
         })}

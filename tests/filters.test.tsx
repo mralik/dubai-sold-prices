@@ -5,6 +5,7 @@ import { ask, type AskResult } from "../server/ask";
 import { FILTER_KEYS, readFilters, withFilter, type Filters } from "../server/filters";
 import { useAssistant } from "../server/assist";
 import { AnswerFilters } from "../web/src/components/AnswerFilters";
+import { Interpretation } from "../web/src/components/Interpretation";
 import { AnswerCard } from "../web/src/components/AnswerCard";
 import { setLanguage } from "../web/src/language";
 import { answerPath, readAnswerSearch, readFilterSearch } from "../web/src/shareLink";
@@ -95,6 +96,23 @@ describe("filters", () => {
   });
 });
 
+describe("an answer", () => {
+  it("names the official source, and rents' own", async () => {
+    const result = { ...await ask(Q), dataAttribution: "Source: Dubai Land Department" };
+    const card = (item: AskResult) => renderToStaticMarkup(<AnswerCard result={item} />);
+    expect(card(result)).toContain('href="https://data.dubai/en/l/470061"');
+    expect(card({ ...result, plan: { ...result.plan, rentals: "rent" } as AskResult["plan"] })).toContain('href="https://data.dubai/en/l/468586"');
+    // The sample data isn't the department's.
+    expect(card(await ask(Q))).not.toContain("data.dubai");
+  });
+
+  it("folds away how the question was read, unless an AI model helped", async () => {
+    const result = await ask(Q);
+    expect(renderToStaticMarkup(<Interpretation result={result} />)).toMatch(/^<details(?![^>]* open)/);
+    expect(renderToStaticMarkup(<Interpretation result={{ ...result, planner: { ...result.planner, mode: "assisted" } }} />)).toMatch(/^<details[^>]* open/);
+  });
+});
+
 describe("filters on the page", () => {
   const draw = (result: AskResult, filters: Filters = {}, busy = false) => renderToStaticMarkup(<AnswerFilters result={result} filters={filters} busy={busy} onChange={() => undefined} />);
 
@@ -105,6 +123,11 @@ describe("filters on the page", () => {
     expect(html).not.toContain("Reset");
     expect(draw(await ask(Q, "en", { beds: "2" }), { beds: "2" })).toContain("Reset");
     expect(draw(result, { beds: "3" }, true)).toContain('<option value="3" selected=""');
+  });
+
+  it("are as wide on phones as the choice itself", async () => {
+    const html = draw(await ask(Q));
+    for (const label of ["Sale price", "Apartments", "Off-plan and ready", "Latest figures"]) expect(html).toMatch(new RegExp(`whitespace-nowrap[^>]*>${label}</span>`));
   });
 
   it("show a period of the question's own", async () => {

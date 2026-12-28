@@ -7,18 +7,20 @@ export function Interpretation({ result }: { result: AskResult }) {
   const [showSql, setShowSql] = useState(false);
   const { planner } = result;
   return (
-    <section className="card px-5 py-5 sm:px-7" aria-labelledby="interp-heading">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    // Open from the start when an AI model helped, because that reading is the one to check.
+    <details className="card group/read px-5 py-5 sm:px-7" open={planner.mode === "assisted" || undefined}>
+      <summary className="focus-ring flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 rounded-lg [&::-webkit-details-marker]:hidden">
         <h2 id="interp-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-100">
           <BrainCircuit className="size-4 text-ink-500" aria-hidden />
           {t("How your question was read")}
+          <ChevronDown className="size-4 text-ink-500 transition group-open/read:rotate-180" aria-hidden />
         </h2>
         <span className="inline-flex items-center gap-2 text-xs text-ink-400">
           {planner.mode === "claude" ? planner.model : planner.mode === "assisted" ? t("Built-in reader with AI help") : t("Built-in reader")}
           {planner.costUsd !== null && <span className="text-ink-500">· ${planner.costUsd.toFixed(4)}</span>}
           <span className="rounded-full bg-line/5 px-2 py-0.5 text-ink-400">{t("{ms} ms", { ms: result.timingMs })}</span>
         </span>
-      </div>
+      </summary>
       <ul className="mt-4 flex flex-wrap gap-2">
         {result.interpretation.map((part) => (
           <li key={part} className="rounded-lg border border-line/10 bg-line/[0.03] px-2.5 py-1 text-sm text-ink-300">{part}</li>
@@ -48,6 +50,6 @@ export function Interpretation({ result }: { result: AskResult }) {
           )}
         </div>
       )}
-    </section>
+    </details>
   );
 }

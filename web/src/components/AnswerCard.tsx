@@ -2,7 +2,9 @@ import { AlertTriangle, FileCheck2, Info } from "lucide-react";
 import type { AskResult } from "../api";
 import { LOW_SAMPLE_WARNING, VERY_LOW_SAMPLE_WARNING } from "../../../server/thresholds";
 import { aed, dirhams, keepAmounts, num, perSqft, salesCount } from "../format";
+import { DLD_SOURCE_URL, isDldData } from "../dataSource";
 import { isArabic, t } from "../language";
+import { reportSources } from "../report";
 import { askedPrice, checkFigure, gapText } from "../priceCheck";
 
 function primaryMetric(result: AskResult): string | null {
@@ -117,6 +119,9 @@ export function AnswerCard({ result }: { result: AskResult }) {
               </li>
             ))}
           </ul>
+        )}
+        {!empty && isDldData(result.dataAttribution) && (
+          <p className="mt-5 text-xs text-ink-500">{t("Source: Dubai Land Department, via")} <a href={reportSources(result)[0] ?? DLD_SOURCE_URL} target="_blank" rel="noopener" className="focus-ring rounded underline decoration-line/30 underline-offset-2 hover:text-ink-300">data.dubai</a></p>
         )}
       </div>
     </section>

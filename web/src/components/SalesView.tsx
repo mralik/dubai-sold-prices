@@ -21,9 +21,9 @@ const sortName = (sort: Sort): string => ({
   "size-small": t("Smallest size"), "size-large": t("Largest size"), "sqft-low": t("Lowest price per sq ft"), "sqft-high": t("Highest price per sq ft"),
 })[sort];
 
-function Select<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { key: T; label: string }[]; onChange: (next: T) => void }) {
+function Select<T extends string>({ label, value, options, onChange, wide = false }: { label: string; value: T; options: { key: T; label: string }[]; onChange: (next: T) => void; /** A whole row on phones, for long choices. In Arabic every one has it. */ wide?: boolean }) {
   return (
-    <label className="block min-w-0">
+    <label className={`block min-w-0 ${wide ? "max-sm:col-span-2" : "rtl:max-sm:col-span-2"}`}>
       <span className="text-xs font-medium text-ink-400">{label}</span>
       <span className="relative mt-1 block">
         <select value={value} onChange={(event) => onChange(event.target.value as T)} className={`${FIELD} appearance-none truncate border-line/10 pe-9`}>
@@ -234,16 +234,16 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
           <PlacePicker places={pickable} value={listed ? (isArabic() ? listed.arabicName : listed.name) : everyBuilding.name} label={t("Building or project")} placeholder={t("Type a building's name")} nothing={t("Nothing by that name")} onPick={({ id }) => change({ building: id || null })} />
         </div>
         <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Select label={t("Type")} value={wish.type} onChange={(type) => change({ type })} options={[{ key: "any", label: t("All homes") }, { key: "apartment", label: t("Apartments") }, { key: "villa", label: t("Villas and townhouses") }]} />
+          <Select wide label={t("Type")} value={wish.type} onChange={(type) => change({ type })} options={[{ key: "any", label: t("All homes") }, { key: "apartment", label: t("Apartments") }, { key: "villa", label: t("Villas and townhouses") }]} />
           <Select label={t("Bedrooms")} value={wish.beds} onChange={(beds) => change({ beds })} options={[{ key: "any", label: t("Any") }, ...BEDS.map((key) => ({ key: key as string, label: roomsLabel(key) }))]} />
           <Select label={t("Ready or off-plan")} value={wish.status} onChange={(status) => change({ status })} options={[{ key: "any", label: t("Both") }, { key: "ready", label: t("Ready") }, { key: "off-plan", label: t("Off-plan") }]} />
-          <Select label={t("Sort by")} value={wish.sort} onChange={(sort) => change({ sort, unusual: wish.unusual })} options={SORTS.map((key) => ({ key, label: sortName(key) }))} />
+          <Select wide label={t("Sort by")} value={wish.sort} onChange={(sort) => change({ sort, unusual: wish.unusual })} options={SORTS.map((key) => ({ key, label: sortName(key) }))} />
         </div>
         <details className="group mt-4" open={moreAtStart || undefined}>
           <summary className="focus-ring tap inline-flex cursor-pointer list-none items-center gap-2 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400 [&::-webkit-details-marker]:hidden">
             <SlidersHorizontal className="size-4" aria-hidden />{t("Price, size and dates")}{more > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-gulf-400/15 px-1.5 text-xs tabular-nums">{more}</span>}<ChevronDown className="size-4 transition group-open:rotate-180" aria-hidden />
           </summary>
-          <div key={`${resets}-${place.id}`} className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div key={`${resets}-${place.id}`} className="mt-4 grid grid-cols-2 gap-4 max-[359px]:grid-cols-1 lg:grid-cols-4">
             <Amount label={t("Lowest price (AED)")} value={wish.priceFrom} placeholder={t("Any")} read={parseBudget} error={badPrice} onChange={(priceFrom) => change({ priceFrom })} onLeave={tidy} />
             <Amount label={t("Highest price (AED)")} value={wish.priceTo} placeholder={t("Any")} read={parseBudget} error={badPrice} onChange={(priceTo) => change({ priceTo })} onLeave={tidy} />
             <Amount label={t("Smallest size (sq ft)")} value={wish.sizeFrom} placeholder={t("Any")} read={readExactSize} error={badSize} onChange={(sizeFrom) => change({ sizeFrom })} onLeave={tidy} />
