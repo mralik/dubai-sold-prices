@@ -161,7 +161,7 @@ describe("rent answers (sample data)", () => {
 describe("reading rent questions", () => {
   it.each([
     ["Off-plan rent in JVC", "Off-plan homes can't be rented"],
-    ["Net rental yield in JVC", "no service charges"],
+    ["Net rental yield in JVC", "repairs, empty months and other costs"],
     ["Airbnb rental in JVC", "not short stays"],
     ["Bed space for rent in JVC", "whole homes"],
     ["How much can my landlord increase the rent in JVC?", "rental index"],

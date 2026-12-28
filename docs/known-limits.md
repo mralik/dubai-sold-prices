@@ -16,6 +16,6 @@ What the site can't do, and what the records leave out.
 - With `ANTHROPIC_API_KEY` set, questions that name a building, a rent or an asking price still use the built-in reader, because there are too many building names to list for Claude, and code reads the amounts.
 - Rents cover 12 months or whole years, not single months or quarters. The rent export may be refreshed only once a year. When it's older than the sales, rents and yields both use the last 12 months it covers.
 - Rent records name the project, not the building, so a tower inside a larger project may have no rents of its own. They also don't say whether a home is furnished.
-- Yields are gross. The data has no service charges, so a net yield can't be worked out.
+- Yields are gross, and there's no net yield. Some building pages also show a yield after service charges, but repairs, empty months, other fees and tax aren't in it. Areas don't have one, because their charge would be a guess.
 - A list of areas, such as "where can I buy a 1-bed under 1M", has no client report. It can be shared as an image or a link.
 - Sales counts for the most recent months may rise as late registrations are added.

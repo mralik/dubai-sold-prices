@@ -61,7 +61,7 @@ const RENT_UNSUPPORTED: [RegExp, string][] = [
   [/\b(?:short[\s-]?(?:term|let|stay)s?|holiday (?:homes?|lets?|rentals?)|airbnb|daily|nightly|weekly)\b/, "I can only answer about one-year rent contracts, not short stays."],
   [/\b(?:rera|rent (?:cap|calculator|index)|evict\w*|(?:allowed|legal|maximum|max) (?:rent )?increase|(?:increase|raise) (?:my|the) rent|my (?:rent|landlord))\b/, "I can show what homes rented for, but not how much a rent may go up. Dubai Land Department's rental index answers that."],
   [/\b(?:bed ?spaces?|partitions?|shar(?:ed|ing)|rooms? (?:for|to) rent|rent (?:for )?a room|labou?r camps?|staff accommodation)\b/, "I can only answer about whole homes, not rooms or shared spaces."],
-  [/\bnet\s+(?:rental\s+)?(?:yields?|returns?|roi)\b/, "I can't work out a net yield, because the data has no service charges. Ask for the gross yield instead."],
+  [/\bnet\s+(?:rental\s+)?(?:yields?|returns?|roi)\b/, "I can't work out a net yield, because the records don't cover repairs, empty months and other costs. Ask for the gross yield instead. Some building pages also show a yield after service charges."],
 ];
 
 /** Whether a question is about rent or yield. Null for sales, including "sale price and rent". */
