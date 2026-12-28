@@ -9,6 +9,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { RECENT, type RentPlace } from "../server/rents";
 import { rows, sqlString, withDuckDb } from "./duckdb";
+import { readProjectRegister } from "./projects";
 
 export async function writeHomesOnTheWay(): Promise<void> {
   // Loaded late: it needs the building files, which an update may just have written.
@@ -25,7 +26,9 @@ export async function writeHomesOnTheWay(): Promise<void> {
     const own = figures[place]?.rents;
     return own ? (own["any|any|new"]?.[RECENT]?.[0] ?? 0) + (own["any|any|renewed"]?.[RECENT]?.[0] ?? 0) || null : null;
   };
-  const found = buildHomesOnTheWay(sales, new Map(rents.map(({ project, starts }) => [project, starts])), to, rented);
+  const register = await readProjectRegister();
+  if (!register) console.warn("No project register in data/raw/, so finished projects are found from the sales and rents alone.");
+  const found = buildHomesOnTheWay(sales, new Map(rents.map(({ project, starts }) => [project, starts])), to, rented, register);
   const out = file("homesOnTheWay.json");
   await writeFile(`${out}.tmp`, JSON.stringify(found), "utf8");
   await rename(`${out}.tmp`, out);

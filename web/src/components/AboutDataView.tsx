@@ -2,7 +2,7 @@ import { Calculator, ChevronDown, CircleHelp, Database, EyeOff, LockKeyhole, Mes
 import type { ReactNode } from "react";
 import type { PageMeta } from "../api";
 import { aboutDataPath, marketPath, privacyPath, termsPath } from "../areaRoute";
-import { DLD_SOURCE_URL, NOT_AFFILIATED_LINE, RENT_SOURCE_URL } from "../dataSource";
+import { DLD_SOURCE_URL, NOT_AFFILIATED_LINE, PROJECT_SOURCE_URL, RENT_SOURCE_URL } from "../dataSource";
 import { dateShort, monthLong, salesCount } from "../format";
 import { getLanguage, t } from "../language";
 import { AreaShell, Crumbs } from "./AreaView";
@@ -69,7 +69,7 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
         {meta.sampleData
           ? <p className="mt-4 leading-relaxed text-ink-300">{t("All figures are synthetic and for illustration only; the sample runs to {month}.", { month: monthLong(meta.dataTo) })}</p>
           : <List items={[
-            <>{t("Sales and rents are official records of the Dubai Land Department, published on data.dubai under its Open Data License.")}{" "}<a href={DLD_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Sales records")}</a> · <a href={RENT_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Rent contracts")}</a></>,
+            <>{t("Sales and rents are official records of the Dubai Land Department, published on data.dubai under its Open Data License.")}{" "}<a href={DLD_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Sales records")}</a> · <a href={RENT_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Rent contracts")}</a> · <a href={PROJECT_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Project register")}</a></>,
             <>{t("Coverage {from}–{to}, with yearly figures since {year}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo), year: meta.historyFrom ?? "" })} {t("That's {sales}, the latest on {date}.", { sales: salesCount(meta.totalSales), date: dateShort(meta.latestTransactionDate) })}</>,
             ...(meta.rents ? [t("Rents cover {from}–{to}, with yearly figures since {year}.", { from: monthLong(meta.rents.windowFrom), to: monthLong(meta.rents.windowTo), year: meta.rents.from })] : []),
             t("New records are added about once a month, after they're published. Counts for recent months may still rise as late registrations arrive."),

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { DLD_PARQUET_PATH } from "../server/dataMode";
 import { addMonths } from "../server/plan";
 import { rows, sqlString, withDuckDb } from "./duckdb";
-import { newestExportGlob, newestRentGlob } from "./rawFiles";
+import { newestExportGlob, newestProjectsFile, newestRentGlob } from "./rawFiles";
 
 const EXPECTED_COLUMNS = [
   "transaction_id", "instance_date", "area_name_en", "master_project", "project_name", "property_type",
@@ -298,16 +298,21 @@ async function main() {
   if (offPlanHistory?.years.length !== handovers.length || !offPlanHistory.years.every((year, i) => { const row = handovers[i]!; return year.year === Number(row.year) && Math.abs(year.cases - Number(row.cases)) <= 1 && near(year.projects, row.projects) && near(year.change, row.change) && near(year.ready, row.ready) && near(year.lower, row.lower); })) {
     throw new Error(`Off-plan history validation failed: ${JSON.stringify(offPlanHistory?.years)}, SQL says ${JSON.stringify(handovers)}. Run npm run data:history.`);
   }
-  // Homes on the way: the rule in server/homesOnTheWay.ts, written out again in SQL, for every official area.
+  // Homes on the way: the rule in server/homesOnTheWay.ts, written out again in SQL from the raw register, for every official area.
   const { FINISHED_AFTER, loadHomesOnTheWay, MIN_ON_THE_WAY, QUIET_MONTHS } = await import("../server/homesOnTheWay");
   const waiting = Object.entries(loadHomesOnTheWay()).filter(([place]) => place.startsWith("area:"));
   const rentsFile = file.replace("sales.parquet", "rents.parquet");
-  const unfinished = await withDuckDb((db) => rows(db, `WITH s AS (SELECT lower(trim(project_name)) AS project, area_name_en AS area, registration, instance_date AS d FROM read_parquet(${sqlString(historyFile)}) WHERE trim(project_name) NOT IN ('', '-') AND lower(trim(project_name)) <> 'n/a' AND project_name NOT ILIKE 'unspecified%'),
+  const rawNames = await readdir(resolve("data/raw"));
+  const register = newestProjectsFile(resolve("data/raw"), rawNames);
+  const official = register ? `SELECT lower(trim(t.project_name_en)) AS project, any_value(p.project_status) AS status FROM read_csv(${sqlString(newestExportGlob(resolve("data/raw"), rawNames))}, all_varchar=true, header=true) t
+        LEFT JOIN read_csv(${sqlString(register.path)}, all_varchar=true, header=true) p ON p.project_number::DOUBLE = t.project_number::DOUBLE WHERE t.trans_group_en='Sales' AND t.project_number <> '' GROUP BY 1 HAVING min(t.project_number) = max(t.project_number) AND any_value(p.project_status) IS NOT NULL` : "SELECT '' AS project, '' AS status";
+  const unfinished = await withDuckDb((db) => rows(db, `WITH official AS (${official}), s AS (SELECT lower(trim(project_name)) AS project, area_name_en AS area, registration, instance_date AS d FROM read_parquet(${sqlString(historyFile)}) WHERE trim(project_name) NOT IN ('', '-') AND lower(trim(project_name)) <> 'n/a' AND project_name NOT ILIKE 'unspecified%'),
       sold AS (SELECT project, min(d) AS launch, max(d) AS latest FROM s WHERE registration='off-plan' GROUP BY 1),
       ready AS (SELECT project FROM s JOIN sold USING (project) WHERE registration='ready' AND d > launch GROUP BY 1 HAVING count(*) >= ${FINISHED_AFTER})
       ${existsSync(rentsFile) ? `, let AS (SELECT lower(trim(r.project)) AS project FROM read_parquet(${sqlString(rentsFile)}) r JOIN sold ON sold.project = lower(trim(r.project)) WHERE r.start_date > launch GROUP BY 1 HAVING count(*) >= ${FINISHED_AFTER})` : ", let AS (SELECT '' AS project)"}
     SELECT 'area:' || area AS place, count(*)::INT AS sales, count(DISTINCT project)::INT AS projects FROM s JOIN sold USING (project)
-      WHERE registration='off-plan' AND latest >= '${addMonths(latest, 1 - QUIET_MONTHS)}-01' AND project NOT IN (SELECT project FROM ready) AND project NOT IN (SELECT project FROM let) GROUP BY 1 HAVING count(*) >= ${MIN_ON_THE_WAY}`));
+      WHERE registration='off-plan' AND latest >= '${addMonths(latest, 1 - QUIET_MONTHS)}-01' AND (project IN (SELECT project FROM official WHERE status IN ('ACTIVE', 'NOT_STARTED', 'PENDING', 'CONDITIONAL_ACTIVATING'))
+        OR (project NOT IN (SELECT project FROM official) AND project NOT IN (SELECT project FROM ready) AND project NOT IN (SELECT project FROM let))) GROUP BY 1 HAVING count(*) >= ${MIN_ON_THE_WAY}`));
   const wrong = unfinished.filter((row) => { const own = waiting.find(([place]) => place === row.place)?.[1]; return own?.sales !== Number(row.sales) || own.projects !== Number(row.projects); });
   if (waiting.length !== unfinished.length || wrong.length) throw new Error(`Homes on the way validation failed: ${waiting.length} areas, SQL says ${unfinished.length}. Different: ${JSON.stringify(wrong.slice(0, 3))}. Run npm run data:rents.`);
   // The market page: every month counted again from the raw export, pairing each sale with its own mortgage.

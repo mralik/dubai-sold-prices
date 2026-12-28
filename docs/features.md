@@ -25,7 +25,7 @@ What each part of the site does, and the rules behind its figures. The [README](
 - **Every sale, one by one.** [Sales records](https://soldindubai.com/sales) lists the registered sales in an area, with filters, sorting and links to share. See [Sales records](#sales-records).
 - **The market by month.** [Sales across Dubai](https://soldindubai.com/market), their total value, the off-plan share and the share of ready homes bought with a mortgage, by month and by year since 2015, and how prices of ready homes have moved since 2020. See [Market](#market).
 - **Off-plan or ready.** Buyers can choose either, to live in or to rent out. Choosing off-plan shows how prices changed from launch to after handover in 437 finished projects, beside ready homes over the same time. See [Finding areas](#finding-areas).
-- **Homes on the way.** Each area page counts the off-plan sales in projects that aren't handed over yet, with the area's yearly rent contracts for scale. See [Area pages](#area-pages).
+- **Homes on the way.** Each area page counts the off-plan sales in projects that aren't finished yet, with their official progress and planned end dates, and the area's yearly rent contracts for scale. See [Area pages](#area-pages).
 - **Areas side by side.** [Compare](https://soldindubai.com/compare) two to four areas for the same kind of home: ready and off-plan prices, rent, gross yield, sales and yearly prices. A link keeps the choice. [Buildings](https://soldindubai.com/compare/buildings) can be compared the same way. See [Comparing areas and buildings](#comparing-areas-and-buildings).
 - **Everything from the home page.** The search box sits beside a small map of 1-bed prices, above shortcuts to the area finder, the price check, the calculator, the comparison, and the area and building pages.
 - **Latest month at a glance.** The busiest places, plus price-per-sq-ft changes that compare the same kind of home in the same project in both periods, so a shift in which projects sold doesn't look like a price change. Sales surges from new project launches are listed separately.
@@ -45,7 +45,7 @@ What each part of the site does, and the rules behind its figures. The [README](
 
 | Off-plan or ready | Homes on the way |
 |---|---|
-| ![Price changes from launch to after handover for homes handed over from 2018 to 2026, beside ready homes over the same time](screenshots/off-plan-history.jpg) | ![JVC page showing 23,644 off-plan sales in 131 projects that aren't handed over yet, by launch year, with the largest projects](screenshots/homes-on-the-way.jpg) |
+| ![Price changes from launch to after handover for homes handed over from 2018 to 2026, beside ready homes over the same time](screenshots/off-plan-history.jpg) | ![JVC page showing 23,373 off-plan sales in 125 unfinished projects, by planned completion year, with the official progress of the largest projects](screenshots/homes-on-the-way.jpg) |
 
 | Map | Price change in a year |
 |---|---|
@@ -118,8 +118,9 @@ Each area and community with at least 10 sales of one kind of home has a page, a
 - **How it compares.** For each kind of home, a page shows where the area stands on price per sq ft (ready and off-plan apart), new rent, yield and yearly price change, such as "Lower than 63 of 81 other areas". It names the lowest and highest areas and marks the middle one.
   - An area counts with at least 20 sales or new contracts of that home, and both for a yield. A figure needs at least 10 other areas to be shown.
   - Areas that share sales with the page's own area are left out. The others can still overlap each other, such as Dubai Marina and JBR. Leaving out every larger area that holds another moves a position by 3 percentage points on average, and by 11 at most.
-- **Homes on the way** counts off-plan sales in projects that aren't handed over yet, by launch year, with the largest projects. The area's yearly rent contracts are beside it for scale.
-  - The records have no handover dates, so a project counts as finished after 5 ready sales or 5 rent contracts. In the 968 projects with both, the two typically fall in the same month.
+- **Homes on the way** counts off-plan sales in projects that aren't finished yet, by planned end year, with the progress and planned end date of the largest projects. The area's yearly rent contracts are beside it for scale.
+  - Whether a project is finished, its progress and its planned end date come from the Land Department's [project register](https://data.dubai/en/l/467654), joined by project number. It covers 99.9% of recent off-plan sales. A project that isn't in it counts as finished after 5 ready sales or 5 rent contracts, a rule that agreed with the register for 98% of projects.
+  - Planned end dates change, and many have passed for projects still being built, so the page never calls a project late. The register's developer names aren't used, because every row repeats the master developer's.
   - It counts sales, not homes, so a home sold twice counts twice. Projects with no off-plan sale in two years are left out, as they may have stopped.
   - The finder warns when these sales outnumber the area's yearly rent contracts. The rule is in `server/homesOnTheWay.ts`, and `data:validate` works it out again in SQL for every area.
 - When a community makes up at least 95% of an official area's sales, they share one page under the community's name. Damac Hills 2 and Madinat Hind 4 are an example.

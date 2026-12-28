@@ -27,7 +27,9 @@ Questions about whole years before the 12-month window ("in 2022", "since 2020",
 - **Gross yield** is the median rent on new contracts ÷ the median price of ready sales, for the same place, type, bedrooms and months. It needs at least 10 of each. It isn't shown when the homes rented and sold aren't alike: median sizes more than 25% larger or 20% smaller, or a yield per sq ft more than a quarter away from the yield. There's no yield for the whole city, because homes rent and sell in different places.
 - **Areas without recent sales,** such as Al Karama, answer rent questions only.
 
-The rule is in `server/rents.ts` and the import in `data/rentImporter.ts`. `data:validate` checks rents and a yield against the raw contract files.
+**The project register** is the [Real Estate Projects](https://data.dubai/en/l/467654) export, one CSV file of about 3 MB. It says which projects are finished, how far the others are and when they're planned to end. It's optional too: put it in `data/raw/`. Without it, finished projects are found from their ready sales and rents. `data/projects.ts` reads it, and stops at a status it doesn't know. Keep the old files: each one is a dated record of progress, and the register itself only shows today's.
+
+The rule for rents is in `server/rents.ts` and the import in `data/rentImporter.ts`. `data:validate` checks rents and a yield against the raw contract files.
 
 Nicknames are in `server/areaAliases.json` and `server/communityAliases.json`. Each one must point to an area or master project that exists in the imported data.
 
@@ -93,7 +95,7 @@ The site is at `soldindubai.com`. `www.soldindubai.com` and the old `dubai.theal
 
 ### Monthly data refresh
 
-data.dubai publishes a new export about once a month. Download the newest [sales](https://data.dubai/en/l/470061) and [rent](https://data.dubai/en/l/468586) CSV files, put all of them in `data/raw/`, then:
+data.dubai publishes a new export about once a month. Download the newest [sales](https://data.dubai/en/l/470061) and [rent](https://data.dubai/en/l/468586) CSV files and the [project register](https://data.dubai/en/l/467654), put all of them in `data/raw/`, then:
 
 ```bash
 npm run data:monthly                # builds and checks the new month; never changes the live site

@@ -7,6 +7,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { HomesOnTheWay } from "../server/homesOnTheWay";
 import type { MarketFigures, MarketMonth } from "../server/market";
 import type { AreaMortgages } from "../server/mortgages";
 import { rows, sqlString, withDuckDb } from "./duckdb";
@@ -119,6 +120,11 @@ export async function compareWithLive(live: string, next: string, places: string
     const is = count(next, file);
     if (was) add(is < was * 0.95 ? "stop" : "info", `${n(is)} ${label} (live: ${n(was)}).`);
   }
+  const registerDate = (dir: string) => (existsSync(join(dir, "homesOnTheWay.json")) ? Object.values(json<HomesOnTheWay>(dir, "homesOnTheWay.json"))[0]?.planned?.asOf ?? null : null);
+  const [oldRegister, newRegister] = [registerDate(live), registerDate(next)];
+  if (oldRegister && !newRegister) add("stop", "The live data uses the project register, but the new data has none. Put the newest projects_*.csv in data/raw/.");
+  else if (newRegister && newRegister.slice(0, 7) <= after.to) add("warn", `The project register is from ${newRegister}, but sales end in ${after.to}. Download the newest one too, or publish with older project progress.`);
+  else if (newRegister) add("info", `The project register is from ${newRegister}.`);
   const mortgageAreas = (dir: string) => (existsSync(join(dir, "areaMortgages.json")) ? Object.keys(json<AreaMortgages>(dir, "areaMortgages.json").places).length : 0);
   if (mortgageAreas(live)) add(mortgageAreas(next) < mortgageAreas(live) * 0.85 ? "stop" : "info", `${n(mortgageAreas(next))} places with a mortgage share (live: ${n(mortgageAreas(live))}).`);
   const handovers = (dir: string) => (existsSync(join(dir, "offPlanHistory.json")) ? json<{ years: unknown[] } | null>(dir, "offPlanHistory.json")?.years.length ?? 0 : 0);

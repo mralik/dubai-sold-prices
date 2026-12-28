@@ -27,3 +27,11 @@ export function newestRentGlob(dir: string, fileNames: string[]): string | null 
   const stamp = fileNames.flatMap((name) => RENT_FILE.exec(name)?.[1] ?? []).sort().at(-1);
   return stamp ? resolve(dir, `rent_contracts_${stamp}_*.csv`) : null;
 }
+
+const PROJECT_FILE = /^projects_(\d{4}-\d{2}-\d{2})_\d{2}-\d{2}-\d{2}_\d+\.csv$/;
+
+/** The newest project register and the day it was exported, or null when there is none. */
+export function newestProjectsFile(dir: string, fileNames: string[]): { path: string; exportedOn: string } | null {
+  const name = fileNames.filter((file) => PROJECT_FILE.test(file)).sort().at(-1);
+  return name ? { path: resolve(dir, name), exportedOn: PROJECT_FILE.exec(name)![1]! } : null;
+}

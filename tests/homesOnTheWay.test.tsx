@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { buildHomesOnTheWay, type OnTheWayFigures, type WaitingSale } from "../server/homesOnTheWay";
-import { launchRows, OnTheWayCard } from "../web/src/components/OnTheWayCard";
+import { buildHomesOnTheWay, type OnTheWayFigures, type RegisteredProject, type WaitingSale } from "../server/homesOnTheWay";
+import { stateOf } from "../data/projects";
+import { endRows, launchRows, OnTheWayCard } from "../web/src/components/OnTheWayCard";
 import { setLanguage } from "../web/src/language";
 
 afterEach(() => { setLanguage("en"); });
@@ -35,8 +36,35 @@ describe("homes on the way", () => {
   });
 });
 
+describe("with the project register", () => {
+  const register = (projects: Record<string, Partial<RegisteredProject>>) => ({ asOf: "2026-12-01", projects: new Map(Object.entries(projects).map(([name, own]) => [name, { state: "building" as const, progress: 10, planned: null, ...own }])) });
+  const official = (all: WaitingSale[], projects: Parameters<typeof register>[0]) => buildHomesOnTheWay(all, new Map(), "2026-11", () => null, register(projects))["area:Marsa Dubai"];
+
+  it("goes by the official status, not by sales, and leaves out stopped projects", () => {
+    const all = [...sales(30, "2025-05-01", "Tower A"), ...sales(5, "2026-02-01", "Tower A", "ready"), ...sales(40, "2025-05-01", "Tower B"), ...sales(50, "2025-05-01", "Tower C"), ...sales(20, "2025-05-01", "Tower D")];
+    expect(official(all, { "tower a": {}, "tower b": { state: "finished" }, "tower c": { state: "stopped" } })).toMatchObject({ sales: 50, projects: 2 });
+  });
+
+  it("gives progress and planned end dates, and never rounds up to finished", () => {
+    const all = [...sales(40, "2025-05-01", "A"), ...sales(30, "2025-05-01", "B"), ...sales(20, "2025-05-01", "C"), ...sales(10, "2025-05-01", "D")];
+    const found = official(all, { a: { progress: 99.9, planned: "2026-11-30" }, b: { progress: 0.04, planned: "2026-12-31" }, c: { progress: 30, planned: "2028-01-01" } })!;
+    expect(found.top.map(({ progress, planned }) => [progress, planned])).toEqual([[99, "2026-11"], [0, "2026-12"], [30, "2028-01"], [null, null]]);
+    expect(found.planned).toEqual({ asOf: "2026-12-01", registered: 3, middle: 30, ends: [{ year: "past", sales: 40 }, { year: 2026, sales: 30 }, { year: 2028, sales: 20 }, { year: "none", sales: 10 }] });
+  });
+
+  it("rounds the median to the nearest percent", () => {
+    const all = ["A", "B", "C", "D"].flatMap((name) => sales(10, "2025-05-01", name));
+    expect(official(all, { a: { progress: 10 }, b: { progress: 26.4 }, c: { progress: 27.06 }, d: { progress: 90 } })!.planned!.middle).toBe(27);
+  });
+
+  it("knows the official statuses and stops at a new one", () => {
+    expect(["FINISHED", "ACTIVE", "NOT_STARTED", "FRIEZED", "CANCELLED"].map(stateOf)).toEqual(["finished", "building", "building", "stopped", "stopped"]);
+    expect(() => stateOf("SOMETHING")).toThrow("new status");
+  });
+});
+
 describe("the card", () => {
-  const figures: OnTheWayFigures = { sales: 2345, projects: 12, rented: 6789, launches: [2016, 2019, 2022, 2025, 2026].map((year) => ({ year, sales: 469 })), top: [{ name: "Tower A", sales: 900, launch: 2025, page: "tower-a" }, { name: "Tower B", sales: 1, launch: 2026, page: null }] };
+  const figures: OnTheWayFigures = { sales: 2345, projects: 12, rented: 6789, planned: null, launches: [2016, 2019, 2022, 2025, 2026].map((year) => ({ year, sales: 469 })), top: [{ name: "Tower A", sales: 900, launch: 2025, progress: 42, planned: "2027-05", page: "tower-a" }, { name: "Tower B", sales: 1, launch: 2026, progress: null, planned: null, page: null }] };
 
   it("puts old launches in one row", () => {
     expect(launchRows(figures.launches)).toEqual([{ label: "Before 2022", sales: 938 }, { label: "2022", sales: 469 }, { label: "2025", sales: 469 }, { label: "2026", sales: 469 }]);
@@ -50,9 +78,24 @@ describe("the card", () => {
     expect(bare).not.toMatch(/For scale|years from first sale|null|NaN/);
   });
 
-  it("leaves no English in Arabic apart from names", () => {
+  const planned = { asOf: "2026-12-01", registered: 11, middle: 27, ends: [{ year: "past" as const, sales: 5 }, { year: 2027, sales: 4 }, { year: 2030, sales: 3 }, { year: 2032, sales: 2 }, { year: "none" as const, sales: 1 }] };
+
+  it("puts far years in one row, before projects without a date", () => {
+    expect(endRows(planned)).toEqual([{ label: "Date has passed", sales: 5 }, { label: "2027", sales: 4 }, { label: "2030 or later", sales: 5 }, { label: "No date given", sales: 1 }]);
+    expect(endRows({ ...planned, ends: [{ year: 2031, sales: 3 }] })).toEqual([{ label: "2030 or later", sales: 3 }]);
+  });
+
+  it("shows official progress, planned end and the source", () => {
+    const html = renderToStaticMarkup(<OnTheWayCard figures={{ ...figures, planned }} wait={3.3} />);
+    for (const text of ["Median construction progress: 27%.", "Based on 11 of 12 projects with official data.", "42% complete", "Planned end: May 2027", "https://data.dubai/en/l/467654", "1 Dec 2026", "Date has passed"]) expect(html).toContain(text);
+    expect(html).not.toMatch(/5 ready sales|null|NaN|late\b/);
+    // Nothing about missing projects when all of them are in the register.
+    expect(renderToStaticMarkup(<OnTheWayCard figures={{ ...figures, planned: { ...planned, registered: 12 } }} wait={3.3} />)).not.toMatch(/Based on|aren.{1,6}t in the register/);
+  });
+
+  it.each([null, planned])("leaves no English in Arabic apart from names", (planned) => {
     setLanguage("ar");
-    const html = renderToStaticMarkup(<OnTheWayCard figures={figures} wait={3.3} />);
+    const html = renderToStaticMarkup(<OnTheWayCard figures={{ ...figures, planned }} wait={3.3} />);
     expect(html.replace(/<bdi>[^<]*<\/bdi>/g, "").replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
   });
 });
