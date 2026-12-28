@@ -55,6 +55,11 @@ export const monthShort = (ym: string): string => (isArabic() ? arabicMonth(ym) 
 export const monthMedium = (ym: string): string => (isArabic() ? arabicMonth(ym) : inEnglish(ym, { month: "short", year: "numeric" }));
 export const monthLong = (ym: string): string => (isArabic() ? arabicMonth(ym) : inEnglish(ym, { month: "long", year: "numeric" }));
 
+/** "30 November 2026", the last day of a month. */
+export const monthEnd = (ym: string): string => {
+  const date = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0));
+  return isArabic() ? arabicDate(date) : date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+};
 const arabicDate = (date: Date): string => `${date.getUTCDate()} ${ARABIC_MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 export const dateShort = (iso: string): string => {
   const date = new Date(`${iso}T00:00:00Z`);

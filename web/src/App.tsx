@@ -27,7 +27,7 @@ import { LoadingState, ErrorState, UnsupportedState } from "./components/States"
 import { SnapshotSkeleton } from "./components/SnapshotSkeleton";
 import { SkipLink } from "./components/SkipLink";
 import { StaleDataNotice } from "./components/StaleDataNotice";
-import { areasCount, monthShort, salesCount } from "./format";
+import { areasCount, monthEnd, monthShort, salesCount } from "./format";
 import type { HomeData } from "./homeData";
 import { lazyPart } from "./lazyPart";
 import { hasArabic, isArabic, setLanguage, t, useLanguage, type Language } from "./language";
@@ -227,6 +227,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
                       <span>{salesCount(meta.totalSales)}</span><span>{areasCount(meta.areaPages?.length ?? meta.areas.length)}</span>
                     </p>
                     <p className="mt-1 text-sm">{monthShort(meta.dataFrom)} – {monthShort(meta.dataTo)} · {t("Updated monthly")}</p>
+                    <p className="mt-0.5 text-sm">{t("Sales up to {date}", { date: monthEnd(meta.dataTo) })}</p>
                   </div>
                 )}
               </div>
@@ -287,7 +288,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
             ) : (
               <>
                 {staleData && <StaleDataNotice dataVersion={staleData} onLatest={() => meta && setLinkData(meta.dataTo)} />}
-                <AnswerCard result={result} />
+                <AnswerCard result={result} salesTo={meta?.dataTo} />
                 <PriceCheckCard result={result} onSize={(size) => void submit(withSize(result.question, size), "user", filters)} onBuilding={(name) => void submit(withBuilding(result.question, name), "user", filters)} />
                 <RentCheckCard result={result} />
                 <BudgetCard result={result} onAsk={(q) => void submit(q)} />

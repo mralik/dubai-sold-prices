@@ -7,6 +7,7 @@ import { sizeText } from "./budget";
 import { comparedGroups, SPLIT_TOGETHER } from "./compared";
 import { aed, dirhams, monthLong, num, perSqft, salesCount } from "./format";
 import { isArabic, t } from "./language";
+import { fewSalesNote, yieldAtPrice, yieldLines } from "./priceCheck";
 
 export interface AgentDetails {
   name: string;
@@ -32,7 +33,7 @@ export const hasYears = (history: AskResult["history"]): boolean =>
 /** The open data behind a report. A yield, or a rent next to a sale price, comes from both rents and sales. */
 export function reportSources(result: AskResult): string[] {
   const { rentals } = result.plan;
-  if (!rentals) return [DLD_SOURCE_URL];
+  if (!rentals) return yieldAtPrice(result) ? [DLD_SOURCE_URL, RENT_SOURCE_URL] : [DLD_SOURCE_URL];
   const showsSales = rentals === "yield" || (reportKind(result) === "rents" && result.rent!.rows.some((row) => row.sales.price !== null));
   return showsSales ? [RENT_SOURCE_URL, DLD_SOURCE_URL] : [RENT_SOURCE_URL];
 }
@@ -109,7 +110,9 @@ export function buildWhatsAppSummary(result: AskResult, agent: Pick<AgentDetails
       t("Median per sq ft: {value}", { value: dirhams(summary.medianPricePerSqft) }),
       t("Sales: {value}", { value: num(summary.count) }),
     ]),
+    ...yieldLines(result),
     ...initialSalesLines(result),
+    ...[fewSalesNote(result)].filter((line) => line !== null),
     ...closing,
   ].join("\n");
 }

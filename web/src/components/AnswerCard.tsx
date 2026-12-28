@@ -1,11 +1,11 @@
 import { AlertTriangle, FileCheck2, Info } from "lucide-react";
 import type { AskResult } from "../api";
 import { LOW_SAMPLE_WARNING, VERY_LOW_SAMPLE_WARNING } from "../../../server/thresholds";
-import { aed, dirhams, keepAmounts, num, perSqft, salesCount } from "../format";
+import { aed, dirhams, keepAmounts, monthEnd, num, perSqft, salesCount } from "../format";
 import { DLD_SOURCE_URL, isDldData } from "../dataSource";
 import { isArabic, t } from "../language";
 import { reportSources } from "../report";
-import { askedPrice, checkFigure, gapText } from "../priceCheck";
+import { askedPrice, checkFigure, fewSalesNote, gapText } from "../priceCheck";
 
 function primaryMetric(result: AskResult): string | null {
   if (!result.summary || result.summary.count === 0 || result.areas.length > 1 || result.priceCheck || result.budget) return null;
@@ -70,12 +70,13 @@ function SplitTiles({ split }: { split: NonNullable<AskResult["registrationSplit
   );
 }
 
-export function AnswerCard({ result }: { result: AskResult }) {
+export function AnswerCard({ result, salesTo }: { result: AskResult; /** The last month of sales, as "2026-11". */ salesTo?: string }) {
   const { answer, warnings, planner, summary } = result;
   if (!answer) return null;
   const empty = summary?.count === 0;
   const phoneMetric = primaryMetric(result);
   const check = result.priceCheck;
+  const few = fewSalesNote(result);
   // The first line of a price check gives the median and the gap, which are shown as figures.
   const details = check ? answer.details.slice(1) : answer.details;
   return (
@@ -110,6 +111,9 @@ export function AnswerCard({ result }: { result: AskResult }) {
             {(summary?.count ?? 0) < 5 && <p className="mt-1 ps-6">{t(VERY_LOW_SAMPLE_WARNING)}</p>}
           </div>
         )}
+        {few && (
+          <p className="mt-5 flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] px-3 py-3 text-sm font-medium text-ink-300" role="note" data-few-sales><AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />{few}</p>
+        )}
         {(warnings.length > 0 || planner.note) && (
           <ul className="mt-5 space-y-2">
             {[...(planner.note ? [planner.note] : []), ...warnings].map((w) => (
@@ -121,7 +125,7 @@ export function AnswerCard({ result }: { result: AskResult }) {
           </ul>
         )}
         {!empty && isDldData(result.dataAttribution) && (
-          <p className="mt-5 text-xs text-ink-500">{t("Source: Dubai Land Department, via")} <a href={reportSources(result)[0] ?? DLD_SOURCE_URL} target="_blank" rel="noopener" className="focus-ring rounded underline decoration-line/30 underline-offset-2 hover:text-ink-300">data.dubai</a></p>
+          <p className="mt-5 text-xs text-ink-500">{t("Source: Dubai Land Department, via")} <a href={reportSources(result)[0] ?? DLD_SOURCE_URL} target="_blank" rel="noopener" className="focus-ring rounded underline decoration-line/30 underline-offset-2 hover:text-ink-300">data.dubai</a>{salesTo && !result.plan.rentals && <> · {t("Sales up to {date}", { date: monthEnd(salesTo) })}</>}</p>
         )}
       </div>
     </section>

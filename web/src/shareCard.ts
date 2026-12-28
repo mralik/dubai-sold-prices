@@ -11,6 +11,7 @@ import { LOW_SAMPLE_THRESHOLD } from "../../server/thresholds";
 export const APP_NAME = "Sold in Dubai";
 export { DLD_SOURCE_LINE } from "./dataSource";
 import { DLD_SOURCE_URL, RENT_SOURCE_URL, sourceTextLines } from "./dataSource";
+import { yieldAtPrice } from "./priceCheck";
 import { fitText, limitText, shareOf, sizeText, usualLabel, usualValue, withinLabel } from "./budget";
 import { leadingSides } from "./compared";
 import { aed, contractsCount, dirhams, monthMedium, num, perSqft, roomsLabel, salesCount, signedPercent } from "./format";
@@ -225,7 +226,7 @@ export function cardPeriod(result: AskResult): string {
 export function cardSourceLines(result: AskResult): string[] {
   const { rentals } = result.plan;
   // Unlike a report, a rent card shows no sale prices. A yield is worked out from both.
-  const urls = rentals === "yield" ? [RENT_SOURCE_URL, DLD_SOURCE_URL] : rentals === "rent" || result.budget?.of === "rent" ? [RENT_SOURCE_URL] : [DLD_SOURCE_URL];
+  const urls = rentals === "yield" ? [RENT_SOURCE_URL, DLD_SOURCE_URL] : rentals === "rent" || result.budget?.of === "rent" ? [RENT_SOURCE_URL] : yieldAtPrice(result) ? [DLD_SOURCE_URL, RENT_SOURCE_URL] : [DLD_SOURCE_URL];
   // An image can't hold a link, so the card prints a short form of the address.
   return sourceTextLines(result.dataAttribution, [urls.map((url) => url.replace("https://", "")).join(" · ")]);
 }

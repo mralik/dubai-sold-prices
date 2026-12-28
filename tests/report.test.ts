@@ -83,9 +83,11 @@ describe("agent report helpers", () => {
     expect(buildWhatsAppSummary(result(0), { name: "Ali", agency: "" })).toBe("");
   });
 
-  it("builds a six-line WhatsApp summary", () => {
+  it("builds a short WhatsApp summary", () => {
     const text = buildWhatsAppSummary(result(), { name: "Ali", agency: "Sample Realty" });
-    expect(text.split("\n")).toHaveLength(6);
+    // Six lines, and a note because the example has few sales.
+    expect(text.split("\n")).toHaveLength(7);
+    expect(text).toMatch(/Based on only \d+ sales/);
     expect(text).toContain("Median price: AED 1.5M");
     expect(text).toContain("Prepared by: Ali, Sample Realty");
   });

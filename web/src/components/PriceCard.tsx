@@ -8,7 +8,7 @@ import { leadingSides } from "../compared";
 import { LOGO } from "../logo";
 import { APP_NAME, CARD_COLORS, cardFigures, cardFilters, cardPeriod, cardPlaceName, cardPlaces, cardSourceLines, comparisonCallout, isAreaList, showLowSample, trendSeries, type CardColors, type CardFigures } from "../shareCard";
 import { lowerRents, rentVerdict, type RentCheckResult } from "../rentCheck";
-import { askedPrice, cheaperShare, checkFigure, checkVerdict } from "../priceCheck";
+import { askedPrice, cheaperShare, checkFigure, checkVerdict, fewSalesNote, yieldAtPrice } from "../priceCheck";
 import { PriceDial } from "./PriceDial";
 import { Skyline } from "./Skyline";
 
@@ -103,26 +103,26 @@ function PlaceColumn({ area, colors, metric }: { area: AreaSummary; colors: Card
 }
 
 /** A dial next to what was asked, in place of the median. */
-function DialBlock({ percent, label, value, verdict, share, median, story, colors, attributes }: { percent: number; label: string; value: string; verdict: string; share: string; median: string; story: boolean; colors: CardColors; attributes?: Record<string, number> }) {
+function DialBlock({ percent, label, value, verdict, share, median, story, tight, colors, attributes }: { /** Leaves room for more below. */ tight?: boolean; percent: number; label: string; value: string; verdict: string; share: string; median: string; story: boolean; colors: CardColors; attributes?: Record<string, number> }) {
   return (
-    <div style={{ marginTop: story ? 72 : 36, display: "flex", flexDirection: story ? "column" : "row", alignItems: "center", gap: story ? 56 : 48 }}>
-      <div style={{ width: story ? 760 : 430, flexShrink: 0 }}>
+    <div style={{ marginTop: story ? (tight ? 48 : 72) : tight ? 20 : 36, display: "flex", flexDirection: story ? "column" : "row", alignItems: "center", gap: story ? (tight ? 36 : 56) : 48 }}>
+      <div style={{ width: story ? (tight ? 580 : 760) : tight ? 400 : 430, flexShrink: 0 }}>
         <PriceDial percent={percent} label={share} colors={{ usual: colors.gulf, outside: colors.dial, needle: colors.ink }} />
         <div dir="ltr" style={{ display: "flex", justifyContent: "space-between", marginTop: 6, fontSize: 20, color: colors.muted }}><span>{t("Lower")}</span><span>{t("Higher")}</span></div>
       </div>
       <div style={{ width: story ? "100%" : undefined, flex: story ? undefined : 1, minWidth: 0, textAlign: story ? "center" : "start" }}>
         <p style={{ margin: 0, fontSize: 18, letterSpacing: "0.16em", textTransform: "uppercase", color: colors.gold }}>{label}</p>
         <p {...attributes} style={{ margin: "10px 0 0", whiteSpace: "nowrap", fontSize: story ? 104 : value.length > 11 ? 50 : 70, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1, fontFamily: DISPLAY_FONT }}>{value}</p>
-        <p style={{ margin: "22px 0 0", fontSize: story ? 46 : 36, fontWeight: 700, fontFamily: DISPLAY_FONT }}>{verdict}</p>
+        <p style={{ margin: tight ? "14px 0 0" : "22px 0 0", fontSize: story ? 46 : 36, fontWeight: 700, fontFamily: DISPLAY_FONT }}>{verdict}</p>
         <p style={{ margin: "8px 0 0", fontSize: story ? 32 : 26, lineHeight: 1.35, color: colors.soft }}>{share}</p>
-        <p style={{ margin: "14px 0 0", fontSize: story ? 28 : 22, lineHeight: 1.35, color: colors.muted }}>{median}</p>
+        <p style={{ margin: tight ? "8px 0 0" : "14px 0 0", fontSize: story ? 28 : 22, lineHeight: 1.35, color: colors.muted }}>{median}</p>
       </div>
     </div>
   );
 }
 
-function PriceCheckBlock({ check, story, colors }: { check: NonNullable<AskResult["priceCheck"]>; story: boolean; colors: CardColors }) {
-  return <DialBlock story={story} colors={colors} percent={check.main.rank} label={t("Asking price")} value={askedPrice(check)} attributes={{ "data-asking-price": check.price }} verdict={checkVerdict(check)} share={cheaperShare(check)}
+function PriceCheckBlock({ check, story, tight, colors }: { tight: boolean; check: NonNullable<AskResult["priceCheck"]>; story: boolean; colors: CardColors }) {
+  return <DialBlock story={story} tight={tight} colors={colors} percent={check.main.rank} label={t("Asking price")} value={askedPrice(check)} attributes={{ "data-asking-price": check.price }} verdict={checkVerdict(check)} share={cheaperShare(check)}
     median={t("Median {value}, from {sales}", { value: checkFigure(check, check.main.median), sales: salesCount(check.main.count) })} />;
 }
 
@@ -187,7 +187,11 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
   const callout = comparing ? comparisonCallout(result) : null;
   const series = figures ? figures.chart : trendSeries(result);
   const sources = cardSourceLines(result);
-  const placeSize = Math.min(story ? 104 : 84, places.join(" ").length > 28 ? 56 : places.join(" ").length > 15 ? 80 : dense ? 68 : 92);
+  const asked = yieldAtPrice(result);
+  const few = fewSalesNote(result);
+  /** A price check with more than the dial to show. */
+  const tight = Boolean(result.priceCheck && (asked || few));
+  const placeSize = Math.min(Math.min(story ? 104 : 84, places.join(" ").length > 28 ? 56 : places.join(" ").length > 15 ? 80 : dense ? 68 : 92), tight && !story && (places[0]?.length ?? 0) > 22 ? 52 : 200);
   const shell: CSSProperties = {
     width: 1080,
     height,
@@ -216,16 +220,22 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
           <p style={{ margin: 0, fontSize: 26, color: colors.muted }}>{cardPeriod(result)}</p>
         </div>
 
-        <h1 style={{ margin: story ? "72px 0 0" : dense ? "26px 0 0" : "36px 0 0", maxWidth: 900, fontSize: placeSize, lineHeight: 0.98, fontWeight: 800, letterSpacing: "-0.035em", fontFamily: DISPLAY_FONT }}>
+        <h1 style={{ margin: story ? "72px 0 0" : dense ? "26px 0 0" : tight ? "22px 0 0" : "36px 0 0", maxWidth: 900, fontSize: placeSize, lineHeight: 0.98, fontWeight: 800, letterSpacing: "-0.035em", fontFamily: DISPLAY_FONT }}>
           {places.join("  ·  ")}
         </h1>
-        <p style={{ margin: "18px 0 0", fontSize: 28, color: colors.gulf }}>{cardFilters(result)}</p>
-        <div style={{ marginTop: story ? 48 : 32, height: 1, background: colors.line }} />
+        <p style={{ margin: tight && !story ? "10px 0 0" : "18px 0 0", fontSize: 28, color: colors.gulf }}>{cardFilters(result)}</p>
+        <div style={{ marginTop: story ? 48 : tight ? 20 : 32, height: 1, background: colors.line }} />
 
         {result.priceCheck ? (
           <>
-            <PriceCheckBlock check={result.priceCheck} story={story} colors={colors} />
-            <p style={{ margin: story ? "56px 0 0" : "26px 0 0", fontSize: story ? 24 : 20, color: colors.muted, textAlign: story ? "center" : "start" }}>{t("Compared with past sales. Not a valuation.")}</p>
+            <PriceCheckBlock check={result.priceCheck} tight={tight} story={story} colors={colors} />
+            {asked && (
+              <div data-yield-at-price="" style={{ marginTop: story ? 44 : 16, textAlign: story ? "center" : "start" }}>
+                <p style={{ margin: 0, fontSize: story ? 34 : 28, fontWeight: 700, color: colors.ink, fontFamily: DISPLAY_FONT }}>{t("Estimated gross yield at this price")}: <bdi style={{ color: colors.gold }}>{asked.value.toFixed(1)}%</bdi></p>
+                <p style={{ margin: "6px 0 0", fontSize: story ? 26 : 21, color: colors.soft }}>{t("{percent}% at the median price here", { percent: asked.usual.toFixed(1) })} · {t("Before service charges and other costs")}</p>
+              </div>
+            )}
+            <p style={{ margin: story ? (tight ? "32px 0 0" : "56px 0 0") : tight ? "12px 0 0" : "26px 0 0", fontSize: story ? 24 : 20, lineHeight: 1.35, color: colors.muted, textAlign: story ? "center" : "start" }}>{few && <><span data-few-sales="" style={{ color: colors.soft }}>{few}</span> </>}{t("Compared with past sales. Not a valuation.")}</p>
           </>
         ) : result.rentCheck ? (
           <>
@@ -274,6 +284,7 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
           </div>
         )}
 
+        {few && !result.priceCheck && <p data-few-sales="" style={{ margin: story ? "36px 0 0" : "18px 0 0", padding: "12px 18px", borderRadius: 16, background: colors.noteBg, color: colors.soft, fontSize: 22, lineHeight: 1.35 }}>{few}</p>}
         {showLowSample(result) && (
           <p style={{ margin: story ? "36px 0 0" : "20px 0 0", padding: "14px 18px", borderRadius: 16, background: colors.noteBg, color: colors.soft, fontSize: 22, lineHeight: 1.35 }}>{t(LOW_SAMPLE_WARNING)}</p>
         )}

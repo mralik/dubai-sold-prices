@@ -1,9 +1,9 @@
 import { Check, Circle, Gauge } from "lucide-react";
 import { useState } from "react";
 import type { AskResult } from "../api";
-import { dirhams, num, salesCount } from "../format";
+import { num, salesCount } from "../format";
 import { t } from "../language";
-import { DIAL_COLORS, cheaperShare, checkFigure, checkVerdict, readSizeText, yieldAtPrice } from "../priceCheck";
+import { DIAL_COLORS, cheaperShare, checkFigure, checkVerdict, readSizeText, rentUsed, yieldAtPrice } from "../priceCheck";
 import { PlacePicker } from "./PlacePicker";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { PriceDial } from "./PriceDial";
@@ -56,7 +56,7 @@ function YieldAtPrice({ result }: { result: AskResult }) {
         <span className="text-sm text-ink-300">{t("{percent}% at the median price here", { percent: found.usual.toFixed(1) })}</span>
       </p>
       <p className="mt-2 text-xs leading-relaxed text-ink-400">
-        {found.rent === null ? t("It uses the usual new rent per sq ft here.") : t("It uses the usual new rent here, about {rent} a year.", { rent: dirhams(found.rent) })} {t("This home's rent may differ. Service charges, empty months, fees and tax aren't taken off.")}
+        {rentUsed(found)} {t("This home's rent may differ. Service charges, empty months, fees and tax aren't taken off.")}
       </p>
     </div>
   );

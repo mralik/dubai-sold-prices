@@ -40,7 +40,9 @@ describe("share card", () => {
     ["rents in JVC for 1 beds year by year", true, false],
     ["where can I rent a studio for less than 4,000 a month", true, false],
     ["rental yield for 1-bed apartments in Dubai Marina", true, true],
-    ["is 1.2M a fair price for a 1-bed apartment in JVC", false, true],
+    // The yield at that price uses the rents too.
+    ["is 1.2M a fair price for a 1-bed apartment in JVC", true, true],
+    ["is 1.2M a fair price for an off-plan 1-bed apartment in JVC", false, true],
     ["JVC 1-bed prices year by year", false, true],
     ["where can I buy a 1-bed under 1M", false, true],
   ])("credits the data behind the figures: %s", async (question, rents, sales) => {

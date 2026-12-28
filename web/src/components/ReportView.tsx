@@ -5,6 +5,7 @@ import { aed, dateShort, dirhams, keepAmounts, monthLong, num, perSqft, roomsLab
 import { isArabic, t } from "../language";
 import { buildReportTitle, buildWhatsAppSummary, forClient, hasYears, initialSalesLines, reportDetails, reportKind, reportSources, selectComparables, type AgentDetails } from "../report";
 import { withinLabel } from "../budget";
+import { fewSalesNote, yieldLines } from "../priceCheck";
 import { comparedGroups, SPLIT_TOGETHER } from "../compared";
 import { isDldData } from "../dataSource";
 import { SourceCredit } from "./Footer";
@@ -38,6 +39,8 @@ export default function ReportView({ result, agent, onClose }: Props) {
   const title = buildReportTitle(result.plan, result.placeLabels);
   const text = buildWhatsAppSummary(result, agent);
   const comparables = selectComparables(result.records);
+  const [yieldText, yieldNote] = yieldLines(result);
+  const few = fewSalesNote(result);
   const date = today();
   const split = summary && !comparing ? result.registrationSplit : null;
   const psfRange = result.plan.metric === "median_price_per_sqft";
@@ -105,6 +108,7 @@ export default function ReportView({ result, agent, onClose }: Props) {
               <p className="text-xs font-semibold text-slate-500">{result.budget ? withinLabel(result.budget) : comparing ? t("Side by side") : t("Asking price against past sales")}</p>
               <p className="mt-1 font-semibold">{keepAmounts(result.answer.headline)}</p>
               {(result.priceCheck || comparing) && <p className="mt-1 text-sm text-slate-600">{reportDetails(result).join(" ")}</p>}
+              {yieldText && <div className="mt-3 border-t border-slate-200 pt-3" data-yield-at-price><p className="text-sm font-semibold">{yieldText}</p><p className="mt-1 text-sm text-slate-600">{keepAmounts(yieldNote ?? "")}</p></div>}
             </div>
           )}
           {split && (
@@ -137,6 +141,7 @@ export default function ReportView({ result, agent, onClose }: Props) {
             ))}
           </div>)}
           {summary && !result.priceCheck && !comparing && initialSalesLines(result).map((line) => <p key={line} className="mt-3 text-sm text-slate-600">{keepAmounts(line)}</p>)}
+          {few && <p className="mt-5 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-sm font-semibold text-amber-950" role="note" data-few-sales><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{few}</p>}
           {summary && result.lowSample && (
             <div className="mt-5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-950" role="note">
               <p className="flex items-start gap-2 font-semibold"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{t(LOW_SAMPLE_WARNING)}</p>

@@ -3,7 +3,8 @@
 import { decimalCommas } from "../../server/decimals";
 import type { PriceCheck } from "../../server/priceCheck";
 import type { AskResult } from "./api";
-import { aed, dirhams, perSqft } from "./format";
+import { LOW_SAMPLE_THRESHOLD, FEW_SALES } from "../../server/thresholds";
+import { aed, dirhams, perSqft, salesCount } from "./format";
 import { t } from "./language";
 
 export const DIAL_COLORS = { usual: "var(--gulf-400)", outside: "var(--night-600)", needle: "var(--ink-100)" };
@@ -48,6 +49,25 @@ export function yieldAtPrice({ priceCheck: check, rent }: Pick<AskResult, "price
   if (relative < 0.7 || relative > 1.4) return null;
   const sized = Math.round((psf * check.sizeSqft) / 1000) * 1000;
   return { value: percent(sized), usual: row.yield, rent: sized };
+}
+
+/** The yield in a sentence, for the report and the message sent with it. The same figures as on the page. */
+export function yieldLines(result: Pick<AskResult, "priceCheck" | "rent">): string[] {
+  const found = yieldAtPrice(result);
+  if (!found) return [];
+  return [
+    t("Estimated gross yield at this price: {value}%, against {usual}% at the median price here.", { value: found.value.toFixed(1), usual: found.usual.toFixed(1) }),
+    `${rentUsed(found)} ${t("This home's rent may differ. Service charges, empty months, fees and tax aren't taken off.")}`,
+  ];
+}
+
+export const rentUsed = ({ rent }: AskedYield): string =>
+  rent === null ? t("It uses the usual new rent per sq ft here.") : t("It uses the usual new rent here, about {rent} a year.", { rent: dirhams(rent) });
+
+/** A note when a price check, or the median for one place, rests on only 10 to 29 sales. */
+export function fewSalesNote({ priceCheck, summary, areas, budget, plan }: Pick<AskResult, "priceCheck" | "summary" | "areas" | "budget" | "plan">): string | null {
+  const count = priceCheck?.main.count ?? (areas.length > 1 || budget || plan.metric === "count" ? 0 : summary?.count ?? 0);
+  return count >= LOW_SAMPLE_THRESHOLD && count < FEW_SALES ? t("Based on only {sales}, so treat this as a rough guide.", { sales: salesCount(count) }) : null;
 }
 
 const SIZE_TEXT = /^(\d{1,3}(?:[,٬ ]\d{3})+|\d+)([.٫]\d+)?\s*(.*)$/;

@@ -1,4 +1,6 @@
 export const LOW_SAMPLE_THRESHOLD = 10;
+/** From LOW_SAMPLE_THRESHOLD up to here a median is shown, with a note that it is a rough guide. */
+export const FEW_SALES = 30;
 export const LOW_SAMPLE_WARNING = "Small sample: treat this figure with caution.";
 export const VERY_LOW_SAMPLE_WARNING = "Too few sales for a reliable median.";
 
