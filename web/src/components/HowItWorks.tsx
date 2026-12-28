@@ -1,4 +1,4 @@
-import { ArrowUpRight, MessageSquareText, SearchCheck, Table2 } from "lucide-react";
+import { MessageSquareText, SearchCheck, Table2 } from "lucide-react";
 import type { Meta } from "../api";
 import { aboutDataPath } from "../areaRoute";
 import { getLanguage, t } from "../language";
@@ -26,7 +26,6 @@ export function HowItWorks(_props: { meta: Meta | null }) {
       </div>
       <p className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-semibold text-ink-300">
         <a href={aboutDataPath(getLanguage())} className="focus-ring tap rounded hover:text-gulf-300">{t("About the data")}</a>
-        <a href="https://thealik.com/work/dubai-sold-prices/" target="_blank" rel="noopener" className="focus-ring tap inline-flex items-center gap-1 rounded hover:text-gulf-300">{t("How it was built")}<ArrowUpRight className="size-3.5 opacity-60 rtl:-scale-x-100" aria-hidden /></a>
       </p>
     </section>
   );
