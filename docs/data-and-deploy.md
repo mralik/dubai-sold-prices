@@ -29,6 +29,8 @@ Questions about whole years before the 12-month window ("in 2022", "since 2020",
 
 **The project register** is the [Real Estate Projects](https://data.dubai/en/l/467654) export, one CSV file of about 3 MB. It says which projects are finished, how far the others are and when they're planned to end. It's optional too: put it in `data/raw/`. Without it, finished projects are found from their ready sales and rents. `data/projects.ts` reads it, and stops at a status it doesn't know. Keep the old files: each one is a dated record of progress, and the register itself only shows today's.
 
+**Service charges** are the [Owners Association Service Charges](https://data.dubai/en/l/466633) export, one CSV file of about 70 MB. The first import works without it, but the monthly update needs both this and the project register. It changes a few times a year, so look for a new one every three months; the last one keeps working, and the monthly report warns when it's over six months old. `data/serviceCharges.ts` reads it.
+
 The rule for rents is in `server/rents.ts` and the import in `data/rentImporter.ts`. `data:validate` checks rents and a yield against the raw contract files.
 
 Nicknames are in `server/areaAliases.json` and `server/communityAliases.json`. Each one must point to an area or master project that exists in the imported data.
@@ -95,7 +97,7 @@ The site is at `soldindubai.com`. `www.soldindubai.com` and the old `dubai.theal
 
 ### Monthly data refresh
 
-data.dubai publishes a new export about once a month. Download the newest [sales](https://data.dubai/en/l/470061) and [rent](https://data.dubai/en/l/468586) CSV files and the [project register](https://data.dubai/en/l/467654), put all of them in `data/raw/`, then:
+data.dubai publishes a new export about once a month. Download the newest [sales](https://data.dubai/en/l/470061) and [rent](https://data.dubai/en/l/468586) CSV files and the [project register](https://data.dubai/en/l/467654), and keep the last [service charges](https://data.dubai/en/l/466633) file or a newer one. Put all of them in `data/raw/`, then:
 
 ```bash
 npm run data:monthly                # builds and checks the new month; never changes the live site

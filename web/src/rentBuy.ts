@@ -28,8 +28,8 @@ export const MAX_YEARS = 25;
 export const LARGE_PRICE = 5_000_000;
 export const minDeposit = (price: number): number => (price > LARGE_PRICE ? 30 : 20);
 
-/** Dirhams per sq ft a year. Real charges are set building by building. */
-export const serviceRate = (type: string): number => (type === "apartment" ? 16 : 4);
+/** Dirhams per sq ft a year, for a home whose own charge isn't known: about the middle of the approved charges on building pages in December 2026. */
+export const serviceRate = (type: string): number => (type === "apartment" ? 18 : 4);
 export const DEFAULTS = { deposit: 20, rate: 4.25, loanYears: 25, stay: 5, upkeep: 0.5, selling: 2.1, savings: 3, priceGrowth: 0, rentGrowth: 0 } as const;
 
 /** 2% plus 5% VAT. */

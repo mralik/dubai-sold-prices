@@ -3,11 +3,13 @@ import { lazy, Suspense, useEffect, useState, type CSSProperties, type ReactNode
 import type { RentBuyHome, RentBuyPlace } from "../../../server/rentOrBuy";
 import type { PageMeta } from "../api";
 import { areaPath, buildingPath, rentBuyPath } from "../areaRoute";
-import { aed, contractsCount, dirhams, num, salesCount, yearsCount } from "../format";
+import { aed, contractsCount, dirhams, dirhamsExact, num, salesCount, yearsCount } from "../format";
+import { CHARGES_SOURCE_URL } from "../dataSource";
 import { getLanguage, t } from "../language";
 import { buyingFees, cheaperFrom, DEFAULTS, evenGrowth, MAX_YEARS, minDeposit, monthlyPayment, rentOrBuy, serviceRate, type RentBuyInput } from "../rentBuy";
 import { AreaShell, CopyLink, TITLE_ROW, Crumbs } from "./AreaView";
 import { FIELD as box, PlacePicker } from "./PlacePicker";
+import { SOURCE_LINK } from "./ServiceChargeCard";
 
 const RentBuyChart = lazy(() => import("./RentBuyChart").then((module) => ({ default: module.RentBuyChart })));
 
@@ -32,7 +34,7 @@ export function readNumber(text: string, key: Key): number | null {
 }
 
 const startingInput = (home: RentBuyHome): RentBuyInput => ({
-  ...DEFAULTS, deposit: minDeposit(home.price), price: home.price, rent: home.rent, service: Math.round(home.size * serviceRate(home.type) / 100) * 100,
+  ...DEFAULTS, deposit: minDeposit(home.price), price: home.price, rent: home.rent, service: Math.round(home.size * (home.service?.rate ?? serviceRate(home.type)) / 100) * 100,
 });
 
 /** Shown until the visitor picks a place: the area with some of the most ready sales and rents. */
@@ -174,7 +176,9 @@ export function RentBuyView({ places, meta }: { places: RentBuyPlace[]; meta: Pa
           </button>
           {more && (
             <div id="rb-more" className="mt-4 grid gap-4 border-t border-line/[0.06] pt-4 sm:grid-cols-2">
-              {field("service", t("Service charge a year"), currency, t("A guess: AED {rate} per sq ft for about {size} sq ft. Ask for the building's real charge.", { rate: serviceRate(home.type), size: num(home.size) }))}
+              {field("service", t("Service charge a year"), currency, home.service
+                ? <>{t("Official: {rate} per sq ft in {year}, for about {size} sq ft.", { rate: dirhamsExact(home.service.rate), year: home.service.year, size: num(home.size) })} <a href={CHARGES_SOURCE_URL} target="_blank" rel="noopener" className={SOURCE_LINK}>{t("Source")}</a></>
+                : t("A guess: AED {rate} per sq ft for about {size} sq ft. Ask for the building's real charge.", { rate: serviceRate(home.type), size: num(home.size) }))}
               {field("upkeep", t("Repairs a year"), "%", t("Of the price. Our assumption."))}
               {field("loanYears", t("Mortgage length in years"), "", t("Up to 25 years."))}
               {field("selling", t("Agent's fee when you sell"), "%", t("Of the price, with VAT. Our assumption."))}
@@ -235,6 +239,7 @@ export function RentBuyView({ places, meta }: { places: RentBuyPlace[]; meta: Pa
         <div className="mt-3 space-y-2 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
           <p>{t("Buying fees: 4% Dubai Land Department transfer fee, 2% agent plus VAT, the trustee office and title deed, and with a mortgage 0.25% registration, 1% bank fee plus VAT and a valuation. Renting: 5% agent plus VAT, once, and Ejari.")}</p>
           <p>{t("Selling with a mortgage adds the bank's early settlement fee: 1% of what's left, up to AED 10,000.")}</p>
+          <p>{home.service ? t("The service charge starts from this building's official one for {year}.", { year: home.service.year }) : t("The service charge starts from a guess, because this place has no single official one.")} {t("You can change it under Other costs and assumptions.")}</p>
           <p>{t("Not counted: the 5% housing fee, which tenants and owners both pay, moving, furniture, and home or life insurance. The mortgage rate stays the same throughout, but real rates usually change after the fixed years.")}</p>
           <p>{t("Fees are typical ones from published guides, checked in December 2026. This is arithmetic on your numbers, not advice or a forecast.")}</p>
         </div>

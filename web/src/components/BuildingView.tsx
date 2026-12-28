@@ -9,6 +9,7 @@ import { AreaShell, chip, CopyLink, TITLE_ROW, Crumbs, Homes, RentBuyLink, Sales
 import { ConstructionCard, FinishedLine } from "./ConstructionCard";
 import { SectionNav } from "./SectionNav";
 import { RentCard } from "./RentCard";
+import { ServiceChargeCard } from "./ServiceChargeCard";
 import { BuildingStandingCard } from "./StandingCard";
 
 /** "Ready 1-bed apartments here sold for 8% more per sq ft than in the rest of Dubai Marina." */
@@ -87,7 +88,7 @@ export function BuildingView({ page, rentBuy, sales = null, standing, closest, m
         <CopyLink />
       </div>
       <SectionNav items={[page.main !== null && ["main-heading", t("Overview")], page.project?.state === "building" && ["construction-heading", t("Being built")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], ["latest-heading", t("Latest sales")],
-        page.trends.length > 0 && ["trends", t("By year")], page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")]]} />
+        page.trends.length > 0 && ["trends", t("By year")], page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")], page.service !== null && ["service-heading", t("Service charge")]]} />
       <Tiles page={page} />
       {page.project && <ConstructionCard project={page.project} />}
       {standing.length > 0 ? <BuildingStandingCard key={`standing-${page.slug}`} slug={page.slug} name={page.name} area={page.areaName} closest={closest} line={line && mainHome ? { home: mainHome, text: line } : null} homes={standing} /> : <Comparison page={page} />}
@@ -99,6 +100,7 @@ export function BuildingView({ page, rentBuy, sales = null, standing, closest, m
       {sales && <SalesLink area={sales[0]} building={sales[1]} />}
       <Trends key={page.slug} page={page} />
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />
+      {page.service && <ServiceChargeCard service={page.service} />}
       {rentBuy && <RentBuyLink place={`building:${page.slug}`} home={rentBuy} />}
       {page.parts.length > 0 && (
         <section className="card px-5 py-5 sm:px-7" aria-labelledby="parts-heading">

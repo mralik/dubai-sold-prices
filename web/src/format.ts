@@ -22,6 +22,12 @@ export const aedAxis = (n: number): string => aed(n).replace("AED ", "").replace
 export const dirhams = (n: number | null | undefined): string =>
   (n === null || n === undefined ? "–" : isArabic() ? arabicMoney(`AED ${num(n)}`) : `AED ${num(n)}`);
 
+/** With one decimal, for small amounts: "AED 17.5". */
+export const dirhamsExact = (n: number): string => {
+  const text = `AED ${n.toFixed(1).replace(/\.0$/, "")}`;
+  return isArabic() ? arabicMoney(text) : text;
+};
+
 export const perSqft = (n: number | null | undefined): string => (n === null || n === undefined ? "–" : `${dirhams(n)} / ${t("sq ft")}`);
 
 /** +2.4% or −1.2%. In Arabic text the sign would otherwise move to the other side. */

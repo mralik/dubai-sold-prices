@@ -35,3 +35,11 @@ export function newestProjectsFile(dir: string, fileNames: string[]): { path: st
   const name = fileNames.filter((file) => PROJECT_FILE.test(file)).sort().at(-1);
   return name ? { path: resolve(dir, name), exportedOn: PROJECT_FILE.exec(name)![1]! } : null;
 }
+
+const CHARGES_FILE = /^oa_service_charges_(\d{4}-\d{2}-\d{2})_\d{2}-\d{2}-\d{2}_\d+\.csv$/;
+
+/** The newest list of service charges and the day it was exported, or null when there is none. */
+export function newestChargesFile(dir: string, fileNames: string[]): { path: string; exportedOn: string } | null {
+  const name = fileNames.filter((file) => CHARGES_FILE.test(file)).sort().at(-1);
+  return name ? { path: resolve(dir, name), exportedOn: CHARGES_FILE.exec(name)![1]! } : null;
+}

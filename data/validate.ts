@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { DLD_PARQUET_PATH } from "../server/dataMode";
 import { addMonths } from "../server/plan";
 import { rows, sqlString, withDuckDb } from "./duckdb";
-import { newestExportGlob, newestProjectsFile, newestRentGlob } from "./rawFiles";
+import { newestChargesFile, newestExportGlob, newestProjectsFile, newestRentGlob } from "./rawFiles";
 
 const EXPECTED_COLUMNS = [
   "transaction_id", "instance_date", "area_name_en", "master_project", "project_name", "property_type",
@@ -331,6 +331,28 @@ async function main() {
     }
     if (progressChecked < 500) throw new Error(`Only ${progressChecked} projects could be checked against the register. Run npm run data:rents.`);
   }
+  // Service charges: added up again from the raw list. Every figure must be within the budgets of a project or building it can belong to.
+  const { loadServiceCharges } = await import("../server/serviceCharges");
+  const charges = loadServiceCharges();
+  const chargesFile = newestChargesFile(resolve("data/raw"), rawNames);
+  let chargesChecked = 0;
+  if (chargesFile) {
+    const budgets = await withDuckDb((db) => rows(db, `SELECT regexp_replace(lower(trim(any_value(property_group_name_en))), '^the ', '') AS name, any_value(project_id)::INT AS project, budget_year::INT AS year, sum(service_cost::DECIMAL(18, 4))::DOUBLE AS rate FROM read_csv(${sqlString(chargesFile.path)}, all_varchar=true, header=true)
+        WHERE usage_name_en='Residential' AND trim(service_category_name_en) NOT IN ('Parking', 'Income', 'Meter Installation') GROUP BY property_group_id, budget_year`));
+    const projectIds = new Map((await withDuckDb((db) => rows(db, `SELECT lower(trim(name)) || '|' || t.area_name_en AS key, min(p.project_id::DOUBLE)::INT AS id FROM (SELECT *, unnest([project_name_en, building_name_en]) AS name FROM read_csv(${sqlString(newestExportGlob(resolve("data/raw"), rawNames))}, all_varchar=true, header=true)) t
+        JOIN read_csv(${sqlString(register!.path)}, all_varchar=true, header=true) p ON p.project_number::DOUBLE = t.project_number::DOUBLE WHERE t.trans_group_en='Sales' AND t.project_number <> '' AND name <> '' GROUP BY 1 HAVING count(DISTINCT p.project_id) = 1`))).map((row) => [String(row.key).replace(/^the /, ""), Number(row.id)]));
+    const known = new Map<string, number[]>();
+    const add = (id: string, rate: number) => known.set(id, [...(known.get(id) ?? []), rate]);
+    for (const row of budgets) { add(`${row.name}|${row.year}`, Number(row.rate)); add(`${row.project}|${row.year}`, Number(row.rate)); }
+    for (const [key, own] of Object.entries(charges?.buildings ?? {})) {
+      // The project's own budgets first: another building can have the same name.
+      const rates = known.get(`${projectIds.get(key)}|${own.year}`) ?? known.get(`${key.slice(0, key.lastIndexOf("|"))}|${own.year}`);
+      if (!rates) continue;
+      chargesChecked++;
+      if (own.rate < Math.min(...rates) - 0.0501 || own.rate > Math.max(...rates) + 0.0501) throw new Error(`The service charge differs for ${key}: ${JSON.stringify(own)}, the list says ${rates.join(", ")}. Run npm run data:rents.`);
+    }
+    if (chargesChecked < 300) throw new Error(`Only ${chargesChecked} service charges could be checked against the list. Run npm run data:rents.`);
+  }
   // The market page: every month counted again from the raw export, pairing each sale with its own mortgage.
   const { loadMarket } = await import("../server/market");
   const { HOME_LOANS } = await import("./market");
@@ -380,7 +402,7 @@ async function main() {
   if (leftOver.length !== priceQuarters.length || !leftOver.length || wrongQuarters.length) throw new Error(`Price trend validation failed: ${leftOver.length} of ${priceQuarters.length} quarters found. Different: ${JSON.stringify(wrongQuarters.slice(0, 3))}. Run npm run data:market.`);
   console.log(`Price trend: ${leftOver.length} quarters fit the sales, with at most ${(Math.max(...leftOver.map((row) => Math.abs(Number(row.gap)))) * 100).toFixed(2)}% left over.`);
   console.table(comparisons);
-  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, homes on the way in " + unfinished.length + " areas, construction progress of " + progressChecked + " projects, " + historyChecked + ", and " + rentsChecked + ".");
+  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, homes on the way in " + unfinished.length + " areas, construction progress of " + progressChecked + " projects, service charges of " + chargesChecked + " buildings, " + historyChecked + ", and " + rentsChecked + ".");
 }
 
 main().catch((error: unknown) => {

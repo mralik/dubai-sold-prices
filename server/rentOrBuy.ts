@@ -20,6 +20,8 @@ export interface RentBuyHome {
   size: number;
   /** The area the rent is for, when the building has too few contracts of its own. */
   rentArea: string | null;
+  /** The building's approved service charge, per sq ft a year. Null when it isn't known, and for areas. */
+  service: { rate: number; year: number } | null;
 }
 export interface RentBuyPlace { /** "area:jvc" or "building:princess-tower" */ id: string; name: string; within: string | null; homes: RentBuyHome[] }
 
@@ -28,7 +30,7 @@ const homeId = (row: Pick<RentRow, "type" | "rooms">) => `${row.type}-${row.room
 /** A row with a yield has enough sales and contracts, of homes alike enough to compare. */
 function fromRow(row: RentRow): RentBuyHome[] {
   if (row.yield === null || !row.new.rent || !row.new.psf || !row.sales.price) return [];
-  return [{ id: homeId(row), type: row.type, home: row.home, price: row.sales.price, sales: row.sales.count, rent: row.new.rent, contracts: row.new.count, size: Math.round(row.new.rent / row.new.psf / 10) * 10, rentArea: null }];
+  return [{ id: homeId(row), type: row.type, home: row.home, price: row.sales.price, sales: row.sales.count, rent: row.new.rent, contracts: row.new.count, size: Math.round(row.new.rent / row.new.psf / 10) * 10, rentArea: null, service: null }];
 }
 
 interface Named extends Omit<RentBuyPlace, "name" | "within"> { name: string; arabicName: string; within: string | null; arabicWithin: string | null; arabicRentArea: string | null }
@@ -48,7 +50,7 @@ async function build(): Promise<Named[]> {
       const ratio = price / area.price;
       return ratio >= MIN_SIZE_RATIO && ratio <= MAX_SIZE_RATIO ? [{ ...area, price, sales: home.ready.count, rentArea: page.areaName }] : [];
     });
-    places.push({ id: `building:${page.slug}`, name: page.name, arabicName: page.arabicName, within: page.areaName, arabicWithin: page.arabicAreaName, arabicRentArea: page.arabicAreaName, homes: [...own, ...borrowed] });
+    places.push({ id: `building:${page.slug}`, name: page.name, arabicName: page.arabicName, within: page.areaName, arabicWithin: page.arabicAreaName, arabicRentArea: page.arabicAreaName, homes: [...own, ...borrowed].map((home) => ({ ...home, service: page.service?.type === home.type ? { rate: page.service.rate, year: page.service.year } : null })) });
   }
   return places.filter((place) => place.homes.length > 0).map((place) => ({ ...place, homes: [...place.homes].sort((a, b) => b.sales - a.sales) }));
 }

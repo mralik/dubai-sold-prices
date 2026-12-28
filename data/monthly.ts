@@ -7,7 +7,7 @@
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { compareWithLive, missingParts, reportText, type Finding, type SalesMeta } from "./monthlyChecks";
+import { compareWithLive, missingParts, otherFiles, reportText, type Finding, type SalesMeta } from "./monthlyChecks";
 import { writeBuildingSql } from "./d1Buildings";
 import { diffImports } from "./d1Diff";
 import { writeHistorySql } from "./d1History";
@@ -60,9 +60,10 @@ function checkRawFiles(): boolean {
   if (!sales.length) throw new Stop("No transactions_*.csv files in data/raw/. Download them from https://data.dubai/en/l/470061");
   const rentStamp = /rent_contracts_(.+)_\*\.csv$/.exec(newestRentGlob(raw, names) ?? "")?.[1];
   const rents = rentStamp ? names.filter((name) => name.startsWith(`rent_contracts_${rentStamp}_`)) : [];
-  const problems = [...missingParts(sized(sales)), ...missingParts(sized(rents))];
+  const others = otherFiles(names, LIVE);
+  const problems = [...missingParts(sized(sales)), ...missingParts(sized(rents)), ...others.problems];
   if (problems.length) throw new Stop(problems.join("\n"));
-  say(`Newest files: ${sales.length} for sales (${sales[0]!.slice(13, 23)}), ${rents.length} for rents (${rentStamp?.slice(0, 10) ?? "none"}).`);
+  say(`Newest files: ${sales.length} for sales (${sales[0]!.slice(13, 23)}), ${rents.length} for rents (${rentStamp?.slice(0, 10) ?? "none"}), ${others.found}.`);
 
   // An export made in a month can complete the month before it at the latest, or its own on its last day.
   const live = salesMeta(LIVE);
@@ -71,7 +72,7 @@ function checkRawFiles(): boolean {
   const complete = new Date(Date.UTC(year, month - (lastDay ? 1 : 2), 1)).toISOString().slice(0, 7);
   const rentMeta = join(LIVE, "rents.parquet.meta.json");
   const liveRents = existsSync(rentMeta) ? (JSON.parse(readFileSync(rentMeta, "utf8")) as { exportedOn: string }).exportedOn : "";
-  return complete > live.to || (rentStamp?.slice(0, 10) ?? "") > liveRents;
+  return complete > live.to || (rentStamp?.slice(0, 10) ?? "") > liveRents || others.newer;
 }
 
 /** Every official name behind a nickname. */

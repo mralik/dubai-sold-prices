@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sqlString, withDuckDb } from "../data/duckdb";
 import { fingerprint, replaceFolder } from "../data/liveCopy";
-import { compareWithLive, missingParts, reportText } from "../data/monthlyChecks";
+import { compareWithLive, missingParts, otherFiles, reportText } from "../data/monthlyChecks";
 
 const root = mkdtempSync(join(tmpdir(), "monthly-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -51,6 +51,39 @@ describe("export files", () => {
     expect(missingParts([])).toEqual([]);
     expect(missingParts([file(1), file(3)])).toEqual(["Part 0002 of transactions_2026-12-01_16-01-22 is missing."]);
     expect(missingParts([file(1), file(2, 0)])).toEqual(["transactions_2026-12-01_16-01-22_0002.csv is empty."]);
+  });
+});
+
+describe("the project register and service charges", () => {
+  const register = "projects_2026-12-01_15-09-39_0001.csv";
+  const charges = "oa_service_charges_2026-09-22_09-54-37_0001.csv";
+  const copy = (name: string, dates: Record<string, string>) => {
+    const dir = join(root, name);
+    mkdirSync(dir);
+    for (const [file, asOf] of Object.entries(dates)) writeFileSync(join(dir, file), JSON.stringify({ asOf }));
+    return dir;
+  };
+
+  it("are both needed, even when the live data has none yet", () => {
+    const empty = copy("no-others", {});
+    expect(otherFiles([register], empty).problems.join()).toMatch(/oa_service_charges.*466633/);
+    expect(otherFiles([charges], empty).problems.join()).toMatch(/projects_.*467654/);
+    expect(otherFiles([register, charges], empty)).toMatchObject({ problems: [], newer: true });
+  });
+
+  it("start an update when either is newer than the live one", () => {
+    const same = copy("others", { "officialProjects.json": "2026-12-01", "serviceCharges.json": "2026-09-22" });
+    expect(otherFiles([register, charges], same).newer).toBe(false);
+    expect(otherFiles([register, charges, "oa_service_charges_2026-12-20_09-00-00_0001.csv"], same).newer).toBe(true);
+    expect(otherFiles([register, charges, "projects_2027-01-02_15-09-39_0001.csv"], same).newer).toBe(true);
+  });
+
+  it("warn when the service charges are over six months old", async () => {
+    const dir = await folder("old-charges", next);
+    writeFileSync(join(dir, "serviceCharges.json"), JSON.stringify({ asOf: "2026-09-22", buildings: {} }));
+    const levels = async (day: string) => (await compareWithLive(live, dir, [], new Date(day))).filter((finding) => finding.text.startsWith("The service charges are from")).map((finding) => finding.level);
+    expect(await levels("2027-01-05")).toEqual(["info"]);
+    expect(await levels("2027-04-05")).toEqual(["warn"]);
   });
 });
 

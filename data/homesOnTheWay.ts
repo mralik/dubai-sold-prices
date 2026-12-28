@@ -2,6 +2,8 @@
 //   data/processed/homesOnTheWay.json
 // and saves the official record of each building's project (see server/officialProjects.ts):
 //   data/processed/officialProjects.json
+// and the approved service charge of each building (see server/serviceCharges.ts):
+//   data/processed/serviceCharges.json
 //
 //   tsx data/homesOnTheWay.ts     (npm run data:history, data:rents and data:update run this too)
 
@@ -12,6 +14,7 @@ import { pathToFileURL } from "node:url";
 import { RECENT, type RentPlace } from "../server/rents";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 import { readProjectRegister } from "./projects";
+import { readServiceCharges } from "./serviceCharges";
 
 export async function writeHomesOnTheWay(): Promise<void> {
   // Loaded late: it needs the building files, which an update may just have written.
@@ -31,7 +34,8 @@ export async function writeHomesOnTheWay(): Promise<void> {
   const read = await readProjectRegister();
   if (!read) console.warn("No project register in data/raw/, so finished projects are found from the sales and rents alone.");
   const found = buildHomesOnTheWay(sales, new Map(rents.map(({ project, starts }) => [project, starts])), to, rented, read?.register);
-  for (const [name, data] of [["homesOnTheWay.json", found], ["officialProjects.json", read?.official ?? null]] as const) {
+  const charges = await readServiceCharges(read?.official ?? null);
+  for (const [name, data] of [["homesOnTheWay.json", found], ["officialProjects.json", read?.official ?? null], ["serviceCharges.json", charges]] as const) {
     await writeFile(`${file(name)}.tmp`, JSON.stringify(data), "utf8");
     await rename(`${file(name)}.tmp`, file(name));
   }
