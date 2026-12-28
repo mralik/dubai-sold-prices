@@ -281,6 +281,10 @@ html.theme-transition, html.theme-transition * {
 .stay-slider::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; margin-top: -8px; border: 0; border-radius: 50%; background: var(--color-gulf-400); }
 .stay-slider::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--color-gulf-400); }
 
+/* The header's Explore and Tools lists (HeaderNav) fade in just below it. */
+.nav-panel { animation: nav-panel 160ms ease-out; }
+@keyframes nav-panel { from { opacity: 0; translate: 0 -0.375rem; } }
+
 /* The phone menu (MenuButton). It hangs from the header, over a dimmed page. */
 .main-menu {
   position: fixed;
