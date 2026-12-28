@@ -96,7 +96,7 @@ describe("the Arabic page", () => {
   });
 
   it("keeps the language in links, and goes back to English", () => {
-    expect(answerPath("Villas in JVC", "2026-10", "ar")).toBe("/ar?q=Villas+in+JVC&data=2026-10");
+    expect(answerPath("Villas in JVC", "2026-10", "ar")).toBe("/ar/answer?q=Villas+in+JVC&data=2026-10");
     setLanguage("en");
     expect(t("Median price")).toBe("Median price");
     expect(answerPath("Villas in JVC", "2026-10")).not.toContain("lang");

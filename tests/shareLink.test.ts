@@ -8,7 +8,10 @@ describe("share link", () => {
   it("keeps the question and the data version", () => {
     const search = answerPath("What did 1-bed apartments in JVC sell for?", "2026-10");
     expect(search).toContain("data=2026-10");
-    expect(readAnswerSearch(search.slice(1))).toEqual({
+    expect(search.startsWith("/answer?q=")).toBe(true);
+    // Links shared before answers had an address of their own.
+    expect(readAnswerSearch("?q=JVC&data=2026-10")).toEqual({ question: "JVC", data: "2026-10" });
+    expect(readAnswerSearch(search.slice("/answer".length))).toEqual({
       question: "What did 1-bed apartments in JVC sell for?",
       data: "2026-10",
     });

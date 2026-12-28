@@ -9,6 +9,8 @@ import { getLanguage, t } from "../language";
 import { AreaShell, Crumbs } from "./AreaView";
 
 const COLUMNS = "sm:grid-cols-[minmax(0,1.5fr)_7rem_minmax(0,1fr)_4rem_1rem]";
+/** Most buildings have no yield, as it needs ready sales and new rents, so theirs is beside the home, not in a column of its own. */
+const BUILDING_COLUMNS = "sm:grid-cols-[minmax(0,1.5fr)_7rem_minmax(0,1fr)_1rem]";
 
 export type PlaceRow = Omit<AreaListRow, "arabicName">;
 /** The list starts short, so it isn't a dozen screens long on a phone. */
@@ -24,6 +26,7 @@ export function AreaListView({ kind = "areas", rows, meta }: { kind?: "areas" | 
   const language = getLanguage();
   const [all, setAll] = useState(false);
   const buildings = kind === "buildings";
+  const columns = buildings ? BUILDING_COLUMNS : COLUMNS;
   const path = buildings ? buildingPath : areaPath;
   const count = buildings ? buildingsCount(rows.length) : areasCount(rows.length);
   const listed = all ? shown : shown.slice(0, FIRST_LINKS);
@@ -46,15 +49,15 @@ export function AreaListView({ kind = "areas", rows, meta }: { kind?: "areas" | 
         <input type="search" value={find} onChange={(event) => setFind(event.target.value)} placeholder={buildings ? t("Find a building or area") : t("Find an area")} className="h-12 w-full bg-transparent text-base text-ink-100 outline-none placeholder:text-ink-500" />
       </label>
       <section className="card px-5 py-5 sm:px-7" aria-label={buildings ? t("Buildings") : t("Areas")}>
-        <div className={`hidden gap-x-4 pb-2 text-xs text-ink-500 sm:grid ${COLUMNS}`} aria-hidden><span>{t("Place")}</span><span>{t("Sales")}</span><span>{t("Median price of the home sold most")}</span><span className="text-end">{t("Yield")}</span></div>
+        <div className={`hidden gap-x-4 pb-2 text-xs text-ink-500 sm:grid ${columns}`} aria-hidden><span>{t("Place")}</span><span>{t("Sales")}</span><span>{t("Median price of the home sold most")}</span>{!buildings && <span className="text-end">{t("Yield")}</span>}</div>
         <ul className="divide-y divide-line/[0.06] sm:border-t sm:border-line/[0.06]">
           {listed.map((row, i) => (
             <li key={row.slug} hidden={!all && i >= FIRST_ROWS}>
-              <a href={path(row.slug, language)} className={`focus-ring grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-lg py-3 hover:bg-line/[0.03] ${COLUMNS}`}>
+              <a href={path(row.slug, language)} className={`focus-ring grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-lg py-3 hover:bg-line/[0.03] ${columns}`}>
                 <span className="min-w-0"><span className="block font-medium text-ink-100"><bdi>{row.name}</bdi>{row.fullName && <span className="font-normal text-ink-400"> · {row.fullName}</span>}</span>{row.subtitle && <span className="block truncate text-xs text-ink-500">{row.subtitle}</span>}</span>
                 <span className="text-end text-sm text-ink-300 tabular-nums sm:text-start">{salesCount(row.sales)}</span>
-                <span className="min-w-0"><span className="font-semibold whitespace-nowrap text-ink-100 tabular-nums">{aed(row.median)}</span><span className="block truncate text-xs text-ink-500 first-letter:uppercase">{row.home}</span></span>
-                <span className="text-end text-sm text-ink-200 tabular-nums">{row.yield === null ? "–" : <><span className="text-xs text-ink-500 sm:hidden">{t("Yield")} </span>{row.yield.toFixed(1)}%</>}</span>
+                <span className="min-w-0"><span className="font-semibold whitespace-nowrap text-ink-100 tabular-nums">{aed(row.median)}</span><span className="block truncate text-xs text-ink-500 first-letter:uppercase">{row.home}{buildings && row.yield !== null && <span data-yield="" className="text-ink-300"> · {t("Yield")} {row.yield.toFixed(1)}%</span>}</span></span>
+                {!buildings && <span className="text-end text-sm text-ink-200 tabular-nums">{row.yield === null ? "–" : <><span className="text-xs text-ink-500 sm:hidden">{t("Yield")} </span>{row.yield.toFixed(1)}%</>}</span>}
                 <ChevronRight className="hidden size-4 text-ink-500 sm:block rtl:-scale-x-100" aria-hidden />
               </a>
             </li>
@@ -64,7 +67,7 @@ export function AreaListView({ kind = "areas", rows, meta }: { kind?: "areas" | 
         {shown.length > FIRST_ROWS && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="focus-ring mt-1 rounded py-2 text-sm font-semibold text-gulf-300 hover:text-gulf-400">{all ? t("Show fewer") : t("Show all {count}", { count: shown.length })}</button>}
         <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
           {buildings && `${t("Buildings and projects with at least 30 sales in this period.")} `}
-          {t("Median of ready and off-plan sales together.")} {t("Yield is the gross rental yield of ready homes, before charges, empty months, fees and tax.")}
+          {t("Median of ready and off-plan sales together.")} {buildings && `${t("Yield is shown where there are enough ready sales and new rents.")} `}{t("Yield is the gross rental yield of ready homes, before charges, empty months, fees and tax.")}
         </p>
       </section>
     </AreaShell>

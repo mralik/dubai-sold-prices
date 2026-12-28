@@ -69,7 +69,8 @@
         document.documentElement.dataset.theme = t;
         // The same for the language: a link's own, then the visitor's last choice, then the browser's.
         // Every page except the home page has only one language, the one in its address, whatever was chosen before.
-        var home = /^\/(ar\/?)?$/.test(location.pathname);
+        // An answer's page is the home page with a question.
+        var home = /^\/(ar\/?)?$|^(\/ar)?\/answer\/?$/.test(location.pathname);
         var arabic = /^\/ar(\/|$)/.test(location.pathname);
         var search = new URLSearchParams(location.search);
         // The Arabic home page has its own address. An old link to the English one goes there.

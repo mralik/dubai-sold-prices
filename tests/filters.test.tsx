@@ -147,7 +147,7 @@ describe("filters on the page", () => {
   });
 
   it("stay in a link", () => {
-    const search = answerPath(Q, "2026-10", "ar", { beds: "5+", show: "rent" }).slice("/ar".length);
+    const search = answerPath(Q, "2026-10", "ar", { beds: "5+", show: "rent" }).slice("/ar/answer".length);
     expect(readFilterSearch(search)).toEqual({ beds: "5+", show: "rent" });
     expect(readAnswerSearch(search).question).toBe(Q);
     expect(readFilterSearch("?q=x&beds=99&lang=ar")).toEqual({});

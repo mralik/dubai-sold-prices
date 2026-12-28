@@ -56,6 +56,12 @@ export async function liveProblems(dist: string, get: Get): Promise<string[]> {
   const jobs = [
     ...exact.map((path) => () => read(path, (body) => (body.equals(local(path)) ? null : "isn't the file that was deployed"))),
     ...PAGES.filter((page) => existsSync(join(dist, fileOf(page)))).map((page) => () => read(page, (body) => (filesIn(body.toString()) === filesIn(local(fileOf(page)).toString()) ? null : "is from another version"))),
+    // Written by the Worker: the home page with a link preview of its own.
+    ...["/answer", "/ar/answer"].map((page) => () => read(`${page}?q=${encodeURIComponent("Is AED 1.2M fair for a 1-bed apartment in JVC?")}`, (body) => {
+      const html = body.toString();
+      if (filesIn(html) !== filesIn(local(fileOf(page.replace("/answer", "") || "/")).toString())) return "is from another version";
+      return /og:image" content="[^"]*\/areas\/jvc\.jpg/.test(html) ? null : "has no link preview of its own";
+    })),
     () => read("/api/meta", (body) => {
       const { dataTo } = JSON.parse(body.toString()) as { dataTo?: string };
       const { dataAsOf } = JSON.parse(local(EXAMPLE).toString()) as AskResult;

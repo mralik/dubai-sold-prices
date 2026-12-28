@@ -19,13 +19,15 @@ const files: Record<string, string> = {
 for (const [file, text] of Object.entries(files)) { mkdirSync(dirname(join(dist, file)), { recursive: true }); writeFileSync(join(dist, file), text); }
 afterAll(() => rmSync(dist, { recursive: true }));
 
+const PREVIEW = '<meta property="og:image" content="https://soldindubai.com/cards/en/areas/jvc.jpg?v=1" />';
 /** A site that serves the build, apart from `changed`. Null is a missing file. */
 const site = (changed: Record<string, string | null> = {}): Get => async (path) => {
   const served: Record<string, string | null> = {
     ...Object.fromEntries(Object.entries(files).map(([file, text]) => [`/${file.replace(/^index\.html$/, "").replace(/\.html$/, "")}`, text])),
-    "/api/meta": JSON.stringify({ dataTo: "2026-11" }), ...changed,
+    "/api/meta": JSON.stringify({ dataTo: "2026-11" }),
+    "/answer": `${PREVIEW}${files["index.html"]}`, "/ar/answer": `${PREVIEW}${files["ar.html"]}`, ...changed,
   };
-  const text = served[path];
+  const text = served[path.split("?")[0]!];
   return { status: text == null ? 404 : 200, body: Buffer.from(text ?? "") };
 };
 
@@ -40,6 +42,9 @@ describe("the check after a deploy", () => {
     expect(await liveProblems(dist, site({ "/areas/jvc": page("app-0.js") }))).toEqual(["/areas/jvc is from another version."]);
     expect(await liveProblems(dist, site({ "/static/app-1.js": "old" }))).toEqual(["/static/app-1.js isn't the file that was deployed."]);
     expect(await liveProblems(dist, site({ "/api/meta": JSON.stringify({ dataTo: "2026-10" }) }))).toEqual(["/api/meta has data to 2026-10, not 2026-11."]);
+    const plain = await liveProblems(dist, site({ "/answer": files["index.html"]! }));
+    expect(plain).toHaveLength(1);
+    expect(plain[0]).toMatch(/^\/answer\?q=.* has no link preview of its own\.$/);
     expect(await liveProblems(dist, async () => { throw new Error("offline"); })).toContain("/ couldn't be read: offline.");
   });
 

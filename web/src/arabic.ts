@@ -200,6 +200,7 @@ export const ARABIC: Record<string, string> = {
 
   // Sharing and the client report
   "Create a report for a client": "أنشئ تقريرًا لعميل",
+  "Yield is shown where there are enough ready sales and new rents.": "يظهر العائد حيث يتوفر عدد كافٍ من صفقات المساكن الجاهزة والإيجارات الجديدة.",
   "Free, no account": "مجاني وبدون حساب",
   "Dubai Land Department data": "بيانات دائرة الأراضي والأملاك في دبي",
   "Check an asking price in {place}": "تحقق من سعر مطلوب في {place}",

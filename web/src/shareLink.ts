@@ -9,7 +9,7 @@ export const homePath = (language: Language): string => (language === "ar" ? "/a
 /** Asks a question from any page, without saying which month's data it had. */
 export const questionPath = (question: string, language: Language): string => `${homePath(language)}?${new URLSearchParams({ q: question })}`;
 
-/** The address of an answer on this site. The Arabic home page is /ar. */
+/** The address of an answer. The Worker gives it a link preview of its own (worker/answerPage.ts). Older links, such as /?q=…, still open. */
 export function answerPath(question: string, dataVersion: string, language: Language = "en", filters: Filters = {}): string {
   const params = new URLSearchParams();
   params.set("q", question);
@@ -17,7 +17,7 @@ export function answerPath(question: string, dataVersion: string, language: Lang
   // An Arabic question opens in Arabic, unless its link says otherwise.
   if (language === "en" && hasArabic(question)) params.set("lang", language);
   for (const key of FILTER_KEYS) if (filters[key]) params.set(key, filters[key]);
-  return `${homePath(language)}?${params.toString()}`;
+  return `${language === "ar" ? "/ar" : ""}/answer?${params.toString()}`;
 }
 
 export function answerUrl(origin: string, question: string, dataVersion: string, language: Language = "en", filters: Filters = {}): string {

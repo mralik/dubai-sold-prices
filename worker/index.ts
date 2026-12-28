@@ -9,6 +9,7 @@ import { readFilters } from "../server/filters";
 import { useDatabase } from "../server/database";
 import { countRows, d1Backend, type D1Database } from "./d1";
 import { hasHumanPass, verifyHuman } from "./human";
+import { answerPage } from "./answerPage";
 import { missingPage, type Assets } from "./pages";
 import { withinLimit, type RateLimiter } from "./rateLimit";
 import build from "./generated/build.json";
@@ -156,6 +157,6 @@ export default {
       }
       return cachedAsk(request, env, ctx);
     }
-    return await missingPage(request, env.ASSETS) ?? withHeaders(await app.fetch(request, env, ctx as unknown as HonoContext));
+    return await answerPage(request, env.ASSETS, meta.areaPages, build.id) ?? await missingPage(request, env.ASSETS) ?? withHeaders(await app.fetch(request, env, ctx as unknown as HonoContext));
   },
 };
