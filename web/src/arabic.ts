@@ -68,6 +68,7 @@ export const ARABIC: Record<string, string> = {
   "Checking the records": "جارٍ مراجعة السجلات",
   "Try again": "إعادة المحاولة",
   "Try one of these instead:": "جرّب أحد هذه الأسئلة بدلًا من ذلك:",
+  "Try this one:": "جرّب هذا السؤال:",
   "Which one do you mean?": "أيها تقصد؟",
   "I answer questions about past sale prices, sales volumes and rents. Try one of these:": "أجيب عن أسئلة أسعار البيع السابقة وعدد الصفقات والإيجارات. جرّب أحد هذه الأسئلة:",
   "Median 1-bed price in Dubai Marina last year": "السعر الوسيط للشقق بغرفة نوم واحدة في دبي مارينا العام الماضي",

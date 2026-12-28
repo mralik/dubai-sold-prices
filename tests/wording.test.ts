@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { arabicSentence } from "../server/arabic/write";
 import { ask } from "../server/ask";
 import { demoPlan } from "../server/demoPlanner";
-import { clarify, editDistance, similarPlaces } from "../server/wording";
+import { editDistance } from "../server/spelling";
+import { clarify, similarPlaces } from "../server/wording";
 
 // Sample data runs from January 2024 to October 2026.
 const read = (question: string) => demoPlan(clarify(question).text);

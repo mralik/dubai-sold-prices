@@ -13,7 +13,7 @@ import { buildingPageFor, type BuildingLink } from "./buildingDirectory";
 import { buildingKey, loadBuildingSales, mergeSales, tidyName } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
-import { asksAboutPrice, asksWithLimits, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, unusedPhrases, MORTGAGE_REASON } from "./demoPlanner";
+import { asksAboutPrice, asksWithLimits, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, similarBuildings, unusedPhrases, MORTGAGE_REASON } from "./demoPlanner";
 import { applyFilters, filterChoices } from "./applyFilters";
 import { hasFilters, type FilterChoices, type Filters } from "./filters";
 import { assist, ASSIST_MODEL, assistantReady, isUnsure } from "./assist";
@@ -195,7 +195,10 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     if (plannerMode() === "claude") planner.note = "Today's Claude limit was reached, so the built-in reader answered.";
   }
 
-  if (planner.mode === "demo" && assistantReady() && isUnsure(rawPlan, question)) {
+  // A misspelled building is asked about, never guessed: many names differ by one word or number.
+  const nearby = planner.mode === "demo" && isUnsure(rawPlan, question) ? similarBuildings(question) : null;
+  if (nearby) rawPlan = { ...rawPlan, status: "unsupported", unsupportedReason: `I don't recognise '${nearby.typed}' yet.` };
+  else if (planner.mode === "demo" && assistantReady() && isUnsure(rawPlan, question)) {
     const helped = await assist(question, typed);
     if (helped.kind === "reworded") {
       question = helped.question;
@@ -247,7 +250,7 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
       return part.split ? { ...refuse(part.reason), suggestions: part.questions }
         : { ...refuse(part.reason), suggestions: [...part.questions, ...relatedQuestions(part.questions[0]!)].slice(0, 3), suggestionsRelated: true };
     }
-    const choices = buildingChoices(question);
+    const choices = nearby?.questions ?? buildingChoices(question);
     const refused = refuse(plan.unsupportedReason || "I can't answer that from sales data.");
     if (choices.length) return { ...refused, suggestions: choices };
     const similar = plan.unsupportedReason.startsWith("I don't recognise") ? similarPlaces(question) : [];

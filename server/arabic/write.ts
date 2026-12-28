@@ -412,8 +412,8 @@ export function arabicResult(result: AskResult, reading: ArabicReading | null): 
   const choice = (suggestion: string) => {
     const known = arabicSentence(suggestion);
     if (known || !reading) return known ?? suggestion;
-    const [, words] = /^(?:The official records split )?"(.+)" (?:matches more than one building|into smaller areas)/.exec(result.unsupported ?? "") ?? [];
-    const at = words ? reading.english.toLowerCase().indexOf(words) : -1;
+    const [, words] = /^(?:The official records split )?"(.+)" (?:matches more than one building|into smaller areas)/.exec(result.unsupported ?? "") ?? /^I don't recognise '(.+)' yet\.$/.exec(result.unsupported ?? "") ?? [];
+    const at = words ? reading.english.toLowerCase().indexOf(words.toLowerCase()) : -1;
     if (!words || at < 0) return suggestion;
     const name = suggestion.slice(at, suggestion.length - (reading.english.length - at - words.length));
     return reading.replace(words, result.unsupported!.startsWith("The official records split") ? askablePlace(name) : name);

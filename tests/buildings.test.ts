@@ -67,6 +67,16 @@ describe("building answers (sample data)", () => {
     expect(next.unsupported).toBeNull();
     expect(next.plan.buildings).toHaveLength(1);
   });
+
+  it("offer the right name for a misspelled one, in Arabic too, and never guess", async () => {
+    const result = await ask("1-bed apartments in Business Smaple Tower 3");
+    expect(result).toMatchObject({ unsupported: "I don't recognise 'Business Smaple Tower 3' yet.", suggestions: ["1-bed apartments in Business Sample Tower 3"], summary: null });
+    expect(result.suggestionsRelated).toBeUndefined();
+    expect((await ask(result.suggestions![0]!)).placeLabels).toEqual(["Business Sample Tower 3 (Business Bay)"]);
+    const arabic = await ask("سعر Business Smaple Tower 3", "ar");
+    expect(arabic.unsupported).toBe("لا أعرف «Business Smaple Tower 3» بعد.");
+    expect(arabic.suggestions).toEqual(["سعر Business Sample Tower 3"]);
+  });
 });
 
 describe("reading building names", () => {
@@ -109,6 +119,25 @@ describe("reading building names", () => {
     expect((await read("Marina Gate")).unsupportedReason).toContain("more than one building");
     expect((await read("Narnia Heights")).unsupportedReason).toContain("I don't recognise 'Narnia Heights'");
     expect(await read("rent in Princess Tower")).toMatchObject({ status: "ok", rentals: "rent" });
+  });
+
+  it.each([
+    ["Princes Towr 1 bed", "Princes Towr", ["Princess Tower 1 bed"]],
+    ["Princes Towr in Dubai Marina", "Princes Towr", ["Princess Tower in Dubai Marina"]],
+    ["Compare Princes Towr and Cayan Tower", "Princes Towr", ["Compare Princess Tower and Cayan Tower"]],
+    ["Marina Gtae 1", "Marina Gtae 1", ["The Residences at Marina Gate 1"]],
+    ["rent in Princesss", "Princesss", ["rent in Princess Tower"]],
+    ["Blom Heights", "Blom Heights", ["Bloom Heights"]],
+  ])("finds the name close to %s", async (question, typed, questions) => {
+    expect((await import("../server/demoPlanner")).similarBuildings(question)).toEqual({ typed, questions });
+  });
+
+  it("offers nothing for ordinary words, other places or names it knows", async () => {
+    const { similarBuildings } = await import("../server/demoPlanner");
+    // "Marina Gtae 3" has the wrong number, and Princess Tower isn't in JVC.
+    for (const question of ["Narnia Heights", "month", "fort", "price report for flats", "Marina Gtae 3", "Princes Towr in JVC", "Princess Tower", "sea view homes in Dubai Marina", "asdfgh"]) {
+      expect(similarBuildings(question), question).toBeNull();
+    }
   });
 });
 

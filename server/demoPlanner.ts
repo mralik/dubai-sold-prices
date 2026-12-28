@@ -8,7 +8,7 @@ import { addMonths, defaultDateRange, monthLongLabel, type QueryPlan } from "./p
 import { DATA_INFO } from "./dataMode";
 import { MAX_SIDES, type Limits } from "./limits";
 import { displayName } from "./displayName";
-import { buildingLabel, buildingName, findExactBuildings, findPartialBuilding, tidyName, type Building, type Span } from "./buildings";
+import { buildingLabel, buildingName, findExactBuildings, findPartialBuilding, findSimilarBuildings, tidyName, type Building, type Span } from "./buildings";
 
 const DATA_END = DATA_INFO.to;
 
@@ -223,6 +223,32 @@ export function namesBuilding(question: string): boolean {
 
 /** Questions to offer when a building name was unclear. */
 export const buildingChoices = (question: string): string[] => locate(tidyQuestion(question)).choices;
+
+/** For a misspelled building: the words typed, and the question again with each of the nearest names. Null when nothing is close. */
+export function similarBuildings(question: string): { typed: string; questions: string[] } | null {
+  const text = question.replace(/\s+/g, " ").trim();
+  const q = tidyQuestion(question);
+  const { names, problem } = locate(q);
+  if (problem || q.length !== text.length) return null;
+  const unused = unusedWords(q);
+  const match = unused.length > 0 ? findSimilarBuildings(q, unused, COMPARISON.test(q) ? [] : findAreasAndCommunities(q).areas, isCommonWord) : null;
+  if (!match) return null;
+  const typed = text.slice(match.start, match.end);
+  // Beside a place it knows, that place's own figures may be what was wanted, so a short word isn't enough.
+  if (names.length > 0 && typed.length < 7) return null;
+  const questions = new Set<string>();
+  for (const option of match.options.slice(0, 12)) {
+    for (const name of [option.name, `${option.name} in ${friendlyPlace(option.area)}`]) {
+      const next = text.slice(0, match.start) + name + text.slice(match.end);
+      const read = locate(tidyQuestion(next));
+      if (read.problem || !read.buildings.includes(option.key)) continue;
+      questions.add(next);
+      break;
+    }
+    if (questions.size === 3) break;
+  }
+  return questions.size > 0 ? { typed, questions: [...questions] } : null;
+}
 
 const maskPlaceNames = (q: string): string => locate(q).masked;
 

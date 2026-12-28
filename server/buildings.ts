@@ -12,6 +12,7 @@ import { DATA_MODE } from "./dataMode";
 import { displayName } from "./displayName";
 import { addMonths, type QueryPlan } from "./plan";
 import { generateSales, type SaleRecord } from "./sampleData";
+import { editDistance } from "./spelling";
 
 export const BUILDING_SCHEMA = `CREATE TABLE IF NOT EXISTS building_sales (
   building TEXT NOT NULL,
@@ -184,6 +185,17 @@ export function findExactBuildings(q: string, places: Span[], areas: string[], i
   return matches;
 }
 
+/** Unread words next to each other, as one piece. */
+function joined(q: string, unused: Span[]): Span[] {
+  const phrases: Span[] = [];
+  for (const span of unused) {
+    const previous = phrases.at(-1);
+    if (previous && flatten(q.slice(previous.end, span.start)).trim() === "") previous.end = span.end;
+    else phrases.push({ ...span });
+  }
+  return phrases;
+}
+
 /**
  * Buildings named in part, such as "Marina Gate 1" for "The Residences at Marina Gate 1".
  * Only used for words the reader couldn't otherwise place. A single word is enough
@@ -192,12 +204,7 @@ export function findExactBuildings(q: string, places: Span[], areas: string[], i
  */
 export function findPartialBuilding(q: string, unused: Span[], hasPlace: boolean, isCommon: (word: string) => boolean): BuildingMatch | null {
   const tokens = tokenize(q);
-  const phrases: Span[] = [];
-  for (const span of unused) {
-    const previous = phrases.at(-1);
-    if (previous && flatten(q.slice(previous.end, span.start)).trim() === "") previous.end = span.end;
-    else phrases.push({ ...span });
-  }
+  const phrases = joined(q, unused);
   const isUnused = (token: Token) => phrases.some((span) => token.start >= span.start && token.end <= span.end);
   for (let size = Math.min(6, tokens.length); size >= (hasPlace ? 2 : 1); size--) {
     for (let i = 0; i + size <= tokens.length; i++) {
@@ -212,6 +219,79 @@ export function findPartialBuilding(q: string, unused: Span[], hasPlace: boolean
     }
   }
   return null;
+}
+
+/** How many letters may be wrong in a building's name. Numbers and short words must be right: "Marina Gate 1" isn't "Marina Gate 2". */
+const slips = (length: number) => (length < 3 ? 0 : length < 6 ? 1 : 2);
+
+/** How far one word is from another, or null when it isn't a misspelling of it. */
+function wordDistance(typed: string, word: string): number | null {
+  if (typed === word) return 0;
+  if (/\d/.test(typed + word) || Math.abs(typed.length - word.length) > 2) return null;
+  const distance = editDistance(typed, word, 2);
+  // A wrong first letter is rare, so nothing else may be wrong then.
+  return distance <= (typed[0] === word[0] ? slips(Math.min(typed.length, word.length)) : typed.length > 5 ? 1 : 0) ? distance : null;
+}
+
+/** How far some words are from a building's name, or from a part of it. */
+function nameDistance(typed: string[], name: string[]): number | null {
+  // One word is easily an ordinary one, so it must be nearly the whole name: "Tourch" for "Torch Tower", but not "month" for "Monte Carlo".
+  if (typed.length === 1) {
+    const [word, own] = [typed[0]!, name.filter((part, i) => i === 0 || !isGenericName(part))];
+    return own.length === 1 && word.length > 5 && word[0] === own[0]![0] && !/\d/.test(own[0]!) && editDistance(word, own[0]!, 1) === 1 ? 1 : null;
+  }
+  let best: number | null = null;
+  for (let start = 0; start + typed.length <= name.length; start++) {
+    let total = 0;
+    for (const [i, word] of typed.entries()) {
+      const distance = wordDistance(word, name[start + i]!);
+      if (distance === null) { total = Infinity; break; }
+      total += distance;
+    }
+    if (total < (best ?? Infinity)) best = total;
+  }
+  // "Skyview tower" for "Sky View Tower".
+  const [whole, wanted] = [typed.join(""), name.join("")];
+  if (best === null && typed.length !== name.length && whole.length > 6 && !/\d/.test(whole + wanted) && whole[0] === wanted[0]) {
+    const distance = editDistance(whole, wanted, 1);
+    if (distance <= 1) best = distance + 0.5;
+  }
+  return best;
+}
+
+/**
+ * Buildings with a name close to words the reader couldn't place, nearest first.
+ * All the unread words next to each other must fit, so "Narnia Heights" finds nothing.
+ */
+export function findSimilarBuildings(q: string, unused: Span[], areas: string[], isCommon: (word: string) => boolean): BuildingMatch | null {
+  const tokens = tokenize(q);
+  let best: (BuildingMatch & { distance: number }) | null = null;
+  for (const phrase of joined(q, unused)) {
+    const from = tokens.findIndex((token) => token.start >= phrase.start);
+    const to = tokens.findLastIndex((token) => token.end <= phrase.end) + 1;
+    if (from < 0 || to <= from) continue;
+    // Known words beside it may be part of the name too: "marina" in "Marina Gtae 1".
+    for (let start = Math.max(0, from - 3); start <= from; start++) {
+      for (let end = Math.min(tokens.length, to + 3); end >= to; end--) {
+        const words = tokens.slice(start, end);
+        if ((start < from && isCommon(words[0]!.text)) || (end > to && isCommon(words.at(-1)!.text)) || !numbersFit(tokens, end)) continue;
+        const typed = words.map((token) => token.text);
+        if (typed.join("").length < 5 || typed.every((word) => isGenericName(word))) continue;
+        const near = BUILDINGS.flatMap((building) => {
+          if (areas.length > 0 && !areas.includes(building.area)) return [];
+          const name = building.norm.split(" ");
+          const distance = nameDistance(typed, name);
+          // A nearer name first, then one with fewer words left over. Ties keep the busiest building first.
+          return distance === null ? [] : [{ building, distance, order: distance * 10 + Math.max(0, name.length - typed.length) }];
+        }).sort((a, b) => a.order - b.order);
+        if (near.length === 0) continue;
+        const { distance } = near[0]!;
+        const longer = !best || end - start > tokenize(q.slice(best.start, best.end)).length;
+        if (!best || longer) best = { start: words[0]!.start, end: words.at(-1)!.end, options: near.map(({ building }) => building), distance };
+      }
+    }
+  }
+  return best;
 }
 
 /** The sales of some buildings that fit the plan. Each sale carries the buildings it was found under. */
