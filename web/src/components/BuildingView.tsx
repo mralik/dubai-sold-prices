@@ -6,6 +6,7 @@ import { areaPath, askPath, buildingPath, compareBuildingsPath } from "../areaRo
 import { aed, dateShort, dirhams, keepAmounts, num, roomsLabel, salesCount, typeLabel } from "../format";
 import { getLanguage, t } from "../language";
 import { AreaShell, chip, CopyLink, TITLE_ROW, Crumbs, Homes, RentBuyLink, SalesLink, salesSummary, Tiles, ToolLink, Trends } from "./AreaView";
+import { ConstructionCard, FinishedLine } from "./ConstructionCard";
 import { SectionNav } from "./SectionNav";
 import { RentCard } from "./RentCard";
 import { BuildingStandingCard } from "./StandingCard";
@@ -81,12 +82,14 @@ export function BuildingView({ page, rentBuy, sales = null, standing, closest, m
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{salesSummary(page)}</p>
           <p className="mt-1.5 flex items-start gap-1.5 text-sm text-ink-400"><MapPin className="mt-0.5 size-3.5 shrink-0 text-ink-500" aria-hidden />
             <span>{page.areaPage ? <a href={areaPath(page.areaPage.slug, language)} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{page.areaName}</a> : page.areaName}{page.official && ` · ${t("Official area: {area}", { area: page.official })}`}</span></p>
+          {page.project && <FinishedLine project={page.project} />}
         </div>
         <CopyLink />
       </div>
-      <SectionNav items={[page.main !== null && ["main-heading", t("Overview")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], ["latest-heading", t("Latest sales")],
+      <SectionNav items={[page.main !== null && ["main-heading", t("Overview")], page.project?.state === "building" && ["construction-heading", t("Being built")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], ["latest-heading", t("Latest sales")],
         page.trends.length > 0 && ["trends", t("By year")], page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")]]} />
       <Tiles page={page} />
+      {page.project && <ConstructionCard project={page.project} />}
       {standing.length > 0 ? <BuildingStandingCard key={`standing-${page.slug}`} slug={page.slug} name={page.name} area={page.areaName} closest={closest} line={line && mainHome ? { home: mainHome, text: line } : null} homes={standing} /> : <Comparison page={page} />}
       {standing.length === 0 && mainHome && closest[mainHome] && (
         <ToolLink icon={ArrowLeftRight} href={compareBuildingsPath(language, [page.slug, ...closest[mainHome]], mainHome)}>{t("Compare with similar buildings")}</ToolLink>

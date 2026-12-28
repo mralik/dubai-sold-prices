@@ -1,5 +1,7 @@
 // Works out how many off-plan homes sold in each area aren't handed over yet (see server/homesOnTheWay.ts):
 //   data/processed/homesOnTheWay.json
+// and saves the official record of each building's project (see server/officialProjects.ts):
+//   data/processed/officialProjects.json
 //
 //   tsx data/homesOnTheWay.ts     (npm run data:history, data:rents and data:update run this too)
 
@@ -26,12 +28,13 @@ export async function writeHomesOnTheWay(): Promise<void> {
     const own = figures[place]?.rents;
     return own ? (own["any|any|new"]?.[RECENT]?.[0] ?? 0) + (own["any|any|renewed"]?.[RECENT]?.[0] ?? 0) || null : null;
   };
-  const register = await readProjectRegister();
-  if (!register) console.warn("No project register in data/raw/, so finished projects are found from the sales and rents alone.");
-  const found = buildHomesOnTheWay(sales, new Map(rents.map(({ project, starts }) => [project, starts])), to, rented, register);
-  const out = file("homesOnTheWay.json");
-  await writeFile(`${out}.tmp`, JSON.stringify(found), "utf8");
-  await rename(`${out}.tmp`, out);
+  const read = await readProjectRegister();
+  if (!read) console.warn("No project register in data/raw/, so finished projects are found from the sales and rents alone.");
+  const found = buildHomesOnTheWay(sales, new Map(rents.map(({ project, starts }) => [project, starts])), to, rented, read?.register);
+  for (const [name, data] of [["homesOnTheWay.json", found], ["officialProjects.json", read?.official ?? null]] as const) {
+    await writeFile(`${file(name)}.tmp`, JSON.stringify(data), "utf8");
+    await rename(`${file(name)}.tmp`, file(name));
+  }
   console.log(`Worked out the homes on the way for ${Object.keys(found).length} places.`);
 }
 

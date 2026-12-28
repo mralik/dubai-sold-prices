@@ -315,6 +315,22 @@ async function main() {
         OR (project NOT IN (SELECT project FROM official) AND project NOT IN (SELECT project FROM ready) AND project NOT IN (SELECT project FROM let))) GROUP BY 1 HAVING count(*) >= ${MIN_ON_THE_WAY}`));
   const wrong = unfinished.filter((row) => { const own = waiting.find(([place]) => place === row.place)?.[1]; return own?.sales !== Number(row.sales) || own.projects !== Number(row.projects); });
   if (waiting.length !== unfinished.length || wrong.length) throw new Error(`Homes on the way validation failed: ${waiting.length} areas, SQL says ${unfinished.length}. Different: ${JSON.stringify(wrong.slice(0, 3))}. Run npm run data:rents.`);
+  // Construction progress on building pages: read again from the raw register, for names that need no tidying.
+  const { loadOfficialProjects } = await import("../server/officialProjects");
+  const officialProjects = loadOfficialProjects();
+  let progressChecked = 0;
+  if (register) {
+    const raw = await withDuckDb((db) => rows(db, `SELECT lower(trim(t.project_name_en)) || '|' || t.area_name_en AS key, any_value(p.project_status) AS status, floor(any_value(p.percent_completed)::DOUBLE)::INT AS progress, any_value(p.project_end_date)[1:7] AS planned
+        FROM read_csv(${sqlString(newestExportGlob(resolve("data/raw"), rawNames))}, all_varchar=true, header=true) t JOIN read_csv(${sqlString(register.path)}, all_varchar=true, header=true) p ON p.project_number::DOUBLE = t.project_number::DOUBLE
+        WHERE t.trans_group_en='Sales' AND t.project_number <> '' AND regexp_full_match(lower(trim(t.project_name_en)), '[a-z0-9]+( [a-z0-9]+)*') AND NOT regexp_matches(lower(t.project_name_en), '^the |residences|apartments|towers') GROUP BY 1 HAVING count(DISTINCT p.project_number) = 1`));
+    for (const row of raw) {
+      const own = officialProjects?.projects[String(row.key)];
+      if (!own) continue;
+      progressChecked++;
+      if (own.state === "finished" ? row.status !== "FINISHED" : row.status === "FINISHED" || own.progress !== (row.progress === null ? null : Number(row.progress)) || own.planned !== (row.planned || null)) throw new Error(`Construction progress differs for ${row.key}: ${JSON.stringify(own)}, the register says ${JSON.stringify(row)}. Run npm run data:rents.`);
+    }
+    if (progressChecked < 500) throw new Error(`Only ${progressChecked} projects could be checked against the register. Run npm run data:rents.`);
+  }
   // The market page: every month counted again from the raw export, pairing each sale with its own mortgage.
   const { loadMarket } = await import("../server/market");
   const { HOME_LOANS } = await import("./market");
@@ -364,7 +380,7 @@ async function main() {
   if (leftOver.length !== priceQuarters.length || !leftOver.length || wrongQuarters.length) throw new Error(`Price trend validation failed: ${leftOver.length} of ${priceQuarters.length} quarters found. Different: ${JSON.stringify(wrongQuarters.slice(0, 3))}. Run npm run data:market.`);
   console.log(`Price trend: ${leftOver.length} quarters fit the sales, with at most ${(Math.max(...leftOver.map((row) => Math.abs(Number(row.gap)))) * 100).toFixed(2)}% left over.`);
   console.table(comparisons);
-  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, homes on the way in " + unfinished.length + " areas, " + historyChecked + ", and " + rentsChecked + ".");
+  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, homes on the way in " + unfinished.length + " areas, construction progress of " + progressChecked + " projects, " + historyChecked + ", and " + rentsChecked + ".");
 }
 
 main().catch((error: unknown) => {

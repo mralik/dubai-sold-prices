@@ -11,6 +11,7 @@ import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
 import type { ResolvedPlace } from "./placeLabels";
 import type { QueryPlan } from "./plan";
+import { officialProject, type OfficialFigures } from "./officialProjects";
 import { formatAsking } from "./priceCheck";
 import { rentsForSales } from "./rents";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
@@ -29,6 +30,8 @@ export interface BuildingPage extends BuildingLink {
   /** The area's own page. */
   areaPage: AreaLink | null;
   official: string | null;
+  /** The Land Department's record of its project, when it has exactly one. */
+  project: OfficialFigures | null;
   period: { from: string; to: string };
   sales: number;
   offPlan: number;
@@ -119,6 +122,7 @@ export async function buildBuildingPages(): Promise<BuildingPage[]> {
       ...linkTo(place), area: place.area,
       areaName: areaPage?.name ?? place.areaName, arabicAreaName: areaPage?.arabicName ?? arabicPlace(place.areaName), areaPage,
       official: place.area === (areaPage?.name ?? place.areaName) ? null : place.area,
+      project: officialProject(place.key),
       period: { from: DATA_INFO.from, to: DATA_INFO.to },
       sales: place.sales.length, offPlan, ready: place.sales.length - offPlan,
       homes, otherSales: place.sales.length - homes.reduce((sum, home) => sum + home.all.count, 0),

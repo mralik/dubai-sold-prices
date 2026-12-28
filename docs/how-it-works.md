@@ -93,6 +93,7 @@ server/
   salesRecords.ts      every sale by area, one file each, for the page that lists them
   priceTrend.ts        prices of ready homes across Dubai by quarter, each project against itself
   homesOnTheWay.ts     off-plan sales in unfinished projects, for each area
+  officialProjects.ts  official progress and planned end of each building's project
   buildingStanding.ts  where a building stands among the others in its area
   areaStanding.ts      where an area stands among the others, on its own page
   findArea.ts          figures for the page that finds areas (sorted in web/src/findArea.ts)
