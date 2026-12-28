@@ -8,6 +8,7 @@ import { areaPath, askPath, buildingPath, rentBuyPath } from "../areaRoute";
 import type { AreaRoute } from "../areaRoute";
 import { aed, dirhams, keepAmounts, monthLong, num, salesCount } from "../format";
 import { getLanguage, t, type Language } from "../language";
+import { yieldAfterCharges, type ChargeFor } from "../yields";
 import { salesPath } from "../sales";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { Footer } from "./Footer";
@@ -93,18 +94,20 @@ export function RentBuyLink({ place, home }: { place: string; home: string }) {
   return <ToolLink icon={Scale} href={rentBuyPath(getLanguage(), place, home)}>{t("Rent or buy here? Compare the costs")}</ToolLink>;
 }
 
-export function Tiles({ page }: { page: Pick<AreaPage, "main" | "mainYield" | "rent"> }) {
+export function Tiles({ page }: { page: Pick<AreaPage, "main" | "mainYield" | "rent"> & { service?: ChargeFor | null } }) {
   const { main } = page;
   if (!main) return null;
+  const rentRow = page.rent?.rows.find((row) => row.type === main.type && row.rooms === main.rooms);
+  const after = rentRow ? yieldAfterCharges(rentRow, page.service) : null;
   const price = (side: AreaSide) => ({ value: aed(side.median), hint: side.median === null ? t("Too few sales") : t("Median, {sales}", { sales: salesCount(side.count) }) });
   const tiles = [
     { icon: Building2, label: t("Ready"), ...price(main.ready) },
     { icon: Coins, label: t("Off-plan"), ...price(main.offPlan) },
     { icon: KeyRound, label: t("Annual rent"), ...(() => {
-      const rent = page.rent?.rows.find((row) => row.type === main.type && row.rooms === main.rooms)?.new;
+      const rent = rentRow?.new;
       return { value: dirhams(rent?.rent), hint: rent?.rent ? t("Median of new contracts") : t("Too few contracts") };
     })() },
-    { icon: Percent, label: t("Gross yield"), value: page.mainYield === null ? "–" : `${page.mainYield.toFixed(1)}%`, hint: page.mainYield === null ? t("Not enough similar homes") : t("Before charges and tax") },
+    { icon: Percent, label: t("Gross yield"), value: page.mainYield === null ? "–" : `${page.mainYield.toFixed(1)}%`, hint: page.mainYield === null ? t("Not enough similar homes") : after === null ? t("Before charges and tax") : t("{percent}% after service charges", { percent: after.toFixed(1) }) },
   ];
   return (
     <section aria-labelledby="main-heading">

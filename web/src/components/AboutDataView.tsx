@@ -86,6 +86,7 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
           [t("Off-plan and ready"), t("Compared apart wherever both have enough sales, because off-plan homes often cost more per sq ft.")],
           [t("Gross yield"), t("A year's median rent on new contracts, divided by the median price of ready homes. It's before service charges, empty months, fees and tax.")],
           [t("Service charge"), t("What an owner pays a year to run and maintain the building. It's the approved budget per sq ft, without parking, and only shown when a building has one clear figure.")],
+          [t("Yield after service charges"), t("The gross yield once the building's approved service charge is taken off the rent. Repairs, empty months, other fees and tax still aren't counted. Only shown for buildings with an official charge.")],
           [t("Price change"), t("On the map and the market page, each project is compared only with itself. Yearly medians on other pages cover whatever sold that year, so part of a change can come from different homes selling.")],
           [t("Mortgage share"), t("An estimate. A ready home counts when a mortgage was registered the same day for a home of the same size in the same building or project.")],
         ]} />

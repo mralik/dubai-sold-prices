@@ -4,6 +4,7 @@ import type { AskResult } from "../api";
 import { RENT_SOURCE_URL, isDldData } from "../dataSource";
 import { aed, contractsCount, dirhams, num, salesCount } from "../format";
 import { t } from "../language";
+import { yieldAfterCharges, type ChargeFor } from "../yields";
 
 type RentRow = NonNullable<AskResult["rent"]>["rows"][number];
 
@@ -25,10 +26,16 @@ function Amount({ value, count }: { value: number | null; count: number }) {
   );
 }
 
+/** Under the gross yield, when the building's service charge is known. */
+function AfterCharges({ row, service }: { row: RentRow; service: ChargeFor | null }) {
+  const after = yieldAfterCharges(row, service);
+  return after === null ? null : <span className="block text-xs text-ink-300">{t("{percent}% after service charges", { percent: after.toFixed(1) })}</span>;
+}
+
 const yieldText = (row: RentRow) => (row.yield === null ? <span className="text-xs text-ink-500">{t(GAP_LABEL[row.gap!])}</span> : <span className="font-display text-base font-bold text-gold-200">{row.yield.toFixed(1)}%</span>);
 
 /** Rents and gross yields by home type and bedrooms. */
-export function RentCard({ result }: { result: Pick<AskResult, "rent" | "dataAttribution"> }) {
+export function RentCard({ result, service = null }: { result: Pick<AskResult, "rent" | "dataAttribution">; /** The building's own charge, on its page. */ service?: ChargeFor | null }) {
   const rent = result.rent;
   if (!rent || rent.rows.length === 0) return null;
   const places = [...new Set(rent.rows.map((row) => row.place))];
@@ -67,7 +74,7 @@ export function RentCard({ result }: { result: Pick<AskResult, "rent" | "dataAtt
                   <td className="py-2.5 pe-4"><Amount value={row.new.rent} count={row.new.count} /></td>
                   <td className="py-2.5 pe-4"><Amount value={row.renewed.rent} count={row.renewed.count} /></td>
                   {showYield && <td className="py-2.5 pe-4"><span className="block whitespace-nowrap text-ink-100">{aed(row.sales.price)}</span><span className="block text-xs text-ink-500">{salesCount(row.sales.count)}</span></td>}
-                  {showYield && <td className="py-2.5 text-end">{yieldText(row)}</td>}
+                  {showYield && <td className="py-2.5 text-end">{yieldText(row)}<AfterCharges row={row} service={service} /></td>}
                 </tr>
               ))}
             </Fragment>
@@ -84,7 +91,7 @@ export function RentCard({ result }: { result: Pick<AskResult, "rent" | "dataAtt
                 <li key={row.home} className="border-t border-line/[0.06] py-3 text-sm tabular-nums">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="font-medium text-ink-200">{row.home}</span>
-                    {showYield && <span className="text-end">{yieldText(row)}{row.yield !== null && <span className="ms-1 text-xs text-ink-500">{t("yield")}</span>}</span>}
+                    {showYield && <span className="text-end">{yieldText(row)}{row.yield !== null && <span className="ms-1 text-xs text-ink-500">{t("yield")}</span>}<AfterCharges row={row} service={service} /></span>}
                   </div>
                   <p className="mt-1 text-ink-300">{t("New")}: <span className="text-ink-100">{money(row.new.rent)}</span> {t("a year")} <span className="text-xs text-ink-500">· {contractsCount(row.new.count)}</span></p>
                   <p className="text-ink-300">{t("Renewed")}: <span className="text-ink-100">{money(row.renewed.rent)}</span> <span className="text-xs text-ink-500">· {contractsCount(row.renewed.count)}</span></p>
@@ -106,6 +113,7 @@ export function RentCard({ result }: { result: Pick<AskResult, "rent" | "dataAtt
       ))}
       <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
         {showYield && `${t("Gross yield is the median rent on new contracts divided by the median price of ready sales. It's before service charges, empty months, fees and tax, and it isn't a forecast or advice.")} `}
+        {service && rent.rows.some((row) => yieldAfterCharges(row, service) !== null) && `${t("The yield after service charges takes this building's approved charge for {year} off the rent. Repairs, empty months, other fees and tax still aren't counted.", { year: service.year })} `}
         {isDldData(result.dataAttribution) && (
           <>{t("Rents: Dubai Land Department, via")}{" "}
             <a href={RENT_SOURCE_URL} target="_blank" rel="noopener" className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 hover:text-gold-400">{t("data.dubai rent contracts")}</a> {t("(Open Data License).")}</>

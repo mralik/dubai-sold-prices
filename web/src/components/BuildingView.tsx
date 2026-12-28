@@ -99,7 +99,7 @@ export function BuildingView({ page, rentBuy, sales = null, standing, closest, m
       <LatestSales page={page} />
       {sales && <SalesLink area={sales[0]} building={sales[1]} />}
       <Trends key={page.slug} page={page} />
-      <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />
+      <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} service={page.service} />
       {page.service && <ServiceChargeCard service={page.service} />}
       {rentBuy && <RentBuyLink place={`building:${page.slug}`} home={rentBuy} />}
       {page.parts.length > 0 && (
