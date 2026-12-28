@@ -269,7 +269,7 @@ export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing,
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />
       {rentBuy && <RentBuyLink place={`area:${page.slug}`} home={rentBuy} />}
       {mortgages && <AreaMortgageCard figures={mortgages} from={page.period.from} to={page.period.to} />}
-      {homes && <AreaHomesCard homes={homes} />}
+      {homes && <AreaHomesCard homes={homes} selling={onTheWay?.projects ?? null} />}
       {onTheWay && <OnTheWayCard figures={onTheWay} wait={wait} />}
       <Projects page={page} />
       {page.questions.length > 0 && (

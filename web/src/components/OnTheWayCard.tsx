@@ -51,9 +51,9 @@ export function OnTheWayCard({ figures, wait }: { figures: OnTheWayFigures; wait
           <h3 className="text-xs font-medium text-ink-400">{planned ? t("Off-plan sales by planned completion year") : t("By the year the project was first sold")}</h3>
           <ul className="mt-2 space-y-1.5">
             {rows.map(({ label, sales }) => (
-              <li key={label} className="grid grid-cols-[6.5rem_minmax(0,1fr)_3.5rem] items-center gap-2 text-xs tabular-nums">
+              <li key={label} className="grid grid-cols-[6.5rem_minmax(0,1fr)_3.5rem] items-center gap-2 max-[359px]:grid-cols-[minmax(0,1fr)_auto] max-[359px]:gap-y-1 text-xs tabular-nums">
                 <span className="text-ink-300">{label}</span>
-                <span className="block h-3" aria-hidden><span className="block h-full rounded-e" style={{ width: `${Math.max(1, (sales / most) * 100)}%`, background: LINE_COLORS[theme][0] }} /></span>
+                <span className="block h-3 max-[359px]:order-3 max-[359px]:col-span-2" aria-hidden><span className="block h-full rounded-e" style={{ width: `${Math.max(1, (sales / most) * 100)}%`, background: LINE_COLORS[theme][0] }} /></span>
                 <span className="text-end font-semibold text-ink-100">{num(sales)}</span>
               </li>
             ))}

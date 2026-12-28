@@ -18,9 +18,9 @@ function Bedrooms({ counts, all, most }: { counts: BedroomCounts; all: number; m
   return (
     <ul className="mt-3 space-y-2.5">
       {counts.map((count, i) => count > 0 && (
-        <li key={BEDROOMS[i]} className="grid grid-cols-[6.5rem_minmax(0,1fr)_6.5rem] items-center gap-3 text-sm tabular-nums">
+        <li key={BEDROOMS[i]} className="grid grid-cols-[6.5rem_minmax(0,1fr)_6.5rem] items-center gap-3 max-[399px]:grid-cols-[minmax(0,1fr)_auto] max-[399px]:gap-y-1.5 text-sm tabular-nums">
           <span className="text-ink-300">{BEDROOMS[i] === "unknown" ? t("Not given") : roomsLabel(BEDROOMS[i]!)}</span>
-          <span className="block h-2.5 overflow-hidden rounded-full bg-line/[0.06]" aria-hidden><span className="block h-full rounded-full" style={{ width: `${Math.max(1, (count / most) * 100)}%`, background: LINE_COLORS[theme][0] }} /></span>
+          <span className="block h-2.5 overflow-hidden rounded-full bg-line/[0.06] max-[399px]:order-3 max-[399px]:col-span-2" aria-hidden><span className="block h-full rounded-full" style={{ width: `${Math.max(1, (count / most) * 100)}%`, background: LINE_COLORS[theme][0] }} /></span>
           <span className="text-end text-ink-100">{num(count)} <span className="text-xs text-ink-400">· {shareOf(count, all)}</span></span>
         </li>
       ))}

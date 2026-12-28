@@ -3,7 +3,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { DATA_MODE } from "./dataMode";
-import type { AreaHomesFigures, BedroomCounts } from "./homeCounts";
+import { MIN_AREA_HOMES, type AreaHomesFigures, type BedroomCounts } from "./homeCounts";
 
 export interface AreaHomes {
   /** Homes in finished projects, and homes that aren't in a project. */
@@ -20,9 +20,6 @@ export interface AreaHomes {
 }
 /** `asOf` is the older of the two lists' dates. Places are "area:Marsa Dubai" or "community:JLT". */
 export interface AllAreaHomes { asOf: string; dubai: { settled: number; sold: number }; places: Record<string, AreaHomes> }
-
-/** Fewer homes than this don't describe an area. */
-export const MIN_AREA_HOMES = 500;
 
 const sum = (counts: BedroomCounts) => counts.reduce((total, count) => total + count, 0);
 const rate = ({ settled, sold }: { settled: number; sold: number }) => Math.round((sold / settled) * 1000) / 10;

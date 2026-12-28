@@ -11,6 +11,9 @@ export const totalHomes = ({ apartments, villas }: HomeCounts): number => [...ap
 
 export type HomesFigures = HomeCounts & { asOf: string; /** Null for new, small or unusual buildings. */ per100: number | null; /** The middle of all buildings with the figure. */ usual: { per100: number; buildings: number } | null };
 
+/** Fewer homes than this don't describe an area. */
+export const MIN_AREA_HOMES = 500;
+
 /** An area's homes. The rules are in server/areaHomes.ts. */
 export interface AreaHomesFigures {
   asOf: string; now: BedroomCounts; building: BedroomCounts; projects: number;

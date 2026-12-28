@@ -50,12 +50,24 @@ describe("the official lists", () => {
 
 describe("the card", () => {
   const figures = areaHomes("area:A", all())!;
-  const card = (homes: AreaHomesFigures) => renderToStaticMarkup(<AreaHomesCard homes={homes} />);
+  const card = (homes: AreaHomesFigures, selling: number | null = null) => renderToStaticMarkup(<AreaHomesCard homes={homes} selling={selling} />);
 
   it("shows homes now, homes being built and the sales rate", () => {
     const html = card(figures);
-    for (const text of [">600<", ">120<", "In 3 projects", ">7.2<", "From 36 sales", "Across Dubai it&#x27;s 6.8", "Studio", "470193", "459613", "467654", "Each home counts once"]) expect(html).toContain(text);
+    for (const text of [">600<", ">120<", "In 3 projects", ">7.2<", "From 36 sales across 500 apartments", "they&#x27;d add 20% to the homes here now", "Across Dubai it&#x27;s 6.8", "Studio", "470193", "459613", "467654", "Each home counts once"]) expect(html).toContain(text);
     expect(html).not.toMatch(/3 bed|supply pressure|undefined|NaN/);
+  });
+
+  it("says what the unfinished homes would add, where there are enough homes to compare", () => {
+    const building = (count: number): AreaHomesFigures["building"] => [0, count, 0, 0, 0, 0, 0];
+    expect(card({ ...figures, building: building(5) })).toContain("add under 1%");
+    expect(card({ ...figures, building: building(1500) })).toContain("add 2.5 times");
+    expect(card({ ...figures, now: building(300) })).not.toContain("If all are finished");
+  });
+
+  it("explains a different number of projects in the section on homes on the way", () => {
+    expect(card(figures, 4)).toContain("its total is different: 4.");
+    for (const same of [3, null]) expect(card(figures, same)).not.toContain("total is different");
   });
 
   it("copes with nothing being built and no sales rate", () => {
@@ -66,6 +78,7 @@ describe("the card", () => {
 
   it("leaves no English in Arabic", () => {
     setLanguage("ar");
-    for (const projects of [0, 1, 3]) expect(card({ ...figures, projects, now: [1, 1, 1, 1, 1, 1, 1] }).replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
+    expect(card(figures).replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
+    for (const projects of [0, 1, 3]) expect(card({ ...figures, projects, now: [1, 1, 1, 1, 1, 1, 1] }, 9).replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
   });
 });
