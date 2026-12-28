@@ -165,7 +165,7 @@ function writeCheck(plan: QueryPlan, check: PriceCheck, asking: Asking, placeLab
   const what = basis === "price" ? `${price} is`
     : asking.perSqft ? `${price} per sq ft is`
       : `${price} for ${size} is AED ${formatNumber(Math.round(check.value))} per sq ft,`;
-  const position = positionText(main, "sale price");
+  const position = basis === "psf" ? positionText(main, "price per sq ft", "", "prices per sq ft") : positionText(main, "sale price");
   const months = plan.dateFrom === plan.dateTo ? `in ${periodLabel(plan.dateFrom, plan.dateTo)}` : `between ${periodLabel(plan.dateFrom, plan.dateTo).replace(" – ", " and ")}`;
   const median = `${basis === "psf" ? `AED ${formatNumber(Math.round(main.median))}` : formatAed(main.median)}${unit}`;
   return {

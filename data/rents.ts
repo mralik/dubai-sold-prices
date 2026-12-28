@@ -44,7 +44,7 @@ export async function buildRentFiles(): Promise<void> {
   const { figures, rentOnlyAreas } = await withDuckDb(async (db) => {
     const history = `read_parquet(${sqlString(resolve("data/processed/sales.history.parquet"))})`;
     // The same unusually low prices are left out as in every other figure.
-    const sales = await rows(db, `SELECT transaction_id, instance_date, area_name_en, project_name, building_name, property_type, rooms, registration, price_aed::DOUBLE AS price_aed, price_per_sqft::DOUBLE AS price_per_sqft FROM ${history}`) as unknown as (SaleRecord & { building_name: string })[];
+    const sales = await rows(db, `SELECT transaction_id, instance_date, area_name_en, project_name, building_name, property_type, rooms, registration, price_aed::DOUBLE AS price_aed, price_per_sqft::DOUBLE AS price_per_sqft, size_sqft::DOUBLE AS size_sqft FROM ${history}`) as unknown as (SaleRecord & { building_name: string })[];
     await createTable(db, "unusual", { id: "VARCHAR" }, [...findUnusualSales(sales, meta.from)].map((id) => ({ id })));
     await db.run(`CREATE TEMP TABLE ready_sales AS SELECT transaction_id AS id, instance_date AS date, area_name_en AS area, master_project AS master, project_name AS project, building_name AS building,
         property_type AS type, rooms, price_aed::DOUBLE AS price, size_sqft::DOUBLE AS size

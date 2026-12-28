@@ -100,7 +100,7 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
         <List items={[
           t("The records don't show the floor, view, condition or furniture, and these can change a price a lot."),
           t("These are registered prices, not asking prices, and they're in the past. Nothing here is a forecast."),
-          t("About 1 sale in 1,200 was registered far below similar homes in the same building. The records don't say why, so these are left out of every figure and listed separately."),
+          t("About 1 sale in 650 was registered far below similar homes in the same building or project. Some look like a sale of only a share in a home, such as 5% of its size and price. The records don't say why, so these are left out of every figure and listed separately."),
           t("Some sales have no project name or number of bedrooms, so they count for an area but not for a building or a kind of home."),
           t("For information only, not a valuation, financial advice or investment advice."),
         ]} />

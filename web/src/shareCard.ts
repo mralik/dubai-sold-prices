@@ -213,7 +213,9 @@ export function cardFilters(result: AskResult): string {
     : contracts === "renewed" ? t("Renewed contracts") : result.rentCheck || (rentals === "rent" && result.plan.metric === "count" && !contracts) ? t("New and renewed contracts") : rentals === "rent" || result.budget?.of === "rent" ? t("New contracts")
       // A card has room for one set of figures. A budget counts both kinds.
       : result.comparedSplit?.ready && !result.budget ? t("Ready") : registration === "any" ? t("Off-plan and ready") : registration === "off-plan" ? t("Off-plan") : t("Ready");
-  return [bedrooms, type, status, ...(size ? [sizeText(size)] : []), ...(result.budget && !isAreaList(result) ? [limitText(result.budget)] : [])].join(" · ");
+  // A building's name alone doesn't say where it is once the card leaves the site.
+  const within = result.plan.buildings?.length === 1 && result.placeLabels.length === 1 ? /\(([^()]+)\)$/.exec(result.placeLabels[0]!)?.[1] : undefined;
+  return [...(within ? [within] : []), bedrooms, type, status, ...(size ? [sizeText(size)] : []), ...(result.budget && !isAreaList(result) ? [limitText(result.budget)] : [])].join(" · ");
 }
 
 export function cardPeriod(result: AskResult): string {

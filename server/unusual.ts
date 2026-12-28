@@ -1,7 +1,9 @@
 // Sales registered at a small fraction of the normal price.
 //
-// Around 1 sale in 1,200 has a price far below every similar home in its
-// building. The data doesn't say why. These sales are left out of every figure
+// Around 1 sale in 650 is left out. Most have a price far below every similar home in its
+// building. The others have a normal price per sq ft but a size and price of only
+// a small part of a home, such as 33 sq ft for AED 76,000: probably a share of one.
+// The data doesn't say why. These sales are left out of every figure
 // and listed separately, so nothing is hidden. They're found once, when the data
 // is built (data/history.ts), and the app only looks up their ids.
 
@@ -18,8 +20,10 @@ export const MIN_BUILDING_SALES = 10;
 export const MAX_PRICE_SHARE = 0.5;
 /** The second check needs this many sales with the same bedrooms. Without them only the first applies. */
 export const MIN_ROOMS_SALES = 5;
+/** Or no more than this share of the median size of the same homes in its project, and below MAX_PRICE_SHARE of their price. Real homes with the same bedrooms differ less. */
+export const MAX_PART_SIZE = 0.35;
 
-type RuleSale = Pick<SaleRecord, "transaction_id" | "instance_date" | "area_name_en" | "project_name" | "property_type" | "rooms" | "registration" | "price_aed" | "price_per_sqft"> & { building_name: string };
+type RuleSale = Pick<SaleRecord, "transaction_id" | "instance_date" | "area_name_en" | "project_name" | "property_type" | "rooms" | "registration" | "price_aed" | "price_per_sqft" | "size_sqft"> & { building_name: string };
 
 const median = (values: number[]) => percentile(values.sort((a, b) => a - b), 0.5)!;
 
@@ -35,8 +39,28 @@ function groupBy<T>(items: T[], key: (item: T) => string | null): T[][] {
   return [...groups.values()];
 }
 
+/** Homes with these can differ in size by four times or more, as in Balqis Residence. */
+export const OPEN_ROOMS: string[] = ["5+", "unknown"];
+
+/** Sales of what looks like part of a home, within one period. The price per sq ft can be normal. */
+function findParts(sales: RuleSale[]): string[] {
+  const homes = groupBy(sales, (sale) => {
+    const name = sale.project_name.trim().toLowerCase();
+    return !name || name.startsWith("unspecified") || OPEN_ROOMS.includes(sale.rooms) ? null : [sale.area_name_en, name, sale.property_type, sale.registration, sale.rooms].join("|");
+  });
+  return homes.filter((same) => same.length >= MIN_ROOMS_SALES).flatMap((same) => {
+    const size = MAX_PART_SIZE * median(same.map((sale) => sale.size_sqft));
+    const price = MAX_PRICE_SHARE * median(same.map((sale) => sale.price_aed));
+    return same.filter((sale) => sale.size_sqft <= size && sale.price_aed < price).map((sale) => sale.transaction_id);
+  });
+}
+
 /** The unusual sales within one period. */
 function findInPeriod(sales: RuleSale[]): string[] {
+  return [...findLow(sales), ...findParts(sales)];
+}
+
+function findLow(sales: RuleSale[]): string[] {
   const buildings = groupBy(sales, (sale) => {
     const name = (sale.building_name.trim() || sale.project_name.trim()).toLowerCase();
     return !name || name.startsWith("unspecified") ? null : [sale.area_name_en, name, sale.property_type, sale.registration].join("|");

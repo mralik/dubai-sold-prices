@@ -2,6 +2,7 @@
 // prepares the files for the live site. It never changes the live site (see data/publish.ts).
 //
 //   npm run data:monthly             build and check
+//   npm run data:monthly -- --rebuild   build again from the same files, after a rule changed
 //   npm run data:monthly -- --undo   put the live data back in data/processed/
 
 import { spawn } from "node:child_process";
@@ -129,7 +130,8 @@ async function main(): Promise<void> {
     replaceFolder(PROCESSED, LIVE);
     say("First run: kept a copy of the current data as the live data.");
   }
-  if (!checkRawFiles()) {
+  // A changed rule needs new figures from the same files.
+  if (!checkRawFiles() && !process.argv.includes("--rebuild")) {
     console.log(`\nNothing new: the files in data/raw/ are no newer than the live data (${salesMeta(LIVE).to}).`);
     return;
   }

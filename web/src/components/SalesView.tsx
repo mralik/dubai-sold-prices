@@ -264,7 +264,7 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
               <span role="status">{!ready ? t("Loading sales…") : wish.unusual ? t("Unusually low prices: {count}", { count: num(sales.length) }) : t("Matching sales: {count}", { count: num(sales.length) })}</span></h2>
             {shown.length > 0 && <p className="text-xs text-ink-400 tabular-nums">{t("Showing {from} to {to}", { from: num((page - 1) * PAGE_SIZE + 1), to: num((page - 1) * PAGE_SIZE + shown.length) })}</p>}
           </div>
-          {wish.unusual && ready && <div className="border-t border-line/[0.06] px-5 py-3 text-sm leading-relaxed text-ink-300 sm:px-7">{t("These were registered far below similar homes in the same building. The records don't say why, so no figure on this site counts them.")} <button type="button" onClick={() => change({})} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Back to the other sales")}</button></div>}
+          {wish.unusual && ready && <div className="border-t border-line/[0.06] px-5 py-3 text-sm leading-relaxed text-ink-300 sm:px-7">{t("These were registered far below similar homes in the same building or project. Some look like a sale of only a share in a home. The records don't say why, so no figure on this site counts them.")} <button type="button" onClick={() => change({})} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Back to the other sales")}</button></div>}
           {summary.length > 0 && <Summary groups={summary} mixed={mixed} />}
           {!ready ? <div className="h-96 animate-pulse border-t border-line/[0.06] bg-line/[0.02]" /> : shown.length > 0 ? (
             <>
@@ -279,7 +279,7 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
           ) : <div className="border-t border-line/[0.06] px-5 py-8 text-sm text-ink-300 sm:px-7">{t("No sales match all of these choices. Try a wider price, size or period.")}</div>}
           {ready && !wish.unusual && unusual > 0 && (
             <p className="flex gap-2 border-t border-line/[0.06] px-5 py-4 text-sm leading-relaxed text-ink-400 sm:px-7"><TriangleAlert className="mt-1 size-4 shrink-0 text-gold-300" aria-hidden /><span>
-              {t("Left out: {sales} registered far below similar homes in the same building. The records don't say why.", { sales: salesCount(unusual) })} <button type="button" onClick={() => change({ unusual: true })} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Show them")}</button></span></p>
+              {t("Left out: {sales} registered far below similar homes in the same building or project. The records don't say why.", { sales: salesCount(unusual) })} <button type="button" onClick={() => change({ unusual: true })} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Show them")}</button></span></p>
           )}
         </section>
       )}

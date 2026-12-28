@@ -80,7 +80,7 @@ server/
   db.ts                SQLite in memory (sql.js), loaded from the sample or the DLD Parquet file
   aggregate.ts         medians, percentiles, monthly series
   buildings.ts         building and project names, matching and their sales
-  unusual.ts           the rule for sales at unusually low prices
+  unusual.ts           the rule for sales left out: unusually low prices, and what looks like part of a home
   history.ts           yearly medians since 2015: how they're built, read and worded
   rents.ts             rents and gross yields: the yield rule, answers and yearly lines
   priceCheck.ts        compares an asking price with similar past sales

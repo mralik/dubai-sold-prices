@@ -172,10 +172,11 @@ const SENTENCES: [RegExp, Write][] = [
   rule(`(${N}) sales at unusually low prices aren't counted\\. They're listed separately\\.`, (m) => `لم نحتسب ${count(m[1]!, "sale")} بأسعار منخفضة على غير المعتاد، ${m[1] === "2" ? "وهما مدرجتان" : "وهي مدرجة"} على حدة.`),
 
   // Asking prices (priceCheck.ts)
-  rule(`(${MONEY})(?: for (${N}) sq ft is (${MONEY}))?( per sq ft)?(?: is|,) (higher than|lower than|the same as) (every|\\d+% of) sale prices? for (.+) (${WHEN})\\.`, (m) => {
+  rule(`(${MONEY})(?: for (${N}) sq ft is (${MONEY}))?( per sq ft)?(?: is|,) (higher than|lower than|the same as) (every|\\d+% of) (?:sale prices?|prices? per sq ft) for (.+) (${WHEN})\\.`, (m) => {
+    const prices = / prices? per sq ft for /.test(m[0]) ? "أسعار القدم المربعة في صفقات بيع" : "أسعار بيع";
     const asked = m[2] ? `${arabicMoney(m[1]!)} لمساحة ${m[2]} قدم مربعة تعني ${arabicMoney(m[3]!)} للقدم المربعة، وهو سعر` : `${arabicMoney(m[1]!)}${m[4] ? " للقدم المربعة" : ""} سعر`;
-    if (m[5] === "the same as") return `${asked} مساوٍ لكل أسعار بيع ${subject(m[7]!)} ${when(m[8]!)}.`;
-    return `${asked} ${m[5] === "higher than" ? "أعلى" : "أقل"} من ${m[6] === "every" ? "كل" : `${m[6]!.replace(" of", "")} من`} أسعار بيع ${subject(m[7]!)} ${when(m[8]!)}.`;
+    if (m[5] === "the same as") return `${asked} مساوٍ لكل ${prices} ${subject(m[7]!)} ${when(m[8]!)}.`;
+    return `${asked} ${m[5] === "higher than" ? "أعلى" : "أقل"} من ${m[6] === "every" ? "كل" : `${m[6]!.replace(" of", "")} من`} ${prices} ${subject(m[7]!)} ${when(m[8]!)}.`;
   }),
   rule(`That's (?:about the same as|(\\d+)% (above|below)) the median of (${MONEY})( per sq ft)?, from (${N}) sales\\.`, (m) =>
     `${m[1] ? `أي ${m[2] === "above" ? "أعلى" : "أقل"} بنسبة ${m[1]}% من` : "وهو قريب من"} السعر الوسيط البالغ ${arabicMoney(m[3]!)}${m[4] ? " للقدم المربعة" : ""}، من ${count(m[5]!, "sale")}.`),

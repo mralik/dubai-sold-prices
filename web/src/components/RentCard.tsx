@@ -35,7 +35,7 @@ function AfterCharges({ row, service }: { row: RentRow; service: ChargeFor | nul
 const yieldText = (row: RentRow) => (row.yield === null ? <span className="text-xs text-ink-500">{t(GAP_LABEL[row.gap!])}</span> : <span className="font-display text-base font-bold text-gold-200">{row.yield.toFixed(1)}%</span>);
 
 /** Rents and gross yields by home type and bedrooms. */
-export function RentCard({ result, service = null }: { result: Pick<AskResult, "rent" | "dataAttribution">; /** The building's own charge, on its page. */ service?: ChargeFor | null }) {
+export function RentCard({ result, service = null }: { result: Pick<AskResult, "rent" | "dataAttribution"> & Partial<Pick<AskResult, "priceCheck">>; /** The building's own charge, on its page. */ service?: ChargeFor | null }) {
   const rent = result.rent;
   if (!rent || rent.rows.length === 0) return null;
   const places = [...new Set(rent.rows.map((row) => row.place))];
@@ -111,6 +111,7 @@ export function RentCard({ result, service = null }: { result: Pick<AskResult, "
           { home: places.length > 1 ? `${home}, ${place}` : home, count: num(initial.count), total: num(initial.total), without: initial.yield?.toFixed(1) ?? "", shown: shown!.toFixed(1) })}
         </p>
       ))}
+      {!!result.priceCheck?.sizeSqft && <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-400" data-every-size>{t("These rents, prices and yields cover homes of every size here, not only those close to {size} sq ft.", { size: num(result.priceCheck.sizeSqft) })}</p>}
       <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
         {showYield && `${t("Gross yield is the median rent on new contracts divided by the median price of ready sales. It's before service charges, empty months, fees and tax, and it isn't a forecast or advice.")} `}
         {service && rent.rows.some((row) => yieldAfterCharges(row, service) !== null) && `${t("The yield after service charges takes this building's approved charge for {year} off the rent. Repairs, empty months, other fees and tax still aren't counted.", { year: service.year })} `}

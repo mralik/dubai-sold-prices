@@ -133,7 +133,7 @@ export function RecordsTable({ result, allHref = null }: { result: AskResult; /*
             <Shown listed={unusual.records.length} all={allUnusual} total={unusual.count} />
           </div>
           <p className="px-5 pt-2 text-xs leading-relaxed text-ink-400 sm:px-7">
-            {t("Registered far below similar homes in the same building. The data doesn't say why, so they're left out of every figure above.")}
+            {t("Registered far below similar homes in the same building or project. Some look like a sale of only a share in a home. The data doesn't say why, so they're left out of every figure above.")}
           </p>
           <Sales sales={unusual.records} all={allUnusual} onAll={() => setOpened((now) => ({ ...now, unusual: result }))} notCounted />
         </div>

@@ -15,15 +15,15 @@ describe("a yield at the asking price", () => {
   const at = (check: object, rows: object[] = [row], main: object = group) => yieldAtPrice({ priceCheck: { price: 1_200_000, value: 1_200_000, basis: "price", sizeSqft: null, main, ...check }, rent: { rows } } as never);
 
   it("divides the usual rent by that price", () => {
-    expect(at({})).toEqual({ value: 5.8, usual: 7, rent: 70_000 });
+    expect(at({})).toEqual({ value: 5.8, usual: 7, rent: 70_000, size: null });
     expect(at({ price: 1_000_000, value: 1_000_000 })!.value).toBe(7);
   });
   it("allows for the size, but not for one far from the usual", () => {
-    expect(at({ sizeSqft: 800 })).toEqual({ value: 6.7, usual: 7, rent: 80_000 });
+    expect(at({ sizeSqft: 800 })).toEqual({ value: 6.7, usual: 7, rent: 80_000, size: 800 });
     expect(at({ sizeSqft: 1200 })).toBeNull();
   });
   it("works for a price per sq ft", () => {
-    expect(at({ price: 1400, value: 1400, basis: "psf" }, [row], { ...group, median: 1300 })).toEqual({ value: 7.1, usual: 7, rent: null });
+    expect(at({ price: 1400, value: 1400, basis: "psf" }, [row], { ...group, median: 1300 })).toEqual({ value: 7.1, usual: 7, rent: null, size: null });
   });
   it("is left out when it would mislead", () => {
     expect(at({}, [row], { ...group, registration: "off-plan" })).toBeNull();

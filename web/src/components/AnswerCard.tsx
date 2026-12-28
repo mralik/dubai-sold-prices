@@ -35,7 +35,7 @@ function PriceAnswer({ result, check }: { result: AskResult; check: NonNullable<
       <p className="mt-4 font-display text-4xl leading-none font-extrabold tracking-tight text-gold-200 sm:text-5xl">{askedPrice(check)}</p>
       {check.sizeSqft !== null && <p className="mt-2 text-sm text-ink-300">{t("For {size} sq ft", { size: num(check.sizeSqft) })}{byFoot ? ` · ${perSqft(check.value)}` : ""}</p>}
       <p className="mt-3 text-lg font-semibold text-ink-100 sm:text-xl">{gapText(check)}</p>
-      <p className="mt-1 text-ink-300">{t("{percent}% of {count} similar sales were lower", { percent: main.lowerPct, count: num(main.count) })}</p>
+      <p className="mt-1 text-ink-300">{t(byFoot ? "{percent}% of {count} similar sales were lower per sq ft" : "{percent}% of {count} similar sales were lower", { percent: main.lowerPct, count: num(main.count) })}</p>
       <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-line/[0.07] pt-5 sm:grid-cols-[1fr_1fr_2fr]">
         {figures.map((figure) => (
           <div key={figure.label} className={`min-w-0 ${figure.wide ? "col-span-2 sm:col-span-1" : ""}`}>

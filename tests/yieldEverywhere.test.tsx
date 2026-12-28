@@ -4,6 +4,7 @@ import { ask, type AskResult } from "../server/ask";
 import { AnswerCard } from "../web/src/components/AnswerCard";
 import { PriceCard } from "../web/src/components/PriceCard";
 import { PriceCheckCard } from "../web/src/components/PriceCheckCard";
+import { RentCard } from "../web/src/components/RentCard";
 import ReportView from "../web/src/components/ReportView";
 import { DLD_SOURCE_LINE, DLD_SOURCE_URL, RENT_SOURCE_URL } from "../web/src/dataSource";
 import { monthEnd } from "../web/src/format";
@@ -86,4 +87,40 @@ it("says which day the sales run to", async () => {
   expect(text(renderToStaticMarkup(<AnswerCard result={result as never} salesTo="2026-11" />))).toContain("Sales up to 30 November 2026");
   setLanguage("ar");
   expect(monthEnd("2026-11")).toMatch(/^30 [\u0600-\u06ff]+ 2026$/);
+});
+
+describe("what a price was compared by", () => {
+  const bySize = async (basis: "price" | "psf", language: "en" | "ar" = "en") => {
+    const result = await checked(language === "ar" ? "هل مليون درهم سعر مناسب لشقة جاهزة غرفة نوم في الخليج التجاري؟" : Q, language);
+    const check = result.priceCheck!;
+    return { ...result, placeLabels: ["Park Lane (Dubai Hills)"], plan: { ...result.plan, buildings: ["park lane|x"] }, priceCheck: { ...check, basis, sized: basis === "price", sizeSqft: 800, price: 1_200_000, value: basis === "psf" ? 1500 : 1_200_000, main: { ...check.main, median: basis === "psf" ? 1450 : 1_100_000, lowerPct: 69 } } } as AskResult;
+  };
+
+  it("is on both cards, with the size and where the building is", async () => {
+    const all = everywhere(await bySize("psf"));
+    for (const name of ["square", "story"]) for (const part of ["Dubai Hills · 1-bedroom", "800 sq ft", "AED 1,500 / sq ft", "69% of similar sales were lower per sq ft", "Compared by price per sq ft"]) expect(text(all[name]!), name).toContain(part);
+    expect(text(renderToStaticMarkup(<AnswerCard result={(await bySize("psf")) as never} />))).toContain("similar sales were lower per sq ft");
+    expect(text(everywhere(await bySize("price")).square!)).not.toContain("lower per sq ft");
+  });
+
+  it("says the rents and yields cover every size", async () => {
+    const result = await bySize("price");
+    expect(text(renderToStaticMarkup(<RentCard result={result as never} />))).toContain("homes of every size here, not only those close to 800 sq ft");
+    expect(text(renderToStaticMarkup(<RentCard result={(await checked()) as never} />))).not.toContain("homes of every size");
+    for (const name of ["page", "report", "message"]) expect(text(everywhere(result)[name]!), name).toContain("The 7.0% covers homes of every size");
+  });
+
+  it("is in Arabic too", async () => {
+    setLanguage("ar");
+    const all = everywhere(await bySize("psf", "ar"));
+    for (const name of ["square", "story"]) expect(text(all[name]!), name).toContain("سعر القدم المربعة فيها أقل");
+  });
+});
+
+it("gives the same share in the sentence and the figures", async () => {
+  const usual = Math.floor((await ask(Q)).priceCheck!.main.p25 / 1000) + 20;
+  const { answer, priceCheck } = await ask(Q.replace("1M", `${usual},000`));
+  const { lowerPct } = priceCheck!.main;
+  expect(lowerPct).toBeGreaterThan(0);
+  expect(answer!.headline).toContain(lowerPct === 100 ? "higher than every sale price" : `higher than ${lowerPct}% of sale prices`);
 });

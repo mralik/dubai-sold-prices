@@ -4,7 +4,7 @@ import { decimalCommas } from "../../server/decimals";
 import type { PriceCheck } from "../../server/priceCheck";
 import type { AskResult } from "./api";
 import { LOW_SAMPLE_THRESHOLD, FEW_SALES } from "../../server/thresholds";
-import { aed, dirhams, perSqft, salesCount } from "./format";
+import { aed, dirhams, num, perSqft, salesCount } from "./format";
 import { t } from "./language";
 
 export const DIAL_COLORS = { usual: "var(--gulf-400)", outside: "var(--night-600)", needle: "var(--ink-100)" };
@@ -27,7 +27,7 @@ export const withBuilding = (question: string, name: string): string => {
   return /[\u0600-\u06ff]/.test(question) ? `${start}، في ${name}؟` : `${start}, in ${name}?`;
 };
 
-export interface AskedYield { /** In percent. */ value: number; /** The usual one here, at the median price. */ usual: number; /** The yearly rent used, or null for a price per sq ft. */ rent: number | null }
+export interface AskedYield { /** In percent. */ value: number; /** The usual one here, at the median price. */ usual: number; /** The yearly rent used, or null for a price per sq ft. */ rent: number | null; /** The size the rent was worked out for, when one was given. */ size: number | null }
 
 /**
  * The gross yield if a ready home is bought at the asking price and let at the usual new rent here.
@@ -41,14 +41,14 @@ export function yieldAtPrice({ priceCheck: check, rent }: Pick<AskResult, "price
   const { rent: yearly, psf } = row.new;
   const percent = (rentUsed: number) => Math.round((rentUsed / check.price) * 1000) / 10;
   // "AED 1,400 per sq ft" has no whole price, so rent per sq ft is set against it.
-  if (check.basis === "psf" && check.sizeSqft === null) return psf ? { value: percent(psf), usual: row.yield, rent: null } : null;
-  if (check.sizeSqft === null) return { value: percent(yearly), usual: row.yield, rent: yearly };
+  if (check.basis === "psf" && check.sizeSqft === null) return psf ? { value: percent(psf), usual: row.yield, rent: null, size: null } : null;
+  if (check.sizeSqft === null) return { value: percent(yearly), usual: row.yield, rent: yearly, size: null };
   if (!psf) return null;
   // Rent per sq ft only carries over to a home of about the usual size.
   const relative = check.sizeSqft / (yearly / psf);
   if (relative < 0.7 || relative > 1.4) return null;
   const sized = Math.round((psf * check.sizeSqft) / 1000) * 1000;
-  return { value: percent(sized), usual: row.yield, rent: sized };
+  return { value: percent(sized), usual: row.yield, rent: sized, size: check.sizeSqft };
 }
 
 /** The yield in a sentence, for the report and the message sent with it. The same figures as on the page. */
@@ -61,8 +61,9 @@ export function yieldLines(result: Pick<AskResult, "priceCheck" | "rent">): stri
   ];
 }
 
-export const rentUsed = ({ rent }: AskedYield): string =>
-  rent === null ? t("It uses the usual new rent per sq ft here.") : t("It uses the usual new rent here, about {rent} a year.", { rent: dirhams(rent) });
+export const rentUsed = ({ rent, size, usual }: AskedYield): string =>
+  size !== null ? t("It uses the usual new rent per sq ft here: about {rent} a year for {size} sq ft. The {usual}% covers homes of every size.", { rent: dirhams(rent), size: num(size), usual: usual.toFixed(1) })
+    : rent === null ? t("It uses the usual new rent per sq ft here.") : t("It uses the usual new rent here, about {rent} a year.", { rent: dirhams(rent) });
 
 /** A note when a price check, or the median for one place, rests on only 10 to 29 sales. */
 export function fewSalesNote({ priceCheck, summary, areas, budget, plan }: Pick<AskResult, "priceCheck" | "summary" | "areas" | "budget" | "plan">): string | null {
@@ -101,4 +102,8 @@ export const askedPrice = (check: PriceCheck): string => (check.basis === "psf" 
 export const gapText = ({ main: { gapPct } }: PriceCheck): string =>
   gapPct === 0 ? t("About the same as the median") : t(gapPct > 0 ? "{percent}% above the median" : "{percent}% below the median", { percent: Math.abs(gapPct) });
 
-export const cheaperShare = (check: PriceCheck): string => t("{percent}% of similar sales were lower", { percent: check.main.lowerPct });
+export const cheaperShare = (check: PriceCheck): string => t(check.basis === "psf" ? "{percent}% of similar sales were lower per sq ft" : "{percent}% of similar sales were lower", { percent: check.main.lowerPct });
+
+/** "650 sq ft · AED 2,308 / sq ft", when the home's size was given. */
+export const askedSize = (check: PriceCheck): string | null =>
+  check.sizeSqft === null ? null : `${t("{size} sq ft", { size: num(check.sizeSqft) })} · ${perSqft(check.price / check.sizeSqft)}`;

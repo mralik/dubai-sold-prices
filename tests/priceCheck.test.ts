@@ -59,7 +59,7 @@ describe("checking a price", () => {
   it("counts the lower and higher sales, and points the dial between those at the same price", () => {
     const { check } = checkPrice(hundred, plan, ["JVC"])!; // 40 lower, 1 equal, 59 higher
     expect(check.main).toMatchObject({ registration: "ready", count: 100, median: 1_095_000, lowerPct: 40, higherPct: 59, rank: 41, gapPct: -9 });
-    expect(checkPrice(hundred, plan, ["JVC"])!.answer.headline).toContain("lower than 59% of sale prices");
+    expect(checkPrice(hundred, plan, ["JVC"])!.answer.headline).toContain("higher than 40% of sale prices");
     const same = checkPrice(Array.from({ length: 20 }, () => sale(1_000_000)), plan, ["JVC"])!;
     expect(same.check.main).toMatchObject({ lowerPct: 0, higherPct: 0, rank: 50 });
     expect(same.answer.headline).toContain("is the same as every sale price");

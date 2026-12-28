@@ -4,7 +4,7 @@ import { findUnusualSales } from "../server/unusual";
 type Sale = Parameters<typeof findUnusualSales>[0][number];
 const sale = (id: string, extra: Partial<Sale> = {}): Sale => ({
   transaction_id: id, instance_date: "2026-05-01", area_name_en: "Marsa Dubai", project_name: "A Tower", building_name: "A Tower",
-  property_type: "apartment", rooms: "1", registration: "ready", price_aed: 1_000_000, price_per_sqft: 1000, ...extra,
+  property_type: "apartment", rooms: "1", registration: "ready", price_aed: 1_000_000, price_per_sqft: 1000, size_sqft: 1000, ...extra,
 });
 const normal = (count: number, extra: Partial<Sale> = {}) => Array.from({ length: count }, (_, i) => sale(`n${i}${JSON.stringify(extra)}`, extra));
 const low = (extra: Partial<Sale> = {}) => sale("low", { price_aed: 90_000, price_per_sqft: 90, ...extra });
@@ -48,6 +48,38 @@ describe("the rule for unusually low prices", () => {
   it("skips sales with no building or project name", () => {
     const none = { building_name: "", project_name: "Unspecified project" };
     expect(found([...normal(9, none), low(none)])).toEqual([]);
+  });
+});
+
+describe("the rule for sales of part of a home", () => {
+  // A twentieth of the size and price, so the price per sq ft is normal.
+  const part = (extra: Partial<Sale> = {}) => sale("part", { size_sqft: 50, price_aed: 50_000, ...extra });
+
+  it("finds a small share at a normal price per sq ft", () => {
+    expect(found([...normal(5), part()])).toEqual(["part"]);
+    expect(found([...normal(5), part({ size_sqft: 330, price_aed: 330_000 })])).toEqual(["part"]);
+  });
+
+  it("looks across the project's buildings, but not its other homes", () => {
+    expect(found([...normal(5, { building_name: "Building 1" }), part({ building_name: "Building 2" })])).toEqual(["part"]);
+    expect(found([...normal(5, { rooms: "3" }), part()])).toEqual([]);
+    expect(found([...normal(5, { registration: "off-plan" }), part()])).toEqual([]);
+  });
+
+  it("keeps small homes, and a small size at a full price", () => {
+    expect(found([...normal(5), part({ size_sqft: 400, price_aed: 400_000 })])).toEqual([]);
+    expect(found([...normal(5), part({ price_aed: 900_000, price_per_sqft: 18_000 })])).toEqual([]);
+  });
+
+  it("leaves out homes with 5 or more bedrooms, whose sizes differ too much", () => {
+    const large = { rooms: "5+" as const, size_sqft: 13_900, price_aed: 14_500_000 };
+    expect(found([...normal(9, large), part({ rooms: "5+", size_sqft: 3490, price_aed: 3_975_000 })])).toEqual([]);
+  });
+
+  it("needs five homes to compare with, in a named project", () => {
+    expect(found([...normal(3), part()])).toEqual([]);
+    const none = { building_name: "", project_name: "Unspecified project" };
+    expect(found([...normal(9, none), part(none)])).toEqual([]);
   });
 });
 

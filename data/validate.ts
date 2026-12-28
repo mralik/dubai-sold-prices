@@ -46,14 +46,19 @@ async function main() {
 
   // Sales at unusually low prices are in no figure. The rule in server/unusual.ts is worked out again
   // here in SQL, so the check doesn't rely on the app's own list.
-  const { MAX_PRICE_SHARE, MAX_PSF_SHARE, MIN_BUILDING_SALES, MIN_ROOMS_SALES, isUnusual } = await import("../server/unusual");
+  const { MAX_PRICE_SHARE, MAX_PSF_SHARE, MAX_PART_SIZE, MIN_BUILDING_SALES, MIN_ROOMS_SALES, OPEN_ROOMS, isUnusual } = await import("../server/unusual");
   const historyFile = file.replace("sales.parquet", "sales.history.parquet");
   const unusualIn = (period: string, where: string) => `SELECT transaction_id FROM (
       SELECT *, median(price_per_sqft) OVER building AS building_psf, count(*) OVER building AS building_sales, median(price_aed) OVER same_rooms AS rooms_price, count(*) OVER same_rooms AS rooms_sales
       FROM (SELECT *, ${period} AS period, lower(trim(CASE WHEN trim(building_name) = '' THEN project_name ELSE building_name END)) AS name FROM read_parquet(${sqlString(historyFile)}) WHERE ${where})
       WINDOW building AS (PARTITION BY period, area_name_en, name, property_type, registration), same_rooms AS (PARTITION BY period, area_name_en, name, property_type, registration, rooms)
     ) WHERE name <> '' AND name NOT LIKE 'unspecified%' AND building_sales >= ${MIN_BUILDING_SALES} AND price_per_sqft < ${MAX_PSF_SHARE} * building_psf
-      AND (rooms_sales < ${MIN_ROOMS_SALES} OR price_aed < ${MAX_PRICE_SHARE} * rooms_price)`;
+      AND (rooms_sales < ${MIN_ROOMS_SALES} OR price_aed < ${MAX_PRICE_SHARE} * rooms_price)
+    UNION SELECT transaction_id FROM (
+      SELECT *, median(size_sqft) OVER same AS same_size, median(price_aed) OVER same AS same_price, count(*) OVER same AS same_sales
+      FROM (SELECT *, ${period} AS period, lower(trim(project_name)) AS name FROM read_parquet(${sqlString(historyFile)}) WHERE ${where})
+      WINDOW same AS (PARTITION BY period, area_name_en, name, property_type, registration, rooms)
+    ) WHERE name <> '' AND name NOT LIKE 'unspecified%' AND rooms NOT IN (${OPEN_ROOMS.map(sqlString).join(", ")}) AND same_sales >= ${MIN_ROOMS_SALES} AND size_sqft <= ${MAX_PART_SIZE} * same_size AND price_aed < ${MAX_PRICE_SHARE} * same_price`;
   const unusual = await withDuckDb(async (db) => (await rows(db, `SELECT DISTINCT transaction_id, instance_date >= '${earliest}-01' AS recent FROM read_parquet(${sqlString(historyFile)})
     WHERE (instance_date < '${earliest}-01' AND transaction_id IN (${unusualIn("substr(instance_date, 1, 4)", "true")})) OR transaction_id IN ( ${unusualIn("'recent'", `instance_date >= '${earliest}-01'`)})`))
     .map((row) => ({ id: String(row.transaction_id), recent: Boolean(row.recent) })));
