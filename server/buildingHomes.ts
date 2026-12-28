@@ -19,10 +19,10 @@ export const SETTLED_MONTHS = 24;
 /** Above this, it's an owner selling a whole building bit by bit rather than people moving. */
 export const MAX_PER_100 = 20;
 
-/** Ready sales in the last 12 months per 100 homes, to one decimal. `to` is the last month of sales. */
+/** Ready sales in the last 12 months per 100 homes, to one decimal. None where there are villas, whose resales are often recorded as sales of land. `to` is the last month of sales. */
 export function salesPer100(counts: HomeCounts, project: OfficialProject | null, readySales: number, to: string): number | null {
   const homes = totalHomes(counts);
-  if (project?.state !== "finished" || project.finished === null || project.finished > addMonths(to, -SETTLED_MONTHS) || homes < MIN_HOMES) return null;
+  if (project?.state !== "finished" || project.finished === null || project.finished > addMonths(to, -SETTLED_MONTHS) || homes < MIN_HOMES || counts.villas.some((count) => count > 0)) return null;
   const rate = (readySales / homes) * 100;
   return rate > MAX_PER_100 ? null : Math.round(rate * 10) / 10;
 }

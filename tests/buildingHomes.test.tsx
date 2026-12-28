@@ -26,6 +26,8 @@ describe("sales per 100 homes", () => {
     expect(salesPer100(tower, null, 17, "2026-11")).toBeNull();
     expect(salesPer100({ apartments: [49, 0, 0, 0, 0, 0, 0], villas: none }, done("2012-07"), 4, "2026-11")).toBeNull();
     expect(salesPer100(tower, done("2012-07"), 41, "2026-11")).toBeNull();
+    // Villa resales are often recorded as sales of land.
+    expect(salesPer100({ ...tower, villas: [0, 0, 0, 1, 0, 0, 0] }, done("2012-07"), 17, "2026-11")).toBeNull();
   });
 });
 

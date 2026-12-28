@@ -96,6 +96,7 @@ server/
   officialProjects.ts  official progress and planned end of each building's project
   serviceCharges.ts    which approved service charge belongs to which building
   buildingHomes.ts     how many homes a building has, and sales per 100 homes
+  areaHomes.ts         how many homes an area has, how many are being built, and how often they sell
   buildingStanding.ts  where a building stands among the others in its area
   areaStanding.ts      where an area stands among the others, on its own page
   findArea.ts          figures for the page that finds areas (sorted in web/src/findArea.ts)

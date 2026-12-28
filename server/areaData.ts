@@ -1,6 +1,7 @@
 // What one area page needs: its figures, and the coverage shown in the header and footer.
 
 import app from "./app";
+import { areaHomes } from "./areaHomes";
 import { areaMap, MAP_SLUG } from "./areaMap";
 import { areaSpot } from "./areaSpot";
 import { areaStanding } from "./areaStanding";
@@ -27,5 +28,5 @@ export async function areaData(slug: string | null, language: "en" | "ar") {
   const page = pages.find((item) => item.slug === slug);
   if (!page) return null;
   const place = placeKey({ kind: page.kind, name: page.place });
-  return { spot: areaSpot(page, pages, language), mortgages: mortgagesIn(place), onTheWay: await onTheWay(place, language), wait: loadOffPlanHistory()?.wait ?? null, meta: await pageMeta(), page: language === "ar" ? arabicAreaPage(page) : page, rentBuy: await rentBuyHome(`area:${page.slug}`), standing: areaStanding(page, pages, await loadPriceChanges(), language) };
+  return { spot: areaSpot(page, pages, language), mortgages: mortgagesIn(place), homes: areaHomes(place), onTheWay: await onTheWay(place, language), wait: loadOffPlanHistory()?.wait ?? null, meta: await pageMeta(), page: language === "ar" ? arabicAreaPage(page) : page, rentBuy: await rentBuyHome(`area:${page.slug}`), standing: areaStanding(page, pages, await loadPriceChanges(), language) };
 }

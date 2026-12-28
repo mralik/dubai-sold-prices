@@ -373,11 +373,28 @@ async function main() {
   const { unitsTable } = await import("./buildingHomes");
   const [unitFiles, buildingFile] = [newestUnitsGlob(resolve("data/raw"), rawNames), newestBuildingsFile(resolve("data/raw"), rawNames)];
   let homesChecked = 0;
+  let areasChecked = 0;
   if (unitFiles && buildingFile && register) {
+    // Without staff housing, and without homes in finished projects that were never registered though others there were.
+    const columns = "area_name_en AS area, property_id, property_sub_type_en AS kind, rooms_en, try_cast(project_id AS DOUBLE)::BIGINT AS id, try_cast(is_registered AS DOUBLE) AS registered";
+    const built = `every AS (SELECT ${columns} FROM ${unitsTable(unitFiles.path)} UNION ALL SELECT ${columns} FROM read_csv(${sqlString(buildingFile.path)}, all_varchar=true, header=true) WHERE property_sub_type_en='Villa'),
+        built AS (SELECT * FROM (SELECT e.*, r.project_status AS status, r.project_number::DOUBLE::INT AS number, r.completion_date AS finished, max(coalesce(registered, 1)) OVER (PARTITION BY id) AS any_registered FROM every e LEFT JOIN read_csv(${sqlString(register.path)}, all_varchar=true, header=true) r ON r.project_id::DOUBLE::BIGINT = id)
+          WHERE kind IN ('Flat', 'Villa') AND rooms_en IS DISTINCT FROM 'Single Room' AND NOT (coalesce(registered, 1) = 0 AND (status IS NULL OR (status = 'FINISHED' AND any_registered = 1))))`;
+    const { loadAreaHomes } = await import("../server/areaHomes");
+    const areaCounts = loadAreaHomes()?.places ?? {};
+    for (const row of await withDuckDb((db) => rows(db, `WITH ${built} SELECT area, count(*) FILTER (WHERE status IS NULL OR status = 'FINISHED')::INT AS now, count(*) FILTER (WHERE status IN ('ACTIVE', 'NOT_STARTED', 'PENDING', 'CONDITIONAL_ACTIVATING'))::INT AS unfinished FROM built GROUP BY 1`))) {
+      const own = areaCounts[`area:${row.area}`];
+      const [now, building] = [own?.now, own?.building].map((counts) => (counts ?? []).reduce((sum, count) => sum + count, 0)) as [number, number];
+      // Quiet projects are left out of the homes being built, so there can only be fewer.
+      if (now !== Number(row.now) || building > Number(row.unfinished)) throw new Error(`The homes differ for ${row.area}: ${now} now and ${building} being built, the raw files say ${row.now} and at most ${row.unfinished}. Run npm run data:rents.`);
+      areasChecked++;
+    }
+    if (areasChecked < 100) throw new Error(`Only ${areasChecked} areas' homes could be checked. Run npm run data:rents.`);
     const recounted = new Map((await withDuckDb((db) => rows(db, `WITH named AS (SELECT DISTINCT regexp_replace(lower(trim(t.project_name_en)), '^the ', '') || '|' || t.area_name_en AS key, p.project_id::DOUBLE::BIGINT AS id FROM read_csv(${sqlString(newestExportGlob(resolve("data/raw"), rawNames))}, all_varchar=true, header=true) t
           JOIN read_csv(${sqlString(register.path)}, all_varchar=true, header=true) p ON p.project_number::DOUBLE = t.project_number::DOUBLE WHERE t.trans_group_en='Sales' AND t.project_number <> '' AND t.project_name_en <> ''),
-        u AS (SELECT try_cast(project_id AS DOUBLE)::BIGINT AS id, count(DISTINCT property_id) AS homes, count(DISTINCT property_id) FILTER (WHERE rooms_en='1 B/R') AS one FROM ${unitsTable(unitFiles.path)} WHERE property_sub_type_en='Flat' GROUP BY 1),
-        v AS (SELECT try_cast(project_id AS DOUBLE)::BIGINT AS id, count(DISTINCT property_id) AS homes FROM read_csv(${sqlString(buildingFile.path)}, all_varchar=true, header=true) WHERE property_sub_type_en='Villa' GROUP BY 1)
+        ${built},
+        u AS (SELECT id, count(DISTINCT property_id) AS homes, count(DISTINCT property_id) FILTER (WHERE rooms_en='1 B/R') AS one FROM built WHERE kind='Flat' GROUP BY 1),
+        v AS (SELECT id, count(DISTINCT property_id) AS homes FROM built WHERE kind='Villa' GROUP BY 1)
       SELECT key, any_value(coalesce(u.homes, 0) + coalesce(v.homes, 0))::INT AS homes, any_value(coalesce(u.one, 0))::INT AS one FROM named LEFT JOIN u USING (id) LEFT JOIN v USING (id) GROUP BY key HAVING count(DISTINCT id) = 1`))).map((row) => [String(row.key), row]));
     for (const [key, own] of Object.entries(loadBuildingHomes()?.buildings ?? {})) {
       const row = recounted.get(key);

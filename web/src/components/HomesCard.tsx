@@ -8,7 +8,7 @@ import { LINE_COLORS } from "../lineColors";
 import { useTheme } from "../theme";
 import { SOURCE_LINK } from "./ServiceChargeCard";
 
-const BEDROOMS = ["studio", "1", "2", "3", "4", "5+", "unknown"];
+export const BEDROOMS = ["studio", "1", "2", "3", "4", "5+", "unknown"];
 
 /** "36%", or "Under 1%". */
 const shareOf = (count: number, all: number): string => (count / all < 0.01 ? t("Under 1%") : `${Math.round((count / all) * 100)}%`);

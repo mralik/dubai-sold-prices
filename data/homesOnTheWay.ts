@@ -7,6 +7,8 @@
 //   data/processed/serviceCharges.json
 // and the number of homes in each building (see server/buildingHomes.ts):
 //   data/processed/buildingHomes.json
+// and in each area, now and being built (see server/areaHomes.ts):
+//   data/processed/areaHomes.json
 //
 //   tsx data/homesOnTheWay.ts     (npm run data:history, data:rents and data:update run this too)
 
@@ -15,6 +17,7 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { RECENT, type RentPlace } from "../server/rents";
+import { readAreaHomes } from "./areaHomes";
 import { readBuildingHomes } from "./buildingHomes";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 import { readProjectRegister } from "./projects";
@@ -40,7 +43,7 @@ export async function writeHomesOnTheWay(): Promise<void> {
   const lastRents = new Map(rents.map(({ project, starts }) => [project, starts]));
   const found = buildHomesOnTheWay(sales, lastRents, to, rented, read?.register);
   const [charges, homes] = [await readServiceCharges(read?.official ?? null), await readBuildingHomes(read?.official ?? null)];
-  for (const [name, data] of [["homesOnTheWay.json", found], ["officialProjects.json", read?.official ?? null], ["serviceCharges.json", charges], ["buildingHomes.json", homes], ["completions.json", buildCompletions(sales, lastRents, to, read?.register ?? null)]] as const) {
+  for (const [name, data] of [["homesOnTheWay.json", found], ["officialProjects.json", read?.official ?? null], ["serviceCharges.json", charges], ["buildingHomes.json", homes], ["areaHomes.json", await readAreaHomes(to, rented)], ["completions.json", buildCompletions(sales, lastRents, to, read?.register ?? null)]] as const) {
     await writeFile(`${file(name)}.tmp`, JSON.stringify(data), "utf8");
     await rename(`${file(name)}.tmp`, file(name));
   }

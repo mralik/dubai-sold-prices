@@ -10,3 +10,10 @@ export const MIN_HOMES = 50;
 export const totalHomes = ({ apartments, villas }: HomeCounts): number => [...apartments, ...villas].reduce((sum, count) => sum + count, 0);
 
 export type HomesFigures = HomeCounts & { asOf: string; /** Null for new, small or unusual buildings. */ per100: number | null; /** The middle of all buildings with the figure. */ usual: { per100: number; buildings: number } | null };
+
+/** An area's homes. The rules are in server/areaHomes.ts. */
+export interface AreaHomesFigures {
+  asOf: string; now: BedroomCounts; building: BedroomCounts; projects: number;
+  /** Ready sales in the last 12 months per 100 apartments in settled projects, here and in all of Dubai. */
+  per100: number | null; sold: number; settled: number; dubai: number;
+}
