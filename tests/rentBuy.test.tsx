@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { areaData } from "../server/areaData";
 import { rentBuyData, rentBuyHome } from "../server/rentOrBuy";
 import { AreaContent, type AreaData } from "../web/src/AreaApp";
+import { PAGES } from "../data/liveChecks";
 import { readAreaRoute, rentBuyPath } from "../web/src/areaRoute";
 import { readAddress, readNumber } from "../web/src/components/RentBuyView";
 import { setLanguage } from "../web/src/language";
@@ -115,12 +116,16 @@ describe("the page", () => {
       });
       return root.lang;
     };
-    for (const path of ["/areas", "/areas/jvc", "/buildings", "/buildings/princess-tower", "/rent-or-buy", "/compare", "/find"]) {
+    const paths = PAGES.filter((path) => path !== "/" && !/^\/ar(\/|$)/.test(path));
+    expect(paths).toEqual(expect.arrayContaining(["/privacy", "/terms", "/about-data", "/areas/jvc"]));
+    for (const path of [...paths, "/buildings/princess-tower", "/compare/buildings"]) {
       expect(readAreaRoute(path)?.language, path).toBe("en");
       expect(opened(path, "ar"), path).toBe("en");
       expect(opened(`/ar${path}`, "en"), path).toBe("ar");
     }
     expect(opened("/", "ar")).toBe("ar");
+    // The "not found" page follows its address too, as the server does (worker/pages.ts).
+    expect([opened("/nowhere", "ar"), opened("/ar/nowhere", "en")]).toEqual(["en", "ar"]);
   });
 
   it("reads numbers as people type them", () => {

@@ -20,6 +20,9 @@ export function rememberLanguage(next: Language): void {
   try { localStorage.setItem("language", next); } catch { /* storage blocked */ }
 }
 
+/** The other language's address, at the same part of the page, such as #faq. An address with its own part keeps it. */
+export const inOtherLanguage = (href: string, hash: string): string => (href.includes("#") ? href : `${href}${hash}`);
+
 /** Pass false when the visitor didn't choose the language themselves, such as by opening a link. */
 export function setLanguage(next: Language, remember = true): void {
   if (next === current) return;

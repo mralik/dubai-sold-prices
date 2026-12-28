@@ -7,15 +7,18 @@ import { ThemeProvider } from "./theme";
 import "./index.css";
 import { embeddedHomeData } from "./homeData";
 import { getLanguage } from "./language";
+import { keepPart } from "./keepPart";
 import { isPopoverOpen } from "./popover";
 
 const root = document.getElementById("root")!;
 const show = (page: ReactNode) => {
   const menuOpen = isPopoverOpen(document.getElementById("main-menu"));
   const group = [...document.querySelectorAll("header details")].findIndex((item) => (item as HTMLDetailsElement).open);
+  const openPart = keepPart();
   // Drawn at once, so a ready-made home page this visitor shouldn't see is gone before index.html's cover comes off.
   flushSync(() => createRoot(root).render(<StrictMode><ThemeProvider>{page}</ThemeProvider></StrictMode>));
   delete document.documentElement.dataset.wait;
+  openPart();
   // The menus can be opened before this code has loaded.
   if (group >= 0) document.querySelectorAll<HTMLDetailsElement>("header details")[group]!.open = true;
   if (menuOpen) document.getElementById("main-menu")?.showPopover();

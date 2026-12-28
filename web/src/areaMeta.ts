@@ -68,8 +68,8 @@ export const salesMeta = (): { title: string; description: string } => ({
 });
 
 export const aboutDataMeta = (): { title: string; description: string } => ({
-  title: `${t("About the data")} · ${t("Sold in Dubai")}`,
-  description: t("Where the figures come from, how they're worked out, and what they can't tell you."),
+  title: `${t("Dubai property data sources and methodology")} · ${t("Sold in Dubai")}`,
+  description: t("Learn how Sold in Dubai turns Dubai Land Department records into property prices, rental yields, mortgage estimates and market trends."),
 });
 
 export const legalMeta = (kind: "privacy" | "terms"): { title: string; description: string } => ({

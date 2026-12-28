@@ -9,7 +9,7 @@ import { aboutDataPath, readAreaRoute } from "../web/src/areaRoute";
 import { AboutDataView } from "../web/src/components/AboutDataView";
 import { Footer } from "../web/src/components/Footer";
 import type { PageMeta } from "../web/src/api";
-import { setLanguage } from "../web/src/language";
+import { inOtherLanguage, setLanguage } from "../web/src/language";
 
 afterEach(() => setLanguage("en"));
 
@@ -21,13 +21,20 @@ describe("the page about the data", () => {
   it("has an address and a title in each language", async () => {
     expect(readAreaRoute("/about-data")).toEqual({ section: "about-data", language: "en", slug: null });
     expect(readAreaRoute(aboutDataPath("ar"))).toEqual({ section: "about-data", language: "ar", slug: null });
-    expect(metaFor(await data()).title).toContain("About the data");
+    expect(metaFor(await data()).title).toBe("Dubai property data sources and methodology · Sold in Dubai");
+    expect(metaFor(await data()).description.length).toBeLessThanOrEqual(165);
     expect(renderToStaticMarkup(<AreaContent data={await data()} />)).toContain("sample runs to");
   });
 
   it("gives the dates and counts of the data, and links to both sources", async () => {
     const html = renderToStaticMarkup(<AboutDataView meta={await real()} />);
     for (const text of ["December 2025", "November 2026", "since 2015", "142,620 sales", "since 2013", "data.dubai/en/l/470061", "data.dubai/en/l/468586", 'id="privacy"', "Not affiliated"]) expect(html, text).toContain(text);
+  });
+
+  it("stays at the same part when the language changes", () => {
+    expect(inOtherLanguage("/ar/about-data", "#faq")).toBe("/ar/about-data#faq");
+    expect(inOtherLanguage("/ar/about-data", "")).toBe("/ar/about-data");
+    expect(inOtherLanguage("/ar/market#homes=villas", "#homes=apartments")).toBe("/ar/market#homes=villas");
   });
 
   it("is in Arabic too", async () => {

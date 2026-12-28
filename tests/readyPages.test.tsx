@@ -78,7 +78,7 @@ describe("every kind of ready-made page", () => {
 });
 
 describe("opening the home page's address", () => {
-  const script = [...template.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]!).find((text) => text.includes("rent-or-buy"))!;
+  const script = [...template.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]!).find((text) => text.includes('getItem("language")'))!;
   function open(pathname: string, search = "", { saved = null as string | null, browser = "en", page = pathname.startsWith("/ar") ? "ar" : "en", hash = "" } = {}) {
     const root = { lang: page, dir: "ltr", dataset: {} as { wait?: string } };
     let sentTo: string | null = null;

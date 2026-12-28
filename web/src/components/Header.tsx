@@ -5,7 +5,7 @@ import { useTheme } from "../theme";
 import { LOGO } from "../logo";
 import { HeaderNav } from "./HeaderNav";
 import { MenuButton } from "./MenuButton";
-import { rememberLanguage, t, useLanguage, type Language } from "../language";
+import { inOtherLanguage, rememberLanguage, t, useLanguage, type Language } from "../language";
 
 function ThemeToggle() {
   const { theme, toggle } = useTheme();
@@ -32,8 +32,10 @@ function LanguageToggle({ onChange, href }: { onChange?: (next: Language) => voi
   const next: Language = useLanguage() === "ar" ? "en" : "ar";
   const className = "focus-ring tap inline-flex h-9 shrink-0 items-center rounded-full border border-line/10 bg-line/[0.03] px-3 text-sm font-semibold text-ink-300 transition hover:border-gulf-400/40 hover:text-gulf-300";
   const name = next === "ar" ? "العربية" : "English";
-  const click = (event: MouseEvent) => {
+  const click = (event: MouseEvent<HTMLAnchorElement>) => {
     rememberLanguage(next);
+    // The browser follows the address the link has after this.
+    event.currentTarget.setAttribute("href", inOtherLanguage(href, window.location.hash));
     // A click that opens a new tab is left to the browser.
     if (!onChange || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();

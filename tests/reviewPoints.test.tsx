@@ -30,7 +30,7 @@ describe("the Arabic home page", () => {
   });
 
   it("stays Arabic for a visitor who last used English", () => {
-    const script = [...template.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]!).find((text) => text.includes("rent-or-buy"))!;
+    const script = [...template.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]!).find((text) => text.includes('getItem("language")'))!;
     const languageAt = (pathname: string, search = "", saved: string | null = "en") => {
       const page = { lang: "en", dir: "ltr", dataset: {} };
       runInNewContext(script, { URLSearchParams, location: { pathname, search, hash: "", replace: () => undefined }, localStorage: { getItem: (key: string) => (key === "language" ? saved : null) }, navigator: { language: "en" }, window: { matchMedia: () => ({ matches: false }) }, document: { documentElement: page, createElement: () => ({}), head: { appendChild: () => undefined } } });

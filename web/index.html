@@ -68,8 +68,9 @@
         if (t !== "light" && t !== "dark") t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         document.documentElement.dataset.theme = t;
         // The same for the language: a link's own, then the visitor's last choice, then the browser's.
-        // These pages have the language in their address, as in areaRoute.ts.
-        var area = /^(\/ar)?\/(?:areas|buildings|rent-or-buy|compare|find|market|sales)(\/|$)/.exec(location.pathname);
+        // Every page except the home page has only one language, the one in its address, whatever was chosen before.
+        var home = /^\/(ar\/?)?$/.test(location.pathname);
+        var arabic = /^\/ar(\/|$)/.test(location.pathname);
         var search = new URLSearchParams(location.search);
         // The Arabic home page has its own address. An old link to the English one goes there.
         var asked = search.get("lang");
@@ -77,11 +78,11 @@
           search.delete("lang");
           location.replace("/ar" + (search.toString() ? "?" + search : "") + location.hash);
         }
-        var l = area ? (area[1] ? "ar" : "en") : /^\/ar\/?$/.test(location.pathname) ? "ar" : asked;
+        var l = arabic ? "ar" : home ? asked : "en";
         try { l = l || localStorage.getItem("language"); } catch (e) {}
         l = l || navigator.language || "en";
         // The home page comes ready-made. Keep it out of sight when this visitor gets something else: an answer, or the other language.
-        if (/^\/(ar\/?)?$/.test(location.pathname) && ((search.get("q") || "").trim().length > 2 || (l.slice(0, 2) === "ar") !== (document.documentElement.lang === "ar"))) document.documentElement.dataset.wait = "";
+        if (home && ((search.get("q") || "").trim().length > 2 || (l.slice(0, 2) === "ar") !== (document.documentElement.lang === "ar"))) document.documentElement.dataset.wait = "";
         if (l.slice(0, 2) === "ar") {
           document.documentElement.lang = "ar";
           document.documentElement.dir = "rtl";
@@ -92,7 +93,7 @@
           m.name = "google";
           m.content = "notranslate";
           document.head.appendChild(m);
-          if (!area) document.title = "أسعار بيع العقارات في دبي | بيانات المبيعات والإيجارات";
+          if (home) document.title = "أسعار بيع العقارات في دبي | بيانات المبيعات والإيجارات";
         }
       })();
     </script>
