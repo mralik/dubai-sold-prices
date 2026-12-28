@@ -1,16 +1,16 @@
-import { Calculator, Database, EyeOff, LockKeyhole, MessageSquareText, type LucideIcon } from "lucide-react";
+import { Calculator, ChevronDown, CircleHelp, Database, EyeOff, LockKeyhole, MessageSquareText, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { PageMeta } from "../api";
-import { aboutDataPath, marketPath } from "../areaRoute";
+import { aboutDataPath, marketPath, privacyPath, termsPath } from "../areaRoute";
 import { DLD_SOURCE_URL, NOT_AFFILIATED_LINE, RENT_SOURCE_URL } from "../dataSource";
 import { dateShort, monthLong, salesCount } from "../format";
 import { getLanguage, t } from "../language";
 import { AreaShell, Crumbs } from "./AreaView";
 import { SectionNav } from "./SectionNav";
 
-const LINK = "focus-ring rounded font-semibold text-gulf-300 underline decoration-gulf-300/40 underline-offset-2 hover:text-gulf-400";
+export const LINK = "focus-ring rounded font-semibold text-gulf-300 underline decoration-gulf-300/40 underline-offset-2 hover:text-gulf-400";
 
-function Part({ id, icon: Icon, title, children }: { id: string; icon: LucideIcon; title: string; children: ReactNode }) {
+export function Part({ id, icon: Icon, title, children }: { id: string; icon: LucideIcon; title: string; children: ReactNode }) {
   return (
     <section id={id} className="card scroll-mt-32 px-5 py-6 sm:px-7" aria-labelledby={`${id}-heading`}>
       <h2 id={`${id}-heading`} className="flex items-center gap-2.5 font-display text-xl font-bold text-ink-100"><Icon className="size-5 shrink-0 text-ink-500" aria-hidden />{title}</h2>
@@ -19,7 +19,7 @@ function Part({ id, icon: Icon, title, children }: { id: string; icon: LucideIco
   );
 }
 
-function List({ items }: { items: ReactNode[] }) {
+export function List({ items }: { items: ReactNode[] }) {
   return <ul className="mt-4 max-w-3xl list-disc space-y-2.5 ps-5 leading-relaxed text-ink-300">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>;
 }
 
@@ -37,6 +37,22 @@ function Terms({ items }: { items: [term: string, meaning: string][] }) {
   );
 }
 
+/** Questions that open to show their answers. They work without JavaScript, and a browser's own search finds the answers. */
+function Faq({ items }: { items: [question: string, answer: ReactNode][] }) {
+  return (
+    <div className="mt-3 divide-y divide-line/[0.07]">
+      {items.map(([question, answer]) => (
+        <details key={question} className="group">
+          <summary className="focus-ring flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 rounded py-3 font-semibold text-ink-100 hover:text-gulf-300 [&::-webkit-details-marker]:hidden">
+            {question}<ChevronDown className="size-4 shrink-0 text-ink-500 transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <p className="max-w-3xl pb-4 leading-relaxed text-ink-300">{answer}</p>
+        </details>
+      ))}
+    </div>
+  );
+}
+
 /** Where the figures come from, how they're worked out, what they can't show, and what happens to a visitor's details. */
 export function AboutDataView({ meta }: { meta: PageMeta }) {
   const language = getLanguage();
@@ -47,7 +63,7 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
         <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("About the data")}</h1>
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("Where the figures come from, how they're worked out, and what they can't tell you.")}</p>
       </div>
-      <SectionNav items={[["sources", t("Sources")], ["figures", t("How figures are worked out")], ["limits", t("Limits")], ["questions", t("Questions")], ["privacy", t("Privacy")]]} />
+      <SectionNav items={[["sources", t("Sources")], ["figures", t("How figures are worked out")], ["limits", t("Limits")], ["search", t("How search works")], ["faq", t("Common questions")], ["privacy", t("Privacy")]]} />
 
       <Part id="sources" icon={Database} title={t("Sources")}>
         {meta.sampleData
@@ -85,7 +101,7 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
         ]} />
       </Part>
 
-      <Part id="questions" icon={MessageSquareText} title={t("Questions")}>
+      <Part id="search" icon={MessageSquareText} title={t("How search works")}>
         <List items={[
           t("Your question is turned into a plan: an area, a home, a period and what to measure. Every answer shows how it was read."),
           t("Code works out every figure from the records. AI never writes a number."),
@@ -93,16 +109,26 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
         ]} />
       </Part>
 
-      <Part id="privacy" icon={LockKeyhole} title={t("Privacy")}>
-        <List items={[
-          t("There are no accounts and no advertising."),
-          t("Page visits are counted by Cloudflare, without cookies. Your questions and the numbers you type aren't part of the count."),
-          t("A question is sent to this site to be answered. The answer may be kept for up to a day, so that asking again is quick. The site's own logs don't include your words."),
-          t("If AI helps to read a question, Cloudflare runs the model. Place names this site knows are taken out first."),
-          t("The human check before a first question is Cloudflare's. After it, one cookie remembers for 12 hours that you passed."),
-          t("Your language, your theme and the name you add to a client report stay in your browser. So do the numbers in the rent-or-buy calculator."),
+      <Part id="faq" icon={CircleHelp} title={t("Common questions")}>
+        <Faq items={[
+          [t("Is Sold in Dubai free to use?"), t("Yes. There's no charge, no account and no advertising.")],
+          [t("Is this site part of the Dubai Land Department?"), t("No. It's an independent site that uses the department's open data. The department hasn't checked or endorsed it.")],
+          [t("Are these selling prices or advertised prices?"), t("Selling prices: what was registered for each sale. Asking prices in adverts aren't used.")],
+          [t("How often is the data updated?"), t("About once a month, after new records are published.")],
+          [t("Why can't I find my building or home?"), t("It may have had too few sales, or be registered under a project name you don't expect. Some records have no project name at all.")],
+          [t("How far can I trust a price check?"), t("It compares a price with registered sales of similar homes. It can't see the floor, view or condition, so use it as a starting point, not a valuation.")],
+          [t("What's the difference between off-plan and ready?"), t("An off-plan home is sold before it's finished. A ready home is already built.")],
+          [t("How is rental yield worked out?"), t("A year's median rent on new contracts, divided by the median price of ready homes. It's before service charges, empty months, fees and tax.")],
+          [t("How is the mortgage share estimated?"), t("An estimate. A ready home counts when a mortgage was registered the same day for a home of the same size in the same building or project.")],
+          [t("Does AI make up any of the prices?"), t("Code works out every figure from the records. AI never writes a number.")],
+          [t("Can I share a report with a client?"), t("Yes. An answer can be printed, saved as a PDF or sent on WhatsApp. Please keep the source line and the date of the data.")],
+          [t("Is my question private?"), <>{t("This site keeps no search history. But the link to an answer contains your question, so anyone you send it to can read it. Leave out names, phone numbers and other personal details.")} <a href={privacyPath(language)} className={LINK}>{t("Privacy policy")}</a></>],
+          [t("How do I report a mistake?"), <>{t("Send the page's address and what looks wrong.")} <a href="https://thealik.com/#contact" target="_blank" rel="noopener" className={LINK}>{t("Contact")}</a></>],
         ]} />
-        <p className="mt-5 leading-relaxed text-ink-300">{t("Found a mistake, or have a question?")}{" "}<a href="https://thealik.com/#contact" target="_blank" rel="noopener" className={LINK}>{t("Contact")}</a></p>
+      </Part>
+
+      <Part id="privacy" icon={LockKeyhole} title={t("Privacy")}>
+        <p className="mt-4 max-w-3xl leading-relaxed text-ink-300">{t("No accounts, no advertising, and no search history kept by this site.")} <a href={privacyPath(language)} className={LINK}>{t("Privacy policy")}</a> · <a href={termsPath(language)} className={LINK}>{t("Terms of use")}</a></p>
       </Part>
     </AreaShell>
   );

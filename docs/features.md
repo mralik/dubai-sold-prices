@@ -207,7 +207,13 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 
 ## About the data
 
-`/about-data` (`/ar/about-data` in Arabic) says in plain words where the figures come from, how each kind is worked out, what the records can't show, how questions are read, and what happens to a visitor's details. Its dates and counts come from the data. When one of those rules changes, change its sentence in `web/src/components/AboutDataView.tsx` too. The footer of every page links to it and keeps the DLD credit, which the data licence asks for.
+`/about-data` (`/ar/about-data` in Arabic) says in plain words where the figures come from, how each kind is worked out, what the records can't show, how questions are read, and answers common questions (`#faq`). Its dates and counts come from the data. When one of those rules changes, change its sentence in `web/src/components/AboutDataView.tsx` too. The footer of every page links to it and keeps the DLD credit, which the data licence asks for.
+
+## Privacy policy and terms
+
+`/privacy` and `/terms` (and `/ar/…`) are in `web/src/components/LegalViews.tsx`. Each line of the policy describes what the code or Cloudflare does, so change them together, and change `LEGAL_DATE` with the words. A lawyer hasn't reviewed either page. Have that done before charging money, running ads or passing leads to lenders.
+
+An answer's address holds the question, and Cloudflare's request logs record the `Referer` header. Two settings keep questions out of those logs: `Referrer-Policy: strict-origin` (`data/cfHeaders.ts`, `worker/index.ts`) and `redact_query_string` (`wrangler.jsonc`).
 
 ## Client report and share card
 

@@ -72,6 +72,11 @@ export const aboutDataMeta = (): { title: string; description: string } => ({
   description: t("Where the figures come from, how they're worked out, and what they can't tell you."),
 });
 
+export const legalMeta = (kind: "privacy" | "terms"): { title: string; description: string } => ({
+  title: `${kind === "privacy" ? t("Privacy policy") : t("Terms of use")} · ${t("Sold in Dubai")}`,
+  description: kind === "privacy" ? t("What this site knows about you, why, and for how long.") : t("The rules for using this site, in plain words. By using it, you agree to them."),
+});
+
 /** The home page's, which index.html already has in English. */
 export const homeMeta = (): { title: string; description: string; socialTitle: string } => ({
   title: `${t("Sold in Dubai")} | ${t("Dubai Property Prices, Sales & Rental Data")}`,
@@ -84,4 +89,4 @@ export const notFoundMeta = (): { title: string; description: string } => ({
   description: t("This page doesn't exist."),
 });
 
-export const metaFor = (data: AreaData): { title: string; description: string } => ("notFound" in data ? notFoundMeta() : "aboutData" in data ? aboutDataMeta() : "page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? (data.compare.kind === "buildings" ? compareBuildingsMeta() : compareMeta()) : "find" in data ? findMeta() : "market" in data ? marketMeta() : "salesPlaces" in data ? salesMeta() : areaListMeta());
+export const metaFor = (data: AreaData): { title: string; description: string } => ("notFound" in data ? notFoundMeta() : "aboutData" in data ? aboutDataMeta() : "legal" in data ? legalMeta(data.legal) : "page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? (data.compare.kind === "buildings" ? compareBuildingsMeta() : compareMeta()) : "find" in data ? findMeta() : "market" in data ? marketMeta() : "salesPlaces" in data ? salesMeta() : areaListMeta());

@@ -11,7 +11,7 @@ import "../server/db";
 import api from "../server/app";
 import { areaData, pageMeta } from "../server/areaData";
 import { MAP_SLUG, pointFor } from "../server/areaMap";
-import { aboutData } from "../server/aboutData";
+import { aboutData, legalData } from "../server/aboutData";
 import { getAreaPages } from "../server/areaPages";
 import { compareData } from "../server/compareAreas";
 import { findData } from "../server/findArea";
@@ -29,7 +29,7 @@ import type { HomeData } from "../web/src/homeData";
 import { PlaceCard } from "../web/src/components/PlaceCard";
 import { placeCard } from "../web/src/placeCard";
 import { homeMeta, metaFor } from "../web/src/areaMeta";
-import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, rentBuyPath } from "../web/src/areaRoute";
+import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, privacyPath, rentBuyPath, termsPath } from "../web/src/areaRoute";
 import { salesPath } from "../web/src/sales";
 import { setLanguage, type Language } from "../web/src/language";
 import { cardKey, drawCards, type CardJob } from "./drawCards";
@@ -58,6 +58,8 @@ const sets = [
   { slugs: [null], path: (_slug: string | null, language: Language) => marketPath(language), load: () => marketData() },
   { slugs: [null], path: (_slug: string | null, language: Language) => salesPath(language), load: (_slug: string | null, language: Language) => salesData(language) },
   { slugs: [null], path: (_slug: string | null, language: Language) => aboutDataPath(language), load: () => aboutData() },
+  { slugs: [null], path: (_slug: string | null, language: Language) => privacyPath(language), load: () => legalData("privacy") },
+  { slugs: [null], path: (_slug: string | null, language: Language) => termsPath(language), load: () => legalData("terms") },
 ];
 if (!loadMarket()) throw new Error("data/processed/market.json is missing. Run npm run data:market.");
 let bytes = 0;

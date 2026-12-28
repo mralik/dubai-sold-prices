@@ -11,10 +11,12 @@ const html = readFileSync(new URL("../dist/index.html", import.meta.url), "utf8"
 const csp = securityPolicy(html);
 const hashes = csp.match(/'sha256-/g) ?? [];
 
+// An answer's address holds the question. "strict-origin" keeps it out of the Referer header, which
+// Cloudflare's request logs record: with the usual policy, this site's own requests carry the full address.
 const headers = `/*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
+  Referrer-Policy: strict-origin
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Content-Security-Policy: ${csp}

@@ -3,7 +3,7 @@ import type { PageMeta } from "../api";
 import { monthLong, salesCount } from "../format";
 import { DLD_SOURCE_URL, NOT_AFFILIATED_LINE } from "../dataSource";
 import { Logo } from "./Header";
-import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, mapPath, marketPath, rentBuyPath } from "../areaRoute";
+import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, mapPath, marketPath, privacyPath, rentBuyPath, termsPath } from "../areaRoute";
 import { ARABIC_NAME } from "../arabic";
 import { getLanguage, isArabic, t } from "../language";
 import { salesPath } from "../sales";
@@ -36,7 +36,7 @@ export function Footer({ meta }: { meta: PageMeta | null }) {
   const groups: { title: string; items: Item[] }[] = [
     { title: t("Explore"), items: [[t("Areas"), areaPath(null, language)], [t("Buildings"), buildingPath(null, language)], [t("Map"), mapPath(language)], [t("Market"), marketPath(language)], [t("Sales records"), salesPath(language)]] },
     { title: t("Tools"), items: [[t("Check a price"), `${homePath(language)}#question`], [t("Find areas"), findPath(language)], [t("Compare areas"), comparePath(language)], [t("Compare buildings"), compareBuildingsPath(language)], [t("Rent or buy"), rentBuyPath(language)]] },
-    { title: t("About"), items: [[t("About the data"), aboutDataPath(language)], [t("Privacy"), aboutDataPath(language, "privacy")], [t("Case study"), "https://thealik.com/work/dubai-sold-prices/", true], [t("Source code"), "https://github.com/mralik/dubai-sold-prices", true], [t("Contact"), "https://thealik.com/#contact", true]] },
+    { title: t("About"), items: [[t("About the data"), aboutDataPath(language)], [t("Common questions"), aboutDataPath(language, "faq")], [t("Contact"), "https://thealik.com/#contact", true], [t("Case study"), "https://thealik.com/work/dubai-sold-prices/", true], [t("Source code"), "https://github.com/mralik/dubai-sold-prices", true]] },
   ];
   return (
     <footer className="site-footer relative text-sm text-ink-400">
@@ -73,6 +73,7 @@ export function Footer({ meta }: { meta: PageMeta | null }) {
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line/10 pt-6 text-xs">
           <p>© {new Date().getFullYear()} {t("Sold in Dubai")}</p>
+          <p className="flex gap-5"><Go item={[t("Privacy policy"), privacyPath(language)]} className={`${LINK} tap`} /><Go item={[t("Terms of use"), termsPath(language)]} className={`${LINK} tap`} /></p>
           <p>{t("Built in Dubai by")} <Go item={["thealik.com", "https://thealik.com", true]} className={`${LINK} font-semibold text-ink-100`} /></p>
         </div>
       </div>

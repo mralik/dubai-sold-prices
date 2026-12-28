@@ -41,5 +41,6 @@
     // Public Turnstile site key. The secret key is set with: npx wrangler secret put TURNSTILE_SECRET_KEY
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGQiWCAOhV3KpL6s"
   },
-  "observability": { "enabled": true }
+  // Logs leave out what follows "?" in an address, which can be a visitor's question.
+  "observability": { "enabled": true, "redact_query_string": true }
 }

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import "../server/db";
-import { aboutData } from "../server/aboutData";
+import { aboutData, legalData } from "../server/aboutData";
 import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import { metaFor } from "../web/src/areaMeta";
 import { aboutDataPath, readAreaRoute } from "../web/src/areaRoute";
@@ -43,13 +43,32 @@ describe("the page about the data", () => {
   });
 });
 
+describe("the privacy policy and the terms", () => {
+  it.each(["privacy", "terms"] as const)("%s has an address, a title and every word in both languages", async (kind) => {
+    expect(readAreaRoute(`/ar/${kind}`)).toEqual({ section: kind, language: "ar", slug: null });
+    const page = { ...await legalData(kind), meta: await real() } as unknown as AreaData;
+    const english = renderToStaticMarkup(<AreaContent data={page} />);
+    for (const text of ["28 Dec 2026", "thealik.com/#contact", kind === "privacy" ? "Anyone with the link can read it" : "not a valuation"]) expect(english, text).toContain(text);
+    expect(metaFor(page).title).toContain(kind === "privacy" ? "Privacy policy" : "Terms of use");
+    setLanguage("ar");
+    const html = renderToStaticMarkup(<AreaContent data={page} />);
+    expect(words(html.slice(html.indexOf("<main"), html.indexOf("</main>"))).match(/[A-Za-z]{2,}/g)).toBeNull();
+  });
+
+  it("keeps a visitor's question out of the logs, as the policy says", () => {
+    // An answer's address holds the question, and request logs record the Referer header and the address.
+    for (const file of ["data/cfHeaders.ts", "worker/index.ts"]) expect(readFileSync(file, "utf8"), file).toMatch(/Referrer-Policy"?: "?strict-origin["\n]/);
+    expect(readFileSync("wrangler.jsonc", "utf8")).toContain('"redact_query_string": true');
+  });
+});
+
 describe("the footer", () => {
   it("links to every main page, in the page's language", async () => {
     for (const [language, start] of [["en", ""], ["ar", "/ar"]] as const) {
       setLanguage(language);
       const html = renderToStaticMarkup(<Footer meta={await real()} />);
       const links = [...html.matchAll(/href="(\/[^"]*)"/g)].map((link) => link[1]);
-      expect(links).toEqual([...["areas", "buildings", "areas/map", "market", "sales"].map((page) => `${start}/${page}`), `${start || "/"}#question`, ...["find", "compare", "compare/buildings", "rent-or-buy", "about-data", "about-data#privacy"].map((page) => `${start}/${page}`)]);
+      expect(links).toEqual([...["areas", "buildings", "areas/map", "market", "sales"].map((page) => `${start}/${page}`), `${start || "/"}#question`, ...["find", "compare", "compare/buildings", "rent-or-buy", "about-data", "about-data#faq", "privacy", "terms"].map((page) => `${start}/${page}`)]);
     }
     expect(words(renderToStaticMarkup(<Footer meta={await real()} />)).replace("data.dubai", "").match(/[A-Za-z]{2,}/g)).toBeNull();
   });

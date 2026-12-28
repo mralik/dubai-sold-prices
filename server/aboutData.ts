@@ -3,3 +3,6 @@
 import { pageMeta } from "./areaData";
 
 export const aboutData = async () => ({ meta: await pageMeta(), aboutData: true as const });
+
+/** The privacy policy and the terms (web/src/components/LegalViews.tsx). */
+export const legalData = async (legal: "privacy" | "terms") => ({ meta: await pageMeta(), legal });

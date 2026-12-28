@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { fillPage, SITE } from "../data/pageFile";
 import { renderPage } from "../data/renderPage";
 import { securityPolicy } from "../data/securityPolicy";
-import { aboutData } from "../server/aboutData";
+import { aboutData, legalData } from "../server/aboutData";
 import { areaData, pageMeta } from "../server/areaData";
 import { MAP_SLUG } from "../server/areaMap";
 import { getAreaPages } from "../server/areaPages";
@@ -57,7 +57,7 @@ describe("the breadcrumb trail", () => {
     const pages = {
       areas: await areaData(null, language), map: await areaData(MAP_SLUG, language), buildings: await buildingData(null, language), rent: await rentBuyData(language),
       compare: await compareData(language, "areas"), compareBuildings: await compareData(language, "buildings"), find: await findData(language),
-      market: await marketData(), sales: await salesData(language), about: await aboutData(),
+      market: await marketData(), sales: await salesData(language), about: await aboutData(), privacy: await legalData("privacy"), terms: await legalData("terms"),
     };
     for (const [name, data] of Object.entries(pages)) {
       const found = read(fill(`${language === "ar" ? "/ar" : ""}/${name}`, await draw(data), language));

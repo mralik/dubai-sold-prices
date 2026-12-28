@@ -129,4 +129,4 @@ Cloudflare Web Analytics counts page visits. Cloudflare adds its script to the l
 
 - **What it sends:** the page's address without anything after `?` or `#`, the previous page's address cut the same way, loading times, how much the layout moved, memory use, and the browser and its version. Cloudflare adds the country and type of device.
 - **What it doesn't send:** questions (`?q=`) and calculator numbers (`#price=`). This was checked in December 2026 by running the real script and reading what it sent. It set no cookies and stored nothing in the browser. Cloudflare can change its script, so check again now and then.
-- **To turn it off,** remove the `static.cloudflareinsights.com` entries and the sentence on the About the data page, or disable it in the dashboard, which can also leave out visitors in the EU.
+- **To turn it off,** remove the `static.cloudflareinsights.com` entries and the sentence in the privacy policy, or disable it in the dashboard, which can also leave out visitors in the EU.
