@@ -1,10 +1,8 @@
-import { Check, FileText, Link2 } from "lucide-react";
+import { FileText } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import type { AskResult } from "../api";
 import { reportKind, type AgentDetails } from "../report";
-import { canShareCard, isAreaList } from "../shareCard";
-import { ShareCardButton } from "./ShareCardButton";
 import { t } from "../language";
 
 const ReportView = lazy(() => import("./ReportView"));
@@ -25,10 +23,9 @@ function loadAgent(): AgentDetails {
   }
 }
 
-export function AgentReport({ result, shareHref }: { result: AskResult; shareHref: string }) {
+export function AgentReport({ result }: { result: AskResult }) {
   const [formOpen, setFormOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [agent, setAgent] = useState<AgentDetails>(loadAgent);
   const canReport = reportKind(result) !== null;
 
@@ -46,9 +43,7 @@ export function AgentReport({ result, shareHref }: { result: AskResult; shareHre
     };
   }, [reportOpen]);
 
-  // A list of areas has no single set of sales to report on, but it can be shared.
-  const canShare = canShareCard(result);
-  if (!canReport && !canShare) return null;
+  if (!canReport) return null;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -63,27 +58,11 @@ export function AgentReport({ result, shareHref }: { result: AskResult; shareHre
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="report-action-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="report-action-heading" className="text-sm font-semibold text-ink-100">{canReport ? t("Share the evidence with a client") : isAreaList(result) ? t("Share this list") : t("Share this answer")}</h2>
-          <p className="mt-1 text-xs text-ink-400">{canReport ? t("Turn this answer into a branded, printable report.") : t("Send it as an image or a link.")}</p>
+          <h2 id="report-action-heading" className="text-sm font-semibold text-ink-100">{t("Create a report for a client")}</h2>
+          <p className="mt-1 text-xs text-ink-400">{t("Turn this answer into a branded, printable report.")}</p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          <ShareCardButton result={result} />
-          {shareHref && (
-            <button
-              type="button"
-              onClick={() => {
-                void navigator.clipboard.writeText(shareHref).then(() => {
-                  setCopied(true);
-                  window.setTimeout(() => setCopied(false), 2000);
-                }).catch(() => setCopied(false));
-              }}
-              className="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line/10 bg-night-850 px-5 py-2.5 text-sm font-semibold text-ink-100 hover:border-gulf-400/40 sm:w-auto"
-            >
-              {copied ? <Check className="size-4 text-gulf-300" aria-hidden /> : <Link2 className="size-4" aria-hidden />}
-              {copied ? t("Link copied") : t("Copy link")}
-            </button>
-          )}
-          {canReport && <button
+          <button
             type="button"
             onClick={() => setFormOpen((open) => !open)}
             aria-expanded={formOpen}
@@ -91,7 +70,7 @@ export function AgentReport({ result, shareHref }: { result: AskResult; shareHre
           >
             <FileText className="size-4" aria-hidden />
             {t("Create client report")}
-          </button>}
+          </button>
         </div>
       </div>
 

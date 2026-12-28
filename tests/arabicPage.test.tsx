@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ask } from "../server/ask";
 import { ARABIC } from "../web/src/arabic";
 import { AnswerCard } from "../web/src/components/AnswerCard";
+import { ShareAnswer } from "../web/src/components/ShareAnswer";
 import { AgentReport } from "../web/src/components/AgentReport";
 import { Footer } from "../web/src/components/Footer";
 import { HowItWorks } from "../web/src/components/HowItWorks";
@@ -37,7 +38,7 @@ function visible(element: ReactElement): string {
   const labels = [...html.matchAll(/(?:aria-label|placeholder|title)="([^"]*)"/g)].map((match) => match[1]);
   return [html.replace(/<pre[\s\S]*?<\/pre>/g, "").replace(/<[^>]+lang="en"[\s\S]*?<\/p>/g, "").replace(/<[^>]+>/g, " "), ...labels].join(" ");
 }
-const latin = (text: string) => (text.replace(/thealik\.com/g, " ").replace(/&\w+;|&#\w+;/g, " ").match(/[A-Za-z]{3,}/g) ?? []).filter((word) => !/^(?:SQL|PDF|data|dubai|https?|Dubai|Sample|Tower)$/.test(word));
+const latin = (text: string) => (text.replace(/thealik\.com|soldindubai\.com/g, " ").replace(/&\w+;|&#\w+;/g, " ").match(/[A-Za-z]{3,}/g) ?? []).filter((word) => !/^(?:SQL|PDF|data|dubai|https?|Dubai|Sample|Tower)$/.test(word));
 
 describe("the Arabic page", () => {
   it("has Arabic for every t(\"...\")", () => {
@@ -69,11 +70,11 @@ describe("the Arabic page", () => {
     const onAsk = () => undefined;
     const agent = { name: "ليلى", agency: "شركة", note: "ملاحظة" };
     const screens = [
-      <AnswerCard result={result} />, <StatTiles result={result} />, <Interpretation result={result} />, <RecordsTable result={result} />, <AgentReport result={result} shareHref="x" />,
+      <AnswerCard result={result} />, <StatTiles result={result} />, <Interpretation result={result} />, <RecordsTable result={result} />, <AgentReport result={result} />,
       <ReportView result={result} agent={agent} onClose={() => undefined} />, <PriceCard result={result} variant="square" />, <PriceCard result={compared} variant="story" />,
       <AnswerCard result={checked} />, <PriceCheckCard result={checked} />, <StatTiles result={checked} />, <Interpretation result={checked} />, <ReportView result={checked} agent={agent} onClose={() => undefined} />, <PriceCard result={checked} variant="square" />, <PriceCard result={checked} variant="story" />,
       <AnswerCard result={rent} />, <RentCheckCard result={rent} />, <RentCard result={rent} />, <Interpretation result={rent} />,
-      <AnswerCard result={areas} />, <BudgetCard result={areas} onAsk={onAsk} />, <AgentReport result={areas} shareHref="x" />, <Interpretation result={areas} />, <PriceCard result={areas} variant="square" />, <PriceCard result={areas} variant="story" />,
+      <AnswerCard result={areas} />, <BudgetCard result={areas} onAsk={onAsk} />, <ShareAnswer result={areas} shareHref="x" />, <Interpretation result={areas} />, <PriceCard result={areas} variant="square" />, <PriceCard result={areas} variant="story" />,
       <AnswerCard result={within} />, <BudgetCard result={within} onAsk={onAsk} />, <RecordsTable result={within} />, <ReportView result={within} agent={agent} onClose={() => undefined} />,
       <HowItWorks meta={null} />, <Footer meta={null} />, <SearchBox value="" onChange={() => undefined} onSubmit={() => undefined} loading={false} />,
     ];

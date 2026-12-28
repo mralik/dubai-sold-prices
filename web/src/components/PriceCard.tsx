@@ -231,7 +231,7 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
           <>
             <PriceCheckBlock check={result.priceCheck} tight={tight} story={story} colors={colors} />
             {asked && (
-              <div data-yield-at-price="" style={{ marginTop: story ? 36 : 16, textAlign: story ? "center" : "start" }}>
+              <div data-yield-at-price="" style={{ marginTop: story ? 32 : 16, textAlign: story ? "center" : "start" }}>
                 <p style={{ margin: 0, fontSize: story ? 34 : 28, fontWeight: 700, color: colors.ink, fontFamily: DISPLAY_FONT }}>{t("Estimated gross yield at this price")}: <bdi style={{ color: colors.gold }}>{asked.value.toFixed(1)}%</bdi></p>
                 <p style={{ margin: "6px 0 0", fontSize: story ? 26 : 21, color: colors.soft }}>{t("{percent}% at the median price here", { percent: asked.usual.toFixed(1) })} · {t("Before service charges and other costs")}</p>
               </div>
@@ -296,7 +296,9 @@ export function PriceCard({ result, variant, colors = CARD_COLORS.light }: { res
       </div>
 
       <footer style={{ position: "relative", zIndex: 1, flexShrink: 0, padding: "22px 76px 28px", background: colors.bgDeep }}>
-        <p style={{ margin: 0, fontSize: 24, fontWeight: 700, fontFamily: DISPLAY_FONT }}>{t(APP_NAME)}</p>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 24, fontSize: story ? 32 : 28, fontWeight: 700, fontFamily: DISPLAY_FONT }}>
+          <span>{t("Check prices free")}</span><bdi dir="ltr" data-site="" style={{ color: colors.gold }}>soldindubai.com</bdi>
+        </div>
         {sources.map((line) => (
           <p key={line} data-source-line="" style={{ margin: "10px 0 0", fontSize: 20, lineHeight: 1.4, color: colors.soft }}>{line}</p>
         ))}

@@ -18,10 +18,11 @@ import { Interpretation } from "./components/Interpretation";
 import { allSalesHref } from "./sales";
 import { RecordsTable } from "./components/RecordsTable";
 import { AgentReport } from "./components/AgentReport";
+import { ShareAnswer } from "./components/ShareAnswer";
 import { HomeTools } from "./components/HomeTools";
 import { BusinessCard } from "./components/BusinessCard";
 import { HowItWorks } from "./components/HowItWorks";
-import { askPath } from "./areaRoute";
+import { aboutDataPath, askPath } from "./areaRoute";
 import { Footer } from "./components/Footer";
 import { LoadingState, ErrorState, UnsupportedState } from "./components/States";
 import { SnapshotSkeleton } from "./components/SnapshotSkeleton";
@@ -32,7 +33,7 @@ import type { HomeData } from "./homeData";
 import { lazyPart } from "./lazyPart";
 import { hasArabic, isArabic, setLanguage, t, useLanguage, type Language } from "./language";
 import type { Filters } from "../../server/filters";
-import { answerPath, answerUrl, dataVersionsDiffer, readAnswerSearch, readFilterSearch, homePath } from "./shareLink";
+import { answerPath, answerUrl, dataVersionsDiffer, readAnswerSearch, readFilterSearch, readPriceStart, homePath } from "./shareLink";
 
 const TrendChart = lazy(() => import("./components/TrendChart").then((module) => ({ default: module.TrendChart })));
 const HistoryChart = lazy(() => import("./components/HistoryChart").then((module) => ({ default: module.HistoryChart })));
@@ -178,16 +179,25 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
     }
   };
   /** Puts a price question in the search box, with the price selected, ready to change. */
-  const startPriceCheck = () => {
-    const text = t("Is AED 1.2M fair for a 1-bed apartment in JVC?");
+  const startPriceCheck = (text = t("Is AED 1.2M fair for a 1-bed apartment in JVC?")) => {
     onQuestionChange(text);
     requestAnimationFrame(() => {
       const box = document.getElementById("question") as HTMLInputElement | null;
-      const amount = /\d[\d.]*(?:M| مليون)?/.exec(text);
+      const amount = /\d[\d.]*(?:[MK]| مليون| ألف)?/.exec(text);
       box?.focus();
       if (amount) box?.setSelectionRange(amount.index, amount.index + amount[0].length);
     });
   };
+  // An area page's "Check an asking price" link brings its question here, to put in a price.
+  // The box can't take the cursor before it shows.
+  useEffect(() => {
+    if (!ready) return;
+    const text = readPriceStart(window.location.hash);
+    if (!text) return;
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    startPriceCheck(text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
   const newQuestion = () => {
     abortRef.current?.abort();
     setQuestion("");
@@ -218,6 +228,10 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
                 {t("What did Dubai homes")} <span className="text-gold-300">{t("actually sell for?")}</span>
               </h1>
               <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-300 sm:text-lg">{t("See what homes sold and rented for. Ask a question, or explore the map.")}</p>
+              <p data-free="" className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-300">
+                <span className="font-semibold text-ink-100">{t("Free, no account")}</span><span aria-hidden>·</span>
+                <a href={aboutDataPath(language)} className="focus-ring rounded underline decoration-line/30 underline-offset-2 hover:text-ink-100">{t("Dubai Land Department data")}</a>
+              </p>
               <div className={`mt-7 ${ready ? "" : "invisible"}`}>
                 <SearchBox value={question} onChange={onQuestionChange} onSubmit={(value) => void submit(value)} loading={loading} />
                 <Examples examples={((language === "ar" ? meta?.arabicExamples : null) ?? meta?.examples ?? []).slice(0, 4)} onPick={(q) => void submit(q)} />
@@ -232,7 +246,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
                 )}
               </div>
             </div>
-            <div className={`md:col-span-2 md:row-start-2 ${ready ? "" : "invisible"}`}><HomeTools onCheckPrice={startPriceCheck} /></div>
+            <div className={`md:col-span-2 md:row-start-2 ${ready ? "" : "invisible"}`}><HomeTools onCheckPrice={() => startPriceCheck()} /></div>
             {(!meta || spots.length > 0) && (
               <div className={`sm:max-w-md md:col-start-2 md:row-start-1 md:max-w-none ${ready ? "" : "invisible md:visible"}`}>
                 <Suspense fallback={MAP_SPACE}>{meta ? <HomeMap areas={spots} /> : MAP_SPACE}</Suspense>
@@ -289,10 +303,11 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
               <>
                 {staleData && <StaleDataNotice dataVersion={staleData} onLatest={() => meta && setLinkData(meta.dataTo)} />}
                 <AnswerCard result={result} salesTo={meta?.dataTo} />
+                <ShareAnswer result={result} shareHref={shareHref} />
                 <PriceCheckCard result={result} onSize={(size) => void submit(withSize(result.question, size), "user", filters)} onBuilding={(name) => void submit(withBuilding(result.question, name), "user", filters)} />
                 <RentCheckCard result={result} />
                 <BudgetCard result={result} onAsk={(q) => void submit(q)} />
-                <AgentReport result={result} shareHref={shareHref} />
+                <AgentReport result={result} />
                 {result.summary && result.summary.count > 0 && (result.areas.length > 1 ? <SideBySide result={result} /> : !result.priceCheck && <StatTiles result={result} />)}
                 <RentCard result={result} />
                 <AreaPageLink result={result} areas={meta?.areaPages ?? []} />

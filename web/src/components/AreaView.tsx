@@ -1,4 +1,4 @@
-import { Building2, Check, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, Scale, MapPin, Percent, ReceiptText, Table2, type LucideIcon } from "lucide-react";
+import { Building2, Check, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, Scale, MapPin, Percent, ReceiptText, Table2, Tag, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { AreaHome, AreaPage, AreaSide } from "../../../server/areaPages";
 import type { OnTheWayFigures } from "../../../server/homesOnTheWay";
@@ -10,6 +10,7 @@ import { aed, dirhams, keepAmounts, monthLong, num, salesCount } from "../format
 import { getLanguage, t, type Language } from "../language";
 import { yieldAfterCharges, type ChargeFor } from "../yields";
 import { salesPath } from "../sales";
+import { priceStartPath } from "../shareLink";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
@@ -240,6 +241,7 @@ export function salesSummary(page: Pick<AreaPage, "sales" | "offPlan" | "ready" 
 export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing, mortgages = null, homes = null, meta }: { page: AreaPage; spot?: AreaSpot | null; mortgages?: MortgageFigures | null; homes?: AreaHomesFigures | null; onTheWay: OnTheWayFigures | null; wait: number | null; rentBuy: string | null; standing: HomeStanding[]; meta: PageMeta | null }) {
   const language = getLanguage();
   const places = [...(page.parent ? [page.parent] : []), ...page.inside];
+  const priceQuestion = page.questions.find((question) => /fair for a|سعر عادل/.test(question));
   return (
     <AreaShell path={(to) => areaPath(page.slug, to)} meta={meta}>
       <Crumbs name={page.name} />
@@ -262,6 +264,7 @@ export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing,
       <SectionNav items={[page.main !== null && ["main-heading", t("Overview")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], page.trends.length > 0 && ["trends", t("By year")],
         page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")], mortgages !== null && ["mortgage-heading", t("Mortgages")], homes !== null && ["stock-heading", t("Number of homes")], onTheWay !== null && ["on-the-way-heading", t("Being built")], page.projects.length > 0 && ["projects-heading", t("Projects")]]} />
       <Tiles page={page} />
+      {priceQuestion && <ToolLink icon={Tag} href={priceStartPath(priceQuestion, language)}>{t("Check an asking price in {place}", { place: page.name })}</ToolLink>}
       <StandingCard key={`standing-${page.slug}`} slug={page.slug} name={page.name} similar={page.similar} homes={standing} />
       <Homes page={page} />
       <SalesLink area={page.slug} />

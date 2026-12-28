@@ -200,7 +200,7 @@ export function RentBuyView({ places, meta }: { places: RentBuyPlace[]; meta: Pa
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("Money you don't get back, plus what it could have earned as savings. Your deposit and the loan you've repaid aren't in it, because they come back when you sell.")}</p>
+          <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("Money you don't get back, plus what it could have earned as savings. Your deposit and the loan you've repaid aren't counted as costs, because you'd get them back if the home sells at the price assumed here. That isn't guaranteed: if it sells for less, you get back less.")}</p>
           <ul className="mt-4 space-y-2 border-t border-line/[0.06] pt-4 text-sm leading-relaxed text-ink-300">
             <li>{from === null ? t("Buying doesn't become the cheaper choice for good within {years}.", { years: yearsCount(MAX_YEARS) }) : from === 1 ? t("Buying costs less however long you stay.") : t("Buying costs less if you stay {years} or longer.", { years: yearsCount(from) })}</li>
             {growth && <li>{growth}</li>}

@@ -27,7 +27,7 @@ describe("reports for rents, yields and yearly figures", () => {
     const result = await ask(question);
     expect(reportKind(result)).toBe(kind);
     expect(buildReportTitle(result.plan, result.placeLabels)).toContain(title);
-    expect(renderToStaticMarkup(<AgentReport result={result} shareHref="x" />)).toContain("Create client report");
+    expect(renderToStaticMarkup(<AgentReport result={result} />)).toContain("Create client report");
     const html = report(result);
     expect(html.includes("Comparable sales")).toBe(kind === "sales");
     expect(html).not.toContain("Show the figures");

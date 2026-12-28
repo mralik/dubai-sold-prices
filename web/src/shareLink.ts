@@ -31,6 +31,14 @@ export function readAnswerSearch(search: string): { question: string; data: stri
   return { question, data: DATA_VERSION.test(data) ? data : null };
 }
 
+/** To the search box with a price question in it, ready to change. It isn't asked, and never reaches the server. */
+export const priceStartPath = (question: string, language: Language): string => `${homePath(language)}#check=${encodeURIComponent(question)}`;
+
+export function readPriceStart(hash: string): string | null {
+  const text = new URLSearchParams(hash.replace(/^#/, "")).get("check")?.trim() ?? "";
+  return text.length >= 3 && text.length <= 200 ? text : null;
+}
+
 /** The filters in a link, such as &beds=2. */
 export const readFilterSearch = (search: string): Filters => readFilters(Object.fromEntries(new URLSearchParams(search)));
 
