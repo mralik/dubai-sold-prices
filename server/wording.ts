@@ -141,6 +141,27 @@ const MEASURES: Rule[] = [
   rule("\\b(?:sales|deal|transaction|trading) (?:volumes?|counts?|numbers|activity|figures count)\\b", "number of sales"),
 ];
 
+/** "Which area had the most sales", "the busiest areas" and "sales by area" all ask for the same list. Kinds of home are kept. */
+const AREA = "(?:areas?|communit(?:y|ies)|places?|neighbou?rhoods?|districts?|locations?)";
+const MOST = "(?:the )?(?:most popular|most|highest|largest|biggest|greatest)(?: (?:number|amount|volume)s?(?: of)?)?";
+const KIND = "((?:(?:home|homes|house|property|properties|residential|registered|recorded|ready|not off-plan|off-plan|\\d\\+?[ -]?bed(?:room)?s?|studios?|apartments?|flats?|units?|villas?|town ?houses?) )*)";
+const SOLD = "(?:sales?|deals|transactions|demand)\\b(?! (?:price|value|rate|amount))(?: (?:volumes?|activity|numbers?))?";
+const IN_DUBAI = "(?: (?:in|of|across) dubai)?";
+const HAD = "(?: (?:that|which|with|had|has|have|having|got|gets?|saw|sees?|made|recorded|registered|is|are|was|were|by|there))*";
+const list = (kind = "") => (/^(?:(?:home|homes|house|property|properties|residential|registered|recorded) )*$/.test(kind) ? "areas by number of sales" : `areas by number of sales of ${kind.trim()}`);
+const RANKING: Rule[] = [
+  rule(`\\b${AREA}${IN_DUBAI}${HAD} ${MOST} ${KIND}${SOLD}`, (_, kind) => list(kind)),
+  rule(`\\b${AREA}${IN_DUBAI}${HAD} (?:sold|sells?) ${MOST}(?: ${KIND.slice(0, -4)} ?)*)?)(?=[ ?.,!]|$)`, (_, kind) => list(kind)),
+  rule(`\\bwhere (?:were|are|was|is|did|do|have|has)(?: there)? ${MOST} ${KIND}(?:${SOLD}|(?:get |got |being |been )?(?:sold|sell|selling)\\b)`, (_, kind) => list(kind)),
+  rule(`\\b(?:busiest|most (?:active|popular|in[\\s-]demand)|(?:best|top)[\\s-]selling) ${AREA}(?: (?:for|by|in) (?:home |property )?${SOLD}| active)?`, () => list()),
+  rule(`\\b${AREA}${IN_DUBAI}${HAD} (?:the )?(?:busiest|most (?:active|popular|in[\\s-]demand))(?: ${SOLD})?`, () => list()),
+  rule(`\\btop (?:\\d+ |ten |five |three )?(${KIND.slice(1, -1)})${AREA}${IN_DUBAI} (?:by|for|in) (?:number of |the number of )?${KIND}${SOLD}`, (_, before, kind) => list(`${before ?? ""}${kind ?? ""}`)),
+  rule(`\\b(?:(?:the )?(?:number of|most|highest) |how many )?${KIND}${SOLD} (?:by|per|in each|for each|in every) ${AREA}`, (_, kind) => list(kind)),
+  rule(`\\b${AREA} (?:ranked|ordered|sorted) by (?:number of )?${SOLD}`, () => list()),
+];
+/** Rents, prices and mortgages are other questions. */
+const NOT_SALES = /\b(?:rent\w*|leas\w*|yields?|tenan\w*|mortgage\w*|loans?|pric\w*|expensive|cheap\w*|develop\w*|build\w*|projects?|towers?)\b/i;
+
 /** "Transactions in JLT" asks for a number, unless the question is also about money. */
 const COUNTS = /\b(?:transactions|deals)\b/i;
 const MONEY_WORDS = /\b(?:pric\w*|costs?|values?|worth|median|average|how much|per sq|psf|paid|pay|sold for|sell for|rent\w*|yields?|mortgage|how many|number of|count|expensive|cheap\w*)\b|\d\s*(?:m|k|mil|million)\b/i;
@@ -282,7 +303,10 @@ function rephrase(text: string): string {
     names.push(text.slice(span.start, span.end));
     at = span.end;
   }
-  held = apply(held + text.slice(at), [...HOMES, ...STATUS, ...MEASURES, ...RENTS, ...RIVALS, ...DATES, ...AMOUNTS, ...BUDGETS]);
+  held = apply(held + text.slice(at), [...HOMES, ...STATUS]);
+  // With a price limit, the areas are already listed by their number of sales.
+  if (names.length === 0 && !NOT_SALES.test(held)) held = HAS_AMOUNT.test(held) ? apply(held, RANKING).replace("areas by number of sales", "areas with sales") : apply(held, RANKING);
+  held = apply(held, [...MEASURES, ...RENTS, ...RIVALS, ...DATES, ...AMOUNTS, ...BUDGETS]);
   held = datesWithoutYear(held);
   if (!ADVICE.test(held)) {
     held = apply(held, [BUYING]);

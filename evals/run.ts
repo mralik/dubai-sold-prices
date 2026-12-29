@@ -10,7 +10,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { readArabic } from "../server/arabic/read";
 import { claudePlan } from "../server/claudePlanner";
-import { asksAboutPrice, asksWithinBudget, demoPlan, rentQuestion, unusedPhrases } from "../server/demoPlanner";
+import { asksAboutPrice, asksBusiest, asksWithinBudget, demoPlan, rentQuestion, unusedPhrases } from "../server/demoPlanner";
 import { clarify } from "../server/wording";
 import { validatePlan, type QueryPlan } from "../server/plan";
 
@@ -30,7 +30,7 @@ for (const c of cases) {
   try {
     const original = readArabic(c.q)?.english ?? c.q;
     const question = clarify(original).text;
-    const raw = useClaude && !rentQuestion(question).asked && !asksAboutPrice(question) && !asksWithinBudget(question) ? (await claudePlan(original)).plan : demoPlan(question);
+    const raw = useClaude && !rentQuestion(question).asked && !asksAboutPrice(question) && !asksWithinBudget(question) && !asksBusiest(question) ? (await claudePlan(original)).plan : demoPlan(question);
     plan = validatePlan(raw).plan;
   } catch (e) {
     lines.push(`FAIL  ${c.q}\n      error: ${(e as Error).message}`);

@@ -8,6 +8,7 @@ import { SearchBox } from "./components/SearchBox";
 import { Examples } from "./components/Examples";
 import { AnswerFilters } from "./components/AnswerFilters";
 import { AnswerCard } from "./components/AnswerCard";
+import { BusiestCard } from "./components/BusiestCard";
 import { BudgetCard } from "./components/BudgetCard";
 import { AreaPageLink, BrowseAreas } from "./components/BrowseAreas";
 import { PriceCheckCard } from "./components/PriceCheckCard";
@@ -297,10 +298,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
           {loading && <LoadingState />}
           {!loading && error && <div className="order-3"><ErrorState message={error} onRetry={question ? () => void submit(question, "language", filters) : undefined} /></div>}
           {!loading && !error && result && (
-            <AnswerFilters result={result} filters={filters} busy={refreshing} onChange={(changes) => void submit(result.question, "filter", changes)} />
-          )}
-          {!loading && !error && result && (
-            <div className={`flex flex-col gap-5 transition-opacity ${refreshing ? "opacity-50" : ""}`}>
+            <div className={`flex flex-col gap-5 *:transition-opacity ${refreshing ? "*:not-data-filters:opacity-50" : ""}`}>
             {result.unsupported ? (
               <UnsupportedState result={result} areas={meta?.areaPages ?? []} onPick={(q) => void submit(q)} />
             ) : (
@@ -308,8 +306,11 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
                 {staleData && <StaleDataNotice dataVersion={staleData} onLatest={() => meta && setLinkData(meta.dataTo)} />}
                 <AnswerCard result={result} salesTo={meta?.dataTo} />
                 <ShareAnswer result={result} shareHref={shareHref} />
+                {/* Under the answer on phones, where it would fill the first screen. Above it on larger screens. */}
+                <AnswerFilters result={result} filters={filters} busy={refreshing} onChange={(changes) => void submit(result.question, "filter", changes)} />
                 <PriceCheckCard result={result} onSize={(size) => void submit(withSize(result.question, size), "user", filters)} onBuilding={(name) => void submit(withBuilding(result.question, name), "user", filters)} />
                 <RentCheckCard result={result} />
+                <BusiestCard result={result} onAsk={(q) => void submit(q)} />
                 <BudgetCard result={result} onAsk={(q) => void submit(q)} />
                 <AgentReport result={result} shareHref={shareHref} />
                 {result.summary && result.summary.count > 0 && (result.areas.length > 1 ? <SideBySide result={result} /> : !result.priceCheck && <StatTiles result={result} />)}

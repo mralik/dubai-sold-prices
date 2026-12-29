@@ -541,7 +541,7 @@ const UNSUPPORTED_FILTERS: [RegExp, (phrase: string) => string][] = [
   [new RegExp(String.raw`\b(?:${LIMIT_WORD}\s+)?(?:\d[\d,.]*\s*(?:and|to|-|–)\s*)?${MONEY}`),
     (phrase) => `I can only filter by the price of the whole home, such as "under AED 1.5M" or "AED 1M to AED 2M", so I can't use "${phrase}".`],
   [/\b(?:(?:most|least) expensive|most popular|cheapest|priciest|highest|lowest|biggest|largest|smallest|busiest|maximum|minimum|best|top(?:\s+\d+)?)\b/,
-    (phrase) => `I can't rank sales or places yet, so I can't use "${phrase}". Leave it out to see the median and the usual range.`],
+    (phrase) => `I can only rank areas by their number of sales, so I can't use "${phrase}". Leave it out to see the median and the usual range.`],
   [/\b(?:offices?|shops?|retail|warehouses?|commercial|land|plots?)\b/,
     (phrase) => `This data only covers homes, so I can't answer about "${phrase}".`],
   [/\b(?:penthouses?|duplex(?:es)?|triplex(?:es)?|lofts?|mansions?|bungalows?|(?:hotel|serviced)\s+(?:apartments?|flats?|units?))\b/,
@@ -883,6 +883,10 @@ function findGroupBy(q: string, areas: string[]): QueryPlan["groupBy"] {
   return "none";
 }
 
+/** How wording.ts puts "which area had the most sales" and "the busiest areas". */
+export const BUSIEST = "areas by number of sales";
+export const asksBusiest = (question: string): boolean => question.toLowerCase().includes(BUSIEST);
+
 /** Any sign that a question is about home sales: money, selling, a kind of home, or a sales measure. */
 const SALES_SIGNAL = new RegExp([
   /\b(?:pric\w*|costs?|values?|worth|expensive|cheap\w*|paid|pay|fetch|bought|s[eo]ll\w*|sold|sales?|deals?|transactions?|homes?|propert\w*|median|average)\b/,
@@ -973,6 +977,7 @@ export function demoPlan(question: string): QueryPlan {
     ...(budget?.from ? { priceFrom: budget.from } : {}),
     ...(rentLimit ? { rentLimit } : {}),
     ...(size ? { size } : {}),
+    ...(places === 0 && !topic && q.includes(BUSIEST) ? { busiest: true } : {}),
     ...(rooms.length > 1 ? { compareRooms: rooms as NonNullable<QueryPlan["compareRooms"]> } : {}),
     ...(asking ? { asking: { price: asking.price, perSqft: asking.perSqft, sizeSqft: asking.sizeSqft } } : {}),
     areas,

@@ -37,7 +37,7 @@
   { "q": "most expensive villa sold in Palm Jumeirah", "unsupported": true },
   { "q": "penthouse in Business Bay", "unsupported": true },
   { "q": "Binghatti Skyflame 1", "unsupported": true },
-  { "q": "top 5 areas by sales", "unsupported": true },
+  { "q": "top 5 areas by price", "unsupported": true },
   { "q": "What did homes sell for in October 2026?", "expect": { "areas": [], "dateFrom": "2026-10", "dateTo": "2026-10", "metric": "median_price" } },
   {"q": "I'm looking at a one bedroom in Dubai Marina, what have people actually paid?", "expect": {"areas": ["Dubai Marina"], "rooms": "1", "metric": "median_price"}},
   {"q": "Typical price of a two-bed flat in Downtown?", "expect": {"areas": ["Downtown Dubai"], "propertyType": "apartment", "rooms": "2", "metric": "median_price"}},
@@ -396,5 +396,13 @@
   {"q": "Is Business Bay noisy at night?", "unsupported": true},
   {"q": "home prices in Cairo", "unsupported": true},
   {"q": "What size is a typical studio in JVC?", "unsupported": true},
-  {"q": "How far is Dubai South from the airport?", "unsupported": true}
+  {"q": "How far is Dubai South from the airport?", "unsupported": true},
+  {"q": "Which area had the most sales last month?", "expect": {"busiest": true, "metric": "count", "areas": []}},
+  {"q": "top 5 areas by sales", "expect": {"busiest": true}},
+  {"q": "busiest areas in Dubai", "expect": {"busiest": true}},
+  {"q": "Which area sold the most villas?", "expect": {"busiest": true, "propertyType": "villa"}},
+  {"q": "best selling areas for 1-bed apartments", "expect": {"busiest": true, "rooms": "1"}},
+  {"q": "number of off-plan sales by area", "expect": {"busiest": true, "registration": "off-plan"}},
+  {"q": "Which area has the highest prices?", "unsupported": true},
+  {"q": "best areas", "unsupported": true}
 ]

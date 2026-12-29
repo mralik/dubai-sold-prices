@@ -2,6 +2,7 @@
 
 import type { AskResult } from "./api";
 import type { AreaSummary } from "../../server/aggregate";
+import type { BusiestResult } from "../../server/busiest";
 import type { BudgetResult } from "../../server/budget";
 import type { History } from "../../server/history";
 import type { RentHeadline } from "../../server/rents";
@@ -116,6 +117,15 @@ function limitFigures(budget: BudgetResult): CardFigures {
   };
 }
 
+function busiestFigures({ rows }: BusiestResult): CardFigures {
+  return {
+    heading: t("Number of sales"),
+    side: "",
+    rows: rows.map((row) => ({ name: row.name, value: num(row.count), note: t("{share} of Dubai", { share: `\u2066${row.share}\u2069` }), bar: bar(row.count, rows.map((item) => item.count)) })),
+    stats: [], foot: "", chart: [],
+  };
+}
+
 function yearlyFigures(history: History): CardFigures {
   const { measure, metric, partial } = history;
   const label = (year: string) => (partial?.year === year ? partial.label : year);
@@ -177,6 +187,7 @@ function sideFigures(result: AskResult): CardFigures {
 export function cardFigures(result: AskResult): CardFigures | null {
   if (result.priceCheck || result.rentCheck) return null;
   if (result.budget) return limitFigures(result.budget);
+  if (result.busiest) return busiestFigures(result.busiest);
   if (result.plan?.groupBy === "year" && result.history) return yearlyFigures(result.history);
   if (result.rent?.sides) return rentFigures(result, result.rent.sides);
   return result.areas?.length > 2 || (result.areas?.length === 2 && result.plan.metric === "count") ? sideFigures(result) : null;
@@ -189,7 +200,7 @@ export function canShareCard(result: AskResult): boolean {
 }
 
 /** Any card for one answer about one or more places. A list of areas is called a list. */
-export const isAreaList = (result: AskResult): boolean => result.budget?.scope === "city";
+export const isAreaList = (result: AskResult): boolean => result.budget?.scope === "city" || result.busiest !== undefined;
 
 export function cardPlaceName(label: string): string {
   const match = /^(.*) \([^()]+\)$/.exec(label);
@@ -197,6 +208,7 @@ export function cardPlaceName(label: string): string {
 }
 
 export function cardPlaces(result: AskResult): string[] {
+  if (result.busiest) return [t("Areas with the most sales")];
   if (isAreaList(result)) return [limitText(result.budget!)];
   const labels = result.areas.length > 1 ? result.areas.map((area) => area.area) : result.placeLabels;
   if (labels.length === 0) return [t("Dubai")];

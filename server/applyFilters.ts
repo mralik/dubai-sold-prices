@@ -21,13 +21,13 @@ function periodsFor(plan: QueryPlan): string[] {
   const first = plan.rentals === "rent" ? DATA_INFO.rents?.from : starts.sort().at(-1);
   // A yield over time needs the number of bedrooms.
   // Yearly figures are worked out in advance, so they can't be limited to a size.
-  if (isCheck(plan) || plan.size || !first || (plan.rentals === "yield" && !hasBeds(plan))) return recent;
+  if (isCheck(plan) || plan.busiest || plan.size || !first || (plan.rentals === "yield" && !hasBeds(plan))) return recent;
   const last = plan.rentals ? Number(DATA_INFO.rents!.windowTo.slice(0, 4)) : LAST_YEAR;
   return [...recent, ...Array.from({ length: last - Number(first) + 1 }, (_, i) => String(last - i)), "all"];
 }
 
 function showFor(plan: QueryPlan): string[] {
-  if (isCheck(plan)) return [];
+  if (isCheck(plan) || plan.busiest) return [];
   if (plan.areas.some(isRentOnlyArea)) return ["rent"];
   return ["price", "psf", "sales", ...(DATA_INFO.rents && !plan.size ? ["rent", "yield"] : [])];
 }

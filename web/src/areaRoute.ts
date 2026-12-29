@@ -39,7 +39,7 @@ export const findPath = (language: Language): string => `${language === "ar" ? "
 export const marketPath = (language: Language): string => `${language === "ar" ? "/ar" : ""}/market`;
 
 /** Where the figures come from and what they can't show. A part of it can be opened, such as "faq". */
-export const aboutDataPath = (language: Language, part?: "faq"): string => `${language === "ar" ? "/ar" : ""}/about-data${part ? `#${part}` : ""}`;
+export const aboutDataPath = (language: Language, part?: "faq" | "creator"): string => `${language === "ar" ? "/ar" : ""}/about-data${part ? `#${part}` : ""}`;
 
 export const privacyPath = (language: Language): string => `${language === "ar" ? "/ar" : ""}/privacy`;
 

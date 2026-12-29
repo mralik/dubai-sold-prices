@@ -1,5 +1,5 @@
 import { MIN_HOMES } from "../../../server/homeCounts";
-import { Calculator, ChevronDown, CircleHelp, Database, EyeOff, LockKeyhole, MessageSquareText, type LucideIcon } from "lucide-react";
+import { Calculator, ChevronDown, CircleHelp, Database, EyeOff, LockKeyhole, MessageSquareText, type LucideIcon, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import type { PageMeta } from "../api";
 import { aboutDataPath, marketPath, privacyPath, termsPath } from "../areaRoute";
@@ -65,7 +65,7 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
         <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("About the data")}</h1>
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("Where the figures come from, how they're worked out, and what they can't tell you.")}</p>
       </div>
-      <SectionNav items={[["sources", t("Sources")], ["figures", t("How figures are worked out")], ["limits", t("Limits")], ["search", t("How search works")], ["faq", t("Common questions")], ["privacy", t("Privacy")]]} />
+      <SectionNav items={[["sources", t("Sources")], ["figures", t("How figures are worked out")], ["limits", t("Limits")], ["search", t("How search works")], ["faq", t("Common questions")], ["privacy", t("Privacy")], ["creator", t("Who made this")]]} />
 
       <Part id="sources" icon={Database} title={t("Sources")}>
         {meta.sampleData
@@ -134,6 +134,20 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
 
       <Part id="privacy" icon={LockKeyhole} title={t("Privacy")}>
         <p className="mt-4 max-w-3xl leading-relaxed text-ink-300">{t("No accounts, no advertising, and no search history kept by this site.")} <a href={privacyPath(language)} className={LINK}>{t("Privacy policy")}</a> · <a href={termsPath(language)} className={LINK}>{t("Terms of use")}</a></p>
+      </Part>
+
+      <Part id="creator" icon={UserRound} title={t("Who made this")}>
+        <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
+          <img src="/ali-kalantari.jpg" alt="" width={112} height={112} loading="lazy" decoding="async" className="size-24 shrink-0 rounded-2xl object-cover sm:size-28" />
+          <div className="max-w-2xl">
+            <p className="font-display text-lg font-bold text-ink-100">{t("Ali Kalantari")}</p>
+            <p className="mt-0.5 text-sm text-ink-400">{t("Senior software engineer and tech lead, Dubai")}</p>
+            <p className="mt-3 leading-relaxed text-ink-300">{t("Sold in Dubai is an independent project by Ali, who has worked in software for more than 11 years. It turns open government records into answers anyone can check, and it has no homes to sell.")}</p>
+            <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              {[[t("Website"), "https://thealik.com"], [t("Case study"), "https://thealik.com/work/dubai-sold-prices/"], [t("LinkedIn"), "https://www.linkedin.com/in/thealik"], [t("Source code"), "https://github.com/mralik/dubai-sold-prices"]].map(([label, href]) => <a key={href} href={href} target="_blank" rel="noopener" className={LINK}>{label}</a>)}
+            </p>
+          </div>
+        </div>
       </Part>
       <BusinessCard />
     </AreaShell>

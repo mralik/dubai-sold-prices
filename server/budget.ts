@@ -17,7 +17,7 @@ import { placeKey } from "./history";
 import type { ResolvedPlace } from "./placeLabels";
 import { isWithin, limitWords, type Limits } from "./limits";
 import { formatAsking } from "./priceCheck";
-import { periodLabel, priceLimits, type QueryPlan } from "./plan";
+import { addMonths, periodLabel, priceLimits, type QueryPlan } from "./plan";
 import { projectSubtitle } from "./projectLabel";
 import { grossYield, RECENT, type RentPlace } from "./rents";
 import type { SaleRecord } from "./sampleData";
@@ -48,6 +48,8 @@ export interface BudgetTable {
   yields: Record<string, Record<string, number>>;
   /** "type|rooms" -> area -> [contracts, median rent, ...rents from the lowest to the highest]. New contracts of the latest 12 months. */
   rents: Record<string, Record<string, number[]>>;
+  /** The same key as prices -> area -> sales in each month, from the first month of the data. See busiest.ts. */
+  monthly: Record<string, Record<string, number[]>>;
 }
 
 export interface BudgetRow {
@@ -82,7 +84,7 @@ export interface BudgetResult {
 }
 
 /** The query the table is counted from. */
-const TABLE_SQL = "SELECT transaction_id, area_name_en, master_project, project_name, property_type, rooms, registration, price_aed\nFROM sales";
+const TABLE_SQL = "SELECT transaction_id, instance_date, area_name_en, master_project, project_name, property_type, rooms, registration, price_aed\nFROM sales";
 /** Shown with an answer: this is what the counts mean, but it runs once, when the data is built. */
 const SHOWN_SQL = `-- Counted once, when the data is prepared\n${TABLE_SQL}`;
 
@@ -94,7 +96,7 @@ export function askName(official: string, name: string): string {
   return COMMUNITIES.some((community) => community.name.toLowerCase() === key || community.aliases.includes(key)) ? official : name;
 }
 
-type TableSale = Pick<SaleRecord, "transaction_id" | "area_name_en" | "master_project" | "project_name" | "property_type" | "rooms" | "registration" | "price_aed">;
+type TableSale = Pick<SaleRecord, "transaction_id" | "instance_date" | "area_name_en" | "master_project" | "project_name" | "property_type" | "rooms" | "registration" | "price_aed">;
 
 /** Twice the price in steps, or the odd number below it for a price between two steps. */
 const stepOf = (price: number): number => (price % PRICE_STEP === 0 ? (price / PRICE_STEP) * 2 : Math.ceil(price / PRICE_STEP) * 2 - 1);
@@ -102,7 +104,9 @@ const stepOf = (price: number): number => (price % PRICE_STEP === 0 ? (price / P
 /** Counts every sale once. Run when the data is prepared for Cloudflare, or on the first question locally. */
 export async function buildBudgetTable(): Promise<BudgetTable> {
   const sales = (await query<TableSale>(TABLE_SQL)).filter((sale) => !isUnusual(sale.transaction_id));
-  const table: BudgetTable = { areas: {}, prices: {}, medians: {}, yields: {}, rents: {} };
+  const table: BudgetTable = { areas: {}, prices: {}, medians: {}, yields: {}, rents: {}, monthly: {} };
+  const months: string[] = [];
+  for (let month = DATA_INFO.from; month <= DATA_INFO.to; month = addMonths(month, 1)) months.push(month);
   const byArea = new Map<string, TableSale[]>();
   for (const sale of sales) {
     const list = byArea.get(sale.area_name_en);
@@ -139,6 +143,9 @@ export async function buildBudgetTable(): Promise<BudgetTable> {
       const counts = steps.get(key) ?? new Map<number, number>();
       counts.set(step, (counts.get(step) ?? 0) + 1);
       steps.set(key, counts);
+      const sold = ((table.monthly[key] ??= {})[official] ??= months.map(() => 0));
+      const month = months.indexOf(sale.instance_date.slice(0, 7));
+      if (month >= 0) sold[month]!++;
       for (const type of ["any", sale.property_type]) for (const rooms of ["any", sale.rooms]) for (const registration of ["any", sale.registration]) {
         const group = segmentKey(type, rooms, registration);
         const list = prices.get(group);

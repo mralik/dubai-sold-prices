@@ -280,6 +280,10 @@ export const ARABIC: Record<string, string> = {
 
   // Asking prices
   "Past sales up to {price}": "صفقات سابقة حتى {price}",
+  "Areas with the most sales": "المناطق الأكثر مبيعًا",
+  "The first {shown} of {total} areas with sales. Choose one to see its sales.": "أول {shown} من أصل {total} منطقة سُجلت فيها صفقات. اختر منطقة لعرض صفقاتها.",
+  "{share} of Dubai": "{share} من دبي",
+  "Counted from {total} registered home sales. Unusually low prices aren't included.": "محسوبة من {total} صفقة بيع منازل مسجلة، ولا تشمل الأسعار المنخفضة على غير المعتاد.",
   "Areas with the lowest usual prices": "المناطق الأقل سعرًا في المعتاد",
   "The first {shown} of {total} areas, by the number of sales within the budget. Choose one to see its sales.": "أول {shown} من أصل {total} منطقة، حسب عدد الصفقات ضمن الميزانية. اختر منطقة لعرض صفقاتها.",
   "Ordered by the number of sales within the budget. Choose one to see its sales.": "مرتبة حسب عدد الصفقات ضمن الميزانية. اختر منطقة لعرض صفقاتها.",
@@ -321,6 +325,12 @@ export const ARABIC: Record<string, string> = {
   "See the evidence": "اطلع على الأدلة",
   "You get the usual price, how it has changed, and the sales behind the answer.": "تحصل على السعر المعتاد وكيف تغيّر والصفقات التي بُنيت عليها الإجابة.",
   "Main pages": "الصفحات الرئيسية",
+  "Who made this": "من طوّر الموقع",
+  "Ali Kalantari": "علي كلانتري",
+  "Senior software engineer and tech lead, Dubai": "مهندس برمجيات أول وقائد تقني في دبي",
+  "Sold in Dubai is an independent project by Ali, who has worked in software for more than 11 years. It turns open government records into answers anyone can check, and it has no homes to sell.": "هذا الموقع مشروع مستقل طوّره علي، الذي يعمل في مجال البرمجيات منذ أكثر من 11 عامًا. يحوّل السجلات الحكومية المفتوحة إلى إجابات يمكن لأي شخص التحقق منها، ولا يعرض منازل للبيع.",
+  "LinkedIn": "لينكدإن",
+  "Website": "الموقع الشخصي",
   "Built in Dubai by": "طُوّر في دبي بواسطة",
   "About": "عن الموقع",
   "Privacy": "الخصوصية",

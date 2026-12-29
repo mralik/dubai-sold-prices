@@ -7,13 +7,14 @@ import { byPlace, comparedSplit, monthlySeries, summarize, trendChange, type Are
 import { registrationSplit as buildRegistrationSplit, writeAnswer, type Answer, type RegistrationSplit } from "./answer";
 import { AREAS, EVERYDAY_NAMES } from "./areas";
 import { claudePlan, CLAUDE_MODEL, estimateCostUsd, PlannerError } from "./claudePlanner";
+import { findBusiest, type BusiestResult } from "./busiest";
 import { budgetInPlaces, findAreas, type BudgetResult } from "./budget";
 import { decimalCommas } from "./decimals";
 import { buildingPageFor, type BuildingLink } from "./buildingDirectory";
 import { buildingKey, loadBuildingSales, mergeSales, tidyName } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
-import { asksAboutPrice, asksWithLimits, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, similarBuildings, unusedPhrases, MORTGAGE_REASON } from "./demoPlanner";
+import { asksAboutPrice, asksBusiest, asksWithLimits, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, similarBuildings, unusedPhrases, MORTGAGE_REASON } from "./demoPlanner";
 import { applyFilters, filterChoices } from "./applyFilters";
 import { hasFilters, type FilterChoices, type Filters } from "./filters";
 import { assist, ASSIST_MODEL, assistantReady, isUnsure } from "./assist";
@@ -83,6 +84,8 @@ export interface AskResult {
   buildingPage?: BuildingLink | null;
   /** Where past sales fit a budget. */
   budget?: BudgetResult;
+  /** The areas with the most sales. */
+  busiest?: BusiestResult;
   /** What can be changed under the answer. Missing when the question itself can't be answered. */
   filters?: FilterChoices;
   /** True when the visitor changed something, so the question alone doesn't describe the answer. */
@@ -174,7 +177,7 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
   const comparisonReason = comparisonUnsupportedReason(question);
   if (comparisonReason) {
     rawPlan = { ...demoPlan("apartments in Dubai"), status: "unsupported", unsupportedReason: comparisonReason };
-  } else if (partOfArea(question) !== null || namesBuilding(question) || rentQuestion(question).asked || asksAboutPrice(question) || asksWithLimits(question)) {
+  } else if (partOfArea(question) !== null || namesBuilding(question) || rentQuestion(question).asked || asksAboutPrice(question) || asksWithLimits(question) || asksBusiest(question)) {
     // There are thousands of building names, too many to list for Claude, so code reads these questions. It reads rent, asking-price and budget questions too.
     rawPlan = demoPlan(question);
   } else if (plannerMode() === "claude" && claudeAllowance()) {
@@ -291,6 +294,12 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     if ("refusal" in found) return { ...refuse(found.refusal), ...(found.suggestions ? { suggestions: found.suggestions } : {}) };
     warnings.push(...found.warnings);
     return { ...base, unsupported: null, sql: found.sql, answer: found.answer, budget: found.budget, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started };
+  }
+
+  if (plan.busiest) {
+    const found = await findBusiest(plan);
+    if ("refusal" in found) return refuse(found.refusal);
+    return { ...base, unsupported: null, sql: found.sql, answer: found.answer, busiest: found.busiest, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started };
   }
 
   // The yearly figures are extra to a normal answer, so a problem reading them never blocks one.

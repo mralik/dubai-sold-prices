@@ -4,7 +4,7 @@ What the site can't do, and what the records leave out.
 
 - The built-in reader handles common wording only. It corrects common misspellings and those of place names, but not every typo. See [Accuracy](how-it-works.md#accuracy).
 - About 600 buildings have no usable Arabic name in the DLD files (missing, damaged or in Latin letters), so they show in English. The generated SQL and the Claude reader's own refusals also stay in English.
-- It can use one price range, one range of sizes and one rent limit in a question. Sizes work for sales in a named place over the last 12 months, not for rents or yearly figures. It can't rank sales or pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
+- It can use one price range, one range of sizes and one rent limit in a question. Sizes work for sales in a named place over the last 12 months, not for rents or yearly figures. It can rank areas by their number of sales, but not by price, and it can't pick out home types such as penthouses. It says so instead of answering without them, and it warns about any other word it didn't use.
 - Rent limits count new one-year contracts. Where a place has many, the count is read from 41 evenly spaced rents, so it's a close estimate and the answer says "about".
 - It compares up to four places, bedroom counts or both together in one question, but not property types.
 - Parking, metro and freehold filters are left out on purpose. The records list parking for almost every apartment and never for villas, more than half have no metro station, and only the rent files say whether a home is freehold.

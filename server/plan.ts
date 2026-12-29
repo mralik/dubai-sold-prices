@@ -38,6 +38,7 @@ export const QueryPlanSchema = z.object({
   priceFrom: z.number().positive().optional().describe("The least to pay for a home. Filled in by code, never by the AI."),
   rentLimit: LimitsSchema.optional().describe("Yearly rents to count among past contracts. Filled in by code, never by the AI."),
   size: LimitsSchema.optional().describe("Sizes to include, in sq ft. Filled in by code, never by the AI."),
+  busiest: z.boolean().optional().describe("List the areas with the most sales. Filled in by code, never by the AI."),
   contracts: z.enum(["new", "renewed"]).optional().describe("Only new or only renewed rent contracts. Filled in by code, never by the AI."),
 });
 
@@ -108,6 +109,8 @@ export function validatePlan(input: unknown): PlanCheck {
   // A price is only checked against single recent sales, not yearly figures.
   if (plan.asking) Object.assign(plan, { groupBy: "none", metric: plan.asking.perSqft ? "median_price_per_sqft" : "median_price" });
   const limits = priceLimits(plan);
+  if (plan.busiest && (placesIn(plan) > 0 || limits || plan.asking)) delete plan.busiest;
+  if (plan.busiest) Object.assign(plan, { groupBy: "none", metric: "count" });
   if (limits) {
     if (limits.from && limits.to && limits.from > limits.to) [plan.priceFrom, plan.budget] = [limits.to, limits.from];
     if (plan.groupBy === "month" || plan.groupBy === "year") warnings.push(limits.from ? "A price range is compared with the whole period, so this shows no trend." : "A budget is compared with the whole period, so this shows no trend.");
@@ -119,7 +122,7 @@ export function validatePlan(input: unknown): PlanCheck {
     }
   }
   // Whole years that start before the monthly data are answered from the yearly history.
-  const wholeYears = !plan.asking && !limits && plan.dateFrom.endsWith("-01") && (plan.dateTo.endsWith("-12") || plan.dateTo >= DATA_END);
+  const wholeYears = !plan.asking && !limits && !plan.busiest && plan.dateFrom.endsWith("-01") && (plan.dateTo.endsWith("-12") || plan.dateTo >= DATA_END);
   if (HISTORY_START && HISTORY_START < DATA_START && plan.dateFrom < DATA_START && wholeYears) plan.groupBy = "year";
   if (plan.groupBy === "year") {
     if (plan.size) return { plan: { ...plan, status: "unsupported", unsupportedReason: SIZE_NEEDS_SALES }, warnings };
@@ -137,7 +140,7 @@ export function validatePlan(input: unknown): PlanCheck {
   if (plan.dateFrom > DATA_END || plan.dateTo < DATA_START) {
     Object.assign(plan, defaultDateRange());
     warnings.push("That period is outside the data, so I used the last 12 months.");
-    if (HISTORY_START && HISTORY_START < DATA_START && !plan.asking && !limits) warnings.push("For earlier years, ask about a whole year, such as \"in 2022\" or \"since 2020\".");
+    if (HISTORY_START && HISTORY_START < DATA_START && !plan.asking && !limits && !plan.busiest) warnings.push("For earlier years, ask about a whole year, such as \"in 2022\" or \"since 2020\".");
   }
   if (plan.groupBy === "area" && sidesIn(plan) < 2) plan.groupBy = "none";
   if (plan.groupBy === "month" && DATA_START === DATA_END) {
@@ -225,7 +228,7 @@ export function describePlan(plan: QueryPlan, placeLabels: string[] = []): strin
       : [plan.registration === "any" ? "Off-plan and ready" : plan.registration === "off-plan" ? "Off-plan only" : "Ready only"]),
     periodLabel(plan.dateFrom, plan.dateTo),
     plan.rentCheck ? `Rent AED ${plan.rentCheck.amount.toLocaleString("en-US")} a ${plan.rentCheck.monthly ? "month" : "year"}` : plan.asking ? `Asking price ${plan.asking.perSqft ? `AED ${plan.asking.price.toLocaleString("en-US")} per sq ft` : `AED ${plan.asking.price.toLocaleString("en-US")}`}` : plan.rentals === "yield" ? "Gross rental yield" : plan.rentals ? (plan.metric === "count" ? "Number of rent contracts" : plan.metric === "median_price_per_sqft" ? "Median yearly rent per sq ft" : "Median yearly rent")
-      : plan.metric === "median_price" ? "Median price" : plan.metric === "median_price_per_sqft" ? "Median price per sq ft" : "Number of sales",
+      : plan.busiest ? "Areas with the most sales" : plan.metric === "median_price" ? "Median price" : plan.metric === "median_price_per_sqft" ? "Median price per sq ft" : "Number of sales",
   ];
   const limits = priceLimits(plan);
   if (limits) parts.splice(-1, 1, priceLabel(limits));

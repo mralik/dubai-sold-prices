@@ -197,6 +197,9 @@ function joined(q: string, unused: Span[]): Span[] {
   return phrases;
 }
 
+/** Part of a building's name, but on its own a word of the question: "best areas" isn't about High Best Tower. */
+const EVERYDAY = /^(?:best|developers?|first|future)$/;
+
 /**
  * Buildings named in part, such as "Marina Gate 1" for "The Residences at Marina Gate 1".
  * Only used for words the reader couldn't otherwise place. A single word is enough
@@ -213,7 +216,7 @@ export function findPartialBuilding(q: string, unused: Span[], hasPlace: boolean
       const edgeIsCommon = [words[0]!, words.at(-1)!].some((token) => isCommon(token.text) && !isUnused(token));
       const wholePhrase = phrases.some((span) => span.start >= words[0]!.start && span.end <= words.at(-1)!.end);
       if (!wholePhrase || edgeIsCommon || !numbersFit(tokens, i + size)) continue;
-      if (size === 1 && (words[0]!.text.length < 4 || isGenericName(words[0]!.text))) continue;
+      if (size === 1 && (words[0]!.text.length < 4 || isGenericName(words[0]!.text) || EVERYDAY.test(words[0]!.text))) continue;
       const text = ` ${words.map((token) => token.text).join(" ")} `;
       const options = BUILDINGS.filter((building) => ` ${building.norm} `.includes(text));
       if (options.length > 0) return { start: words[0]!.start, end: words.at(-1)!.end, options };

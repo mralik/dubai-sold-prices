@@ -192,6 +192,15 @@ const SENTENCES: [RegExp, Write][] = [
   rule("That's too low for the price of a home\\. If it's a price per sq ft.*", () => "هذا أقل من أن يكون سعر منزل. إذا كان سعر القدم المربعة، فأضف «للقدم المربعة»."),
   rule("Add the bedrooms or the size, so I can compare the price with similar homes\\. .*", () => "أضف عدد غرف النوم أو المساحة حتى أقارن السعر بمنازل مشابهة، مثل «هل 1.2 مليون درهم سعر عادل لشقة بغرفة نوم واحدة في قرية جميرا الدائرية؟»."),
 
+  // The areas with the most sales (busiest.ts)
+  rule(`(.+) had the most (?:home sales|sales of (.+)) (${WHEN}): (${N}) of (${N}) across Dubai \\((<?${PCT})\\)\\.`, (m) => `سجلت ${place(m[1]!)} أكبر عدد من صفقات بيع ${m[2] ? subject(m[2]) : "المنازل"} ${when(m[3]!)}: ${outOf(m[4]!, m[5]!, m[6]!)} في دبي كلها.`),
+  rule(`Next were (.+) \\((${N})\\) and (.+) \\((${N})\\)\\.`, (m) => `تليها ${place(m[1]!)} (${m[2]}) ثم ${place(m[3]!)} (${m[4]}).`),
+  rule(`(${N}) areas had this number of sales\\.`, (m) => `سُجل هذا العدد من الصفقات في ${m[1] === "2" ? "منطقتين" : count(m[1]!, "area")}.`),
+  rule("Areas with more homes tend to have more sales\\.", () => "المناطق التي تضم منازل أكثر تسجل عادةً صفقات أكثر."),
+  rule("Sales counts for recent months may rise as late registrations are added\\.", () => "قد يرتفع عدد صفقات الأشهر الأخيرة مع إضافة التسجيلات المتأخرة."),
+  rule(`No sales of (.+) were recorded (${WHEN})\\.`, (m) => `لم تُسجل أي صفقات بيع ${forHomes(m[1]!)} ${when(m[2]!)}.`),
+  rule("Number of sales of (.+?) in (.+?)(?: in ([A-Z][a-z]+ \\d{4})| from ([A-Z][a-z]+ \\d{4}) to ([A-Z][a-z]+ \\d{4}))?", (m) => `عدد صفقات بيع ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)}${m[3] ? ` في ${arabicPeriod(m[3])}` : m[4] ? ` من ${arabicPeriod(m[4])} إلى ${arabicPeriod(m[5]!)}` : ""}`),
+
   // Budgets (budget.ts)
   rule(`(.+) had the most (.+) sold for (${LIMIT}): (${N}) of (${N}) sales \\((<?${PCT})\\) (${WHEN})\\.`, (m) => `أكبر عدد من صفقات بيع ${subject(m[2]!)} بسعر ${limit(m[3]!)} كان في ${place(m[1]!)}: ${outOf(m[4]!, m[5]!, m[6]!)} ${when(m[7]!)}.`),
   rule("It's (?:the only area|one of (\\d+) areas) where at least a quarter of these sales fit the budget\\.", (m) => `وهي ${!m[1] ? "المنطقة الوحيدة التي" : `من بين ${m[1] === "2" ? "منطقتين" : count(m[1], "area")}`} يناسب فيها ربع هذه الصفقات على الأقل الميزانية.`),
@@ -324,7 +333,7 @@ const SENTENCES: [RegExp, Write][] = [
   rule("I can only filter by size for sales in a place you name, over the last 12 months\\. .*", () => "يمكنني التصفية حسب المساحة لصفقات البيع في مكان محدد خلال آخر 12 شهرًا فقط، مثل «شقق أكثر من 1,000 قدم مربعة في قرية جميرا الدائرية»."),
   rule("I can compare up to 4 things at a time, .*", () => "يمكنني مقارنة 4 خيارات كحد أقصى، مثل مكانين مع عددين من غرف النوم. احذف مكانًا أو عددًا من الغرف."),
   rule("I can only filter by the price of the whole home, .*so I can't use \"(.+)\"\\.", (m, { quote }) => `يمكنني التصفية حسب سعر المنزل كله فقط، مثل «أقل من 1.5 مليون درهم» أو «بين مليون و2 مليون درهم»، لذلك لا يمكنني استخدام «${quote(m[1]!)}».`),
-  rule("I can't rank sales or places yet, so I can't use \"(.+)\"\\. .*", (m, { quote }) => `لا يمكنني ترتيب الصفقات أو الأماكن بعد، لذلك لا يمكنني استخدام «${quote(m[1]!)}». احذفها لعرض السعر الوسيط والنطاق المعتاد.`),
+  rule("I can only rank areas by their number of sales, so I can't use \"(.+)\"\\. .*", (m, { quote }) => `يمكنني ترتيب المناطق حسب عدد الصفقات فقط، لذلك لا يمكنني استخدام «${quote(m[1]!)}». احذفها لعرض السعر الوسيط والنطاق المعتاد.`),
   rule("This data only covers homes, so I can't answer about \"(.+)\"\\.", (m, { quote }) => `تغطي هذه البيانات المنازل فقط، لذلك لا يمكنني الإجابة عن «${quote(m[1]!)}».`),
   rule("I can only tell apartments and villas apart, so I can't use \"(.+)\"\\. .*", (m, { quote }) => `تميز البيانات بين الشقق والفلل فقط، لذلك لا يمكنني استخدام «${quote(m[1]!)}». اسأل عن الشقق أو الفلل بدلًا منها.`),
   rule("I can answer one property type at a time\\. Ask about (.+) separately, .*", (m) => `أجيب عن نوع واحد من العقارات في كل مرة. اسأل عن ${m[1]!.split(/, | and /).map((type) => TYPES[type]?.[0] ?? type).join(" و")} كل على حدة، أو احذف النوع لتشمل الإجابة الجميع.`),
@@ -383,7 +392,7 @@ const LABELS: Record<string, string> = {
   "1-bedroom": "غرفة نوم واحدة", "2-bedroom": "غرفتا نوم", "3-bedroom": "3 غرف نوم", "4-bedroom": "4 غرف نوم", "5+ bedroom": "5 غرف نوم أو أكثر",
   "New rents and ready sales": "إيجارات جديدة ومبيعات جاهزة", "Renewed contracts": "عقود مجددة", "New contracts": "عقود جديدة", "New and renewed contracts": "عقود جديدة ومجددة",
   "Off-plan and ready": "على الخارطة وجاهز", "Off-plan only": "على الخارطة فقط", "Ready only": "جاهز فقط", "Gross rental yield": "العائد الإيجاري الإجمالي", "Number of rent contracts": "عدد عقود الإيجار",
-  "Median yearly rent per sq ft": "الإيجار السنوي الوسيط للقدم المربعة", "Median yearly rent": "الإيجار السنوي الوسيط", "Median price": "السعر الوسيط", "Median price per sq ft": "السعر الوسيط للقدم المربعة", "Number of sales": "عدد صفقات البيع",
+  "Median yearly rent per sq ft": "الإيجار السنوي الوسيط للقدم المربعة", "Median yearly rent": "الإيجار السنوي الوسيط", "Median price": "السعر الوسيط", "Median price per sq ft": "السعر الوسيط للقدم المربعة", "Number of sales": "عدد صفقات البيع", "Areas with the most sales": "المناطق الأكثر مبيعًا",
   "Month by month": "شهرًا بشهر", "Year by year": "سنة بسنة", Ready: "جاهز", "Off-plan": "على الخارطة", Sales: "صفقات البيع", "Gross yield": "العائد الإجمالي",
 };
 
@@ -448,6 +457,7 @@ export function arabicResult(result: AskResult, reading: ArabicReading | null): 
       lines: result.history.lines.map((line) => ({ ...line, label: arabicLabel(line.label) })),
       partial: result.history.partial && { ...result.history.partial, label: arabicPeriod(result.history.partial.label) },
     },
+    ...(result.busiest ? { busiest: { ...result.busiest, rows: result.busiest.rows.map((row) => ({ ...row, name: place(row.name), subtitle: row.subtitle && place(row.subtitle), question: say(row.question) })) } } : {}),
     ...(result.budget ? { budget: {
       ...result.budget, check: result.budget.check && say(result.budget.check),
       rows: result.budget.rows.map((row) => ({ ...row, name: place(row.name), subtitle: row.subtitle && place(row.subtitle), question: row.question && say(row.question) })),

@@ -79,7 +79,7 @@ export function buildReportTitle(plan: QueryPlan, placeLabels: string[] = []): s
 export function answerTitle(result: AskResult): string {
   if (result.unsupported) return homeTitle();
   const { plan } = result;
-  const places = [result.placeLabels, plan.areas, plan.communities].find((names) => names.length > 0) ?? [t("Dubai")];
+  const places = [result.placeLabels, plan.areas, plan.communities].find((names) => names.length > 0) ?? [result.busiest ? t("Areas with the most sales") : t("Dubai")];
   const homes = isArabic() ? arabicHomes(subject(plan), false) ?? "" : subject(plan);
   const asked = result.priceCheck ? askedPrice(result.priceCheck) : result.rentCheck ? dirhams(result.rentCheck.rent) : "";
   return `${[places.join(isArabic() ? "، " : ", "), asked, ...(plan.compareRooms ? [] : [homes])].filter(Boolean).join(" · ")} | ${t("Sold in Dubai")}`;

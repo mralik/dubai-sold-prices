@@ -87,5 +87,8 @@
   {"q": "شقق أكبر من 1000 قدم مربعة في دبي مارينا", "expect": {"areas": ["Dubai Marina"], "propertyType": "apartment", "size": {"from": 1000, "to": null}}},
   {"q": "إيجار غرفة وصالة أقل من 80 ألف في قرية جميرا الدائرية", "expect": {"areas": ["Jumeirah Village Circle"], "rooms": "1", "rentals": "rent", "rentLimit": {"from": null, "to": 80000}}},
   {"q": "قارن بين دبي مارينا وقرية جميرا الدائرية والخليج التجاري", "expect": {"areas": ["Dubai Marina", "Jumeirah Village Circle", "Business Bay"], "groupBy": "area"}},
-  {"q": "قارن بين غرفة وغرفتين في دبي مارينا", "expect": {"areas": ["Dubai Marina"], "compareRooms": ["1", "2"]}}
+  {"q": "قارن بين غرفة وغرفتين في دبي مارينا", "expect": {"areas": ["Dubai Marina"], "compareRooms": ["1", "2"]}},
+  {"q": "أي منطقة سجلت أكبر عدد من الصفقات الشهر الماضي؟", "expect": {"busiest": true}},
+  {"q": "ما هي المناطق الأكثر مبيعا في دبي؟", "expect": {"busiest": true}},
+  {"q": "أي منطقة سجلت أكثر صفقات بيع الفلل؟", "expect": {"busiest": true, "propertyType": "villa"}}
 ]
