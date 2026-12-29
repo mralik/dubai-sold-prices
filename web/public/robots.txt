@@ -1,4 +1,9 @@
+# The question links on the pages open the home page with an answer filled in by a script.
+# There are thousands, and to a crawler each is a copy of the home page, so they are left out.
+# Shared answers (/answer?q=...) stay open, so their link previews work.
 User-agent: *
 Disallow: /api/
+Disallow: /?q=
+Disallow: /ar?q=
 
 Sitemap: https://soldindubai.com/sitemap.xml
