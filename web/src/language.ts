@@ -23,6 +23,9 @@ export function rememberLanguage(next: Language): void {
 /** The other language's address, at the same part of the page, such as #faq. An address with its own part keeps it. */
 export const inOtherLanguage = (href: string, hash: string): string => (href.includes("#") ? href : `${href}${hash}`);
 
+/** The browser tab's title on the home page. */
+export const homeTitle = (): string => (current === "ar" ? `${ARABIC_NAME} | بيانات المبيعات والإيجارات` : "Sold in Dubai | Dubai Property Prices, Sales & Rental Data");
+
 /** Pass false when the visitor didn't choose the language themselves, such as by opening a link. */
 export function setLanguage(next: Language, remember = true): void {
   if (next === current) return;
@@ -34,7 +37,7 @@ export function setLanguage(next: Language, remember = true): void {
     document.documentElement.translate = next !== "ar";
     document.querySelector('meta[name="google"]')?.remove();
     if (next === "ar") document.head.append(Object.assign(document.createElement("meta"), { name: "google", content: "notranslate" }));
-    document.title = next === "ar" ? `${ARABIC_NAME} | بيانات المبيعات والإيجارات` : "Sold in Dubai | Dubai Property Prices, Sales & Rental Data";
+    document.title = homeTitle();
     if (remember) rememberLanguage(next);
   }
   for (const listener of listeners) listener();

@@ -23,7 +23,7 @@ function loadAgent(): AgentDetails {
   }
 }
 
-export function AgentReport({ result }: { result: AskResult }) {
+export function AgentReport({ result, shareHref = "" }: { result: AskResult; shareHref?: string }) {
   const [formOpen, setFormOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [agent, setAgent] = useState<AgentDetails>(loadAgent);
@@ -121,7 +121,7 @@ export function AgentReport({ result }: { result: AskResult }) {
 
       {reportOpen && createPortal(
         <Suspense fallback={<div className="report-overlay grid place-items-center bg-night-900 text-ink-300">{t("Preparing report…")}</div>}>
-          <ReportView result={result} agent={agent} onClose={() => setReportOpen(false)} />
+          <ReportView result={result} agent={agent} link={shareHref} onClose={() => setReportOpen(false)} />
         </Suspense>,
         document.body,
       )}

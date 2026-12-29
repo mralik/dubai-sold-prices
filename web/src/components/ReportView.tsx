@@ -27,17 +27,19 @@ const CALCULATED = {
 interface Props {
   result: AskResult;
   agent: AgentDetails;
+  /** The answer's address, for the WhatsApp message. */
+  link?: string;
   onClose: () => void;
 }
 
-export default function ReportView({ result, agent, onClose }: Props) {
+export default function ReportView({ result, agent, link, onClose }: Props) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const kind = reportKind(result);
   // Rent, yield and yearly answers have no list of sales behind them.
   const summary = kind === "sales" ? result.summary : null;
   const comparing = result.areas.length > 1;
   const title = buildReportTitle(result.plan, result.placeLabels);
-  const text = buildWhatsAppSummary(result, agent);
+  const text = buildWhatsAppSummary(result, agent, link);
   const comparables = selectComparables(result.records);
   const [yieldText, yieldNote] = yieldLines(result);
   const few = fewSalesNote(result);

@@ -6,8 +6,8 @@ import { arabicHomes } from "../../server/arabic/homes";
 import { sizeText } from "./budget";
 import { comparedGroups, SPLIT_TOGETHER } from "./compared";
 import { aed, dirhams, monthLong, num, perSqft, salesCount } from "./format";
-import { isArabic, t } from "./language";
-import { fewSalesNote, yieldAtPrice, yieldLines } from "./priceCheck";
+import { homeTitle, isArabic, t } from "./language";
+import { askedPrice, fewSalesNote, yieldAtPrice, yieldLines } from "./priceCheck";
 
 export interface AgentDetails {
   name: string;
@@ -75,6 +75,16 @@ export function buildReportTitle(plan: QueryPlan, placeLabels: string[] = []): s
   return t(withHomes, { homes, place: places.length > 2 ? places.join(isArabic() ? "، " : ", ") : places.join(isArabic() ? " و" : " and "), period: reportPeriod(plan) }) + size;
 }
 
+/** The browser tab's title for an answer: the place first, as a tab only shows the start. Also the name of a saved PDF. */
+export function answerTitle(result: AskResult): string {
+  if (result.unsupported) return homeTitle();
+  const { plan } = result;
+  const places = [result.placeLabels, plan.areas, plan.communities].find((names) => names.length > 0) ?? [t("Dubai")];
+  const homes = isArabic() ? arabicHomes(subject(plan), false) ?? "" : subject(plan);
+  const asked = result.priceCheck ? askedPrice(result.priceCheck) : result.rentCheck ? dirhams(result.rentCheck.rent) : "";
+  return `${[places.join(isArabic() ? "، " : ", "), asked, ...(plan.compareRooms ? [] : [homes])].filter(Boolean).join(" · ")} | ${t("Sold in Dubai")}`;
+}
+
 export function reportPeriod(plan: Pick<QueryPlan, "dateFrom" | "dateTo">): string {
   return plan.dateFrom === plan.dateTo ? monthLong(plan.dateFrom) : `${monthLong(plan.dateFrom)} – ${monthLong(plan.dateTo)}`;
 }
@@ -86,12 +96,14 @@ export function selectComparables(records: SaleRecord[], limit = 10): SaleRecord
     .slice(0, limit);
 }
 
-export function buildWhatsAppSummary(result: AskResult, agent: Pick<AgentDetails, "name" | "agency">): string {
+export function buildWhatsAppSummary(result: AskResult, agent: Pick<AgentDetails, "name" | "agency">, link = ""): string {
   const kind = reportKind(result);
   if (!kind) return "";
   const comparing = (result.areas?.length ?? 0) > 1;
   const preparedBy = agent.agency.trim() ? `${agent.name.trim()}${isArabic() ? "،" : ","} ${agent.agency.trim()}` : agent.name.trim();
   const closing = [
+    // Before the source's links: WhatsApp previews the first link in a message.
+    ...(link ? [t("See the full answer: {link}", { link })] : []),
     t("Period: {value}", { value: reportPeriod(result.plan) }),
     t("Prepared by: {value}", { value: preparedBy }),
     ...sourceTextLines(result.dataAttribution, reportSources(result)),

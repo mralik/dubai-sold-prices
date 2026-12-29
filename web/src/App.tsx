@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { answerTitle } from "./report";
 import { withBuilding, withSize } from "./priceCheck";
 import { Plus } from "lucide-react";
 import { askQuestion, getMeta, setReadyAnswers, type AskResult, type Meta } from "./api";
@@ -31,7 +32,7 @@ import { StaleDataNotice } from "./components/StaleDataNotice";
 import { areasCount, monthEnd, monthShort, salesCount } from "./format";
 import type { HomeData } from "./homeData";
 import { lazyPart } from "./lazyPart";
-import { hasArabic, isArabic, setLanguage, t, useLanguage, type Language } from "./language";
+import { hasArabic, homeTitle, isArabic, setLanguage, t, useLanguage, type Language } from "./language";
 import type { Filters } from "../../server/filters";
 import { answerPath, answerUrl, dataVersionsDiffer, readAnswerSearch, readFilterSearch, readPriceStart, homePath } from "./shareLink";
 
@@ -161,6 +162,9 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
       window.history.replaceState(null, "", next);
     }
   }, [result, meta, loading, refreshing, filters, linkData, language]);
+
+  // An answer's tab is named after it, so several open ones can be told apart.
+  useEffect(() => { document.title = result ? answerTitle(result) : homeTitle(); }, [result, language]);
 
   const compactHero = Boolean(result) || loading;
   const ready = Boolean(meta || loading || result || error);
@@ -307,7 +311,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
                 <PriceCheckCard result={result} onSize={(size) => void submit(withSize(result.question, size), "user", filters)} onBuilding={(name) => void submit(withBuilding(result.question, name), "user", filters)} />
                 <RentCheckCard result={result} />
                 <BudgetCard result={result} onAsk={(q) => void submit(q)} />
-                <AgentReport result={result} />
+                <AgentReport result={result} shareHref={shareHref} />
                 {result.summary && result.summary.count > 0 && (result.areas.length > 1 ? <SideBySide result={result} /> : !result.priceCheck && <StatTiles result={result} />)}
                 <RentCard result={result} />
                 <AreaPageLink result={result} areas={meta?.areaPages ?? []} />
