@@ -1,8 +1,17 @@
-import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./visitor";
+
+// The search box is found by its id, not its role: the filters under an answer are comboboxes too.
+// Locally the box is hidden until the first figures arrive, and typing doesn't wait for that. A click does.
+const searchBox = async (page: Page) => {
+  const box = page.locator("#question");
+  await box.click();
+  return box;
+};
 
 test("a question gets an answer with a price and its sales", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("combobox").fill("1-bed apartments in JVC");
+  await (await searchBox(page)).fill("1-bed apartments in JVC");
   await page.keyboard.press("Enter");
   const main = page.locator("main");
   await expect(main).toContainText("median sale price for 1-bedroom apartments");
@@ -12,7 +21,7 @@ test("a question gets an answer with a price and its sales", async ({ page }) =>
 
 test("suggestions keep the rest of the question, by keyboard", async ({ page }) => {
   await page.goto("/");
-  const box = page.getByRole("combobox");
+  const box = await searchBox(page);
   await box.pressSequentially("2-bed in dubai mar");
   await expect(page.getByRole("option").first()).toContainText("Dubai Marina");
   await page.keyboard.press("Escape");
@@ -27,8 +36,7 @@ test("suggestions keep the rest of the question, by keyboard", async ({ page }) 
 
 test("a suggestion can be clicked, in Arabic", async ({ page }) => {
   await page.goto("/ar");
-  // Not by its role: the filters under an answer are comboboxes too.
-  const box = page.locator("#question");
+  const box = await searchBox(page);
   await box.pressSequentially("شقق في دبي مار");
   await page.getByRole("option", { name: "دبي مارينا" }).first().click();
   await expect(box).toHaveValue("شقق في دبي مارينا");
@@ -37,7 +45,7 @@ test("a suggestion can be clicked, in Arabic", async ({ page }) => {
 
 test("Enter searches what was typed when nothing is picked", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("combobox").pressSequentially("villas in dubai hills");
+  await (await searchBox(page)).pressSequentially("villas in dubai hills");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/q=villas\+in\+dubai\+hills/);
   await expect(page.locator("main")).toContainText(/from [\d,]+ sales/);
@@ -46,7 +54,7 @@ test("Enter searches what was typed when nothing is picked", async ({ page }) =>
 test("the search works when the names can't be read", async ({ page }) => {
   await page.route("**/suggestions.json", (route) => route.abort());
   await page.goto("/");
-  await page.getByRole("combobox").pressSequentially("studios in JVC");
+  await (await searchBox(page)).pressSequentially("studios in JVC");
   await expect(page.getByRole("option")).toHaveCount(0);
   await page.keyboard.press("Enter");
   await expect(page.locator("main")).toContainText(/from [\d,]+ sales/);

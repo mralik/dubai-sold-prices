@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./visitor";
 
 /** The addresses of the first areas or buildings in their list. */
 const first = async (page: import("@playwright/test").Page, kind: string, count: number) => {

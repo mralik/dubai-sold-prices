@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./visitor";
 
 // Every kind of page, in English and Arabic, on a computer and a phone.
 // BROWSER_DATA=dld uses the real records on this computer, for the parts the sample data doesn't have.

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./visitor";
 
 test("finds buildings for a budget, keeps the choice in the address, and opens one", async ({ page }) => {
   const loaded: string[] = [];
