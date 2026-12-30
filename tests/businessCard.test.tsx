@@ -17,7 +17,7 @@ describe("the invitation to agencies", () => {
     expect(renderToStaticMarkup(<BusinessCard />).replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
   });
 
-  it("leaves the source code in the footer, for employers", () => {
+  it("leaves the source code in the footer", () => {
     expect(renderToStaticMarkup(<Footer meta={null} />)).toContain("https://github.com/mralik/dubai-sold-prices");
   });
 });
