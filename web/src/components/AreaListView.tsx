@@ -34,38 +34,53 @@ function loadNames(): Promise<BuildingNames> {
   return namesFile;
 }
 
-/** Buildings without a page whose name, project or area has the words typed. Those named so come first, then the most sold. */
+/** Buildings without a page whose name, project or area has the words typed. The exact name comes first, then those named so, then the most sold. */
 export function findNamed({ areas, buildings }: BuildingNames, key: string): NamedBuilding[] {
-  const has = (...names: string[]) => matchKey(names.join(" ")).includes(key);
-  const byName = buildings.filter((item) => has(item.name, item.arabicName) || (item.known !== undefined && has(...item.known)));
-  return [...byName, ...buildings.filter((item) => !byName.includes(item) && has(item.name, item.arabicName, item.part?.name ?? "", item.part?.arabicName ?? "", ...areas[item.area]!))];
+  const order = (item: NamedBuilding): number => {
+    const names = [item.name, item.arabicName, ...(item.known ?? [])].map((name) => matchKey(name));
+    if (names.includes(key)) return 0;
+    if (matchKey(`${item.name} ${item.arabicName}`).includes(key) || names.some((name) => name.includes(key))) return 1;
+    return matchKey([item.name, item.arabicName, item.part?.name ?? "", item.part?.arabicName ?? "", ...areas[item.area]!].join(" ")).includes(key) ? 2 : 3;
+  };
+  const found = buildings.map((item) => ({ item, at: order(item) })).filter(({ at }) => at < 3);
+  return found.sort((a, b) => a.at - b.at).map(({ item }) => item);
 }
 
-/** The buildings with too few sales for a page of their own, or inside a larger project. */
-function NamedBuildings({ names, found }: { names: BuildingNames; found: NamedBuilding[] }) {
+const columnTitles = "hidden gap-x-4 pb-2 text-xs text-ink-500 sm:grid";
+const rowGrid = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-lg py-3 hover:bg-line/[0.03]";
+
+/** The buildings with too few sales for a page of their own, or inside a larger project. They look and open like the others. */
+function NamedBuildings({ names, found, alone }: { names: BuildingNames; found: NamedBuilding[]; /** True when no building with a page was found. */ alone: boolean }) {
   const language = getLanguage();
   const pick = (english: string, arabic: string) => (language === "ar" ? arabic : english);
-  const link = "focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400";
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="named-heading">
-      <h2 id="named-heading" className="section-title">{t("Buildings without a page of their own")}</h2>
-      <p className="mt-1 text-sm text-ink-400">{t("Most have fewer sales, or belong to a larger project.")}</p>
-      <ul className="mt-3 divide-y divide-line/[0.06] border-t border-line/[0.06]">
+      <h2 id="named-heading" className={alone ? "sr-only" : "section-title mb-4"}>{alone ? t("Buildings") : t("More buildings")}</h2>
+      <div className={`${columnTitles} ${BUILDING_COLUMNS}`} aria-hidden><span>{t("Place")}</span><span>{t("Sales")}</span><span>{t("Median price of the home sold most")}</span></div>
+      <ul className="divide-y divide-line/[0.06] sm:border-t sm:border-line/[0.06]">
         {found.slice(0, MOST_NAMED).map((item) => {
-          const href = item.at ? salesPath(language, { area: item.at[0], building: item.at[1] }) : item.ask ? askPath(pick(item.ask[0], item.ask[1] ?? item.ask[0]), language) : null;
+          const project = item.part && !item.part.area ? item.part : null;
+          const projectPath = project && buildingPath(project.slug, language);
+          const href = item.part?.area ? areaPath(item.part.slug, language) : item.at ? salesPath(language, { area: item.at[0], building: item.at[1] }) : item.ask ? askPath(pick(item.ask[0], item.ask[1] ?? item.ask[0]), language) : projectPath;
+          const name = <bdi>{pick(item.name, item.arabicName)}</bdi>;
           return (
-            <li key={`${item.name}|${item.area}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3 text-sm">
-              <span className="min-w-0"><bdi className="font-medium text-ink-100">{pick(item.name, item.arabicName)}</bdi><span className="block text-xs text-ink-500">{item.known && <>{t("Also known as {name}", { name: pick(...item.known) })} · </>}{pick(...names.areas[item.area]!)} · {salesCount(item.sales)}</span></span>
-              <span className="flex flex-wrap gap-x-5 gap-y-1">
-                {href && <a href={href} className={link}>{t("See its sales")}</a>}
-                {item.part && (item.part.area ? <a href={areaPath(item.part.slug, language)} className={link}>{t("See its page")}</a>
-                  : <a href={buildingPath(item.part.slug, language)} className={link}>{t("Part of {project}", { project: pick(item.part.name, item.part.arabicName) })}</a>)}
+            // The name's link covers the whole row. The project's link lies above it.
+            <li key={`${item.name}|${item.area}`} className={`relative ${rowGrid} ${BUILDING_COLUMNS}`}>
+              <span className="min-w-0">
+                <span className="block font-medium text-ink-100">{href ? <a href={href} className="focus-ring rounded after:absolute after:inset-0">{name}</a> : name}{item.known && <span className="font-normal text-ink-400"> · <bdi>{pick(...item.known)}</bdi></span>}</span>
+                <span className="block text-xs text-ink-500">{pick(...names.areas[item.area]!)}{project && projectPath !== href && <> · <a href={projectPath!} className="focus-ring relative z-10 rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Part of {project}", { project: pick(project.name, project.arabicName) })}</a></>}</span>
               </span>
+              <span className="text-end text-sm text-ink-300 tabular-nums sm:text-start">{salesCount(item.sales)}</span>
+              {item.main ? <span className="min-w-0"><span className="font-semibold whitespace-nowrap text-ink-100 tabular-nums">{aed(item.main.median)}</span><span className="block truncate text-xs text-ink-500 first-letter:uppercase">{pick(item.main.home, item.main.arabicHome)}</span></span>
+                : <span className="text-xs text-ink-500">{t("Too few similar sales for a median")}</span>}
+              <ChevronRight className="hidden size-4 text-ink-500 sm:block rtl:-scale-x-100" aria-hidden />
             </li>
           );
         })}
       </ul>
-      {found.length > MOST_NAMED && <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs text-ink-500">{t("Showing the first {count}. Type more of the name to find others.", { count: MOST_NAMED })}</p>}
+      <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
+        {found.length > MOST_NAMED && `${t("Showing the first {count}. Type more of the name to find others.", { count: MOST_NAMED })} `}{t("Median of ready and off-plan sales together.")} {t("A median needs at least 10 sales of the same kind of home.")}
+      </p>
     </section>
   );
 }
@@ -109,11 +124,11 @@ export function AreaListView({ kind = "areas", rows, meta, start = "", initialNa
         <input type="search" value={find} onChange={(event) => setFind(event.target.value)} placeholder={buildings ? t("Find a building or area") : t("Find an area")} className="h-12 w-full bg-transparent text-base text-ink-100 outline-none placeholder:text-ink-500" />
       </label>
       {(shown.length > 0 || named.length === 0) && <section className="card px-5 py-5 sm:px-7" aria-label={buildings ? t("Buildings") : t("Areas")}>
-        <div className={`hidden gap-x-4 pb-2 text-xs text-ink-500 sm:grid ${columns}`} aria-hidden><span>{t("Place")}</span><span>{t("Sales")}</span><span>{t("Median price of the home sold most")}</span>{!buildings && <span className="text-end">{t("Yield")}</span>}</div>
+        <div className={`${columnTitles} ${columns}`} aria-hidden><span>{t("Place")}</span><span>{t("Sales")}</span><span>{t("Median price of the home sold most")}</span>{!buildings && <span className="text-end">{t("Yield")}</span>}</div>
         <ul className="divide-y divide-line/[0.06] sm:border-t sm:border-line/[0.06]">
           {listed.map((row, i) => (
             <li key={row.slug} hidden={!all && i >= FIRST_ROWS}>
-              <a href={path(row.slug, language)} className={`focus-ring grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-lg py-3 hover:bg-line/[0.03] ${columns}`}>
+              <a href={path(row.slug, language)} className={`focus-ring ${rowGrid} ${columns}`}>
                 <span className="min-w-0"><span className="block font-medium text-ink-100"><bdi>{row.name}</bdi>{row.fullName && <span className="font-normal text-ink-400"> · {row.fullName}</span>}</span>{row.subtitle && <span className="block truncate text-xs text-ink-500">{row.subtitle}</span>}</span>
                 <span className="text-end text-sm text-ink-300 tabular-nums sm:text-start">{salesCount(row.sales)}</span>
                 <span className="min-w-0"><span className="font-semibold whitespace-nowrap text-ink-100 tabular-nums">{aed(row.median)}</span><span className="block truncate text-xs text-ink-500 first-letter:uppercase">{row.home}{buildings && row.yield !== null && <span data-yield="" className="text-ink-300"> · {t("Yield")} {row.yield.toFixed(1)}%</span>}</span></span>
@@ -130,7 +145,7 @@ export function AreaListView({ kind = "areas", rows, meta, start = "", initialNa
           {t("Median of ready and off-plan sales together.")} {buildings && `${t("Yield is shown where there are enough ready sales and new rents.")} `}{t("Yield is the gross rental yield of ready homes, before charges, empty months, fees and tax.")}
         </p>
       </section>}
-      {named.length > 0 && <NamedBuildings names={names!} found={named} />}
+      {named.length > 0 && <NamedBuildings names={names!} found={named} alone={shown.length === 0} />}
     </AreaShell>
   );
 }

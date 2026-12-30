@@ -142,7 +142,7 @@ Each area and community with at least 10 sales of one kind of home has a page, a
 `/buildings/princess-tower` (`/ar/buildings/princess-tower` in Arabic) covers one building or project, and `/buildings` lists them all. They are finished files, like the area pages.
 
 - **Who gets one.** At least 30 sales in the last 12 months, with 10 or more of one kind of home. A building that falls below that loses its page at the next monthly update. The search still answers questions about it.
-- **Finding the rest.** The box on `/buildings` also finds every named building without a page, and opens its sales. Their names are one small file, `building-names.json` (`server/buildingNames.ts`), read only when someone searches.
+- **Finding the rest.** The box on `/buildings` also finds every named building without a page. It looks like the others in the list, with a median from 10 sales of one kind of home, and its row opens its own sales. Their names are one small file, `building-names.json` (`server/buildingNames.ts`), read only when someone searches.
 - **One naming standard for every building.** The rules are at the top of `server/projectGroups.ts`:
   1. The official name comes first and is never changed.
   2. A project the records name is used as it is. Every tower on a project's page opens its own sales.

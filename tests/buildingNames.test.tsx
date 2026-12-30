@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { ask } from "../server/ask";
+import { inOrder } from "../server/buildingPages";
 import { matchKey } from "../server/arabic/letters";
 import { getBuildings, loadSales, type BuildingPageIndex } from "../server/buildingDirectory";
 import { findNames } from "../server/buildingNames";
@@ -20,7 +21,7 @@ afterEach(() => setLanguage("en"));
 const names: BuildingNames = {
   areas: [["Palm Jumeirah", "نخلة جميرا"], ["JVC", "قرية جميرا الدائرية"]],
   buildings: [
-    { name: "Balqis Residence", arabicName: "بلقيس ريزيدنس", area: 0, sales: 14, at: ["palm-jumeirah", "balqis-residence"] },
+    { name: "Balqis Residence", arabicName: "بلقيس ريزيدنس", area: 0, sales: 14, at: ["palm-jumeirah", "balqis-residence"], main: { home: "2-bed apartments", arabicHome: "شقق بغرفتي نوم", median: 5_250_000 } },
     { name: "Al Basri", arabicName: "البصري", area: 0, sales: 6, ask: ["Al Basri", "البصري"], part: { slug: "shoreline-apartments", name: "Shoreline Apartments", arabicName: "شقق شورلاين" } },
     ...Array.from({ length: 25 }, (_, i) => ({ name: `Garden ${i}`, arabicName: `حديقة ${i}`, area: 1, sales: 3, at: ["jvc", `garden-${i}`] as [string, string] })),
   ],
@@ -64,10 +65,25 @@ describe("the search on the list of buildings", () => {
     expect(findNamed(names, matchKey("البصري")).map((item) => item.name)).toEqual(["Al Basri"]);
   });
 
+  it("looks like any other building: one link over the row, and a median only with enough sales", () => {
+    expect(show("balqis")).toContain("5.25M");
+    expect(show("balqis")).toContain("2-bed apartments");
+    const tower = show("al basri");
+    expect(tower).toMatch(/after:inset-0"><bdi>Al Basri/);
+    expect(tower).toContain("Too few similar sales for a median");
+    expect(tower).not.toContain("More buildings");
+  });
+
+  it("puts the exact name first", () => {
+    const tower = (name: string, sales: number, known: string) => ({ name, arabicName: name, area: 0, sales, known: [known, known] as [string, string] });
+    const list = { ...names, buildings: [tower("Al Shahla", 12, "Shoreline 16"), tower("Al Basri", 6, "Shoreline 1")] };
+    expect(findNamed(list, matchKey("shoreline 1")).map((item) => item.name)).toEqual(["Al Basri", "Al Shahla"]);
+  });
+
   it("shows no more than 20, and none before a search", () => {
-    expect(show("garden").match(/See its sales/g)).toHaveLength(20);
+    expect(show("garden").match(/<bdi>Garden \d+<\/bdi>/g)).toHaveLength(20);
     expect(show("garden")).toContain("Showing the first 20");
-    expect(show("")).not.toContain("Buildings without a page");
+    expect(show("")).not.toContain("named-heading");
   });
 
   it("says when there's none, and still helps when the names can't be read", () => {
@@ -109,7 +125,7 @@ describe("towers grouped into a project by us", () => {
     expect(knownNames("AL HASEER B7", "Palm Jumeirah")?.[0]).toBe("Shoreline 7");
     expect(knownNames("Al Hatimi", "Marsa Dubai")).toBeNull();
     const html = show("shoreline 5", { ...names, buildings: [{ name: "Al Hatimi", arabicName: "الحاتمي", area: 0, sales: 4, ask: ["Al Hatimi", null], known: ["Shoreline 5", "شورلاين 5"] }] });
-    expect(html).toContain("Also known as Shoreline 5");
+    expect(html).toMatch(/<bdi>Al Hatimi<\/bdi><\/a><span[^>]*> · <bdi>Shoreline 5<\/bdi>/);
   });
 });
 
@@ -121,6 +137,15 @@ describe("the old address of a tower that is now on its project's page", () => {
   });
   it("isn't guessed, and never leads to itself", () => {
     for (const path of ["/buildings/tower-one", "/buildings/sadaf", "/buildings/atlantis", "/areas/sadaf-7", "/buildings/"]) expect(towerPage(path, pages), path).toBeNull();
+  });
+});
+
+describe("the towers on a project's page", () => {
+  it("are in the order of their numbers, or else by sales", () => {
+    const order = (area: string, ...parts: [string, number][]) => inOrder(parts.map(([name, count]) => ({ name, count })), area).map(({ name }) => name);
+    expect(order("Palm Jumeirah", ["Al Nabat B8", 4], ["Al Habool", 5], ["Al Basri", 6])).toEqual(["Al Basri", "Al Nabat B8", "Al Habool"]);
+    expect(order("Marsa Dubai", ["Sadaf 10", 40], ["Sadaf 2", 1])).toEqual(["Sadaf 2", "Sadaf 10"]);
+    expect(order("Marsa Dubai", ["East", 1], ["West 2", 9])).toEqual(["West 2", "East"]);
   });
 });
 

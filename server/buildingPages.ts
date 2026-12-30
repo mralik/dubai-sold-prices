@@ -101,6 +101,13 @@ function questionsFor(place: BuildingPlace, ask: string | null, main: AreaHome |
   ].filter((text) => readsAs(text, place.key));
 }
 
+/** Numbered towers by their number, as people look for them. Others with the most sales first. */
+export function inOrder<Part extends { name: string; count: number }>(parts: Part[], area: string): Part[] {
+  const label = (part: Part) => knownNames(part.name, area)?.[0] ?? part.name;
+  const numbered = parts.every((part) => /\d/.test(label(part)));
+  return [...parts].sort((a, b) => (numbered ? label(a).localeCompare(label(b), "en", { numeric: true, sensitivity: "base", ignorePunctuation: true }) : 0) || b.count - a.count);
+}
+
 /** Buildings needed before one is compared with the middle of them. */
 const MIN_COMPARED = 20;
 
@@ -150,7 +157,7 @@ export async function buildBuildingPages(): Promise<BuildingPage[]> {
       main, mainYield: mainRent?.yield ?? null, comparison: compare(place, main, inArea.get(place.area) ?? []),
       latest: latestFirst(place.sales).slice(0, LATEST_SALES),
       trends: await trendsFor(homes, (home) => planFor(place.key, home.type, home.rooms), resolved),
-      rent, parts: place.parts.filter((part) => part.count > 0).sort((a, b) => b.count - a.count).map(({ key, name, count }) => {
+      rent, parts: inOrder(place.parts.filter((part) => part.count > 0), place.area).map(({ key, name, count }) => {
         const question = askableBuilding(key, name, place.areaName);
         const known = knownNames(name, place.area)?.[0];
         return { name, count, ...(question ? { ask: question } : {}), ...(known ? { known } : {}) };

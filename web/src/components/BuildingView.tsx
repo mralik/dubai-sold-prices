@@ -1,4 +1,5 @@
 import { ArrowLeftRight, Building2, ChevronRight, CornerDownRight, MapPin, ReceiptText, Scale, Tag } from "lucide-react";
+import { useState } from "react";
 import type { HomeStanding } from "../../../server/areaStanding";
 import type { BuildingPage } from "../../../server/buildingPages";
 import type { PageMeta } from "../api";
@@ -72,6 +73,31 @@ function LatestSales({ page }: { page: BuildingPage }) {
   );
 }
 
+/** The list starts short, so prices aren't pushed far down. Hidden towers stay in the page for search engines. */
+const FIRST_PARTS = 8;
+
+/** The towers of a project. Each opens its own sales. */
+function Parts({ page }: { page: BuildingPage }) {
+  const language = getLanguage();
+  const [all, setAll] = useState(false);
+  const long = page.parts.length > FIRST_PARTS + 2;
+  return (
+    <section className="card px-5 py-5 sm:px-7" aria-labelledby="parts-heading">
+      <h2 id="parts-heading" className="flex items-center gap-2 section-title"><Building2 className="size-4 text-ink-500" aria-hidden />{t("Buildings in this project")}</h2>
+      <ul className="mt-3 grid text-sm sm:grid-cols-2 sm:gap-x-10">
+        {page.parts.map((part, i) => (
+          <li key={part.name} hidden={long && !all && i >= FIRST_PARTS} className={`relative justify-between gap-4 border-t border-line/[0.06] py-2.5 ${long && !all && i >= FIRST_PARTS ? "" : "flex"}`}>
+            <span className="min-w-0">{part.ask ? <a href={askPath(part.ask, language)} className="focus-ring rounded font-semibold text-gulf-300 after:absolute after:inset-0 hover:text-gulf-400"><bdi>{part.name}</bdi></a> : <bdi className="text-ink-200">{part.name}</bdi>}{part.known && <span className="text-ink-400"> · <bdi>{part.known}</bdi></span>}</span>
+            <span className="shrink-0 whitespace-nowrap text-ink-400 tabular-nums">{salesCount(part.count)}</span>
+          </li>
+        ))}
+      </ul>
+      {long && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="focus-ring mt-1 rounded py-2 text-sm font-semibold text-gulf-300 hover:text-gulf-400">{all ? t("Show fewer") : t("Show all {count}", { count: page.parts.length })}</button>}
+      <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs text-ink-500">{t("Their sales are included in the figures on this page.")}{page.parts.some((part) => part.ask) && ` ${t("Choose one to see its own sales.")}`}{page.grouped && ` ${t("The official records list these towers without a project name, so this grouping is ours.")}`}</p>
+    </section>
+  );
+}
+
 export function BuildingView({ page, rentBuy, sales = null, standing, closest, meta }: { page: BuildingPage; rentBuy: string | null; sales?: [area: string, building: string] | null; standing: HomeStanding[]; closest: Record<string, string[]>; meta: PageMeta | null }) {
   const language = getLanguage();
   const line = comparisonLine(page);
@@ -90,10 +116,11 @@ export function BuildingView({ page, rentBuy, sales = null, standing, closest, m
         </div>
         <CopyLink />
       </div>
-      <SectionNav items={[page.main !== null && ["main-heading", t("Overview")], page.project?.state === "building" && ["construction-heading", t("Being built")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], ["latest-heading", t("Latest sales")],
+      <SectionNav items={[page.main !== null && ["main-heading", t("Overview")], page.parts.length > 0 && ["parts-heading", t("Buildings")], page.project?.state === "building" && ["construction-heading", t("Being built")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], ["latest-heading", t("Latest sales")],
         page.stock !== null && ["stock-heading", t("Number of homes")], page.trends.length > 0 && ["trends", t("By year")], page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")], page.service !== null && ["service-heading", t("Service charge")]]} />
       <Tiles page={page} />
       {priceQuestion && <ToolLink icon={Tag} href={priceStartPath(priceQuestion, language)}>{t("Check an asking price here")}</ToolLink>}
+      {page.parts.length > 0 && <Parts key={`parts-${page.slug}`} page={page} />}
       {page.project && <ConstructionCard project={page.project} />}
       {standing.length > 0 ? <BuildingStandingCard key={`standing-${page.slug}`} slug={page.slug} name={page.name} area={page.areaName} closest={closest} line={line && mainHome ? { home: mainHome, text: line } : null} homes={standing} /> : <Comparison page={page} />}
       {standing.length === 0 && mainHome && closest[mainHome] && (
@@ -107,15 +134,6 @@ export function BuildingView({ page, rentBuy, sales = null, standing, closest, m
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} service={page.service} />
       {page.service && <ServiceChargeCard service={page.service} />}
       {rentBuy && <RentBuyLink place={`building:${page.slug}`} home={rentBuy} />}
-      {page.parts.length > 0 && (
-        <section className="card px-5 py-5 sm:px-7" aria-labelledby="parts-heading">
-          <h2 id="parts-heading" className="flex items-center gap-2 section-title"><Building2 className="size-4 text-ink-500" aria-hidden />{t("Buildings in this project")}</h2>
-          <ul className="mt-3 grid text-sm sm:grid-cols-2 sm:gap-x-10">
-            {page.parts.map((part) => <li key={part.name} className="flex justify-between gap-4 border-t border-line/[0.06] py-2.5"><span className="min-w-0">{part.ask ? <a href={askPath(part.ask, language)} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400"><bdi>{part.name}</bdi></a> : <bdi className="text-ink-200">{part.name}</bdi>}{part.known && <span className="block text-xs text-ink-500">{t("Also known as {name}", { name: part.known })}</span>}</span><span className="shrink-0 whitespace-nowrap text-ink-400 tabular-nums">{salesCount(part.count)}</span></li>)}
-          </ul>
-          <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs text-ink-500">{t("Their sales are included in the figures on this page.")}{page.parts.some((part) => part.ask) && ` ${t("Choose one to see its own sales.")}`}{page.grouped && ` ${t("The official records list these towers without a project name, so this grouping is ours.")}`}</p>
-        </section>
-      )}
       {page.questions.length > 0 && (
         <section aria-labelledby="ask-heading">
           <h2 id="ask-heading" className="section-title">{t("Ask more about this building")}</h2>
