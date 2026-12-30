@@ -1,8 +1,8 @@
 // Sorts buildings for a home and a budget, as findArea.ts sorts areas: past sales only, no score.
 // The figures are in a file of their own, loaded when someone asks for buildings.
 
-import { PRICE_STEP, salesBetween, unpackFits, type FitArea, type FitBuilding, type FitHome, type FitSide, type PackedFits } from "../../server/buildingFitRows";
-import type { Order, Wish } from "./findArea";
+import { lowestPriced, matchBuildings, PRICE_STEP, unpackFits, type FitArea, type FitBuilding, type FitMatch, type FitWish, type PackedFits } from "../../server/buildingFitRows";
+import type { Wish } from "./findArea";
 
 let file: Promise<FitBuilding[]> | null = null;
 export function loadBuildingFits(): Promise<FitBuilding[]> {
@@ -16,30 +16,15 @@ export function loadBuildingFits(): Promise<FitBuilding[]> {
   return file;
 }
 
-export interface BuildingMatch { building: FitBuilding; home: FitHome; side: FitSide; /** Sales up to the counted budget. */ within: number }
-
-/** Sales are counted in steps of AED 10,000, so AED 1,205,000 counts those up to AED 1.2M. */
-export const countedBudget = (budget: number): number => Math.floor(budget / PRICE_STEP) * PRICE_STEP;
-
-const inArea = (building: FitBuilding, area: string) => !area || building.areas.some(({ slug }) => slug === area);
-const homeIn = (building: FitBuilding, { goal, home, status }: Pick<Wish, "goal" | "home" | "status">) => {
-  const found = building.homes.find(({ id }) => id === home);
-  const side = found?.[status];
-  return found && side && (goal !== "let" || found.yield !== null) ? { found, side } : null;
-};
+const inArea = (buildings: FitBuilding[], area: string) => (area ? buildings.filter(({ areas }) => areas.some(({ slug }) => slug === area)) : buildings);
+const fitWish = ({ goal, home, status, budget, order }: Wish): FitWish => ({ home, status, from: null, to: budget, order, needsYield: goal === "let" });
 
 /** Buildings whose usual price for this home is within the budget. `area` is a page's address, or "" for all of Dubai. */
-export function findBuildings(buildings: FitBuilding[], wish: Wish, area: string): BuildingMatch[] {
-  const value: Record<Order, (match: BuildingMatch) => number> = { choice: (match) => match.within, yield: (match) => match.home.yield ?? 0, price: (match) => -match.side.median, space: (match) => match.side.size };
-  return buildings.flatMap((building): BuildingMatch[] => {
-    const having = inArea(building, area) ? homeIn(building, wish) : null;
-    return having && having.side.median <= wish.budget ? [{ building, home: having.found, side: having.side, within: salesBetween(having.side.steps, null, countedBudget(wish.budget)) }] : [];
-  }).sort((a, b) => value[wish.order](b) - value[wish.order](a) || b.within - a.within || a.building.name.localeCompare(b.building.name));
-}
+export const findBuildings = (buildings: FitBuilding[], wish: Wish, area: string): FitMatch[] => matchBuildings(inArea(buildings, area), fitWish(wish));
 
 /** The lowest usual price for this home in the area, rounded up. Null when no building there has enough sales of it. */
 export function lowestInBuildings(buildings: FitBuilding[], wish: Wish, area: string): number | null {
-  const [first] = findBuildings(buildings, { ...wish, budget: Number.MAX_SAFE_INTEGER, order: "price" }, area);
+  const [first] = lowestPriced(inArea(buildings, area), fitWish(wish));
   return first ? Math.ceil(first.side.median / PRICE_STEP) * PRICE_STEP : null;
 }
 

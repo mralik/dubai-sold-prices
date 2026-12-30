@@ -5,7 +5,7 @@
 import { percentile } from "./aggregate";
 import { getAreaPages } from "./areaPages";
 import { askableBuilding, getBuildings } from "./buildingDirectory";
-import { countSteps, packFits, type FitArea, type FitBuilding, type FitHome, type FitSide, type PackedFits } from "./buildingFitRows";
+import { countPrices, packFits, type FitArea, type FitBuilding, type FitHome, type FitSide, type PackedFits } from "./buildingFitRows";
 import { getBuildingPages } from "./buildingPages";
 import { COMMUNITIES } from "./communities";
 import { query } from "./database";
@@ -18,7 +18,7 @@ const middle = (values: number[]) => Math.round(percentile([...values].sort((a, 
 function sideFrom(sales: FitSale[]): FitSide | null {
   if (sales.length < LOW_SAMPLE_THRESHOLD) return null;
   const prices = sales.map((sale) => sale.price_aed);
-  return { count: sales.length, median: middle(prices), size: middle(sales.map((sale) => sale.size_sqft)), steps: countSteps(prices) };
+  return { count: sales.length, median: middle(prices), size: middle(sales.map((sale) => sale.size_sqft)), prices: countPrices(prices) };
 }
 
 export async function findFits(): Promise<FitBuilding[]> {

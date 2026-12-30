@@ -3,14 +3,14 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ask } from "../server/ask";
 import { packedFits } from "../server/buildingFitData";
 import { getBuildings } from "../server/buildingDirectory";
-import { countSteps, packFits, salesBetween, unpackFits, type FitBuilding } from "../server/buildingFitRows";
+import { countPrices, packFits, salesBetween, unpackFits, type FitBuilding } from "../server/buildingFitRows";
 import { getBuildingPages } from "../server/buildingPages";
 import { findData } from "../server/findArea";
 import { BuildingMatches } from "../web/src/components/BuildingMatches";
 import { BudgetCard } from "../web/src/components/BudgetCard";
 import { buildingHomes, readFindAddress } from "../web/src/components/FindView";
 import type { Wish } from "../web/src/findArea";
-import { areasWithBuildings, countedBudget, findBuildings, lowestInBuildings } from "../web/src/findBuildings";
+import { areasWithBuildings, findBuildings, lowestInBuildings } from "../web/src/findBuildings";
 import { setLanguage } from "../web/src/language";
 
 afterEach(() => setLanguage("en"));
@@ -24,7 +24,7 @@ const building = (slug: string, prices: number[], more: { yearly?: number | null
   const area = more.area ?? "jvc";
   return {
     slug, name: slug.toUpperCase(), arabicName: slug, ask: slug, sales: prices.length, service: null, areas: [{ place: `area:${area}`, slug: area, name: area.toUpperCase(), arabicName: area }],
-    homes: [{ id: "apartment-1", ready: { count: prices.length, median: sorted[Math.floor(sorted.length / 2)]!, size: more.size ?? 700, steps: countSteps(prices) }, offPlan: null, yield: more.yearly ?? null }],
+    homes: [{ id: "apartment-1", ready: { count: prices.length, median: sorted[Math.floor(sorted.length / 2)]!, size: more.size ?? 700, prices: countPrices(prices) }, offPlan: null, yield: more.yearly ?? null }],
   };
 };
 const slugs = (buildings: FitBuilding[], more: Partial<Wish> = {}, area = "") => findBuildings(buildings, wish(more), area).map((match) => match.building.slug);
@@ -48,9 +48,9 @@ describe("the prepared figures", () => {
     const places = new Map((await getBuildings()).map((place) => [place.slug, place]));
     for (const { slug, homes } of fits) for (const { id, ready } of homes) if (ready) {
       const prices = places.get(slug)!.sales.filter((sale) => `${sale.property_type}-${sale.rooms}` === id && sale.registration === "ready").map((sale) => sale.price_aed);
-      for (const limit of [Math.ceil(ready.median / 10_000) * 10_000, Math.floor(ready.median / 10_000) * 10_000]) {
-        expect(salesBetween(ready.steps, null, limit)).toBe(prices.filter((price) => price <= limit).length);
-        expect(salesBetween(ready.steps, limit, null)).toBe(prices.filter((price) => price >= limit).length);
+      for (const limit of [ready.median, ready.median - 1, Math.ceil(ready.median / 10_000) * 10_000, prices[0]!, prices.at(-1)!]) {
+        expect(salesBetween(ready.prices, null, limit)).toBe(prices.filter((price) => price <= limit).length);
+        expect(salesBetween(ready.prices, limit, null)).toBe(prices.filter((price) => price >= limit).length);
       }
     }
   });
@@ -79,10 +79,16 @@ describe("finding buildings", () => {
     expect(areasWithBuildings(list).map(({ slug }) => slug)).toEqual(["jlt", "jvc"]);
   });
 
-  it("says which price it counted up to", () => {
-    expect(countedBudget(1_205_000)).toBe(1_200_000);
+  it("puts equal ones in one order: the larger share, then the name", () => {
+    const list = [building("z", [...many(900_000, 12), 2_000_000]), building("c", many(900_000, 12)), building("b", many(900_000, 12))];
+    expect(slugs(list)).toEqual(["b", "c", "z"]);
+    expect(slugs([...list].reverse())).toEqual(["b", "c", "z"]);
+  });
+
+  it("counts up to the exact budget, and says so", () => {
     const html = renderToStaticMarkup(<BuildingMatches buildings={[building("a", [...many(900_000, 11), 1_204_000])]} failed={false} wish={wish({ budget: 1_205_000 })} area="" homeName="" invalid={false} onRetry={() => {}} onBudget={() => {}} />);
-    expect(html).toContain("11 of 12 sales");
+    expect(html).toContain("1,205,000 or less: 12 of 12 sales");
+    expect(renderToStaticMarkup(<BuildingMatches buildings={[building("a", [...many(900_000, 11), 1_204_000])]} failed={false} wish={wish({ budget: 1_203_999 })} area="" homeName="" invalid={false} onRetry={() => {}} onBudget={() => {}} />)).toContain("1,203,999 or less: 11 of 12 sales");
     expect(html).toContain("Based on only 12 sales");
   });
 
@@ -120,8 +126,14 @@ describe("asking for buildings", () => {
   });
 
   it("counts the same buildings as the page that finds them", async () => {
-    const { budget } = await ask("Which buildings in Dubai Marina have 1-beds under 2M?");
-    expect(budget!.matching).toBe(findBuildings(fits, wish({ budget: 2_000_000 }), budget!.area!).length);
+    const usual = fits.flatMap((item) => item.homes).filter((home) => home.id === "apartment-1" && home.ready).map((home) => home.ready!.median);
+    for (const price of [2_000_000, 1_975_000, 2_345_678, ...usual, ...usual.map((value) => value - 1)]) {
+      const { budget, warnings } = await ask(`Which buildings in Dubai Marina have 1-beds under ${price.toLocaleString("en-US")}?`);
+      const found = findBuildings(fits, wish({ budget: price }), "dubai-marina");
+      expect(budget).toMatchObject({ budget: price, matching: found.length });
+      if (found.length) expect(budget!.rows.map((row) => [row.name, row.within])).toEqual(found.slice(0, 10).map((match) => [match.building.name, match.within]));
+      expect(warnings.join(" ")).not.toContain("steps");
+    }
   });
 
   it("asks for the bedrooms, and won't drop a size", async () => {

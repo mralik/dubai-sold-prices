@@ -209,7 +209,7 @@ export const askedAs = ({ from, to }: Limits, format: (value: number) => string 
   (from !== null && to !== null ? `between ${format(from)} and ${format(to)}` : from !== null ? `over ${format(from)}` : `under ${format(to!)}`);
 
 /** Limits moved to the steps the table counts in, and a note when that changes them. */
-export function toSteps({ from, to }: Limits): { limits: Limits; warnings: string[] } {
+function toSteps({ from, to }: Limits): { limits: Limits; warnings: string[] } {
   const limits = { from: from === null ? null : Math.ceil(from / PRICE_STEP) * PRICE_STEP, to: to === null ? null : Math.floor(to / PRICE_STEP) * PRICE_STEP };
   // A range inside one step, such as 1,001,000 to 1,009,000.
   if (limits.from !== null && limits.to !== null && limits.from > limits.to) limits.from = limits.to;

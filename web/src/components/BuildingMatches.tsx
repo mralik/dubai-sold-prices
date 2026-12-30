@@ -1,9 +1,10 @@
 import { ArrowLeftRight, Check, ChevronRight, ConciergeBell, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import type { FitBuilding } from "../../../server/buildingFitRows";
+import type { FitBuilding, FitMatch } from "../../../server/buildingFitRows";
 import { buildingPath, compareBuildingsPath } from "../areaRoute";
+import { budgetPrice } from "../budget";
 import type { Wish } from "../findArea";
-import { countedBudget, findBuildings, lowestInBuildings, type BuildingMatch } from "../findBuildings";
+import { findBuildings, lowestInBuildings } from "../findBuildings";
 import { aed, dirhams, dirhamsExact, keepAmounts, num, salesCount } from "../format";
 import { getLanguage, t } from "../language";
 
@@ -11,7 +12,7 @@ const FIRST_ROWS = 6;
 /** Below this many sales, the card says the figures could shift. */
 const FEW_SALES = 20;
 
-function BuildingCard({ match, rank, wish }: { match: BuildingMatch; rank: number; wish: Wish }) {
+function BuildingCard({ match, rank, wish }: { match: FitMatch; rank: number; wish: Wish }) {
   const { building, home, side, within } = match;
   const language = getLanguage();
   const name = (item: { name: string; arabicName: string }) => (language === "ar" ? item.arabicName : item.name);
@@ -33,7 +34,7 @@ function BuildingCard({ match, rank, wish }: { match: BuildingMatch; rank: numbe
         {figures.map(([label, value]) => <div key={label}><dt className="text-xs text-ink-400">{label}</dt><dd className="mt-0.5 text-lg font-bold whitespace-nowrap text-ink-100 tabular-nums"><bdi>{value}</bdi></dd></div>)}
       </dl>
       <ul className="mt-4 space-y-1.5 border-t border-line/[0.06] pt-4 text-sm leading-relaxed text-ink-300">
-        <li className="flex gap-2"><Check className="mt-1 size-4 shrink-0 text-gulf-300" aria-hidden /><span>{keepAmounts(t("Sold for {price} or less: {part} of {sales}.", { price: aed(countedBudget(wish.budget)), part: num(within), sales: salesCount(side.count) }))}</span></li>
+        <li className="flex gap-2"><Check className="mt-1 size-4 shrink-0 text-gulf-300" aria-hidden /><span>{keepAmounts(t("Sold for {price} or less: {part} of {sales}.", { price: budgetPrice(wish.budget), part: num(within), sales: salesCount(side.count) }))}</span></li>
         {service && <li className="flex gap-2"><ConciergeBell className="mt-1 size-4 shrink-0 text-ink-500" aria-hidden /><span>{keepAmounts(t("Service charge in {year}: {rate} per sq ft a year.", { year: service.year, rate: dirhamsExact(service.rate) }))}</span></li>}
         {side.count < FEW_SALES && <li className="flex gap-2"><TriangleAlert className="mt-1 size-4 shrink-0 text-gold-300" aria-hidden /><span><span className="sr-only">{t("Keep in mind:")} </span>{t("Based on only {deals}, so the figures could shift.", { deals: salesCount(side.count) })}</span></li>}
       </ul>
