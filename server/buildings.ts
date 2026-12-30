@@ -11,6 +11,7 @@ import { query } from "./database";
 import { DATA_MODE } from "./dataMode";
 import { displayName } from "./displayName";
 import { addMonths, type QueryPlan } from "./plan";
+import { PROJECT_GROUPS } from "./projectGroups";
 import { generateSales, type SaleRecord } from "./sampleData";
 import { editDistance } from "./spelling";
 
@@ -119,6 +120,10 @@ const BUILDINGS: Building[] = loadIndex().map(([name, area]) => ({ name, area, n
 const byKey = new Map(BUILDINGS.map((building) => [building.key, building]));
 const byNorm = new Map<string, Building[]>();
 for (const building of BUILDINGS) byNorm.set(building.norm, [...(byNorm.get(building.norm) ?? []), building]);
+for (const { name, area, aliases } of PROJECT_GROUPS) {
+  const group = byKey.get(buildingKey(name, area));
+  if (group) for (const alias of aliases.map(normalizeName)) if (!byNorm.has(alias)) byNorm.set(alias, [group]);
+}
 const LONGEST_NAME = BUILDINGS.reduce((max, building) => Math.max(max, building.norm.split(" ").length), 0);
 
 export const canonicalBuilding = (key: string): string | null => (byKey.has(key) ? key : null);

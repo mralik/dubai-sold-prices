@@ -5,11 +5,12 @@
 
 import { arabicPlace } from "./arabic/names";
 import { AREAS } from "./areas";
-import { buildingName, buildingSlugIsShared, normalizeName } from "./buildings";
+import { buildingKey, buildingName, buildingSlugIsShared, normalizeName } from "./buildings";
 import { COMMUNITIES } from "./communities";
 import { query } from "./database";
 import { demoPlan } from "./demoPlanner";
 import { displayName } from "./displayName";
+import { PROJECT_GROUPS } from "./projectGroups";
 import type { SaleRecord } from "./sampleData";
 import { slugFor } from "./slug";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
@@ -52,7 +53,7 @@ const hasEnoughAlike = (sales: BuildingSale[]) => {
   return Math.max(0, ...counts.values()) >= LOW_SAMPLE_THRESHOLD;
 };
 
-async function loadSales(): Promise<Map<string, BuildingSale[]>> {
+export async function loadSales(): Promise<Map<string, BuildingSale[]>> {
   const found = new Map<string, BuildingSale[]>();
   for (const row of await query<{ building: string; data: string }>("SELECT building, data\nFROM building_sales")) {
     const list = found.get(row.building) ?? [];
@@ -95,6 +96,12 @@ export async function findBuildings(): Promise<BuildingPlace[]> {
         slug: buildingSlugIsShared(key) ? `${plain}-${slugFor(areaName)}` : plain,
         page: plain !== "" && sales.length >= MIN_PAGE_SALES && hasEnoughAlike(sales) && !communities.has(normalizeName(name)),
       });
+    }
+    // Every tower of a project we grouped ourselves is named, however few its sales.
+    for (const group of PROJECT_GROUPS.filter((item) => item.area === area)) {
+      const whole = kept.find(({ key }) => key === buildingKey(group.name, area));
+      const towers = new Set(group.buildings.map(normalizeName));
+      if (whole) whole.parts = buildings.filter(({ key }) => towers.has(key.slice(0, key.indexOf("|")))).map(({ key, name, sales }) => ({ key, name, count: sales.length }));
     }
     places.push(...kept.filter(({ page }) => page).map(({ ids: _ids, page: _page, ...place }) => place));
   }

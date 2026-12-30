@@ -7,6 +7,7 @@ import { areaData } from "./areaData";
 import { buildingData } from "./buildingData";
 import { compareData } from "./compareAreas";
 import { findData } from "./findArea";
+import { buildingNames } from "./buildingNames";
 import { salesData, salesFile } from "./salesRecords";
 import { aboutData, legalData } from "./aboutData";
 import { marketData } from "./market";
@@ -37,6 +38,7 @@ app.get("/api/buildings/:slug?", async (c) => {
 app.get("/api/rent-or-buy", async (c) => c.json(await rentBuyData(c.req.query("lang") === "ar" ? "ar" : "en")));
 
 app.get("/api/sales", async (c) => c.json(await salesData(c.req.query("lang") === "ar" ? "ar" : "en")));
+app.get("/building-names.json", async (c) => c.json(await buildingNames()));
 app.get("/records/:file{[a-z0-9-]+\\.json}", async (c) => {
   const file = await salesFile(c.req.param("file").replace(/\.json$/, ""));
   return file ? c.json(file) : c.notFound();

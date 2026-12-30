@@ -17,6 +17,7 @@ import { compareData } from "../server/compareAreas";
 import { findData } from "../server/findArea";
 import type { AskResult } from "../server/ask";
 import { READY_ANSWERS } from "../web/src/api";
+import { buildingNames } from "../server/buildingNames";
 import { salesData, salesFile, salesSlugs } from "../server/salesRecords";
 import { loadMarket, marketData } from "../server/market";
 import { rentBuyData } from "../server/rentOrBuy";
@@ -133,6 +134,10 @@ mkdirSync(new URL("records/", dist), { recursive: true });
 const recordPlaces = await salesSlugs();
 for (const slug of recordPlaces) writeFileSync(new URL(`records/${slug}.json`, dist), JSON.stringify(await salesFile(slug)));
 console.log(`Wrote the sales of ${recordPlaces.length} places for the sales page.`);
+// Buildings without a page of their own, for the box on the list of buildings.
+const names = await buildingNames();
+writeFileSync(new URL("building-names.json", dist), JSON.stringify(names));
+console.log(`Wrote the names of ${names.rows.length} more buildings for the search on the buildings page.`);
 // The home page shows the newest month, so its date is the data's.
 const homeDate = datePage(datesBefore, dates, "/", await pageMeta(), today);
 const addresses = [{ en: "/", ar: "/ar", date: homeDate }, ...sets.flatMap(({ slugs: names, path }) => names.map((slug) => {

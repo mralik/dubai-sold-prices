@@ -1,3 +1,4 @@
+import { PROJECT_GROUPS } from "../server/projectGroups";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -201,6 +202,8 @@ async function main() {
     // Buildings: by building name, by project, and a villa project, which has no building names.
     const buildingCases = [
       { question: "2-bed apartments in Princess Tower", where: "lower(building_name)='princess tower' AND area_name_en='Marsa Dubai' AND rooms='2' AND property_type='apartment'" },
+      // Its towers have no project in the records, so this counts them by their own names (server/projectGroups.ts).
+      ...PROJECT_GROUPS.map((group) => ({ question: `2-bed apartments in ${group.name}`, where: `area_name_en=${sqlString(group.area)} AND lower(building_name) IN (${group.buildings.map(sqlString).join(", ")}) AND rooms='2' AND property_type='apartment'` })),
       { question: "Ready studios in Sobha Hartland Greens Phase III 2", where: "lower(building_name)='sobha hartland greens - phase iii - 2' AND rooms='studio' AND registration='ready'" },
       { question: "Azizi Venice 14 studio", where: "lower(project_name)='azizi venice 14' AND rooms='studio'" },
       { question: "DAMAC Islands 2 Cuba villas", where: "project_name ILIKE 'DAMAC ISLANDS 2 - CUBA' AND property_type='villa'" },

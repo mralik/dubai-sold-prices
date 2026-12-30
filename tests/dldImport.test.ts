@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -50,5 +50,26 @@ describe("DLD fixture import", () => {
       const [stackedTownhouse] = await rows(db, `SELECT property_type FROM read_parquet(${sqlString(output)}) WHERE transaction_id='T032'`);
       expect(stackedTownhouse?.property_type).toBe("apartment");
     });
+  });
+
+  it("names the project of a tower we group, only in its area and where the records leave it blank", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "dld-import-"));
+    tempDirs.push(dir);
+    const [header, first] = (await readFile(resolve("tests/fixtures/dld_transactions.csv"), "utf8")).split(/\r?\n/) as [string, string];
+    const columns = header.split(",");
+    const row = (values: Record<string, string>) => columns.map((name, i) => values[name] ?? first.split(",")[i]!).join(",") + `,${values.building_name_en}`;
+    const input = join(dir, "towers.csv");
+    const palm = { area_name_en: "Palm Jumeirah", project_name_en: "" };
+    await writeFile(input, [`${header},building_name_en`,
+      row({ ...palm, transaction_id: "A", building_name_en: "Al Basri" }),
+      row({ ...palm, transaction_id: "B", building_name_en: "AL HASEER B7" }),
+      row({ ...palm, transaction_id: "C", building_name_en: "PACIFIC" }),
+      row({ ...palm, transaction_id: "D", building_name_en: "Al Basri", project_name_en: "Another project" }),
+      row({ ...palm, transaction_id: "E", building_name_en: "Al Basri", area_name_en: "Al Furjan" }),
+    ].join("\n"));
+    const output = join(dir, "sales.parquet");
+    await importDldCsv(input, output, { from: "2026-09", to: "2026-09" }, { buildings: true });
+    const found = await withDuckDb((db) => rows(db, `SELECT transaction_id AS id, project_name AS project FROM read_parquet(${sqlString(output)}) ORDER BY 1`));
+    expect(found.map(({ id, project }) => `${id}: ${project}`)).toEqual(["A: Shoreline Apartments", "B: Shoreline Apartments", "C: Unspecified project", "D: Another project", "E: Unspecified project"]);
   });
 });

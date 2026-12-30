@@ -107,9 +107,9 @@ export function salesLinks(): Promise<Map<string, [area: string, building: strin
   }));
 }
 
-async function findLinks() {
-  const expected = new Map((await getBuildings()).map((building) => [building.slug, new Set(building.sales.map((sale) => sale.transaction_id))]));
-  const result = new Map<string, [string, string]>();
+/** For each building on the sales page: the places that list it, and the sales they show. */
+export async function salesListings(): Promise<{ area: string; slug: string; page?: string; ids: string[] }[]> {
+  const result: { area: string; slug: string; page?: string; ids: string[] }[] = [];
   for (const area of await salesSlugs()) {
     const file = (await salesFile(area))!;
     const listed = new Map<string, string[]>();
@@ -121,11 +121,17 @@ async function findLinks() {
         else listed.set(slug, [sale[0]]);
       }
     }
-    for (const { slug, page } of file.projects) {
-      const ids = page && !result.has(page) ? expected.get(page) : undefined;
-      const here = listed.get(slug);
-      if (ids && here?.length === ids.size && here.every((id) => ids.has(id))) result.set(page!, [area, slug]);
-    }
+    for (const { slug, page } of file.projects) result.push({ area, slug, ...(page ? { page } : {}), ids: listed.get(slug) ?? [] });
+  }
+  return result;
+}
+
+async function findLinks() {
+  const expected = new Map((await getBuildings()).map((building) => [building.slug, new Set(building.sales.map((sale) => sale.transaction_id))]));
+  const result = new Map<string, [string, string]>();
+  for (const { area, slug, page, ids: here } of await salesListings()) {
+    const ids = page && !result.has(page) ? expected.get(page) : undefined;
+    if (ids && here.length === ids.size && here.every((id) => ids.has(id))) result.set(page!, [area, slug]);
   }
   return result;
 }

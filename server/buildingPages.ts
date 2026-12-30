@@ -11,6 +11,7 @@ import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
 import type { ResolvedPlace } from "./placeLabels";
 import type { QueryPlan } from "./plan";
+import { isProjectGroup } from "./projectGroups";
 import { loadBuildingHomes, salesPer100 } from "./buildingHomes";
 import type { HomesFigures } from "./homeCounts";
 import { officialProject, type OfficialFigures } from "./officialProjects";
@@ -52,6 +53,8 @@ export interface BuildingPage extends BuildingLink {
   trends: AreaPage["trends"];
   rent: AreaPage["rent"];
   parts: { name: string; count: number }[];
+  /** True when the official records don't name the project, and we grouped its towers (server/projectGroups.ts). */
+  grouped?: true;
   /** Buildings in the same area with the closest price per sq ft for the same home. */
   others: BuildingLink[];
   questions: string[];
@@ -135,6 +138,7 @@ export async function buildBuildingPages(): Promise<BuildingPage[]> {
     const mainRent = rent?.rows.find((row) => row.type === main?.type && row.rooms === main.rooms);
     const offPlan = sideOf(place.sales.filter((sale) => sale.registration === "off-plan")).count;
     const areaPage = areaPageOf(place.area);
+    const grouped = isProjectGroup(place.name, place.area);
     pages.push({
       ...linkTo(place), area: place.area,
       areaName: areaPage?.name ?? place.areaName, arabicAreaName: areaPage?.arabicName ?? arabicPlace(place.areaName), areaPage,
@@ -147,7 +151,8 @@ export async function buildBuildingPages(): Promise<BuildingPage[]> {
       main, mainYield: mainRent?.yield ?? null, comparison: compare(place, main, inArea.get(place.area) ?? []),
       latest: latestFirst(place.sales).slice(0, LATEST_SALES),
       trends: await trendsFor(homes, (home) => planFor(place.key, home.type, home.rooms), resolved),
-      rent, parts: place.parts.filter((part) => part.count > 0).sort((a, b) => b.count - a.count).slice(0, MAX_PARTS).map(({ name, count }) => ({ name, count })),
+      rent, parts: place.parts.filter((part) => part.count > 0).sort((a, b) => b.count - a.count).slice(0, grouped ? undefined : MAX_PARTS).map(({ name, count }) => ({ name, count })),
+      ...(grouped ? { grouped: true as const } : {}),
       stock: stockOf(place.key, place.sales.length - offPlan),
       others: [], questions: questionsFor(place, ask, main, mainRent?.yield != null, mainRent?.new.rent ?? null),
     });

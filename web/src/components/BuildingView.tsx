@@ -113,7 +113,7 @@ export function BuildingView({ page, rentBuy, sales = null, standing, closest, m
           <ul className="mt-3 grid text-sm sm:grid-cols-2 sm:gap-x-10">
             {page.parts.map((part) => <li key={part.name} className="flex justify-between gap-4 border-t border-line/[0.06] py-2.5"><bdi className="min-w-0 text-ink-200">{part.name}</bdi><span className="shrink-0 whitespace-nowrap text-ink-400 tabular-nums">{salesCount(part.count)}</span></li>)}
           </ul>
-          <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs text-ink-500">{t("Their sales are included in the figures on this page.")}</p>
+          <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs text-ink-500">{t("Their sales are included in the figures on this page.")}{page.grouped && ` ${t("The official records list these towers without a project name, so we group them under the name people use.")}`}</p>
         </section>
       )}
       {page.questions.length > 0 && (

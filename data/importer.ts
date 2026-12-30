@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { DLD_MAPPING as m } from "./dldMapping";
 import { rows, sqlIdentifier as q, sqlString as s, withDuckDb } from "./duckdb";
+import { PROJECT_GROUPS } from "../server/projectGroups";
 import { inspectCsv } from "./inspect";
 
 export interface ImportResult {
@@ -68,6 +69,11 @@ export async function importDldCsv(inputFile: string, outputFile: string, reques
     const roomsExpr = `CASE WHEN ${roomsRaw}='studio' THEN 'studio' WHEN regexp_matches(${roomsRaw}, '(^|[^0-9])1([^0-9]|$)') THEN '1' WHEN regexp_matches(${roomsRaw}, '(^|[^0-9])2([^0-9]|$)') THEN '2' WHEN regexp_matches(${roomsRaw}, '(^|[^0-9])3([^0-9]|$)') THEN '3' WHEN regexp_matches(${roomsRaw}, '(^|[^0-9])4([^0-9]|$)') THEN '4' WHEN regexp_matches(${roomsRaw}, '(^|[^0-9])([5-9]|[1-9][0-9])([^0-9]|$)') THEN '5+' WHEN ${propertyRaw}='villa' THEN 'unknown' END`;
     const registrationExpr = `CASE WHEN ${registrationRaw} IN ('off-plan','off plan','off-plan properties','initial sale') THEN 'off-plan' WHEN ${registrationRaw} IN ('ready','existing properties','secondary','resale') THEN 'ready' END`;
 
+    // Some towers have no project in the records, though people know them by one (server/projectGroups.ts).
+    const grouped = inspection.columns.some((column) => column.column_name === BUILDING_COLUMN)
+      ? PROJECT_GROUPS.map((group) => ` WHEN ${value(m.area)}=${s(group.area)} AND lower(${value(BUILDING_COLUMN)}) IN (${group.buildings.map(s).join(", ")}) THEN ${s(group.name)}`).join("") : "";
+    const project = `CASE WHEN coalesce(${value(m.project)}, '') <> '' THEN ${value(m.project)}${grouped} ELSE 'Unspecified project' END`;
+
     const normalized = `
       WITH base AS (
         SELECT *, ${date} AS parsed_date, ${price} AS parsed_price, ${sizeSqm} AS parsed_size_sqm,
@@ -109,7 +115,7 @@ export async function importDldCsv(inputFile: string, outputFile: string, reques
           strftime(parsed_date, '%Y-%m-%d') AS instance_date,
           ${value(m.area)} AS area_name_en,
           coalesce(nullif(${value(m.masterProject)}, ''), 'Unspecified community') AS master_project,
-          coalesce(nullif(${value(m.project)}, ''), 'Unspecified project') AS project_name,
+          ${project} AS project_name,
           normalized_type AS property_type,
           normalized_rooms AS rooms,
           normalized_registration AS registration,
