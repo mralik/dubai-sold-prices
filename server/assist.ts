@@ -10,6 +10,7 @@ import { DATA_INFO } from "./dataMode";
 import { MAX_SIDES } from "./limits";
 import { demoPlan, explicitDetails, placeSpans, unusedPhrases } from "./demoPlanner";
 import { hasArabic } from "./arabic/letters";
+import { readArabic } from "./arabic/read";
 import { monthLongLabel, type QueryPlan } from "./plan";
 
 export const ASSIST_MODEL = "@cf/openai/gpt-oss-20b";
@@ -134,6 +135,12 @@ export type Assisted =
   /** No usable reply. `retry` when the model couldn't be reached, so asking again might work. */
   | { kind: "none"; retry: boolean };
 
+/** The visitor's Arabic with its places hidden, or null when code can't be sure that all of them are. */
+function hiddenArabic(original: string, places: string[]): string | null {
+  const hidden = readArabic(original)?.hidePlaces(places) ?? null;
+  return hidden !== null && placeSpans(readArabic(hidden)?.english ?? hidden).length === 0 ? hidden : null;
+}
+
 /** Asks the model to read a question. `original` is what the visitor typed, which may be Arabic. */
 export async function assist(question: string, original: string): Promise<Assisted> {
   if (!assistant) return { kind: "none", retry: false };
@@ -146,7 +153,9 @@ export async function assist(question: string, original: string): Promise<Assist
   const typed = hasArabic(original) ? [] : placeSpans(original);
   const [source, at] = typed.length === spans.length && !hasArabic(original) ? [original, typed] : [question, spans];
   const hidden = [...at.entries()].reverse().reduce((text, [i, { start, end }]) => `${text.slice(0, start)}PLACE${i + 1}${text.slice(end)}`, source);
-  const content = hasArabic(original) ? `Arabic question: ${original}\nRough word-by-word English: ${hidden}` : `Question: ${hidden}`;
+  // The privacy page says known place names are taken out first, so Arabic that may still have one isn't sent.
+  const arabic = hasArabic(original) ? hiddenArabic(original, places) : null;
+  const content = !hasArabic(original) ? `Question: ${hidden}` : `${arabic === null ? "" : `Arabic question: ${arabic}\n`}Rough word-by-word English: ${hidden}`;
 
   let reply: unknown;
   let timer: ReturnType<typeof setTimeout> | undefined;

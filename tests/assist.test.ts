@@ -122,15 +122,37 @@ describe("AI backup", () => {
     expect((await asked).planner).toMatchObject({ mode: "demo", retry: true });
   });
 
-  it("answers in Arabic, and sends the visitor's own Arabic", async () => {
+  it("answers in Arabic, and sends the visitor's own Arabic without the place", async () => {
     const run = model(replyWith({ trend: "month" }));
     const question = "هل راحت هيبة قرية جميرا الدائرية؟";
     const result = await ask(question, "ar");
-    expect(sent(run)).toContain(question);
+    expect(sent(run)).toContain("Arabic question: هل راحت هيبة PLACE1؟\n");
+    expect(sent(run)).not.toMatch(/جميرا|JVC|jumeirah/i);
     expect(result.plan).toMatchObject({ areas: [JVC], groupBy: "month" });
     expect(result.warnings.join(" ")).toContain("ساعد نموذج ذكاء اصطناعي");
     model(replyWith({ answerable: false }));
     expect((await ask(question, "ar")).unsupported).toBe("لا تجيب سجلات البيع والإيجار عن هذا السؤال.");
+  });
+});
+
+describe("place names in an Arabic question", () => {
+  const contentFor = async (question: string) => {
+    const run = model(replyWith({}));
+    await ask(question, "ar");
+    expect(run, question).toHaveBeenCalledTimes(1);
+    return sent(run);
+  };
+
+  it.each([
+    ["with a letter joined on", "هل راحت هيبة شقق بدبي مارينا؟", /مارينا|marina/i],
+    ["two places", "هل راحت هيبة دبي مارينا أو الخليج التجاري؟", /مارينا|marina|الخليج|business/i],
+    ["the same place twice", "دبي مارينا هل راحت هيبة دبي مارينا؟", /مارينا|marina/i],
+    ["in English letters", "هل راحت هيبة Dubai Marina؟", /marina/i],
+    ["misspelled in English letters", "هل راحت هيبة Dubai Marena؟", /mar[ei]na/i],
+  ])("are never sent: %s", async (_case, question, name) => {
+    const content = await contentFor(question);
+    expect(content).toContain("PLACE1");
+    expect(content).not.toMatch(name);
   });
 });
 

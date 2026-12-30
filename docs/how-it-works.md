@@ -29,7 +29,7 @@ Claude calls are billed by Anthropic. `DAILY_CLAUDE_CALL_LIMIT` (default 50) cap
 
 The deployed site also asks a free Cloudflare Workers AI model (`gpt-oss-20b`) for help, but only when the built-in reader says it didn't follow a question. See `server/assist.ts`.
 
-- **Code still finds the places and works out every figure.** Known place names are replaced with `PLACE1` and `PLACE2` before the question is sent, and the model only fills in a small form. Code turns the form into a plain question, and the built-in reader reads that with all its usual checks.
+- **Code still finds the places and works out every figure.** Known place names are replaced with `PLACE1` and `PLACE2` before the question is sent, in English and Arabic. If one can't be hidden in the Arabic, only the hidden English wording is sent, and the model only fills in a small form. Code turns the form into a plain question, and the built-in reader reads that with all its usual checks.
 - **It can't add anything.** A reply is thrown away if it has an amount that isn't in the question, leaves one out, or names a place the site doesn't know. Details the built-in reader was sure of win.
 - **It can still misread a question**, so the answer says an AI model helped and shows how the question was read.
 - **It isn't needed.** If the model is slow, down or over the day's free allowance, the built-in answer is shown, and that answer isn't cached.

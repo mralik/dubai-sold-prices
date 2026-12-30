@@ -101,6 +101,8 @@ export interface ArabicReading {
   original(phrase: string): string | null;
   /** The visitor's question with the words behind one English phrase replaced. */
   replace(phrase: string, replacement: string): string;
+  /** The visitor's question with each place, in the order given, written as PLACE1, PLACE2. Null when one can't be found in it. */
+  hidePlaces(places: string[]): string | null;
 }
 
 /** Word order that differs between the languages. Applied in order. */
@@ -156,10 +158,11 @@ export function readArabic(question: string): ArabicReading | null {
   const joined = pieces.map((piece) => piece.english).filter(Boolean).join(" ").replace(/ ,/g, ",");
   const english = REORDER.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), joined);
 
-  const spanOf = (phrase: string): { start: number; end: number } | null => {
+  const spanOf = (phrase: string, after = 0): { start: number; end: number } | null => {
     const wanted = ` ${phrase.toLowerCase().trim()} `;
     let best: { start: number; end: number; size: number } | null = null;
     for (let from = 0; from < pieces.length; from++) {
+      if (pieces[from]!.start < after) continue;
       for (let to = from; to < pieces.length && (!best || to - from < best.size); to++) {
         const text = ` ${pieces.slice(from, to + 1).map((piece) => piece.english).filter(Boolean).join(" ").toLowerCase()} `;
         if (text.includes(wanted)) { best = { start: pieces[from]!.start, end: pieces[to]!.end, size: to - from }; break; }
@@ -171,5 +174,15 @@ export function readArabic(question: string): ArabicReading | null {
     english,
     original: (phrase) => { const span = spanOf(phrase); return span && question.slice(span.start, span.end); },
     replace: (phrase, replacement) => { const span = spanOf(phrase); return span ? `${question.slice(0, span.start)}${replacement}${question.slice(span.end)}` : replacement; },
+    hidePlaces: (places) => {
+      let [text, end] = ["", 0];
+      for (const [i, name] of places.entries()) {
+        const span = spanOf(name, end);
+        if (!span) return null;
+        text += `${question.slice(end, span.start)}PLACE${i + 1}`;
+        end = span.end;
+      }
+      return text + question.slice(end);
+    },
   };
 }
