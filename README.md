@@ -41,7 +41,7 @@ question → reader → query plan → checks → SQL → figures → answer
 
 **AI never writes SQL or produces a figure.** On the live site, a free Workers AI model helps only when the reader is unsure of the wording, and code checks its reply. Claude can be the reader locally, with an API key.
 
-**Stack:** TypeScript, React, Vite, Tailwind CSS and Recharts; Hono on Cloudflare Workers with a D1 database; DuckDB for preparing the data; Vitest and GitHub Actions. The live site runs within Cloudflare's free plan.
+**Stack:** TypeScript, React, Vite, Tailwind CSS and Recharts; Hono on Cloudflare Workers with a D1 database; DuckDB for preparing the data; Vitest, Playwright, axe-core and GitHub Actions. The live site runs within Cloudflare's free plan.
 
 [More about the design, the AI backup and the code layout](docs/how-it-works.md)
 
@@ -71,6 +71,7 @@ Open http://localhost:5173 (the API runs on port 8787). It starts on a **synthet
 | Command | What it does |
 |---|---|
 | `npm test` | Runs the unit tests |
+| `npm run test:browser` | Opens the site in Google Chrome and checks search, Arabic, phone size and accessibility |
 | `npm run typecheck` | Type-checks the app, tests and data scripts |
 | `npm run eval` | Scores the regression questions (`eval:arabic` and `eval:holdout` for the others) |
 | `npm run build` | Type-checks and builds the web app into `dist/` |
@@ -86,7 +87,7 @@ To use the real records, refresh them each month or deploy the site, see [Data a
 | `worker/` | The Cloudflare Worker: caching, the human check and rate limits |
 | `data/` | Imports, checks and publishes the DLD data |
 | `evals/` | The three question sets and the script that scores them |
-| `tests/` | Unit tests |
+| `tests/` | Unit tests, and browser tests in `tests/browser/` |
 
 **Docs:** [Features](docs/features.md) · [How it works](docs/how-it-works.md) · [Data and deployment](docs/data-and-deploy.md) · [Known limits](docs/known-limits.md)
 

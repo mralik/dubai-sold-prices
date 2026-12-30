@@ -25,3 +25,18 @@ jobs:
       - run: npm run build
       # Unfinished page parts and local folder paths. tests/readyPages.test.tsx draws every kind of page from the sample data.
       - run: npm run check:dist
+
+  # The site in a real browser: search, suggestions, Arabic, phone size and accessibility.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: npm run test:browser

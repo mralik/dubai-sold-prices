@@ -17,7 +17,7 @@ export function HowItWorks(_props: { meta: Meta | null }) {
       <div className="mt-8 grid gap-4 sm:grid-cols-3">
         {STEPS.map(({ icon: Icon, title, text }, i) => (
           <div key={title} className="card relative px-5 py-6">
-            <span className="absolute top-5 end-5 font-display text-4xl font-extrabold text-line/[0.05]">0{i + 1}</span>
+            <span aria-hidden className="absolute top-5 end-5 font-display text-4xl font-extrabold text-line/[0.05]">0{i + 1}</span>
             <Icon className="size-5 text-gulf-300" aria-hidden />
             <h3 className="mt-4 font-semibold text-ink-100">{t(title)}</h3>
             <p className="mt-1.5 text-sm leading-relaxed text-ink-400">{t(text)}</p>

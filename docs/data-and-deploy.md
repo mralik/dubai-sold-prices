@@ -136,3 +136,12 @@ Cloudflare Web Analytics counts page visits. Cloudflare adds its script to the l
 - **What it sends:** the page's address without anything after `?` or `#`, the previous page's address cut the same way, loading times, how much the layout moved, memory use, and the browser and its version. Cloudflare adds the country and type of device.
 - **What it doesn't send:** questions (`?q=`) and calculator numbers (`#price=`). This was checked in December 2026 by running the real script and reading what it sent. It set no cookies and stored nothing in the browser. Cloudflare can change its script, so check again now and then.
 - **To turn it off,** remove the `static.cloudflareinsights.com` entries and the sentence in the privacy policy, or disable it in the dashboard, which can also leave out visitors in the EU.
+
+## Browser tests
+
+`npm run test:browser` opens the site in Google Chrome (`tests/browser/`), on ports of its own, with the sample data. GitHub runs it on every push.
+
+- Every kind of page, in English and Arabic, on a computer and a phone: no errors, nothing wider than the screen, and no accessibility faults that axe-core can find, in the dark and light themes.
+- Searching, the suggestions, a penthouse question, changing the language and theme, and the phone menu.
+- `BROWSER_DATA=dld npm run test:browser -- pages` checks the pages with the real records, including the parts the sample data doesn't have.
+- axe-core doesn't judge the contrast of Arabic letters or of text in charts, and no tool finds every accessibility problem.

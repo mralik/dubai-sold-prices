@@ -1,0 +1,38 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+// Every kind of page, in English and Arabic, on a computer and a phone.
+// BROWSER_DATA=dld uses the real records on this computer, for the parts the sample data doesn't have.
+const real = process.env.BROWSER_DATA === "dld";
+const BUILDING = real ? "shoreline-apartments" : "jumeirah-sample-tower-5-jvc";
+const PATHS = ["/", "/answer?q=1-bed+apartments+in+JVC", "/answer?q=Is+AED+1.2M+fair+for+a+1-bed+apartment+in+JVC%3F", "/areas", "/areas/jvc", "/areas/map", "/buildings", `/buildings/${BUILDING}`,
+  "/market", "/sales", "/compare", "/compare/buildings", "/find", "/rent-or-buy", "/about-data", "/privacy", "/terms"];
+
+for (const language of ["en", "ar"] as const) for (const path of PATHS) {
+  const address = language === "en" ? path : path === "/" ? "/ar" : `/ar${path}`;
+  test(`${address} works and is accessible`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+    await page.goto(address);
+    await expect(page.locator("h1")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    await expect(page.locator("html")).toHaveAttribute("dir", language === "ar" ? "rtl" : "ltr");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "wider than the screen").toBe(0);
+
+    // axe can't judge text over a gradient or a blur, so both are taken off. The plain colour under them stays.
+    await page.addStyleTag({ content: "*, ::before, ::after { background-image: none !important; backdrop-filter: none !important; transition: none !important } .pattern { display: none !important }" });
+    for (const theme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const { violations, passes } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        // Large faint numbers and shapes that screen readers skip are decoration.
+        .exclude("span[aria-hidden=true]").analyze();
+      // axe skips the contrast of Arabic letters. The English page has the same colours, so it stands for both.
+      if (language === "en") expect(passes.find((rule) => rule.id === "color-contrast")?.nodes.length ?? 0, "text whose contrast was judged").toBeGreaterThan(20);
+      expect.soft(violations.map(({ id, nodes }) => `${id}: ${nodes.slice(0, 4).map((node) => `${node.target.join(" ")} ${node.any[0]?.message ?? node.failureSummary}`).join(" | ")}`), theme).toEqual([]);
+    }
+    expect(errors).toEqual([]);
+  });
+}
