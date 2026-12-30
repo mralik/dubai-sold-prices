@@ -128,7 +128,7 @@ export async function buildBuildingPages(): Promise<BuildingPage[]> {
     const homes = homesFrom(place.sales, (home) => {
       const text = ask && `${home} in ${ask}`;
       return text && readsAs(text, place.key) ? text : null;
-    });
+    }, ask ? { name: ask, fits: (text) => readsAs(text, place.key) } : null);
     const [main = null] = [...homes].sort((a, b) => b.all.count - a.all.count);
     const resolved: ResolvedPlace = { kind: "building", name: place.key, label: place.name, index: 0, values: [place.key] };
     const rent = await rentsForSales(planFor(place.key, "any", "any"), [resolved]);

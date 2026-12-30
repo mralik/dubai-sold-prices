@@ -76,7 +76,7 @@ Name the place, the price, and the bedrooms or the size. You can also give a pri
 - **Size** narrows the comparison to homes within 15% of it. With fewer than 10 of those, it compares the price per sq ft instead. An answer without a size asks for it, and adding it asks the same question again.
 - **The verdict** has five steps, from where the price sits among similar sales, with those at exactly the same price counted as half lower: much lower than most (below 10%), lower than most (below 25%), in the usual range, higher than most (above 75%) and much higher than most (above 90%). Close to an edge it says the bottom (25 to 30%) or top (70 to 75%) of the usual range. It never says a price is good or bad.
 - **At least 10 similar sales** are needed. With fewer, it says so and gives no result.
-- **"Usual"** means the middle half of those sales.
+- **"Usual"** means the middle half of those sales. Area and building pages show the same range under each median (`ranges` in `server/areaPages.ts`), with the price per sq ft and a price check for each home in a part that opens. With 10 to 29 sales it's called a rough guide. `tests/homeRange.test.tsx` checks that both give the same figures.
 - **"74% of similar sales were lower"** counts only sales below the price. Those at exactly the same price are neither lower nor higher. Rent checks work the same way.
 - **The filters** show the type and status that were compared, also when the question didn't name them.
 - **Unusually low prices** are left out, as in every other answer.

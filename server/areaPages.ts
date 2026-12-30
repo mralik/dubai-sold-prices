@@ -48,6 +48,14 @@ export interface AreaLink { slug: string; name: string; arabicName: string }
 
 export interface AreaSide { count: number; /** Null with fewer than 10 sales. */ median: number | null; /** Median price per sq ft, also null with fewer than 10. */ psf: number | null }
 
+/** The usual range: the middle half of sales, worked out as the price checker does (server/priceCheck.ts). */
+export interface HomeRange {
+  price: [from: number, to: number];
+  psf: [from: number, to: number];
+  /** Asks about the median price of this home, to start a check from. Null when the reader would take it for something else. */
+  check: string | null;
+}
+
 export interface AreaHome {
   /** "1-bed apartments" */
   home: string;
@@ -56,6 +64,8 @@ export interface AreaHome {
   all: AreaSide;
   ready: AreaSide;
   offPlan: AreaSide;
+  /** Null with fewer than 10 sales, as the median is. */
+  ranges: { ready: HomeRange | null; offPlan: HomeRange | null };
   /** Set when the "initial sales" among the ready ones clearly move their median. */
   initial?: InitialSales;
   /** Null when the reader would take the name for something else. */
@@ -161,18 +171,42 @@ const planFor = (place: Place, type: string, rooms: string): QueryPlan => ({
 /** Lower case where the name isn't first in a sentence: "studio apartments". */
 const homeText = (type: string, rooms: string) => homeName(type, rooms).replace(/^Studio/, "studio");
 
-const homesOf = (place: Place) => homesFrom(place.sales, (home) => `${home} in ${place.name}`);
+/** Whether the reader takes this question to be about the place, and nothing smaller. */
+function isAbout(place: Place, text: string): boolean {
+  const plan = demoPlan(text);
+  return plan.status === "ok" && !plan.buildings?.length && (place.kind === "area" ? plan.areas.join() === place.place && plan.communities.length === 0 : plan.communities.join() === place.place && plan.areas.length === 0);
+}
+
+const homesOf = (place: Place) => homesFrom(place.sales, (home) => `${home} in ${place.name}`, { name: place.name, fits: (text) => isAbout(place, text) });
+
+function rangeOf(sales: HomeSale[], { type, rooms }: Pick<AreaHome, "type" | "rooms">, registration: "ready" | "off-plan", place: AskablePlace | null): HomeRange | null {
+  if (sales.length < LOW_SAMPLE_THRESHOLD) return null;
+  const middleHalf = (field: "price_aed" | "price_per_sqft"): [number, number] => {
+    const values = sales.map((sale) => sale[field]).sort((a, b) => a - b);
+    return [Math.round(percentile(values, 0.25)!), Math.round(percentile(values, 0.75)!)];
+  };
+  const asking = Number(medianOf(sales.map((sale) => sale.price_aed)).toPrecision(2));
+  const check = place && `Is ${formatAsking(asking)} fair for ${registration === "ready" ? "a ready" : "an off-plan"} ${homeText(type, rooms).replace(/s$/, "")} in ${place.name}?`;
+  const plan = check ? demoPlan(check) : null;
+  const right = check !== null && plan?.asking?.price === asking && plan.registration === registration && plan.propertyType === type && plan.rooms === rooms && place!.fits(check);
+  return { price: middleHalf("price_aed"), psf: middleHalf("price_per_sqft"), check: right ? check : null };
+}
 
 type HomeSale = Pick<PageSale, "transaction_id" | "property_type" | "rooms" | "registration" | "price_aed" | "price_per_sqft">;
 
+/** What to call a place in a question, and whether a question reads as being about it. */
+export interface AskablePlace { name: string; fits: (text: string) => boolean }
+
 /** A row for each kind of home with at least 10 sales. */
-export function homesFrom(all: HomeSale[], questionFor: (home: string) => string | null): AreaHome[] {
+export function homesFrom(all: HomeSale[], questionFor: (home: string) => string | null, place: AskablePlace | null): AreaHome[] {
   return TYPES.flatMap((type) => ROOMS.map((rooms): AreaHome => {
     const sales = all.filter((sale) => sale.property_type === type && sale.rooms === rooms);
-    const initial = initialSalesIn(sales.filter((sale) => sale.registration === "ready"));
+    const ready = sales.filter((sale) => sale.registration === "ready"), offPlan = sales.filter((sale) => sale.registration === "off-plan");
+    const initial = initialSalesIn(ready);
     return {
       home: homeText(type, rooms), type, rooms, all: sideOf(sales),
-      ready: sideOf(sales.filter((sale) => sale.registration === "ready")), offPlan: sideOf(sales.filter((sale) => sale.registration === "off-plan")),
+      ready: sideOf(ready), offPlan: sideOf(offPlan),
+      ranges: { ready: rangeOf(ready, { type, rooms }, "ready", place), offPlan: rangeOf(offPlan, { type, rooms }, "off-plan", place) },
       ...(initial ? { initial } : {}), question: null,
     };
   })).filter((home) => home.all.count >= LOW_SAMPLE_THRESHOLD).map((home) => ({ ...home, question: questionFor(home.home) }));
@@ -225,10 +259,7 @@ function questionsFor(place: Place, main: AreaHome | null, hasYield: boolean, ne
     ...(hasYield ? [`Rental yield for ${main.home} in ${place.name}`] : []),
     ...(DATA_INFO.historyFrom ? [`How have ${place.name} ${main.rooms === "studio" ? "studio apartment" : main.rooms === "5+" ? "5+ bed" : `${main.rooms}-bed`} prices changed since ${Math.max(2020, Number(DATA_INFO.historyFrom))}?`] : []),
     `${main.home} in ${place.name} under ${formatAsking(asking)}`,
-  ].filter((text) => {
-    const plan = demoPlan(text);
-    return plan.status === "ok" && !plan.buildings?.length && (place.kind === "area" ? plan.areas.join() === place.place && plan.communities.length === 0 : plan.communities.join() === place.place && plan.areas.length === 0);
-  });
+  ].filter((text) => isAbout(place, text));
 }
 
 export async function buildAreaPages(): Promise<AreaPage[]> {
@@ -325,7 +356,12 @@ export function arabicQuestion(question: string): string {
 const arabicLabel = (text: string) => arabicHomes(text, false) ?? text;
 
 export const arabicLink = <T extends AreaLink>(item: T): T => ({ ...item, name: item.arabicName });
-export const arabicHome = (item: AreaHome): AreaHome => ({ ...item, home: arabicLabel(item.home), question: item.question && arabicQuestion(item.question) });
+/** A check starts in the search box, so on an Arabic page it has to be in Arabic. */
+const arabicRange = (range: HomeRange | null): HomeRange | null => {
+  const check = range?.check ? arabicQuestion(range.check) : null;
+  return range && { ...range, check: check && hasArabic(check) ? check : null };
+};
+export const arabicHome = (item: AreaHome): AreaHome => ({ ...item, home: arabicLabel(item.home), question: item.question && arabicQuestion(item.question), ranges: { ready: arabicRange(item.ranges.ready), offPlan: arabicRange(item.ranges.offPlan) } });
 const LINE_NAMES: Record<string, string> = { Ready: "جاهز", "Off-plan": "على الخارطة" };
 export const arabicTrends = (trends: AreaPage["trends"]): AreaPage["trends"] => trends.map((trend) => ({
   home: arabicLabel(trend.home),

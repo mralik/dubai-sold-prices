@@ -1,17 +1,17 @@
-import { Building2, Check, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, Scale, MapPin, Percent, ReceiptText, Table2, Tag, type LucideIcon } from "lucide-react";
+import { Building2, Check, ChevronDown, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, Scale, MapPin, Percent, ReceiptText, Table2, Tag, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
-import type { AreaHome, AreaPage, AreaSide } from "../../../server/areaPages";
+import type { AreaHome, AreaPage, AreaSide, HomeRange } from "../../../server/areaPages";
 import type { OnTheWayFigures } from "../../../server/homesOnTheWay";
 import type { HomeStanding } from "../../../server/areaStanding";
 import type { PageMeta } from "../api";
 import { areaPath, askPath, buildingPath, rentBuyPath } from "../areaRoute";
 import type { AreaRoute } from "../areaRoute";
-import { aed, dirhams, keepAmounts, monthLong, num, salesCount } from "../format";
+import { aed, dirhams, keepAmounts, moneyRange, monthLong, num, salesCount } from "../format";
 import { getLanguage, t, type Language } from "../language";
 import { yieldAfterCharges, type ChargeFor } from "../yields";
 import { salesPath } from "../sales";
 import { priceStartPath } from "../shareLink";
-import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
+import { FEW_SALES, LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
 import type { AreaSpot } from "../../../server/areaSpot";
@@ -102,10 +102,18 @@ export function Tiles({ page }: { page: Pick<AreaPage, "main" | "mainYield" | "r
   if (!main) return null;
   const rentRow = page.rent?.rows.find((row) => row.type === main.type && row.rooms === main.rooms);
   const after = rentRow ? yieldAfterCharges(rentRow, page.service) : null;
-  const price = (side: AreaSide) => ({ value: aed(side.median), hint: side.median === null ? t("Too few sales") : t("Median, {sales}", { sales: salesCount(side.count) }) });
+  const price = (side: AreaSide, range: HomeRange | null) => ({
+    value: aed(side.median),
+    hint: side.median === null ? t("Too few sales") : (
+      <>
+        {t("Median, {sales}", { sales: salesCount(side.count) })}{side.count < FEW_SALES && ` · ${t("rough guide")}`}
+        {range && <span className="mt-1.5 block text-sm leading-snug text-ink-300 tabular-nums"><span className="block text-xs text-ink-500">{t("Usual range")}</span>{moneyRange(range.price)}</span>}
+      </>
+    ),
+  });
   const tiles = [
-    { icon: Building2, label: t("Ready"), ...price(main.ready) },
-    { icon: Coins, label: t("Off-plan"), ...price(main.offPlan) },
+    { icon: Building2, label: t("Ready"), ...price(main.ready, main.ranges.ready) },
+    { icon: Coins, label: t("Off-plan"), ...price(main.offPlan, main.ranges.offPlan) },
     { icon: KeyRound, label: t("Annual rent"), ...(() => {
       const rent = rentRow?.new;
       return { value: dirhams(rent?.rent), hint: rent?.rent ? t("Median of new contracts") : t("Too few contracts") };
@@ -120,7 +128,7 @@ export function Tiles({ page }: { page: Pick<AreaPage, "main" | "mainYield" | "r
           <div key={label} className="card row-span-3 grid grid-rows-subgrid gap-0 px-4 py-4 sm:px-5">
             <p className="flex items-center gap-2 text-xs font-medium text-ink-400"><Icon className="size-3.5 text-ink-500" aria-hidden />{label}</p>
             <p className="mt-2 key-figure">{value}</p>
-            <p className="mt-1 text-xs text-ink-500">{hint}</p>
+            <div className="mt-1 text-xs text-ink-500">{hint}</div>
           </div>
         ))}
       </div>
@@ -128,12 +136,13 @@ export function Tiles({ page }: { page: Pick<AreaPage, "main" | "mainYield" | "r
   );
 }
 
-function Side({ side, label }: { side: AreaSide; label: string }) {
+function Side({ side, range, label }: { side: AreaSide; range: HomeRange | null; label: string }) {
   return (
     <span className="min-w-0">
       <span className="block text-xs text-ink-500 sm:hidden">{label}</span>
       <span className="block font-semibold whitespace-nowrap text-ink-100 tabular-nums">{side.median === null ? "–" : aed(side.median)}</span>
-      <span className="block text-xs text-ink-500 tabular-nums">{side.count === 0 ? t("No sales") : salesCount(side.count)}</span>
+      {range && <span className="block text-xs text-ink-300 tabular-nums"><span className="sr-only">{t("Usual range")}: </span>{moneyRange(range.price)}</span>}
+      <span className="block text-xs text-ink-500 tabular-nums">{side.count === 0 ? t("No sales") : salesCount(side.count)}{range && side.count < FEW_SALES && ` · ${t("rough guide")}`}</span>
     </span>
   );
 }
@@ -145,24 +154,60 @@ function HomeRow({ home }: { home: AreaHome }) {
   const cells = (
     <>
       <span className="col-span-2 font-medium text-ink-100 first-letter:uppercase sm:col-span-1">{home.home}</span>
-      <Side side={home.ready} label={t("Ready")} />
-      <Side side={home.offPlan} label={t("Off-plan")} />
+      <Side side={home.ready} range={home.ranges.ready} label={t("Ready")} />
+      <Side side={home.offPlan} range={home.ranges.offPlan} label={t("Off-plan")} />
     </>
   );
   if (!home.question) return <div className={row}>{cells}</div>;
   return <a href={askPath(home.question, getLanguage())} className={`focus-ring rounded-lg hover:bg-line/[0.03] ${row}`}>{cells}<ChevronRight className="hidden size-4 text-ink-500 sm:block rtl:-scale-x-100" aria-hidden /></a>;
 }
 
+/** For each home: the usual price per sq ft, and a price check that already has the place, the home and its status. */
+function HomeChecks({ homes }: { homes: AreaHome[] }) {
+  const rows = homes.filter(({ ranges }) => ranges.ready ?? ranges.offPlan);
+  if (rows.length === 0) return null;
+  const side = (home: AreaHome, range: HomeRange | null, label: string) => (
+    <span className="min-w-0">
+      <span className="block text-xs text-ink-500 sm:hidden">{label}</span>
+      {range ? (
+        <>
+          <span className="block text-sm text-ink-200 tabular-nums">{moneyRange(range.psf, dirhams)}</span>
+          {range.check && <a href={priceStartPath(range.check, getLanguage())} aria-label={`${t("Check a price")}: ${home.home}, ${label}`} className="focus-ring tap inline-block rounded py-0.5 text-xs font-semibold text-gulf-300 hover:text-gulf-400">{t("Check a price")}</a>}
+        </>
+      ) : <span className="block text-ink-500">–</span>}
+    </span>
+  );
+  return (
+    <details className="group mt-3 border-t border-line/[0.06] pt-3">
+      <summary className="focus-ring tap flex cursor-pointer list-none items-center gap-1.5 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400 [&::-webkit-details-marker]:hidden">
+        {t("Price per sq ft, and check an asking price")}<ChevronDown className="size-4 shrink-0 transition group-open:rotate-180" aria-hidden />
+      </summary>
+      <p className="mt-2 text-xs leading-relaxed text-ink-500">{t("The usual range per sq ft. A check opens with this home filled in: change the price, and add the size for a closer match.")}</p>
+      <ul className="mt-2 divide-y divide-line/[0.06]">
+        {rows.map((home) => (
+          <li key={`${home.type}-${home.rooms}`} className={`grid grid-cols-2 gap-x-4 gap-y-2 py-3 ${HOME_COLUMNS}`}>
+            <span className="col-span-2 font-medium text-ink-100 first-letter:uppercase sm:col-span-1">{home.home}</span>
+            {side(home, home.ranges.ready, t("Ready"))}
+            {side(home, home.ranges.offPlan, t("Off-plan"))}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 /** `building`: the page is about one building, so "often in newer buildings" would say nothing. */
 export function Homes({ page, building = false }: { page: Pick<AreaPage, "homes" | "otherSales">; building?: boolean }) {
+  const ranged = page.homes.some(({ ranges }) => ranges.ready ?? ranges.offPlan);
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="homes-heading">
       <h2 id="homes-heading" className="flex items-center gap-2 section-title"><Table2 className="size-4 text-ink-500" aria-hidden />{t("Median prices by home")}</h2>
-      <p className="mt-1 text-xs text-ink-500">{t("Choose one to see the sales behind it.")}</p>
+      <p className="mt-1 text-xs leading-relaxed text-ink-500">{ranged && `${t("The median price, with the usual range under it.")} `}{t("Choose one to see the sales behind it.")}</p>
       <div className={`mt-4 hidden gap-x-4 pb-2 text-xs text-ink-500 sm:grid ${HOME_COLUMNS}`} aria-hidden><span>{t("Home")}</span><span>{t("Ready")}</span><span>{t("Off-plan")}</span></div>
       <ul className="mt-3 divide-y divide-line/[0.06] border-t border-line/[0.06] sm:mt-0">
         {page.homes.map((home) => <li key={`${home.type}-${home.rooms}`}><HomeRow home={home} /></li>)}
       </ul>
+      <HomeChecks homes={page.homes} />
       {page.homes.map(({ home, initial }) => initial && (
         <p key={home} className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-400">
           {t(building ? "{home}: {count} of the {total} ready sales are recorded as initial sales. Without them, the ready median would be {price}." : "{home}: {count} of the {total} ready sales are recorded as initial sales, often in newer buildings. Without them, the ready median would be {price}.", { home: home[0]!.toUpperCase() + home.slice(1), count: num(initial.count), total: num(initial.total), price: aed(initial.without) })}
@@ -170,6 +215,7 @@ export function Homes({ page, building = false }: { page: Pick<AreaPage, "homes"
       ))}
       <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
         {t("Half sold for more and half for less. A price needs at least {count} sales.", { count: LOW_SAMPLE_THRESHOLD })}
+        {ranged && ` ${t("The usual range is the middle half of sales: a quarter sold for less and a quarter for more. Size, floor, view and condition all matter, so this isn't a valuation.")}`}
         {page.otherSales > 0 && ` ${t("Not in the table: {sales} of homes with too few alike, or with no bedroom count in the records.", { sales: salesCount(page.otherSales) })}`}
       </p>
     </section>

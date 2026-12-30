@@ -42,11 +42,11 @@ describe("initial sales", () => {
   it("aren't put down to newer buildings within one building", () => {
     const mixed = [...sales(14, 2_000_000, 11), ...sales(16, 3_000_000, 41)];
     expect(initialSalesNote(mixed, { ready: true, perSqft: false, building: true })).toBe("16 of these 30 ready sales are recorded as initial sales. Without them, the ready median would be AED 2M.");
-    expect(renderToStaticMarkup(<Homes building page={{ homes: homesFrom(mixed, () => null), otherSales: 0 }} />)).not.toContain("newer buildings");
+    expect(renderToStaticMarkup(<Homes building page={{ homes: homesFrom(mixed, () => null, null), otherSales: 0 }} />)).not.toContain("newer buildings");
   });
 
   it("stay in the figures of a page, with a note in both languages", () => {
-    const homes = homesFrom([...sales(14, 2_000_000, 11), ...sales(16, 3_000_000, 41)], () => null);
+    const homes = homesFrom([...sales(14, 2_000_000, 11), ...sales(16, 3_000_000, 41)], () => null, null);
     expect(homes[0]!.ready).toEqual({ count: 30, median: 3_000_000, psf: expect.any(Number) });
     const page = () => renderToStaticMarkup(<Homes page={{ homes, otherSales: 0 }} />);
     expect(page()).toContain("16 of the 30 ready sales are recorded as initial sales");
@@ -54,7 +54,7 @@ describe("initial sales", () => {
     expect(page()).toContain("«بيع مبدئي»");
     expect(page()).not.toContain("initial sales");
     setLanguage("en");
-    expect(renderToStaticMarkup(<Homes page={{ homes: homesFrom(sales(14, 2_000_000, 11), () => null), otherSales: 0 }} />)).not.toContain("initial sales");
+    expect(renderToStaticMarkup(<Homes page={{ homes: homesFrom(sales(14, 2_000_000, 11), () => null, null), otherSales: 0 }} />)).not.toContain("initial sales");
   });
 
   it("are mentioned in a client report, next to the median they move", () => {

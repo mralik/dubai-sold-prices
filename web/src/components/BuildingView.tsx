@@ -1,10 +1,11 @@
-import { ArrowLeftRight, Building2, ChevronRight, CornerDownRight, MapPin, ReceiptText, Scale } from "lucide-react";
+import { ArrowLeftRight, Building2, ChevronRight, CornerDownRight, MapPin, ReceiptText, Scale, Tag } from "lucide-react";
 import type { HomeStanding } from "../../../server/areaStanding";
 import type { BuildingPage } from "../../../server/buildingPages";
 import type { PageMeta } from "../api";
 import { areaPath, askPath, buildingPath, compareBuildingsPath } from "../areaRoute";
 import { aed, dateShort, dirhams, keepAmounts, num, roomsLabel, salesCount, typeLabel } from "../format";
 import { getLanguage, t } from "../language";
+import { priceStartPath } from "../shareLink";
 import { AreaShell, chip, CopyLink, TITLE_ROW, Crumbs, Homes, RentBuyLink, SalesLink, salesSummary, Tiles, ToolLink, Trends } from "./AreaView";
 import { ConstructionCard, FinishedLine } from "./ConstructionCard";
 import { HomesCard } from "./HomesCard";
@@ -74,6 +75,7 @@ function LatestSales({ page }: { page: BuildingPage }) {
 export function BuildingView({ page, rentBuy, sales = null, standing, closest, meta }: { page: BuildingPage; rentBuy: string | null; sales?: [area: string, building: string] | null; standing: HomeStanding[]; closest: Record<string, string[]>; meta: PageMeta | null }) {
   const language = getLanguage();
   const line = comparisonLine(page);
+  const priceQuestion = page.questions.find((question) => /fair for a|سعر عادل/.test(question));
   const mainHome = page.main && `${page.main.type}-${page.main.rooms}`;
   return (
     <AreaShell path={(to) => buildingPath(page.slug, to)} meta={meta}>
@@ -91,6 +93,7 @@ export function BuildingView({ page, rentBuy, sales = null, standing, closest, m
       <SectionNav items={[page.main !== null && ["main-heading", t("Overview")], page.project?.state === "building" && ["construction-heading", t("Being built")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], ["latest-heading", t("Latest sales")],
         page.stock !== null && ["stock-heading", t("Number of homes")], page.trends.length > 0 && ["trends", t("By year")], page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")], page.service !== null && ["service-heading", t("Service charge")]]} />
       <Tiles page={page} />
+      {priceQuestion && <ToolLink icon={Tag} href={priceStartPath(priceQuestion, language)}>{t("Check an asking price here")}</ToolLink>}
       {page.project && <ConstructionCard project={page.project} />}
       {standing.length > 0 ? <BuildingStandingCard key={`standing-${page.slug}`} slug={page.slug} name={page.name} area={page.areaName} closest={closest} line={line && mainHome ? { home: mainHome, text: line } : null} homes={standing} /> : <Comparison page={page} />}
       {standing.length === 0 && mainHome && closest[mainHome] && (

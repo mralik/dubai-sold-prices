@@ -28,6 +28,12 @@ export const dirhamsExact = (n: number): string => {
   return isArabic() ? arabicMoney(text) : text;
 };
 
+/** "AED 845K – AED 1.2M". Each amount stays on one line. One amount when both read the same. */
+export const moneyRange = ([from, to]: readonly [number, number], money: (n: number) => string = aed): string => {
+  const [low, high] = [money(from), money(to)].map((text) => text.replace(/ /g, "\u00a0"));
+  return low === high ? low! : `${low} – ${high}`;
+};
+
 export const perSqft = (n: number | null | undefined): string => (n === null || n === undefined ? "–" : `${dirhams(n)} / ${t("sq ft")}`);
 
 /** +2.4% or −1.2%. In Arabic text the sign would otherwise move to the other side. */
