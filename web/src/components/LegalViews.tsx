@@ -8,8 +8,10 @@ import { getLanguage, t, type Language } from "../language";
 import { LINK, List, Part } from "./AboutDataView";
 import { AreaShell, Crumbs } from "./AreaView";
 
-/** The day the words of either page last changed. */
-export const LEGAL_DATE = "2026-12-28";
+/** The day the words of each page last changed. */
+export const LEGAL_DATES = { privacy: "2026-12-30", terms: "2026-12-28" };
+/** Where Cloudflare says what it does with the text sent to its AI models. Read on 30 December 2026. */
+const AI_DATA_URL = "https://developers.cloudflare.com/workers-ai/platform/data-usage/";
 
 function LegalPage({ section, path, title, intro, other, meta, children }: { section: "privacy" | "terms"; path: (language: Language) => string; title: string; intro: string; other: ReactNode; meta: PageMeta; children: ReactNode }) {
   return (
@@ -18,7 +20,7 @@ function LegalPage({ section, path, title, intro, other, meta, children }: { sec
       <div>
         <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{title}</h1>
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{intro}</p>
-        <p className="mt-2 text-sm text-ink-400">{t("In effect from {date}", { date: dateShort(LEGAL_DATE) })} · {other}</p>
+        <p className="mt-2 text-sm text-ink-400">{t("In effect from {date}", { date: dateShort(LEGAL_DATES[section]) })} · {other}</p>
       </div>
       {children}
       <p className="text-sm text-ink-400">{t("If this page changes, the date at the top changes with it.")}</p>
@@ -43,6 +45,7 @@ export function PrivacyView({ meta }: { meta: PageMeta }) {
           <><strong className="font-semibold text-ink-100">{t("Technical records")}.</strong> {t("Cloudflare, which hosts the site, handles every visit. Its records of requests to the site's server can include the time, your IP address and your type of browser. The ones this site can see are kept for up to 7 days, to fix faults and stop misuse. They don't include the words of your question.")}</>,
           <><strong className="font-semibold text-ink-100">{t("Visit counts")}.</strong> {t("Page visits are counted by Cloudflare, without cookies. Your questions and the numbers you type aren't part of the count.")}</>,
           <><strong className="font-semibold text-ink-100">{t("The human check")}.</strong> {t("Before a first question, Cloudflare Turnstile checks that you aren't a bot. It uses your IP address and signals from your browser.")}</>,
+          <><strong className="font-semibold text-ink-100">{t("Messages you send")}.</strong> {t("If you get in touch, your message and contact details are used only to reply and to follow up on your request. They aren't sold or added to a mailing list. You can ask for them to be deleted.")}</>,
         ]} />
       </Part>
 
@@ -56,7 +59,7 @@ export function PrivacyView({ meta }: { meta: PageMeta }) {
       <Part id="ai" icon={Sparkles} title={t("AI")}>
         <List items={[
           t("Most questions are read by this site's own code. If one isn't clear, an AI model run by Cloudflare may help to read it. Place names this site knows are taken out first."),
-          t("Cloudflare says it doesn't use these questions to train AI models."),
+          <>{t("Cloudflare's documentation says it doesn't use these questions to train AI models.")} <a href={AI_DATA_URL} target="_blank" rel="noopener" className={LINK}>{t("Source")}</a></>,
         ]} />
       </Part>
 
