@@ -44,6 +44,14 @@ describe("the daily totals", () => {
     expect(rows()).toEqual([["2026-12-30", "check", 1], ["2026-12-30", "report", 8]]);
   });
 
+  it("read as one line a day, the newest first", async () => {
+    for (const kind of ["answered", "answered", "check", "unanswered", "report"] as const) await addOne(d1, kind, NOON);
+    await addOne(d1, "report", NOON + 86_400_000);
+    const [view] = db.exec("SELECT * FROM daily_counts");
+    expect(view!.columns).toEqual(["day", "searches", "answered", "not_answered", "percent_answered", "price_or_rent_checks", "reports_opened"]);
+    expect(view!.values).toEqual([["2026-12-31", 0, 0, 0, null, 0, 1], ["2026-12-30", 3, 2, 1, 67, 1, 1]]);
+  });
+
   it("have no room for words", () => {
     expect(() => db.run("INSERT INTO search_counts VALUES ('2026-12-30', '2-bed in Princess Tower', 1)")).toThrow();
     expect(db.exec("PRAGMA table_info(search_counts)")[0]!.values.map((column) => column[1])).toEqual(["day", "kind", "count"]);

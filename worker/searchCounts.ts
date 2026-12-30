@@ -18,12 +18,24 @@ const table = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
   PRIMARY KEY (day, kind)
 ) WITHOUT ROWID;
 `;
-/** Makes the table, or remakes an older one that knows fewer words. The counts are kept. */
-export const COUNTS_SETUP = `${table("search_counts")}DROP TABLE IF EXISTS search_counts_next;
+const total = (kind: Counted) => `SUM(CASE WHEN kind = '${kind}' THEN count ELSE 0 END)`;
+/** One line per day, to open in the Cloudflare dashboard. It holds no data of its own. */
+const DAILY_VIEW = `CREATE VIEW daily_counts AS SELECT day,
+  ${total("answered")} + ${total("unanswered")} AS searches,
+  ${total("answered")} AS answered,
+  ${total("unanswered")} AS not_answered,
+  CAST(ROUND(100.0 * ${total("answered")} / NULLIF(${total("answered")} + ${total("unanswered")}, 0)) AS INTEGER) AS percent_answered,
+  ${total("check")} AS price_or_rent_checks,
+  ${total("report")} AS reports_opened
+FROM search_counts GROUP BY day ORDER BY day DESC;
+`;
+/** Makes the table and the view, or remakes an older one that knows fewer words. The counts are kept. */
+export const COUNTS_SETUP = `DROP VIEW IF EXISTS daily_counts;
+${table("search_counts")}DROP TABLE IF EXISTS search_counts_next;
 ${table("search_counts_next")}INSERT INTO search_counts_next SELECT day, kind, count FROM search_counts;
 DROP TABLE search_counts;
 ALTER TABLE search_counts_next RENAME TO search_counts;
-`;
+${DAILY_VIEW}`;
 
 /** Counting stops here each day, so a flood of requests can't use up the database's free daily writes. */
 export const DAILY_LIMIT = 5000;
