@@ -19,6 +19,29 @@ test("a question gets an answer with a price and its sales", async ({ page }) =>
   await expect(page).toHaveURL(/\/answer\?q=1-bed\+apartments\+in\+JVC/);
 });
 
+for (const { language, path, question, button, send } of [
+  { language: "English", path: "/answer", question: "Is AED 1.2M fair for a 1-bed apartment in JVC?", button: "Share card", send: "Share image" },
+  { language: "Arabic", path: "/ar/answer", question: "كم سعر شقة غرفتين في دبي مارينا؟", button: "بطاقة للمشاركة", send: "مشاركة الصورة" },
+]) test(`a shared card has a link to the answer in its caption, in ${language}`, async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.canShare = () => true;
+    navigator.share = async (data) => { (window as unknown as { sent: unknown }).sent = { text: data?.text, types: data?.files?.map((file) => file.type) }; };
+  });
+  await page.goto(`${path}?${new URLSearchParams({ q: question })}`);
+  await page.locator("[data-share-answer]").getByRole("button", { name: button }).click();
+  await page.getByRole("dialog").getByRole("button", { name: send }).click();
+  await page.waitForFunction(() => "sent" in window);
+  const { text, types } = await page.evaluate(() => (window as unknown as { sent: { text: string; types: string[] } }).sent);
+  expect(types).toEqual(["image/png"]);
+  const [caption, link, ...rest] = text.split("\n");
+  expect([caption, rest]).toEqual([question, []]);
+  // The link opens the same answer.
+  expect(new URL(link!).pathname).toBe(path);
+  expect(new URL(link!).searchParams.get("q")).toBe(question);
+  await page.goto(link!);
+  await expect(page.locator("[data-share-answer]")).toBeVisible();
+});
+
 test("suggestions keep the rest of the question, by keyboard", async ({ page }) => {
   await page.goto("/");
   const box = await searchBox(page);

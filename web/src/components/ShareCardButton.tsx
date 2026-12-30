@@ -12,7 +12,7 @@ function fileName(question: string, variant: CardVariant): string {
   return `${slug}-${variant}.png`;
 }
 
-export function ShareCardButton({ result, tone = "gold" }: { result: AskResult; tone?: "gold" | "quiet" | "compact" }) {
+export function ShareCardButton({ result, link = "", tone = "gold" }: { result: AskResult; /** Opens this answer. It goes under the caption, as an address in the picture can't be tapped. */ link?: string; tone?: "gold" | "quiet" | "compact" }) {
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
   const [variant, setVariant] = useState<CardVariant>("square");
@@ -68,7 +68,8 @@ export function ShareCardButton({ result, tone = "gold" }: { result: AskResult; 
       });
       if (!blob) throw new Error("The browser made no image.");
       const file = new File([blob], fileName(result.question, variant), { type: "image/png" });
-      const payload = { files: [file], title: t(APP_NAME), text: result.filtered ? result.answer?.headline ?? result.question : result.question };
+      const caption = result.filtered ? result.answer?.headline ?? result.question : result.question;
+      const payload = { files: [file], title: t(APP_NAME), text: link ? `${caption}\n${link}` : caption };
       const canUseShare = typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare(payload);
       if (canUseShare) {
         try {
@@ -79,11 +80,11 @@ export function ShareCardButton({ result, tone = "gold" }: { result: AskResult; 
           if (error instanceof DOMException && error.name === "AbortError") return;
         }
       }
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = file.name;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+      const download = document.createElement("a");
+      download.href = URL.createObjectURL(blob);
+      download.download = file.name;
+      download.click();
+      window.setTimeout(() => URL.revokeObjectURL(download.href), 10_000);
       setNote("Image saved.");
     } catch {
       setNote("Could not create the image. Try again.");

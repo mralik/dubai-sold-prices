@@ -73,7 +73,7 @@ export default function ReportView({ result, agent, link, onClose }: Props) {
           <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-xl border border-gulf-400/30 bg-gulf-400/10 px-3 text-sm font-medium text-gulf-300 hover:bg-gulf-400/15">
             {t("Open in WhatsApp")} <ExternalLink className="size-3.5" aria-hidden />
           </a>
-          <ShareCardButton result={result} tone="quiet" />
+          <ShareCardButton result={result} link={link} tone="quiet" />
           <button type="button" onClick={() => window.print()} className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-xl bg-gold-400 px-3 text-sm font-semibold text-on-accent hover:brightness-110">
             <Printer className="size-4" aria-hidden /> {t("Print / Save PDF")}
           </button>
@@ -228,7 +228,7 @@ export default function ReportView({ result, agent, link, onClose }: Props) {
         <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className="focus-ring inline-flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl border border-gulf-400/30 bg-gulf-400/10 text-xs font-medium text-gulf-300">
           <ExternalLink className="size-4" aria-hidden /> {t("WhatsApp")}
         </a>
-        <ShareCardButton result={result} tone="compact" />
+        <ShareCardButton result={result} link={link} tone="compact" />
         <button type="button" onClick={() => window.print()} className="focus-ring inline-flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl bg-gold-400 text-xs font-semibold text-on-accent">
           <Printer className="size-4" aria-hidden /> {t("Save PDF")}
         </button>
