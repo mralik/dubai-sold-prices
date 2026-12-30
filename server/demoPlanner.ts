@@ -534,6 +534,9 @@ function askingProblem(asking: AskingPrice, q: string, places: number): string |
   return null;
 }
 
+/** How the answer to a question about penthouses starts. */
+export const PENTHOUSE_REASON = "The official records rarely label a home ";
+
 /** Things a question can ask for that the query plan has no field for. Checked in order. */
 const UNSUPPORTED_FILTERS: [RegExp, (phrase: string) => string][] = [
   [new RegExp(String.raw`\b(?:${LIMIT_WORD}\s+)?\d[\d,.]*\s*(?:sq\.?\s*(?:ft|feet|m|metres?|meters?)|sqft|sqm|square\s+(?:foot|feet|metres?|meters?))\b`),
@@ -544,7 +547,9 @@ const UNSUPPORTED_FILTERS: [RegExp, (phrase: string) => string][] = [
     (phrase) => `I can only rank areas by their number of sales, so I can't use "${phrase}". Leave it out to see the median and the usual range.`],
   [/\b(?:offices?|shops?|retail|warehouses?|commercial|land|plots?)\b/,
     (phrase) => `This data only covers homes, so I can't answer about "${phrase}".`],
-  [/\b(?:penthouses?|duplex(?:es)?|triplex(?:es)?|lofts?|mansions?|bungalows?|(?:hotel|serviced)\s+(?:apartments?|flats?|units?))\b/,
+  // A label from adverts. In the records, about 30 sales a year have it in all of Dubai.
+  [/\bpenthouses?\b/, () => `${PENTHOUSE_REASON}"penthouse", so I can't show them separately. Many are listed as ordinary large apartments.`],
+  [/\b(?:duplex(?:es)?|triplex(?:es)?|lofts?|mansions?|bungalows?|(?:hotel|serviced)\s+(?:apartments?|flats?|units?))\b/,
     (phrase) => `I can only tell apartments and villas apart, so I can't use "${phrase}". Ask about apartments or villas instead.`],
 ];
 
@@ -749,6 +754,29 @@ export function relatedQuestions(question: string): string[] {
   const rent = `Rent for ${homes} in ${place}`;
   if (areas.some(isRentOnlyArea)) return [rent];
   return [`What did ${homes} in ${place} sell for?`, rent, `Rental yield for ${homes} in ${place}`];
+}
+
+/**
+ * Searches that find large apartments, for a question about penthouses. Some may have
+ * no sales, so the caller tries them first. Never says that a large home is a penthouse.
+ */
+export function largeHomeQuestions(question: string): string[] {
+  const q = tidyQuestion(question);
+  const { names, areas, masked, problem } = locate(q);
+  if (problem) return [];
+  const rent = rentTopic(masked) || areas.some(isRentOnlyArea);
+  const start = rent ? "Rent for " : "";
+  const places = names.map((name) => (name.includes("|") ? buildingName(name) : friendlyPlace(name)));
+  // This free demo answers one place at a time, so a question about all of Dubai gets examples.
+  if (places.length !== 1) return (places.length ? places : ["Palm Jumeirah", "Dubai Marina", "Downtown Dubai"]).slice(0, 3).map((place) => `${start}4-bed apartments in ${place}`);
+  const [place] = places;
+  const asked = mentionedRooms(masked).filter((room) => room !== "studio");
+  const rooms = (asked.length === 1 ? asked : ["4", "5"]).map((room) => `${start}${/^5/.test(room) ? "5+ bed" : `${room}-bed`} apartments in ${place}`);
+  // A price someone asked about is kept, for the home most like a penthouse.
+  const asking = readAsking(masked);
+  if (asking && !asking.perSqft && !rent) rooms.unshift(`Is AED ${asking.price.toLocaleString("en-US")} fair for a ${rooms[0]!.replace("apartments", "apartment")}?`);
+  // Rents have no sizes.
+  return rent ? rooms : [...rooms, `Apartments over 3,000 sq ft in ${place}`];
 }
 
 /** Words left after removing everything that goes into a plan, then the filler. */

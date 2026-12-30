@@ -335,6 +335,7 @@ const SENTENCES: [RegExp, Write][] = [
   rule("I can only filter by the price of the whole home, .*so I can't use \"(.+)\"\\.", (m, { quote }) => `يمكنني التصفية حسب سعر المنزل كله فقط، مثل «أقل من 1.5 مليون درهم» أو «بين مليون و2 مليون درهم»، لذلك لا يمكنني استخدام «${quote(m[1]!)}».`),
   rule("I can only rank areas by their number of sales, so I can't use \"(.+)\"\\. .*", (m, { quote }) => `يمكنني ترتيب المناطق حسب عدد الصفقات فقط، لذلك لا يمكنني استخدام «${quote(m[1]!)}». احذفها لعرض السعر الوسيط والنطاق المعتاد.`),
   rule("This data only covers homes, so I can't answer about \"(.+)\"\\.", (m, { quote }) => `تغطي هذه البيانات المنازل فقط، لذلك لا يمكنني الإجابة عن «${quote(m[1]!)}».`),
+  rule("The official records rarely label a home \"penthouse\", .*", () => `نادرًا ما تستخدم السجلات الرسمية وصف «بنتهاوس»، لذلك لا يمكنني عرضها وحدها. كثير منها مسجل كشقق كبيرة عادية.`),
   rule("I can only tell apartments and villas apart, so I can't use \"(.+)\"\\. .*", (m, { quote }) => `تميز البيانات بين الشقق والفلل فقط، لذلك لا يمكنني استخدام «${quote(m[1]!)}». اسأل عن الشقق أو الفلل بدلًا منها.`),
   rule("I can answer one property type at a time\\. Ask about (.+) separately, .*", (m) => `أجيب عن نوع واحد من العقارات في كل مرة. اسأل عن ${m[1]!.split(/, | and /).map((type) => TYPES[type]?.[0] ?? type).join(" و")} كل على حدة، أو احذف النوع لتشمل الإجابة الجميع.`),
   rule("I can answer one bedroom count at a time\\. Ask about (.+) separately, .*", (m) => `أجيب عن عدد واحد من غرف النوم في كل مرة. اسأل عن ${m[1]!.split(/, | and /).map((rooms) => (rooms === "studios" ? "الاستوديو" : { "1-beds": "غرفة نوم واحدة", "2-beds": "غرفتي نوم", "3-beds": "3 غرف نوم", "4-beds": "4 غرف نوم" }[rooms] ?? "5 غرف نوم أو أكثر")).join(" و")} كل على حدة، أو احذف العدد لتشمل الإجابة الجميع.`),
@@ -358,6 +359,7 @@ const SENTENCES: [RegExp, Write][] = [
   rule("What did (.+) in (.+) sell for\\?", (m) => `بكم بيعت ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)}؟`),
   rule("How have (.+) (studio apartment|[1-4]-bed|5\\+ bed) prices changed since (\\d{4})\\?", (m) => `كيف تغيرت أسعار ${arabicHomes(m[2] === "studio apartment" ? "studio apartments" : `${m[2]} homes`)} في ${askablePlace(m[1]!)} منذ ${m[3]}؟`),
   rule("(?:What's the r|R)ental yield for (.+?) in (.+?)(?: since (\\d{4}))?\\??", (m) => `العائد الإيجاري ${forThe(arabicHomes(m[1]!)!)} في ${m[2]!.split(" and ").map(askablePlace).join(" و")}${m[3] ? ` منذ ${m[3]}` : ""}`),
+  rule(`Apartments over (${N}) sq ft in (.+)`, (m) => `شقق أكثر من ${m[1]} قدم مربعة في ${askablePlace(m[2]!)}`),
   rule("Rent for (.+) in (.+)", (m) => `إيجار ${arabicHomes(m[1]!)} في ${askablePlace(m[2]!)}`),
   rule("((?:\\S+|5\\+ bed) (?:apartments|villas|townhouses)) in (.+)", (m) => {
     const homes = arabicHomes(m[1]!, false);

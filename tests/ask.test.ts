@@ -117,7 +117,8 @@ describe("ask (demo reader, sample data)", () => {
   it.each([
     ["most expensive villa sold in Palm Jumeirah", "only rank areas by their number of sales", "most expensive"],
     ["top 5 areas by price", "only rank areas by their number of sales", "top 5"],
-    ["penthouse in Business Bay", "apartments and villas apart", "penthouse"],
+    ["penthouse in Business Bay", "rarely label a home", "penthouse"],
+    ["duplex in Business Bay", "apartments and villas apart", "duplex"],
     ["offices in Business Bay", "only covers homes", "offices"],
   ])("refuses a filter it can't apply in %s", async (question, reason, phrase) => {
     const result = await ask(question);

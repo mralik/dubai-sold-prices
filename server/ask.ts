@@ -14,7 +14,7 @@ import { buildingPageFor, type BuildingLink } from "./buildingDirectory";
 import { buildingKey, loadBuildingSales, mergeSales, tidyName } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
-import { asksAboutPrice, asksBusiest, asksWithLimits, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, similarBuildings, unusedPhrases, MORTGAGE_REASON } from "./demoPlanner";
+import { largeHomeQuestions, PENTHOUSE_REASON, asksAboutPrice, asksBusiest, asksWithLimits, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, similarBuildings, unusedPhrases, MORTGAGE_REASON } from "./demoPlanner";
 import { applyFilters, filterChoices } from "./applyFilters";
 import { hasFilters, type FilterChoices, type Filters } from "./filters";
 import { assist, ASSIST_MODEL, assistantReady, isUnsure } from "./assist";
@@ -252,6 +252,14 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     if (part && plan.unsupportedReason === part.reason) {
       return part.split ? { ...refuse(part.reason), suggestions: part.questions }
         : { ...refuse(part.reason), suggestions: [...part.questions, ...relatedQuestions(part.questions[0]!)].slice(0, 3), suggestionsRelated: true };
+    }
+    if (plan.unsupportedReason.startsWith(PENTHOUSE_REASON)) {
+      const found = await Promise.all(largeHomeQuestions(question).map(async (text) => {
+        const tried = await answerQuestion(text, text, {});
+        return tried.rent || tried.summary?.count ? [text] : [];
+      }));
+      const suggestions = found.flat().length ? found.flat().slice(0, 3) : relatedQuestions(question);
+      return { ...refuse(plan.unsupportedReason), ...(suggestions.length ? { suggestions, suggestionsRelated: true } : {}) };
     }
     const choices = nearby?.questions ?? buildingChoices(question);
     const refused = refuse(plan.unsupportedReason || "I can't answer that from sales data.");
