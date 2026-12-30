@@ -68,6 +68,7 @@ export function PrivacyView({ meta }: { meta: PageMeta }) {
         <List items={[
           t("One cookie remembers for 12 hours that you passed the human check. It isn't used to follow you."),
           t("Your language, your theme and the name you add to a client report stay in your browser. So do the numbers in the rent-or-buy calculator."),
+          t("Your list of saved areas and buildings stays in your browser too. It isn't sent to this site."),
           t("You can remove all of this at any time by clearing this site's data in your browser."),
         ]} />
       </Part>

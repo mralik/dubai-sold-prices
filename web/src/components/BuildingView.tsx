@@ -7,9 +7,10 @@ import { areaPath, askPath, buildingPath, compareBuildingsPath } from "../areaRo
 import { aed, dateShort, dirhams, keepAmounts, num, roomsLabel, salesCount, typeLabel } from "../format";
 import { getLanguage, t } from "../language";
 import { priceStartPath } from "../shareLink";
-import { AreaShell, chip, CopyLink, TITLE_ROW, Crumbs, Homes, RentBuyLink, SalesLink, salesSummary, Tiles, ToolLink, Trends } from "./AreaView";
+import { AreaShell, chip, CopyLink, TITLE_BUTTONS, TITLE_ROW, Crumbs, Homes, RentBuyLink, SalesLink, salesSummary, Tiles, ToolLink, Trends } from "./AreaView";
 import { ConstructionCard, FinishedLine } from "./ConstructionCard";
 import { HomesCard } from "./HomesCard";
+import { SaveButton } from "./SaveButton";
 import { SectionNav } from "./SectionNav";
 import { RentCard } from "./RentCard";
 import { ServiceChargeCard } from "./ServiceChargeCard";
@@ -114,7 +115,7 @@ export function BuildingView({ page, rentBuy, sales = null, standing, closest, m
             <span>{page.areaPage ? <a href={areaPath(page.areaPage.slug, language)} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{page.areaName}</a> : page.areaName}{page.official && ` · ${t("Official area: {area}", { area: page.official })}`}</span></p>
           {page.project && <FinishedLine project={page.project} />}
         </div>
-        <CopyLink />
+        <div className={TITLE_BUTTONS}><SaveButton kind="buildings" slug={page.slug} /><CopyLink /></div>
       </div>
       <SectionNav items={[page.main !== null && ["main-heading", t("Overview")], page.parts.length > 0 && ["parts-heading", t("Buildings")], page.project?.state === "building" && ["construction-heading", t("Being built")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], ["latest-heading", t("Latest sales")],
         page.stock !== null && ["stock-heading", t("Number of homes")], page.trends.length > 0 && ["trends", t("By year")], page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")], page.service !== null && ["service-heading", t("Service charge")]]} />

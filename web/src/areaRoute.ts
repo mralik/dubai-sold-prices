@@ -3,12 +3,12 @@
 
 import type { Language } from "./language";
 
-export interface AreaRoute { section: "areas" | "buildings" | "rent-or-buy" | "compare" | "find" | "market" | "sales" | "about-data" | "privacy" | "terms"; language: Language; /** Null for the list. "buildings" for the page that compares those. */ slug: string | null }
+export interface AreaRoute { section: "areas" | "buildings" | "rent-or-buy" | "compare" | "find" | "market" | "sales" | "about-data" | "privacy" | "terms" | "saved"; language: Language; /** Null for the list. "buildings" for the page that compares those. */ slug: string | null }
 
 export function readAreaRoute(pathname: string): AreaRoute | null {
   const buildings = /^(\/ar)?\/compare\/buildings\/?$/.exec(pathname);
   if (buildings) return { section: "compare", language: buildings[1] ? "ar" : "en", slug: "buildings" };
-  const single = /^(\/ar)?\/(rent-or-buy|compare|find|market|sales|about-data|privacy|terms)\/?$/.exec(pathname);
+  const single = /^(\/ar)?\/(rent-or-buy|compare|find|market|sales|about-data|privacy|terms|saved)\/?$/.exec(pathname);
   if (single) return { section: single[2] as AreaRoute["section"], language: single[1] ? "ar" : "en", slug: null };
   const match = /^(\/ar)?\/(areas|buildings)(?:\/([a-z0-9-]+))?\/?$/.exec(pathname);
   return match && { language: match[1] ? "ar" : "en", section: match[2] as AreaRoute["section"], slug: match[3] ?? null };
@@ -44,6 +44,9 @@ export const aboutDataPath = (language: Language, part?: "faq" | "creator"): str
 export const privacyPath = (language: Language): string => `${language === "ar" ? "/ar" : ""}/privacy`;
 
 export const termsPath = (language: Language): string => `${language === "ar" ? "/ar" : ""}/terms`;
+
+/** The places saved in this browser. Search engines are asked to leave it out. */
+export const savedPath = (language: Language): string => `${language === "ar" ? "/ar" : ""}/saved`;
 
 /** The map of all areas. */
 export const mapPath = (language: Language): string => areaPath("map", language);

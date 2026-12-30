@@ -196,6 +196,15 @@ The search uses the same figures, rule and order (`matchBuildings` in `server/bu
 - **Homes and sales activity.** Homes now, homes being built and sales per 100 apartments for each area, whichever kind of home is chosen. They're the figures from the area's own page, with a dash where that page doesn't show them.
 - **Buildings.** `/compare/buildings` (`/ar/compare/buildings`) works the same way for every building or project that has a page, with links such as `/compare/buildings#buildings=princess-tower,torch-tower&home=apartment-1`. A building page links to a comparison with the two buildings in its area whose price per sq ft is closest for the same kind of home.
 
+## Saved places
+
+**Save**, on every area and building page, keeps the place in the visitor's browser (`web/src/saved.ts`). There are no accounts, and the list isn't sent anywhere.
+
+- **The list:** `/saved` (`/ar/saved`) shows each place with its latest figures, the same as in the lists of areas and buildings. It reads one file with every place (`dist/saved-places.json`, `server/savedPlaces.ts`), so the site doesn't learn which ones were saved.
+- **Comparing:** one button opens the saved areas, or the saved buildings, side by side. With more than four, the visitor chooses which.
+- **Its limits:** the list is on one device, and some browsers clear it after a while without a visit. The page says so. A place that lost its page after a data update is mentioned, not dropped.
+- **Search engines:** the page is marked `noindex` and isn't in the sitemap.
+
 ## Map
 
 `/areas/map` (`/ar/areas/map` in Arabic) shows one circle for every place with a page. Colour is the ready or off-plan price per sq ft, yearly rent, gross yield or yearly price change of one kind of home, and size is how many of those homes sold.

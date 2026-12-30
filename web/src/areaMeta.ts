@@ -72,6 +72,11 @@ export const aboutDataMeta = (): { title: string; description: string } => ({
   description: t("Learn how Sold in Dubai turns Dubai Land Department records into property prices, rental yields, mortgage estimates and market trends."),
 });
 
+export const savedMeta = (): { title: string; description: string } => ({
+  title: `${t("Your saved places")} · ${t("Sold in Dubai")}`,
+  description: t("The areas and buildings you saved, with their latest figures."),
+});
+
 export const legalMeta = (kind: "privacy" | "terms"): { title: string; description: string } => ({
   title: `${kind === "privacy" ? t("Privacy policy") : t("Terms of use")} · ${t("Sold in Dubai")}`,
   description: kind === "privacy" ? t("What this site knows about you, why, and for how long.") : t("The rules for using this site, in plain words. By using it, you agree to them."),
@@ -89,4 +94,4 @@ export const notFoundMeta = (): { title: string; description: string } => ({
   description: t("This page doesn't exist."),
 });
 
-export const metaFor = (data: AreaData): { title: string; description: string } => ("notFound" in data ? notFoundMeta() : "aboutData" in data ? aboutDataMeta() : "legal" in data ? legalMeta(data.legal) : "page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? (data.compare.kind === "buildings" ? compareBuildingsMeta() : compareMeta()) : "find" in data ? findMeta() : "market" in data ? marketMeta() : "salesPlaces" in data ? salesMeta() : areaListMeta());
+export const metaFor = (data: AreaData): { title: string; description: string } => ("notFound" in data ? notFoundMeta() : "aboutData" in data ? aboutDataMeta() : "legal" in data ? legalMeta(data.legal) : "saved" in data ? savedMeta() : "page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? (data.compare.kind === "buildings" ? compareBuildingsMeta() : compareMeta()) : "find" in data ? findMeta() : "market" in data ? marketMeta() : "salesPlaces" in data ? salesMeta() : areaListMeta());

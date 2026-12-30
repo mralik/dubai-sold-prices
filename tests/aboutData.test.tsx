@@ -75,7 +75,7 @@ describe("the footer", () => {
       setLanguage(language);
       const html = renderToStaticMarkup(<Footer meta={await real()} />);
       const links = [...html.matchAll(/href="(\/[^"]*)"/g)].map((link) => link[1]);
-      expect(links).toEqual([...["areas", "buildings", "areas/map", "market", "sales"].map((page) => `${start}/${page}`), `${start || "/"}#question`, ...["find", "compare", "compare/buildings", "rent-or-buy", "about-data", "about-data#faq", "about-data#creator", "privacy", "terms"].map((page) => `${start}/${page}`)]);
+      expect(links).toEqual([...["areas", "buildings", "areas/map", "market", "sales"].map((page) => `${start}/${page}`), `${start || "/"}#question`, ...["find", "compare", "compare/buildings", "rent-or-buy", "saved", "about-data", "about-data#faq", "about-data#creator", "privacy", "terms"].map((page) => `${start}/${page}`)]);
     }
     expect(words(renderToStaticMarkup(<Footer meta={await real()} />)).replace("data.dubai", "").match(/[A-Za-z]{2,}/g)).toBeNull();
   });

@@ -12,6 +12,7 @@ import { packedFits } from "./buildingFitData";
 import { suggestions } from "./suggestions";
 import { salesData, salesFile } from "./salesRecords";
 import { aboutData, legalData } from "./aboutData";
+import { savedData, savedPlaces } from "./savedPlaces";
 import { marketData } from "./market";
 import { rentBuyData } from "./rentOrBuy";
 import { getDb } from "./db";
@@ -43,6 +44,9 @@ app.get("/api/sales", async (c) => c.json(await salesData(c.req.query("lang") ==
 app.get("/building-fits.json", async (c) => c.json(await packedFits()));
 app.get("/suggestions.json", async (c) => c.json(await suggestions()));
 app.get("/building-names.json", async (c) => c.json(await buildingNames()));
+app.get("/saved-places.json", async (c) => c.json(await savedPlaces("en")));
+app.get("/saved-places-ar.json", async (c) => c.json(await savedPlaces("ar")));
+app.get("/api/saved", async (c) => c.json(await savedData()));
 app.get("/records/:file{[a-z0-9-]+\\.json}", async (c) => {
   const file = await salesFile(c.req.param("file").replace(/\.json$/, ""));
   return file ? c.json(file) : c.notFound();

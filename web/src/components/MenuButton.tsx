@@ -1,7 +1,7 @@
-import { ArrowLeftRight, Building2, Database, Map, MapPin, Menu, Scale, ReceiptText, Search, SearchCheck, TrendingUp, X } from "lucide-react";
+import { ArrowLeftRight, Bookmark, Building2, Database, Map, MapPin, Menu, Scale, ReceiptText, Search, SearchCheck, TrendingUp, X } from "lucide-react";
 import { useEffect, useRef, useState, type FocusEvent } from "react";
 import type { PageMeta } from "../api";
-import { areaPath, buildingPath, comparePath, findPath, mapPath, marketPath, rentBuyPath } from "../areaRoute";
+import { areaPath, buildingPath, comparePath, findPath, mapPath, marketPath, rentBuyPath, savedPath } from "../areaRoute";
 import { monthMedium } from "../format";
 import { t, useLanguage, type Language } from "../language";
 import { hasPopover, isPopoverOpen } from "../popover";
@@ -21,6 +21,7 @@ const groups = (language: Language) => [
     { icon: SearchCheck, label: t("Find areas by budget"), href: findPath(language) },
     { icon: ArrowLeftRight, label: t("Compare areas or buildings"), href: comparePath(language) },
     { icon: Scale, label: t("Rent or buy?"), href: rentBuyPath(language) },
+    { icon: Bookmark, label: t("Saved places"), href: savedPath(language) },
   ] },
 ];
 

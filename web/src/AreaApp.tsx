@@ -18,7 +18,7 @@ import type { RentBuyPlace } from "../../server/rentOrBuy";
 import { salesPath } from "./sales";
 import { readJson, type PageMeta } from "./api";
 import { metaFor } from "./areaMeta";
-import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, privacyPath, rentBuyPath, termsPath, type AreaRoute } from "./areaRoute";
+import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, privacyPath, rentBuyPath, savedPath, termsPath, type AreaRoute } from "./areaRoute";
 import { AboutDataView } from "./components/AboutDataView";
 import { AreaMapView } from "./components/AreaMapView";
 import { CompareView } from "./components/CompareView";
@@ -26,6 +26,7 @@ import { FindView } from "./components/FindView";
 import { MarketView } from "./components/MarketView";
 import { NotFoundView } from "./components/NotFoundView";
 import { PrivacyView, TermsView } from "./components/LegalViews";
+import { SavedView } from "./components/SavedView";
 import { SalesView } from "./components/SalesView";
 import { RentBuyView } from "./components/RentBuyView";
 import { BuildingView } from "./components/BuildingView";
@@ -34,7 +35,7 @@ import { AreaShell, AreaView, Crumbs } from "./components/AreaView";
 import type { AreaHomesFigures } from "../../server/homeCounts";
 import { ErrorState } from "./components/States";
 
-export type AreaData = { meta: PageMeta } & ({ page: AreaPage; spot: AreaSpot | null; mortgages: MortgageFigures | null; homes: AreaHomesFigures | null; onTheWay: OnTheWayFigures | null; /** The usual time from first sale to handover, in years. */ wait: number | null; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { aboutData: true } | { legal: "privacy" | "terms" } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; /** The area and building on the sales page, if it lists exactly the same sales. */ sales: [area: string, building: string] | null; standing: HomeStanding[]; /** The buildings to compare with, for each kind of home. */ closest: Record<string, string[]> } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[]; offPlanHistory: OffPlanHistory | null } | { market: MarketFigures | null; completions: Completions | null } | { salesPlaces: SalesPlace[] } | { notFound: true });
+export type AreaData = { meta: PageMeta } & ({ page: AreaPage; spot: AreaSpot | null; mortgages: MortgageFigures | null; homes: AreaHomesFigures | null; onTheWay: OnTheWayFigures | null; /** The usual time from first sale to handover, in years. */ wait: number | null; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { aboutData: true } | { legal: "privacy" | "terms" } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; /** The area and building on the sales page, if it lists exactly the same sales. */ sales: [area: string, building: string] | null; standing: HomeStanding[]; /** The buildings to compare with, for each kind of home. */ closest: Record<string, string[]> } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[]; offPlanHistory: OffPlanHistory | null } | { market: MarketFigures | null; completions: Completions | null } | { salesPlaces: SalesPlace[] } | { saved: true } | { notFound: true });
 
 /** The figures written into the page, if there are any. */
 export function embeddedAreaData(): AreaData | null {
@@ -53,6 +54,7 @@ export function AreaContent({ data }: { data: AreaData }) {
   if ("market" in data) return <MarketView market={data.market} completions={data.completions} meta={data.meta} />;
   if ("aboutData" in data) return <AboutDataView meta={data.meta} />;
   if ("legal" in data) return data.legal === "privacy" ? <PrivacyView meta={data.meta} /> : <TermsView meta={data.meta} />;
+  if ("saved" in data) return <SavedView meta={data.meta} />;
   if ("salesPlaces" in data) return <SalesView places={data.salesPlaces} meta={data.meta} />;
   return "page" in data ? <AreaView page={data.page} spot={data.spot} mortgages={data.mortgages} homes={data.homes} onTheWay={data.onTheWay} wait={data.wait} rentBuy={data.rentBuy} standing={data.standing} meta={data.meta} /> : <AreaListView rows={data.rows} meta={data.meta} />;
 }
@@ -71,5 +73,5 @@ export default function AreaApp({ route, initial }: { route: AreaRoute; initial:
   }, [data]);
 
   if (data) return <AreaContent data={data} />;
-  return <AreaShell path={(to) => route.section === "rent-or-buy" ? rentBuyPath(to) : route.section === "compare" ? (route.slug ? compareBuildingsPath : comparePath)(to) : route.section === "find" ? findPath(to) : route.section === "market" ? marketPath(to) : route.section === "sales" ? salesPath(to) : route.section === "about-data" ? aboutDataPath(to) : route.section === "privacy" ? privacyPath(to) : route.section === "terms" ? termsPath(to) : (route.section === "buildings" ? buildingPath : areaPath)(route.slug, to)} meta={null}><Crumbs section={route.section === "compare" && route.slug ? "compare-buildings" : route.section} />{error ? <ErrorState message={error} /> : <div className="card h-96 animate-pulse bg-line/[0.03]" />}</AreaShell>;
+  return <AreaShell path={(to) => route.section === "rent-or-buy" ? rentBuyPath(to) : route.section === "compare" ? (route.slug ? compareBuildingsPath : comparePath)(to) : route.section === "find" ? findPath(to) : route.section === "market" ? marketPath(to) : route.section === "sales" ? salesPath(to) : route.section === "about-data" ? aboutDataPath(to) : route.section === "privacy" ? privacyPath(to) : route.section === "terms" ? termsPath(to) : route.section === "saved" ? savedPath(to) : (route.section === "buildings" ? buildingPath : areaPath)(route.slug, to)} meta={null}><Crumbs section={route.section === "compare" && route.slug ? "compare-buildings" : route.section} />{error ? <ErrorState message={error} /> : <div className="card h-96 animate-pulse bg-line/[0.03]" />}</AreaShell>;
 }

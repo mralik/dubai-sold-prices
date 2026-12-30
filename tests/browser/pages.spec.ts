@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 const real = process.env.BROWSER_DATA === "dld";
 const BUILDING = real ? "shoreline-apartments" : "jumeirah-sample-tower-5-jvc";
 const PATHS = ["/", "/answer?q=1-bed+apartments+in+JVC", "/answer?q=Is+AED+1.2M+fair+for+a+1-bed+apartment+in+JVC%3F", "/areas", "/areas/jvc", "/areas/map", "/buildings", `/buildings/${BUILDING}`,
-  "/market", "/sales", "/compare", "/compare/buildings", "/find", "/rent-or-buy", "/about-data", "/privacy", "/terms"];
+  "/market", "/sales", "/compare", "/compare/buildings", "/find", "/rent-or-buy", "/about-data", "/privacy", "/terms", "/saved"];
 
 for (const language of ["en", "ar"] as const) for (const path of PATHS) {
   const address = language === "en" ? path : path === "/" ? "/ar" : `/ar${path}`;

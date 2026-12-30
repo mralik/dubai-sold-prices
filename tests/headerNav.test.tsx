@@ -13,9 +13,9 @@ describe("header menus", () => {
   it.each(["en", "ar"] as const)("give every link its own icon, a name and a short line (%s)", (language) => {
     setLanguage(language);
     const links = rows(renderToStaticMarkup(<HeaderNav />));
-    expect(links).toHaveLength(8);
-    expect(new Set(links.map(({ href }) => href)).size).toBe(8);
-    expect(new Set(links.map(({ icon }) => icon)).size).toBe(8);
+    expect(links).toHaveLength(9);
+    expect(new Set(links.map(({ href }) => href)).size).toBe(9);
+    expect(new Set(links.map(({ icon }) => icon)).size).toBe(9);
     for (const { text } of links) expect(text).toHaveLength(2);
     if (language === "ar") expect(links.flatMap(({ text }) => text).join(" ")).not.toMatch(/[A-Za-z]/);
   });

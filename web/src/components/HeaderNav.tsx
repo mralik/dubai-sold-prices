@@ -1,6 +1,6 @@
-import { ArrowLeftRight, Building2, ChevronDown, Columns2, Map, MapPin, Scale, SearchCheck, Tag, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Bookmark, Building2, ChevronDown, Columns2, Map, MapPin, Scale, SearchCheck, Tag, type LucideIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, mapPath, marketPath, rentBuyPath } from "../areaRoute";
+import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, mapPath, marketPath, rentBuyPath, savedPath } from "../areaRoute";
 import { t, useLanguage } from "../language";
 import { salesPath } from "../sales";
 import { homePath } from "../shareLink";
@@ -72,6 +72,7 @@ export function HeaderNav() {
     { icon: ArrowLeftRight, label: t("Compare areas"), about: t("Up to four, side by side"), href: comparePath(language) },
     { icon: Columns2, label: t("Compare buildings"), about: t("Prices, rents and yields together"), href: compareBuildingsPath(language) },
     { icon: Scale, label: t("Rent or buy?"), about: t("What each would cost you over time"), href: rentBuyPath(language) },
+    { icon: Bookmark, label: t("Saved places"), about: t("The areas and buildings you saved"), href: savedPath(language) },
   ];
   const pages: Item[] = [[t("Market"), marketPath(language)], [t("Sales records"), salesPath(language)]];
   const path = typeof window === "undefined" ? "" : window.location.pathname;

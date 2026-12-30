@@ -32,9 +32,10 @@ import type { HomeData } from "../web/src/homeData";
 import { PlaceCard } from "../web/src/components/PlaceCard";
 import { placeCard } from "../web/src/placeCard";
 import { homeMeta, metaFor } from "../web/src/areaMeta";
-import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, privacyPath, rentBuyPath, termsPath } from "../web/src/areaRoute";
+import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, privacyPath, rentBuyPath, savedPath, termsPath } from "../web/src/areaRoute";
 import { salesPath } from "../web/src/sales";
 import { setLanguage, type Language } from "../web/src/language";
+import { savedData, savedPlaces } from "../server/savedPlaces";
 import { cardKey, drawCards, type CardJob } from "./drawCards";
 import { fillPage, SITE, sitemap } from "./pageFile";
 import { datePage, type PageDates } from "./pageDates";
@@ -125,6 +126,12 @@ for (const language of ["en", "ar"] satisfies Language[]) {
     writeFileSync(new URL(`answers/${language}-${i}.json`, dist), JSON.stringify(answer));
   }
   writeFileSync(new URL(language === "ar" ? "ar.html" : "index.html", dist), homeHtml);
+  // The saved places are in the visitor's browser, so this page has nothing for a search engine and isn't in the sitemap.
+  const saved = JSON.parse(JSON.stringify(await savedData())) as AreaData;
+  const savedHtml = fillPage(template, { ...metaFor(saved), language, path: savedPath(language), englishPath: savedPath("en"), arabicPath: savedPath("ar"), body: await renderPage(<AreaContent data={saved} />), data: saved, listed: false });
+  checkPage(savedHtml, savedPath(language));
+  writeFileSync(new URL(`.${savedPath(language)}.html`, dist), savedHtml);
+  writeFileSync(new URL(language === "ar" ? "saved-places-ar.json" : "saved-places.json", dist), JSON.stringify(await savedPlaces(language)));
   // For addresses the site doesn't have. The Worker sends it (worker/pages.ts).
   const missing = JSON.parse(JSON.stringify({ meta: await pageMeta(), notFound: true })) as AreaData;
   const html = fillPage(template, { ...metaFor(missing), language, path: "/", englishPath: "/", arabicPath: "/ar", body: await renderPage(<AreaContent data={missing} />), data: missing, listed: false });

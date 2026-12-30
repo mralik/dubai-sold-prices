@@ -22,6 +22,7 @@ import { AreaHomesCard } from "./AreaHomesCard";
 import { AreaMortgageCard } from "./MortgageCards";
 import { OnTheWayCard } from "./OnTheWayCard";
 import { RentCard } from "./RentCard";
+import { SaveButton } from "./SaveButton";
 import { SkipLink } from "./SkipLink";
 import { SectionNav } from "./SectionNav";
 import { StandingCard } from "./StandingCard";
@@ -43,7 +44,7 @@ export function AreaShell({ path, meta, children }: { /** This page's address in
 }
 
 export function Crumbs({ name, section = "areas" }: { name?: string; section?: AreaRoute["section"] | "compare-buildings" }) {
-  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : section === "compare-buildings" ? t("Compare buildings") : section === "find" ? t("Find areas") : section === "market" ? t("Market") : section === "sales" ? t("Sales records") : section === "about-data" ? t("About the data") : section === "privacy" ? t("Privacy policy") : section === "terms" ? t("Terms of use") : t("Rent or buy");
+  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : section === "compare-buildings" ? t("Compare buildings") : section === "find" ? t("Find areas") : section === "market" ? t("Market") : section === "sales" ? t("Sales records") : section === "about-data" ? t("About the data") : section === "privacy" ? t("Privacy policy") : section === "terms" ? t("Terms of use") : section === "saved" ? t("Saved places") : t("Rent or buy");
   const listPath = section === "areas" ? areaPath : buildingPath;
   const language = getLanguage();
   const link = "focus-ring tap rounded hover:text-gulf-300";
@@ -58,6 +59,9 @@ export function Crumbs({ name, section = "areas" }: { name?: string; section?: A
 
 /** Holds a page's title and its copy button, which sits beside the title on phones. */
 export const TITLE_ROW = "relative flex flex-wrap items-start justify-between gap-4 max-sm:[&_h1]:pe-14";
+
+/** Holds the Save and copy buttons. On phones Save is a line of its own under the title, where its word fits. */
+export const TITLE_BUTTONS = "flex shrink-0 flex-wrap items-center gap-2 max-sm:contents";
 
 export function CopyLink({ query = "" }: { query?: string }) {
   const [copied, setCopied] = useState(false);
@@ -303,7 +307,7 @@ export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing,
               <span>{[page.official.length ? t("Official area: {area}", { area: page.official.join(t(", ")) }) : "", page.subtitle ?? ""].filter(Boolean).join(" · ").replace(/^m/, "M")}</span></p>
           )}
         </div>
-        <div className="contents md:mt-5 md:block"><CopyLink /></div>
+        <div className={`${TITLE_BUTTONS} md:mt-5`}><SaveButton kind="areas" slug={page.slug} /><CopyLink /></div>
         </div>
         {spot && <AreaSpotMap spot={spot} name={page.name} />}
       </div>
