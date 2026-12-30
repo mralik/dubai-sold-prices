@@ -1,4 +1,4 @@
-// What renting and buying the same home cost, month by month. No forecast: prices and rents
+// What renting and buying a similar home cost, month by month. No forecast: prices and rents
 // stay as they are unless the visitor says otherwise.
 
 export interface RentBuyInput {

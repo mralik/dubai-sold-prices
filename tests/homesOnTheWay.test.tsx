@@ -94,6 +94,13 @@ describe("the card", () => {
     expect(renderToStaticMarkup(<OnTheWayCard figures={{ ...figures, planned: { ...planned, registered: 12 } }} wait={3.3} />)).not.toMatch(/Based on|aren.{1,6}t in the register/);
   });
 
+  it("says when a project's planned date has passed", () => {
+    const at = (end: string) => renderToStaticMarkup(<OnTheWayCard figures={{ ...figures, planned, top: [{ ...figures.top[0]!, planned: end }] }} wait={3.3} />);
+    expect(at("2025-12")).toContain("Planned end: Dec 2025 (date has passed)");
+    expect(at("2026-11")).toContain("(date has passed)");
+    for (const end of ["2026-12", "2027-05"]) expect(at(end)).not.toContain("(date has passed)");
+  });
+
   it.each([null, planned])("leaves no English in Arabic apart from names", (planned) => {
     setLanguage("ar");
     const html = renderToStaticMarkup(<OnTheWayCard figures={{ ...figures, planned }} wait={3.3} />);

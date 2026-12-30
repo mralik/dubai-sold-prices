@@ -19,7 +19,7 @@ What each part of the site does, and the rules behind its figures. The [README](
 - **Rent check.** "Is AED 85K a fair rent for a 1-bed in JVC?" shows where that rent sits among new and renewed one-year contracts for similar homes. A monthly amount works too. See [Checking a rent](#checking-a-rent).
 - **A page for every area.** [JVC](https://soldindubai.com/areas/jvc), [Dubai Marina](https://soldindubai.com/areas/dubai-marina) and [98 more](https://soldindubai.com/areas), in both languages: prices by bedroom, yearly trends, rents, yields, the projects that sell most, and where the area stands among the others. See [Area pages](#area-pages).
 - **A page for busy buildings.** Each building or project with at least 30 sales in the last 12 months has its own page, such as [Princess Tower](https://soldindubai.com/buildings/princess-tower): prices by bedroom, latest sales, how it compares with its area and the other buildings there, and rents where there are enough contracts. See [Building pages](#building-pages).
-- **Rent or buy.** [A calculator](https://soldindubai.com/rent-or-buy) that compares what renting and buying the same home would cost, starting from the prices and rents of an area or building. See [Rent or buy](#rent-or-buy).
+- **Rent or buy.** [A calculator](https://soldindubai.com/rent-or-buy) that compares what renting and buying a similar home would cost, starting from the prices and rents of an area or building. See [Rent or buy](#rent-or-buy).
 - **A map to compare places.** The same kind of home across Dubai, by ready or off-plan price per sq ft, rent, gross yield or price change in a year. Tap a circle for its figures and page. See [Map](#map).
 - **Busiest areas.** "Which area had the most sales in November 2026?" lists the areas with the most registered sales, for any kind of home and any months in the data. The counts are worked out when the data is prepared, so it reads nothing from the database (`server/busiest.ts`).
 - **Find areas that fit.** [Say what you want](https://soldindubai.com/find): buy to live in, buy to rent out, or rent, with a home and a budget. It lists the areas that match past deals, with the reason for each and what to watch for. See [Finding areas](#finding-areas).
@@ -149,7 +149,7 @@ Each area and community with at least 10 sales of one kind of home has a page, a
 
 ## Rent or buy
 
-`/rent-or-buy` (`/ar/rent-or-buy` in Arabic) compares the money you don't get back from renting and from buying the same home. The page holds all its figures, so the sums run in the browser. A copied link carries the visitor's numbers after a `#`, which browsers don't send to the server.
+`/rent-or-buy` (`/ar/rent-or-buy` in Arabic) compares the money you don't get back from renting and from buying a similar home. The page holds all its figures, so the sums run in the browser. A copied link carries the visitor's numbers after a `#`, which browsers don't send to the server.
 
 - **Starting numbers.** The median ready sale price and the median new rent, only where the homes sold and rented are alike enough to have a yield. A building without enough contracts borrows its area's rent, with a label, if homes in the area cost about the same (within the same limits).
 - **The sums** are in `web/src/rentBuy.ts`, month by month. Buying: fees, mortgage interest, service charge, repairs, selling, any change in price, and what the money could have earned. Renting: rent, the agent, Ejari, and the same lost earnings.

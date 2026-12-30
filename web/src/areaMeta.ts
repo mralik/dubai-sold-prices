@@ -39,7 +39,7 @@ export const buildingListMeta = (): { title: string; description: string } => ({
 
 export const rentBuyMeta = (): { title: string; description: string } => ({
   title: `${t("Rent or buy in Dubai? Calculator")} · ${t("Sold in Dubai")}`,
-  description: t("Compare the cost of renting and buying the same home in Dubai, starting from real sale prices and rents by area and building."),
+  description: t("Compare the cost of renting and buying a similar home in Dubai, starting from real sale prices and rents by area and building."),
 });
 
 export const compareMeta = (): { title: string; description: string } => ({

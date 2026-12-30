@@ -72,7 +72,7 @@ export function OnTheWayCard({ figures, wait }: { figures: OnTheWayFigures; wait
                 {(progress !== null || end !== null) && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-300 tabular-nums">
                     {progress !== null && <span className="flex items-center gap-2"><span className="block h-1.5 w-16 overflow-hidden rounded-full bg-line/10" aria-hidden><span className="block h-full rounded-full" style={{ width: `${progress}%`, background: LINE_COLORS[theme][0] }} /></span>{progress < 1 ? t("Less than 1% complete") : t("{percent}% complete", { percent: progress })}</span>}
-                    {end !== null && <span className="text-ink-400">{t("Planned end: {month}", { month: monthMedium(end) })}</span>}
+                    {end !== null && <span className="text-ink-400">{planned !== null && end < planned.asOf.slice(0, 7) ? t("Planned end: {month} (date has passed)", { month: monthMedium(end) }) : t("Planned end: {month}", { month: monthMedium(end) })}</span>}
                   </div>
                 )}
               </li>

@@ -53,6 +53,9 @@ export function readAddress(hash: string, places: RentBuyPlace[]): { place: Rent
   return { place, home, edits };
 }
 
+/** Keeps a minus sign in front of its number in Arabic text too. */
+const signed = (value: number): string => (value < 0 ? `\u2066−${-value}\u2069` : String(value));
+
 export function RentBuyView({ places, meta }: { places: RentBuyPlace[]; meta: PageMeta | null }) {
   const language = getLanguage();
   const [start] = useState(() => readAddress(typeof window === "undefined" ? "" : window.location.hash, places));
@@ -95,6 +98,9 @@ export function RentBuyView({ places, meta }: { places: RentBuyPlace[]; meta: Pa
   const growth = even === null ? null : Math.abs(even) < 0.05 ? t("Both cost the same if prices stay as they are.")
     : even > 0 ? t("For both to cost the same, prices would have to rise about {percent}% a year.", { percent: even.toFixed(1) })
       : t("Both would cost the same even if prices fell about {percent}% a year.", { percent: Math.abs(even).toFixed(1) });
+  const assumed = input.priceGrowth === 0 && input.rentGrowth === 0
+    ? t("This assumes home prices and rents stay as they are. You can change both under Other costs and assumptions.")
+    : t("This assumes home prices change by {price}% a year and rents by {rent}%, as you set under Other costs and assumptions.", { price: signed(input.priceGrowth), rent: signed(input.rentGrowth) });
   const loan = input.price * (1 - input.deposit / 100);
   const payment = loan > 0 ? monthlyPayment(loan, input.rate, input.loanYears) : 0;
   const upfront = input.price - loan + buyingFees(input.price, loan);
@@ -143,7 +149,7 @@ export function RentBuyView({ places, meta }: { places: RentBuyPlace[]; meta: Pa
       <div className={TITLE_ROW}>
         <div className="min-w-0">
           <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("Rent or buy in Dubai?")}</h1>
-          <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("See what each would cost you for the same home. It starts from real sale prices and rents, and you can change every number.")}</p>
+          <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("See what each would cost you for a similar home. It starts from the median sale price and the median rent, and you can change every number.")}</p>
         </div>
         <CopyLink query={query} />
       </div>
@@ -192,6 +198,7 @@ export function RentBuyView({ places, meta }: { places: RentBuyPlace[]; meta: Pa
         <section className="card px-5 py-5 sm:px-7 lg:sticky lg:top-20" aria-labelledby="result-heading">
           <h2 id="result-heading" className={heading}><KeyRound className="size-4 text-ink-500" aria-hidden />{t("What it comes to")}</h2>
           <p className="mt-3 font-display text-2xl leading-snug font-bold text-balance text-ink-100" role="status">{verdict}</p>
+          <p className="mt-2 text-sm leading-relaxed text-ink-300">{assumed}</p>
           <ul className="mt-5 space-y-4">
             {[{ key: "rent", label: t("Renting"), value: chosen.rent.total, color: "bg-gulf-400" }, { key: "buy", label: t("Buying"), value: chosen.buy.total, color: "bg-gold-400" }].map((bar) => (
               <li key={bar.key} className="text-sm">

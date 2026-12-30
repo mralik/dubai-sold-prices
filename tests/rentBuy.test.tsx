@@ -139,6 +139,8 @@ describe("the page", () => {
   it("shows a result, and leaves no English in Arabic apart from names", async () => {
     const english = renderToStaticMarkup(<AreaContent data={await rentBuyData("en") as unknown as AreaData} />);
     expect(english).toMatch(/costs about AED|cost about the same/);
+    expect(english).toContain("This assumes home prices and rents stay as they are.");
+    expect(english).not.toContain("same home");
     expect(english).not.toMatch(/NaN|undefined|Infinity/);
     setLanguage("ar");
     const html = renderToStaticMarkup(<AreaContent data={await rentBuyData("ar") as unknown as AreaData} />);
