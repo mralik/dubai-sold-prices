@@ -4,7 +4,7 @@
 //   npm run logo:icons
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,6 +39,19 @@ function homeCard(arabic: boolean): string {
 }
 export const favicon = () => iconSvg(SMALL_LOGO, 5, true);
 
+/** The 48px picture as an .ico file. Crawlers and older browsers ask for /favicon.ico without reading the page. */
+export function icoFile(png: Buffer): Buffer {
+  const head = Buffer.alloc(22);
+  head.writeUInt16LE(1, 2); // an icon
+  head.writeUInt16LE(1, 4); // with one picture
+  head.set([48, 48], 6);
+  head.writeUInt16LE(1, 10);
+  head.writeUInt16LE(32, 12); // bits for each dot
+  head.writeUInt32LE(png.length, 14);
+  head.writeUInt32LE(head.length, 18); // where the picture starts
+  return Buffer.concat([head, png]);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const file = (name: string) => fileURLToPath(new URL(`../${name}`, import.meta.url));
   const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -50,6 +63,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   };
   writeFileSync(file("web/public/favicon.svg"), favicon());
   draw("web/public/favicon-48.png", favicon(), 48);
+  writeFileSync(file("web/public/favicon.ico"), icoFile(readFileSync(file("web/public/favicon-48.png"))));
   draw("web/public/apple-touch-icon.png", iconSvg(LOGO, 11, false), 180);
   writeFileSync(file("docs/logo.svg"), iconSvg(LOGO, 9, true));
   // Room for the round crop most sites use.
