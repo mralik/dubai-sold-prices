@@ -9,7 +9,7 @@ import { getBuildingPages } from "../server/buildingPages";
 import { savedPlaces, type SavedRow } from "../server/savedPlaces";
 import { readAreaRoute, savedPath } from "../web/src/areaRoute";
 import { PlaceCells } from "../web/src/components/PlaceRow";
-import { savedRow, SavedView } from "../web/src/components/SavedView";
+import { SavedList, savedRow, SavedView } from "../web/src/components/SavedView";
 import { aed } from "../web/src/format";
 import { setLanguage } from "../web/src/language";
 import { parseSaved, readSaved, setSaved } from "../web/src/saved";
@@ -21,7 +21,7 @@ function browser(text: string | null = null) {
   vi.stubGlobal("localStorage", { getItem: () => kept, setItem: (_key: string, value: string) => { kept = value; } });
 }
 
-const place = (slug: string, home: string | null = null) => ({ slug, home });
+const place = (slug: string, home: string | null = null, offPlan = false) => ({ slug, home, offPlan });
 
 describe("the saved list", () => {
   it("keeps the home searched for, once for each place, and reads lists saved before that", () => {
@@ -30,6 +30,16 @@ describe("the saved list", () => {
     setSaved("areas", "al-barari", true, "villa-5+");
     expect(readSaved().areas).toEqual([place("al-barari", "villa-5+"), place("jvc", "apartment-2"), place("business-bay")]);
     expect(parseSaved('{"areas":["jvc:castle-9","jvc:apartment-1","jvc"]}').areas).toEqual([place("jvc", "apartment-1")]);
+  });
+
+  it("keeps whether the home searched for was off-plan", () => {
+    browser();
+    setSaved("areas", "jvc", true, "apartment-2", true);
+    setSaved("areas", "al-barari", true, "villa-5+", true);
+    expect(parseSaved(localStorage.getItem("saved-places")).areas).toEqual([place("al-barari", "villa-5+", true), place("jvc", "apartment-2", true)]);
+    setSaved("areas", "jvc", true, "apartment-2");
+    expect(readSaved().areas[0]).toEqual(place("jvc", "apartment-2"));
+    expect(parseSaved('{"areas":["jvc:off-plan","jvc:apartment-1:ready"]}').areas).toEqual([]);
   });
 
   it("puts the last one saved first, keeps areas and buildings apart, and has each once", () => {
@@ -94,15 +104,33 @@ describe("the page of saved places", () => {
     let checked = 0;
     for (const { slug, homes } of places) for (const home of homes) {
       if (home.ready.median === null && home.offPlan.median === null) continue;
-      expect(savedRow({ slug, home: home.id }, areas, names)).toMatchObject({ slug, home: home.home, ready: home.ready.median, offPlan: home.offPlan.median, yield: home.yield });
+      expect(savedRow(place(slug, home.id), areas, names)).toMatchObject({ slug, home: home.home, ready: home.ready.median, offPlan: home.offPlan.median, yield: home.yield });
       checked++;
     }
     expect(checked).toBeGreaterThan(10);
     // Without one, it's the home sold most. With too few sales of it now, no other home's price takes its place.
-    expect(savedRow({ slug: areas[0]!.slug, home: null }, areas, names)).toMatchObject({ home: areas[0]!.home, ready: areas[0]!.ready });
+    expect(savedRow(place(areas[0]!.slug), areas, names)).toMatchObject({ home: areas[0]!.home, ready: areas[0]!.ready });
     const none = { ...areas[0]!, homes: {} };
-    expect(savedRow({ slug: none.slug, home: "apartment-1" }, [none], names)).toMatchObject({ home: "1-bed apartments", ready: null, offPlan: null, yield: null });
-    expect(savedRow({ slug: "no-such-place", home: null }, areas, names)).toBeUndefined();
+    expect(savedRow(place(none.slug, "apartment-1"), [none], names)).toMatchObject({ home: "1-bed apartments", ready: null, offPlan: null, yield: null });
+    expect(savedRow(place("no-such-place"), areas, names)).toBeUndefined();
+  });
+
+  it.each([
+    ["all off-plan", [":apartment-2:off-plan", ":apartment-2:off-plan"], "&home=apartment-2&prices=off-plan"],
+    ["all ready", [":apartment-2", ":apartment-2"], "&home=apartment-2"],
+    ["one of each", [":apartment-2:off-plan", ":apartment-2"], "&home=apartment-2"],
+    ["off-plan, with one saved from its own page", [":apartment-2:off-plan", ""], "&home=apartment-2&prices=off-plan"],
+    ["off-plan, for different homes", [":apartment-1:off-plan", ":apartment-2:off-plan"], "&prices=off-plan"],
+    ["saved from their own pages", ["", ""], ""],
+  ])("opens the comparison with what the places share: %s", async (_name, homes, end) => {
+    const places = await savedPlaces("en");
+    for (const [kind, path] of [["areas", "/compare"], ["buildings", "/compare/buildings"]] as const) {
+      const slugs = places[kind].slice(0, 2).map(({ slug }) => slug);
+      const saved = parseSaved(JSON.stringify({ [kind]: slugs.map((slug, i) => slug + homes[i]) }));
+      const rows = saved[kind].map((item) => savedRow(item, places[kind], { "apartment-1": "1-bed apartments", "apartment-2": "2-bed apartments" })!);
+      const html = renderToStaticMarkup(<SavedList kind={kind} rows={rows} missing={[]} onRemove={() => undefined} />).replaceAll("&amp;", "&");
+      expect(html).toContain(`href="${path}#${kind}=${slugs.join(",")}${end}"`);
+    }
   });
 
   it("names each price in the saved list, which has no titles above it", () => {

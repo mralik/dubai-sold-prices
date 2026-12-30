@@ -14,17 +14,17 @@ import { ErrorState } from "./States";
 const BUTTON = "focus-ring inline-flex items-center gap-2 rounded-xl border border-gulf-400/40 bg-gulf-400/10 px-4 py-2 text-sm font-semibold text-gulf-300 hover:bg-gulf-400/20";
 
 /** A place with the figures of the home it was saved for, or of the one sold most there. */
-type Row = SavedRow & { chosen: string | null };
-export function savedRow({ slug, home }: SavedPlace, rows: SavedRow[], names: SavedPlaces["names"]): Row | undefined {
+type Row = SavedRow & { chosen: string | null; /** Saved while looking at off-plan homes. */ chosenOffPlan: boolean };
+export function savedRow({ slug, home, offPlan: chosenOffPlan }: SavedPlace, rows: SavedRow[], names: SavedPlaces["names"]): Row | undefined {
   const row = rows.find((item) => item.slug === slug);
   if (!row) return undefined;
-  if (!home || !names[home]) return { ...row, chosen: null };
+  if (!home || !names[home]) return { ...row, chosen: null, chosenOffPlan: false };
   // With too few sales of that home now, the row says so. Another home's price would be a surprise.
   const [ready, offPlan, homeYield] = row.homes[home] ?? [null, null, null];
-  return { ...row, home: names[home], ready, offPlan, yield: homeYield, chosen: home };
+  return { ...row, home: names[home], ready, offPlan, yield: homeYield, chosen: home, chosenOffPlan };
 }
 
-function SavedList({ kind, rows, missing, onRemove }: { kind: SavedKind; rows: Row[]; /** Saved, but without a page now. */ missing: string[]; onRemove: (row: Row) => void }) {
+export function SavedList({ kind, rows, missing, onRemove }: { kind: SavedKind; rows: Row[]; /** Saved, but without a page now. */ missing: string[]; onRemove: (row: Row) => void }) {
   const language = getLanguage();
   const areas = kind === "areas";
   // With more than can be compared at once, the visitor chooses. The last ones saved are chosen first.
@@ -34,7 +34,10 @@ function SavedList({ kind, rows, missing, onRemove }: { kind: SavedKind; rows: R
   const chosenSlugs = chosen.map(({ slug }) => slug);
   // Places saved for the same home are compared for it. Otherwise that page picks the home most of them have.
   const homes = [...new Set(chosen.flatMap((row) => row.chosen ?? []))];
-  const compare = (areas ? comparePath : compareBuildingsPath)(language, chosenSlugs, homes.length === 1 ? homes[0] : undefined);
+  // The same for off-plan. That page starts with ready prices.
+  const searched = chosen.filter((row) => row.chosen);
+  const offPlan = searched.length > 0 && searched.every((row) => row.chosenOffPlan);
+  const compare = (areas ? comparePath : compareBuildingsPath)(language, chosenSlugs, homes.length === 1 ? homes[0] : undefined) + (offPlan ? "&prices=off-plan" : "");
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby={`saved-${kind}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -97,7 +100,7 @@ export function SavedView({ meta, initial = null }: { meta: PageMeta | null; /**
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("The areas and buildings you saved, with their latest figures.")}{meta && ` ${t("Sales from {from} to {to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) })}`}</p>
       </div>
       <p role="status" className={removed ? "text-sm text-ink-300" : "sr-only"}>
-        {removed && <>{t("Removed {place}.", { place: removed.row.name })} <button type="button" onClick={() => { setSaved(removed.kind, removed.row.slug, true, removed.row.chosen); setRemoved(null); }} className="focus-ring tap rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Undo")}</button></>}
+        {removed && <>{t("Removed {place}.", { place: removed.row.name })} <button type="button" onClick={() => { setSaved(removed.kind, removed.row.slug, true, removed.row.chosen, removed.row.chosenOffPlan); setRemoved(null); }} className="focus-ring tap rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Undo")}</button></>}
       </p>
       {/* The ready-made page can't know what this browser has saved. */}
       {typeof window === "undefined" && !initial ? <div className="card h-48 animate-pulse bg-line/[0.03]" />

@@ -48,6 +48,28 @@ test("a saved place keeps the home searched for", async ({ page }) => {
   await expect(page.locator('button[aria-label^="Save "][aria-pressed="true"]')).toHaveCount(0);
 });
 
+test("places saved while looking at off-plan homes are compared off-plan", async ({ page }) => {
+  const save = page.getByRole("button", { name: /^Save / });
+  const prices = page.getByRole("group", { name: "Ready or off-plan" });
+  await page.goto("/find#goal=live&home=apartment-2&budget=9000000&sort=choice&prices=off-plan");
+  await save.nth(0).click();
+  await save.nth(1).click();
+  // Undo puts a place back as it was saved.
+  await page.getByRole("link", { name: "See your list" }).click();
+  await page.getByRole("button", { name: /^Remove / }).first().click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("link", { name: "Compare saved areas" }).click();
+  await expect(page).toHaveURL(/#areas=[a-z0-9-]+,[a-z0-9-]+&home=apartment-2&prices=off-plan$/);
+  await expect(page.locator("#compare-home")).toHaveValue("apartment-2");
+  // Both are there to choose from, so off-plan isn't open only because ready prices are missing.
+  await expect(prices.getByRole("button", { name: "Ready", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(prices.getByRole("button", { name: "Off-plan", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // The same areas aren't marked as saved for ready homes.
+  await page.goto("/find#goal=live&home=apartment-2&budget=9000000&sort=choice");
+  await expect(save.first()).toBeVisible();
+  await expect(page.locator('button[aria-label^="Save "][aria-pressed="true"]')).toHaveCount(0);
+});
+
 test("offers to try again when the buildings don't load", async ({ page }) => {
   await page.route("**/building-fits.json", (route) => route.abort());
   await page.goto("/find#goal=live&show=buildings");
