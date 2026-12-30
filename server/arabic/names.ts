@@ -7,6 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { normalizeName } from "../buildings";
 import { DATA_MODE } from "../dataMode";
+import { CODE_PLACES, knownAs, PROJECT_GROUPS } from "../projectGroups";
 import { hasArabic, matchKey } from "./letters";
 import places from "./places.json";
 
@@ -50,6 +51,11 @@ for (const [english, arabic] of names.buildings) {
   add(buildingNames, normalizeName(english), arabic);
   if (!shared.has(matchKey(arabic))) add(toEnglish, matchKey(arabic), english);
 }
+// Projects we grouped have no Arabic name in the records. A single word, such as "شمس" (sun), is too common to read as one.
+for (const { name, arabic } of PROJECT_GROUPS) {
+  add(buildingNames, normalizeName(name), arabic);
+  if (arabic.includes(" ")) add(toEnglish, matchKey(arabic), name);
+}
 // The start of a name works when every building that starts with it has the same English start:
 // "مارينا جيت" -> "Marina Gate", which the reader then offers as a choice.
 const starts = new Map<string, string[] | null>();
@@ -68,7 +74,16 @@ for (const [start, english] of starts) if (english) add(toEnglish, start, englis
 
 export const PLACE_KEYS: ReadonlyMap<string, string> = toEnglish;
 
-const one = (name: string): string => toArabic.get(name.toLowerCase()) ?? buildingNames.get(normalizeName(name)) ?? name;
+const codePlaces = [...new Set(Object.values(CODE_PLACES))];
+/** "S-11 International City" -> "S-11 المدينة العالمية". A code is written the same in both languages. */
+function coded(name: string): string | null {
+  const place = codePlaces.find((item) => name.endsWith(` ${item}`));
+  const code = place && name.slice(0, -place.length - 1);
+  const arabic = place && toArabic.get(place.toLowerCase());
+  return code && arabic && /^[A-Z]{0,2}[ -]?\d+$/i.test(code) ? `${code} ${arabic}` : null;
+}
+
+const one = (name: string): string => toArabic.get(name.toLowerCase()) ?? buildingNames.get(normalizeName(name)) ?? coded(name) ?? name;
 
 /** "JVC (Al Barsha South Fourth)" -> "قرية جميرا الدائرية (البرشاء جنوب الرابعة)". */
 export function arabicPlace(label: string): string {
@@ -81,6 +96,14 @@ export function arabicPlace(label: string): string {
   if (!parts) return label;
   const [name, area] = [one(parts[1]!), one(parts[2]!)];
   return name === area ? name : `${name} (${area})`;
+}
+
+/** The name people use for a tower, in both languages: "Shoreline 5", "شورلاين 5". */
+export function knownNames(name: string, area: string): [english: string, arabic: string] | null {
+  const found = knownAs(name, area);
+  if (!found) return null;
+  const own = found.label.slice(found.label.indexOf(" ") + 1);
+  return [found.label, found.group.arabicShort ? `${found.group.arabicShort} ${arabicPlace(own)}` : found.label];
 }
 
 /** The name to put in an Arabic question. Stays English when the Arabic name would find a different place. */

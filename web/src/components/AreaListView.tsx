@@ -37,7 +37,7 @@ function loadNames(): Promise<BuildingNames> {
 /** Buildings without a page whose name, project or area has the words typed. Those named so come first, then the most sold. */
 export function findNamed({ areas, buildings }: BuildingNames, key: string): NamedBuilding[] {
   const has = (...names: string[]) => matchKey(names.join(" ")).includes(key);
-  const byName = buildings.filter((item) => has(item.name, item.arabicName));
+  const byName = buildings.filter((item) => has(item.name, item.arabicName) || (item.known !== undefined && has(...item.known)));
   return [...byName, ...buildings.filter((item) => !byName.includes(item) && has(item.name, item.arabicName, item.part?.name ?? "", item.part?.arabicName ?? "", ...areas[item.area]!))];
 }
 
@@ -55,7 +55,7 @@ function NamedBuildings({ names, found }: { names: BuildingNames; found: NamedBu
           const href = item.at ? salesPath(language, { area: item.at[0], building: item.at[1] }) : item.ask ? askPath(pick(item.ask[0], item.ask[1] ?? item.ask[0]), language) : null;
           return (
             <li key={`${item.name}|${item.area}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3 text-sm">
-              <span className="min-w-0"><bdi className="font-medium text-ink-100">{pick(item.name, item.arabicName)}</bdi><span className="block text-xs text-ink-500">{pick(...names.areas[item.area]!)} · {salesCount(item.sales)}</span></span>
+              <span className="min-w-0"><bdi className="font-medium text-ink-100">{pick(item.name, item.arabicName)}</bdi><span className="block text-xs text-ink-500">{item.known && <>{t("Also known as {name}", { name: pick(...item.known) })} · </>}{pick(...names.areas[item.area]!)} · {salesCount(item.sales)}</span></span>
               <span className="flex flex-wrap gap-x-5 gap-y-1">
                 {href && <a href={href} className={link}>{t("See its sales")}</a>}
                 {item.part && (item.part.area ? <a href={areaPath(item.part.slug, language)} className={link}>{t("See its page")}</a>

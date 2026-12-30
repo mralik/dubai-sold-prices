@@ -143,7 +143,14 @@ Each area and community with at least 10 sales of one kind of home has a page, a
 
 - **Who gets one.** At least 30 sales in the last 12 months, with 10 or more of one kind of home. A building that falls below that loses its page at the next monthly update. The search still answers questions about it.
 - **Finding the rest.** The box on `/buildings` also finds every named building without a page, and opens its sales. Their names are one small file, `building-names.json` (`server/buildingNames.ts`), read only when someone searches.
-- **Towers without a project name.** The official sales name the 19 towers of Shoreline Apartments, such as Al Basri, but leave their project blank. The importer fills it in for exactly those towers (`server/projectGroups.ts`), and the page says the grouping is ours. After changing that list, run `npm run data:monthly -- --rebuild`.
+- **One naming standard for every building.** The rules are at the top of `server/projectGroups.ts`:
+  1. The official name comes first and is never changed.
+  2. A project the records name is used as it is. Every tower on a project's page opens its own sales.
+  3. Where the records leave the project blank, towers are grouped only if they're in `server/projectGroups.json`: numbered towers of one name (Sadaf 1, Sadaf 2), or a project people know (Shoreline Apartments, Oceana Residences). The page says the grouping is ours. If the records name the project of even one of them, the rest aren't grouped, because the page would look like the whole project.
+  4. A name people use for a tower stands beside the official one ("Al Hatimi, also known as Shoreline 5") when the records or two sources agree.
+  5. A building with only a code gets its community's name: "S-11 International City". Codes of single villas don't.
+
+  Every update looks for new groups, new towers and new codes (`data/buildingGroups.ts`) and lists them in the monthly report. After changing the list, run `npm run data:monthly -- --rebuild`.
 - **One page per project.** Towers whose sales nearly all belong to a larger project are listed on the project's page. A project that is also a community has only its area page.
 - **Compared with the area.** Price per sq ft for the home sold most, against the same kind of home in the rest of the area, ready with ready or off-plan with off-plan. The building's own sales are left out of the area's side, and both sides need 10 sales.
 - **Compared with other buildings.** For each kind of home, a page also shows where the building stands among the others in its official area on price per sq ft (ready and off-plan apart), new rent and yield, such as "Higher than 34 of 40 other buildings". Each figure needs at least 10 sales or new contracts, and at least 5 other buildings that have a page. Buildings that share sales are left out of each other's comparison. About 780 of the 970+ pages have enough to show it. The others keep the comparison with the area alone.

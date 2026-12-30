@@ -5,6 +5,7 @@
 //   npm run data:monthly -- --rebuild   build again from the same files, after a rule changed
 //   npm run data:monthly -- --undo   put the live data back in data/processed/
 
+import { namingNotes, unnamedTowers } from "./buildingGroups";
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -88,6 +89,7 @@ async function build(): Promise<void> {
   await run("Import sales, history, buildings, Arabic names and rents", "npx", ["tsx", "data/update.ts"]);
 
   findings.push(...await compareWithLive(LIVE, PROCESSED, nicknamePlaces()));
+  for (const text of namingNotes(await unnamedTowers(join(PROCESSED, "sales.history.parquet")))) findings.push({ level: "warn", text });
   const { from, to } = salesMeta(PROCESSED);
   const changes = await diffImports(join(LIVE, "sales.parquet"), join(PROCESSED, "sales.parquet"), join(D1, "update.sql"));
   const tables = { price_history: writeHistorySql(), buildings: writeBuildingSql(), rent_figures: writeRentSql() ?? 0 };

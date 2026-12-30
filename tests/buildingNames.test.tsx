@@ -2,14 +2,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { ask } from "../server/ask";
 import { matchKey } from "../server/arabic/letters";
-import { getBuildings, loadSales } from "../server/buildingDirectory";
+import { getBuildings, loadSales, type BuildingPageIndex } from "../server/buildingDirectory";
 import { findNames } from "../server/buildingNames";
 import { packNames, unpackNames, type BuildingNames } from "../server/buildingNameRows";
 import { normalizeName, saleBuildings } from "../server/buildings";
+import { arabicPlace, knownNames } from "../server/arabic/names";
+import { namingNotes, seriesOf } from "../data/buildingGroups";
 import { PROJECT_GROUPS } from "../server/projectGroups";
 import { salesFile } from "../server/salesRecords";
 import { AreaListView, findNamed } from "../web/src/components/AreaListView";
 import { setLanguage } from "../web/src/language";
+import { towerPage } from "../worker/pages";
 import { matchSales, NO_CHOICE } from "../web/src/sales";
 
 afterEach(() => setLanguage("en"));
@@ -84,10 +87,67 @@ describe("the search on the list of buildings", () => {
 
 describe("towers grouped into a project by us", () => {
   it("have a project and themselves as names", () => {
-    const [shoreline] = PROJECT_GROUPS;
+    const shoreline = PROJECT_GROUPS.find((group) => group.name === "Shoreline Apartments");
     expect(new Set(shoreline!.buildings).size).toBe(19);
     expect(saleBuildings({ building_name: "Al Basri", project_name: shoreline!.name, area_name_en: shoreline!.area }).map(({ name }) => name)).toEqual(["Shoreline Apartments", "Al Basri"]);
     for (const { buildings } of PROJECT_GROUPS) for (const name of buildings) expect(name).toBe(name.toLowerCase().trim());
-    expect(shoreline!.aliases.map(normalizeName)).toContain("shoreline residence");
+    expect(shoreline!.aliases!.map(normalizeName)).toContain("shoreline residence");
+  });
+
+  it("are each in one group, with an Arabic name", () => {
+    const towers = PROJECT_GROUPS.flatMap((group) => group.buildings.map((name) => `${name}|${group.area}`));
+    expect(new Set(towers).size).toBe(towers.length);
+    for (const group of PROJECT_GROUPS) {
+      expect(group.arabic, group.name).not.toMatch(/[A-Za-z]/);
+      expect(group.arabic, group.name).not.toBe("");
+      for (const name of Object.keys(group.known ?? {})) expect(group.buildings).toContain(name);
+    }
+  });
+
+  it("have the name people use beside the official one", () => {
+    expect(knownNames("Al Hatimi", "Palm Jumeirah")).toEqual(["Shoreline 5", "شورلاين 5"]);
+    expect(knownNames("AL HASEER B7", "Palm Jumeirah")?.[0]).toBe("Shoreline 7");
+    expect(knownNames("Al Hatimi", "Marsa Dubai")).toBeNull();
+    const html = show("shoreline 5", { ...names, buildings: [{ name: "Al Hatimi", arabicName: "الحاتمي", area: 0, sales: 4, ask: ["Al Hatimi", null], known: ["Shoreline 5", "شورلاين 5"] }] });
+    expect(html).toContain("Also known as Shoreline 5");
+  });
+});
+
+describe("the old address of a tower that is now on its project's page", () => {
+  const pages: BuildingPageIndex = { "sadaf|Marsa Dubai": ["sadaf", "Sadaf"], "sadaf 7|Marsa Dubai": ["sadaf", "Sadaf"], "tower one|A": ["x", "X"], "tower one|B": ["y", "Y"] };
+  it("leads there, in both languages", () => {
+    expect(towerPage("/buildings/sadaf-7", pages)).toBe("/buildings/sadaf");
+    expect(towerPage("/ar/buildings/sadaf-7", pages)).toBe("/ar/buildings/sadaf");
+  });
+  it("isn't guessed, and never leads to itself", () => {
+    for (const path of ["/buildings/tower-one", "/buildings/sadaf", "/buildings/atlantis", "/areas/sadaf-7", "/buildings/"]) expect(towerPage(path, pages), path).toBeNull();
+  });
+});
+
+describe("a building with only a code", () => {
+  const sale = (building_name: string, project_name: string, area_name_en: string) => saleBuildings({ building_name, project_name, area_name_en }).map(({ name }) => name);
+  it("gets the name of its community, never in place of a project", () => {
+    expect(sale("S-11", "Unspecified project", "Al Warsan First")).toEqual(["S-11 International City"]);
+    expect(sale("Building 2", "Some Project", "Al Warsan First")).toEqual(["Some Project", "Some Project Building 2"]);
+    expect(sale("C70", "Unspecified project", "Wadi Al Safa 7")).toEqual([]);
+    expect(arabicPlace("S-11 International City")).toBe("S-11 المدينة العالمية");
+    expect(arabicPlace("Princess International City")).toBe("Princess International City");
+  });
+});
+
+describe("the naming check at every update", () => {
+  const towers = (area: string, ...list: string[]) => list.map((building) => ({ building, area, sales: 12 }));
+  it("finds towers that share a name", () => {
+    expect(seriesOf("Marina Diamond - A")).toBe("marina diamond");
+    expect(seriesOf("Three Towers B-2")).not.toBeNull();
+    expect(seriesOf("MOG 206")).toBeNull();
+    expect(seriesOf("Princess Tower")).toBeNull();
+    expect(namingNotes(towers("Business Bay", "NEW HEIGHTS 1", "New Heights-2"))).toEqual([expect.stringContaining("Possible new group in Business Bay: new heights 1, new heights-2")]);
+    expect(namingNotes(towers("Business Bay", "New Heights 1"))).toEqual([]);
+  });
+  it("finds a new tower of a known group, and codes in a new place", () => {
+    expect(namingNotes(towers("Marsa Dubai", "Sadaf 3"))).toEqual([expect.stringContaining("New towers of a known group in Marsa Dubai: sadaf 3")]);
+    expect(namingNotes(towers("Business Bay", "S-11", "S-12"))).toEqual([expect.stringContaining("24 sales in Business Bay have only a code")]);
+    expect(namingNotes([...towers("Al Warsan First", "S-11", "S-12"), ...towers("Al Wasl", "Citywalk Residential Building 7", "Citywalk Residential Building 12")])).toEqual([]);
   });
 });

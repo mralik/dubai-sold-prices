@@ -63,13 +63,14 @@ describe("DLD fixture import", () => {
     await writeFile(input, [`${header},building_name_en`,
       row({ ...palm, transaction_id: "A", building_name_en: "Al Basri" }),
       row({ ...palm, transaction_id: "B", building_name_en: "AL HASEER B7" }),
-      row({ ...palm, transaction_id: "C", building_name_en: "PACIFIC" }),
+      row({ ...palm, transaction_id: "C", building_name_en: "Dream Palm Residence" }),
       row({ ...palm, transaction_id: "D", building_name_en: "Al Basri", project_name_en: "Another project" }),
       row({ ...palm, transaction_id: "E", building_name_en: "Al Basri", area_name_en: "Al Furjan" }),
+      row({ ...palm, transaction_id: "F", building_name_en: "PACIFIC" }),
     ].join("\n"));
     const output = join(dir, "sales.parquet");
     await importDldCsv(input, output, { from: "2026-09", to: "2026-09" }, { buildings: true });
     const found = await withDuckDb((db) => rows(db, `SELECT transaction_id AS id, project_name AS project FROM read_parquet(${sqlString(output)}) ORDER BY 1`));
-    expect(found.map(({ id, project }) => `${id}: ${project}`)).toEqual(["A: Shoreline Apartments", "B: Shoreline Apartments", "C: Unspecified project", "D: Another project", "E: Unspecified project"]);
+    expect(found.map(({ id, project }) => `${id}: ${project}`)).toEqual(["A: Shoreline Apartments", "B: Shoreline Apartments", "C: Unspecified project", "D: Another project", "E: Unspecified project", "F: Oceana Residences"]);
   });
 });

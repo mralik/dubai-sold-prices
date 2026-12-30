@@ -31,7 +31,7 @@ export interface BuildingPlace {
   area: string;
   areaName: string;
   sales: BuildingSale[];
-  /** Towers of this project with sales of their own, most first. */
+  /** Towers of this project with sales of their own, however few. A second name of the project itself has a count of 0. */
   parts: { key: string; name: string; count: number }[];
 }
 
@@ -78,8 +78,8 @@ export async function findBuildings(): Promise<BuildingPlace[]> {
   for (const [area, buildings] of byArea) {
     const areaName = areaDisplay(area);
     // Projects before their towers. With the same sales under two names, the one a question understands comes first.
-    const ordered = buildings.filter(({ sales }) => sales.length >= LOW_SAMPLE_THRESHOLD)
-      .map((item) => ({ ...item, askable: readsAs(item.name, item.key) }))
+    const ordered = buildings.filter(({ sales }) => sales.length > 0)
+      .map((item) => ({ ...item, askable: item.sales.length >= LOW_SAMPLE_THRESHOLD && readsAs(item.name, item.key) }))
       .sort((a, b) => b.sales.length - a.sales.length || Number(b.askable) - Number(a.askable) || a.name.length - b.name.length || a.key.localeCompare(b.key));
     const kept: (BuildingPlace & { ids: Set<string>; page: boolean })[] = [];
     for (const { key, name, sales } of ordered) {
@@ -90,6 +90,7 @@ export async function findBuildings(): Promise<BuildingPlace[]> {
         else whole.parts.push({ key, name, count: 0 });
         continue;
       }
+      if (sales.length < LOW_SAMPLE_THRESHOLD) continue;
       const plain = slugFor(name);
       kept.push({
         key, name, area, areaName, sales, parts: [], ids: new Set(sales.map((sale) => sale.transaction_id)),

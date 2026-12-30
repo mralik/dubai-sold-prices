@@ -5,7 +5,7 @@
 import { areaDisplay, askableBuilding, buildingPageIndex, getBuildings, loadSales } from "./buildingDirectory";
 import { arabicQuestion, getAreaPages } from "./areaPages";
 import { hasArabic } from "./arabic/letters";
-import { arabicPlace } from "./arabic/names";
+import { arabicPlace, knownNames } from "./arabic/names";
 import { buildingName, normalizeName } from "./buildings";
 import { packNames, type BuildingNames, type PackedNames } from "./buildingNameRows";
 import { COMMUNITIES } from "./communities";
@@ -53,10 +53,12 @@ export async function findNames(): Promise<BuildingNames> {
     // Without a page, a list or a question there's nothing to open.
     if (!whole && !at && !question) continue;
     const community = communityPages.get(normalizeName(name));
+    const known = knownNames(name, official);
     result.buildings.push({
       name, arabicName: arabicPlace(name), area, sales: sales.length,
       ...(at ? { at } : question ? { ask: [question, arabic && hasArabic(arabic) ? arabic : null] as [string, string | null] } : {}),
       ...(community ? { part: community } : whole ? { part: { slug: whole.slug, name: whole.name, arabicName: arabicPlace(whole.name) } } : {}),
+      ...(known ? { known } : {}),
     });
   }
   result.buildings.sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name) || a.area - b.area);

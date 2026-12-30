@@ -15,13 +15,15 @@ export interface NamedBuilding {
   ask?: [english: string, arabic: string | null];
   /** The page of the project it belongs to, or its own area page. */
   part?: { slug: string; name: string; arabicName: string; area?: true };
+  /** The name people use for it, when it isn't the official one. */
+  known?: [english: string, arabic: string];
 }
 
 export interface BuildingNames { areas: [name: string, arabicName: string][]; buildings: NamedBuilding[] }
 
 /** Most questions are only the name, so 1 stands for that. A number under `at` is a place in `places`. */
 type Row = [name: string, arabicName: string | 0, area: number, sales: number, part: number, at: number, ask?: string | 1, arabicAsk?: string | 0 | 1];
-export interface PackedNames { areas: BuildingNames["areas"]; places: string[]; parts: NonNullable<NamedBuilding["part"]>[]; rows: Row[] }
+export interface PackedNames { areas: BuildingNames["areas"]; places: string[]; parts: NonNullable<NamedBuilding["part"]>[]; rows: Row[]; known: Record<number, [english: string, arabic: string]> }
 
 export function packNames({ areas, buildings }: BuildingNames): PackedNames {
   const places: string[] = [];
@@ -44,19 +46,21 @@ export function packNames({ areas, buildings }: BuildingNames): PackedNames {
     if (ask) row.push(ask[0] === name ? 1 : ask[0], ask[1] === null ? 0 : ask[1] === arabicName ? 1 : ask[1]);
     return row;
   });
-  return { areas, places, parts: [...parts.values()].map(({ part }) => part), rows };
+  const known = Object.fromEntries(buildings.flatMap((item, i) => (item.known ? [[i, item.known]] : [])));
+  return { areas, places, parts: [...parts.values()].map(({ part }) => part), rows, known };
 }
 
-export function unpackNames({ areas, places, parts, rows }: PackedNames): BuildingNames {
+export function unpackNames({ areas, places, parts, rows, known }: PackedNames): BuildingNames {
   return {
     areas,
-    buildings: rows.map(([name, arabic, area, sales, part, place, ask, arabicAsk]) => {
+    buildings: rows.map(([name, arabic, area, sales, part, place, ask, arabicAsk], i) => {
       const arabicName = arabic === 0 ? name : arabic;
       return {
         name, arabicName, area, sales,
         ...(place >= 0 ? { at: [places[place]!, slugFor(name)] as [string, string] } : {}),
         ...(ask ? { ask: [ask === 1 ? name : ask, arabicAsk === 1 ? arabicName : arabicAsk || null] as [string, string | null] } : {}),
         ...(part >= 0 ? { part: parts[part]! } : {}),
+        ...(known[i] ? { known: known[i] } : {}),
       };
     }),
   };

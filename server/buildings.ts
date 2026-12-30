@@ -11,7 +11,7 @@ import { query } from "./database";
 import { DATA_MODE } from "./dataMode";
 import { displayName } from "./displayName";
 import { addMonths, type QueryPlan } from "./plan";
-import { PROJECT_GROUPS } from "./projectGroups";
+import { CODE_PLACES, PROJECT_GROUPS } from "./projectGroups";
 import { generateSales, type SaleRecord } from "./sampleData";
 import { editDistance } from "./spelling";
 
@@ -53,6 +53,8 @@ export function saleBuildings(sale: { building_name: string; project_name: strin
   if (building && normalizeName(building) !== normalizeName(project)) {
     if (!isGenericName(building)) names.push(building);
     else if (project) names.push(`${project} ${building}`);
+    // "S-11" alone could be anywhere, so it gets the name of its community.
+    else if (CODE_PLACES[sale.area_name_en]) names.push(`${building} ${CODE_PLACES[sale.area_name_en]}`);
   }
   const found = new Map(names.map((name) => [buildingKey(name, sale.area_name_en), name]));
   return [...found].map(([key, name]) => ({ key, name }));
@@ -120,11 +122,28 @@ const BUILDINGS: Building[] = loadIndex().map(([name, area]) => ({ name, area, n
 const byKey = new Map(BUILDINGS.map((building) => [building.key, building]));
 const byNorm = new Map<string, Building[]>();
 for (const building of BUILDINGS) byNorm.set(building.norm, [...(byNorm.get(building.norm) ?? []), building]);
-for (const { name, area, aliases } of PROJECT_GROUPS) {
+/** Another way to write a building's name. A name in the records always wins. */
+const addAlias = (alias: string, building: Building) => { if (!byNorm.has(normalizeName(alias))) byNorm.set(normalizeName(alias), [building]); };
+for (const { name, area, aliases = [], known = {} } of PROJECT_GROUPS) {
   const group = byKey.get(buildingKey(name, area));
-  if (group) for (const alias of aliases.map(normalizeName)) if (!byNorm.has(alias)) byNorm.set(alias, [group]);
+  if (group) for (const alias of aliases) addAlias(alias, group);
+  for (const [tower, label] of Object.entries(known)) {
+    const building = byKey.get(buildingKey(tower, area));
+    if (!building) continue;
+    // "Shoreline 5", "Shoreline Apartments 5", "Shoreline building 5".
+    const own = label.slice(label.indexOf(" ") + 1);
+    for (const start of [label.slice(0, label.indexOf(" ")), name, ...aliases]) for (const between of [" ", " building ", " tower "]) addAlias(`${start}${between}${own}`, building);
+  }
 }
-const LONGEST_NAME = BUILDINGS.reduce((max, building) => Math.max(max, building.norm.split(" ").length), 0);
+for (const building of BUILDINGS) {
+  const place = CODE_PLACES[building.area];
+  if (!place || !building.norm.endsWith(` ${normalizeName(place)}`)) continue;
+  const code = building.norm.slice(0, -normalizeName(place).length - 1);
+  if (!isGenericName(code)) continue;
+  // "S-11 International City", "S11 in International City", "International City S-11".
+  for (const written of new Set([code, code.replace(/ /g, ""), code.replace(/ 0*(?=\d)/g, "")])) for (const text of [`${written} ${place}`, `${written} in ${place}`, `${place} ${written}`]) addAlias(text, building);
+}
+const LONGEST_NAME = [...byNorm.keys()].reduce((max, name) => Math.max(max, name.split(" ").length), 0);
 
 export const canonicalBuilding = (key: string): string | null => (byKey.has(key) ? key : null);
 
@@ -138,6 +157,8 @@ export const buildingSlugIsShared = (key: string): boolean => (slugNames.get(key
 export function buildingLabel(key: string): string {
   const building = byKey.get(key);
   if (!building) return key;
+  // "S-11 International City" already says where it is.
+  if (CODE_PLACES[building.area] && building.name.endsWith(` ${CODE_PLACES[building.area]}`)) return building.name;
   const aliases = AREAS.find((area) => area.name === building.area)?.aliases ?? [];
   return `${building.name} (${displayName(building.area, aliases)})`;
 }

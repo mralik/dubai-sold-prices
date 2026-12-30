@@ -4,7 +4,7 @@
 import { getAreaPages, homesFrom, latestFirst, medianOf, sideOf, trendsFor, type AreaHome, type AreaLink, type AreaListRow, type AreaPage } from "./areaPages";
 import { arabicHomes } from "./arabic/homes";
 import { hasArabic } from "./arabic/letters";
-import { arabicPlace } from "./arabic/names";
+import { arabicPlace, knownNames } from "./arabic/names";
 import { arabicHome, arabicLink, arabicQuestion, arabicRent, arabicTrends } from "./areaPages";
 import { askableBuilding, getBuildings, linkTo, readsAs, type BuildingLink, type BuildingPlace, type BuildingSale } from "./buildingDirectory";
 import { query } from "./database";
@@ -22,7 +22,6 @@ import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 import { isUnusual } from "./unusual";
 
 const LATEST_SALES = 10;
-const MAX_PARTS = 12;
 const MAX_OTHERS = 8;
 
 /** Price per sq ft here and in the rest of the area, for the same kind of home and the same side of the market. */
@@ -52,7 +51,8 @@ export interface BuildingPage extends BuildingLink {
   latest: Pick<BuildingSale, "transaction_id" | "instance_date" | "property_type" | "rooms" | "registration" | "size_sqft" | "price_aed" | "price_per_sqft">[];
   trends: AreaPage["trends"];
   rent: AreaPage["rent"];
-  parts: { name: string; count: number }[];
+  /** Its towers, with a question that opens the sales of each, and the name people use when it isn't the official one. */
+  parts: { name: string; count: number; ask?: string; known?: string }[];
   /** True when the official records don't name the project, and we grouped its towers (server/projectGroups.ts). */
   grouped?: true;
   /** Buildings in the same area with the closest price per sq ft for the same home. */
@@ -150,7 +150,11 @@ export async function buildBuildingPages(): Promise<BuildingPage[]> {
       main, mainYield: mainRent?.yield ?? null, comparison: compare(place, main, inArea.get(place.area) ?? []),
       latest: latestFirst(place.sales).slice(0, LATEST_SALES),
       trends: await trendsFor(homes, (home) => planFor(place.key, home.type, home.rooms), resolved),
-      rent, parts: place.parts.filter((part) => part.count > 0).sort((a, b) => b.count - a.count).slice(0, grouped ? undefined : MAX_PARTS).map(({ name, count }) => ({ name, count })),
+      rent, parts: place.parts.filter((part) => part.count > 0).sort((a, b) => b.count - a.count).map(({ key, name, count }) => {
+        const question = askableBuilding(key, name, place.areaName);
+        const known = knownNames(name, place.area)?.[0];
+        return { name, count, ...(question ? { ask: question } : {}), ...(known ? { known } : {}) };
+      }),
       ...(grouped ? { grouped: true as const } : {}),
       stock: stockOf(place.key, place.sales.length - offPlan),
       others: [], questions: questionsFor(place, ask, main, mainRent?.yield != null, mainRent?.new.rent ?? null),
@@ -191,7 +195,9 @@ export function arabicBuildingPage(page: BuildingPage): BuildingPage {
     homes: page.homes.map(arabicHome), main: page.main && arabicHome(page.main),
     comparison: page.comparison && { ...page.comparison, home: arabicHomes(page.comparison.home, false) ?? page.comparison.home },
     trends: arabicTrends(page.trends), rent: arabicRent(page.rent),
-    parts: page.parts.map((part) => ({ ...part, name: arabicPlace(part.name) })), others: page.others.map(arabicLink),
+    parts: page.parts.map(({ name, count, ask, known }) => ({
+      name: arabicPlace(name), count, ...(ask ? { ask: [arabicQuestion(ask)].find(hasArabic) ?? ask } : {}), ...(known ? { known: knownNames(name, page.official ?? page.areaName)?.[1] ?? known } : {}),
+    })), others: page.others.map(arabicLink),
     questions: page.questions.map(arabicQuestion).filter(hasArabic),
   };
 }

@@ -111,9 +111,9 @@ export function BuildingView({ page, rentBuy, sales = null, standing, closest, m
         <section className="card px-5 py-5 sm:px-7" aria-labelledby="parts-heading">
           <h2 id="parts-heading" className="flex items-center gap-2 section-title"><Building2 className="size-4 text-ink-500" aria-hidden />{t("Buildings in this project")}</h2>
           <ul className="mt-3 grid text-sm sm:grid-cols-2 sm:gap-x-10">
-            {page.parts.map((part) => <li key={part.name} className="flex justify-between gap-4 border-t border-line/[0.06] py-2.5"><bdi className="min-w-0 text-ink-200">{part.name}</bdi><span className="shrink-0 whitespace-nowrap text-ink-400 tabular-nums">{salesCount(part.count)}</span></li>)}
+            {page.parts.map((part) => <li key={part.name} className="flex justify-between gap-4 border-t border-line/[0.06] py-2.5"><span className="min-w-0">{part.ask ? <a href={askPath(part.ask, language)} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400"><bdi>{part.name}</bdi></a> : <bdi className="text-ink-200">{part.name}</bdi>}{part.known && <span className="block text-xs text-ink-500">{t("Also known as {name}", { name: part.known })}</span>}</span><span className="shrink-0 whitespace-nowrap text-ink-400 tabular-nums">{salesCount(part.count)}</span></li>)}
           </ul>
-          <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs text-ink-500">{t("Their sales are included in the figures on this page.")}{page.grouped && ` ${t("The official records list these towers without a project name, so we group them under the name people use.")}`}</p>
+          <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs text-ink-500">{t("Their sales are included in the figures on this page.")}{page.parts.some((part) => part.ask) && ` ${t("Choose one to see its own sales.")}`}{page.grouped && ` ${t("The official records list these towers without a project name, so this grouping is ours.")}`}</p>
         </section>
       )}
       {page.questions.length > 0 && (
