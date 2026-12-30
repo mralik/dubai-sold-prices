@@ -136,6 +136,8 @@ const gapFrom = (m: RegExpExecArray, at: number): string =>
   (m[at] ? `${m[at + 1] === "above" ? "أعلى" : "أدنى"} بنسبة ${m[at]}% من الوسيط البالغ ${arabicMoney(m[at + 2]!)}` : `قريب من الوسيط البالغ ${arabicMoney(m[at + 2]!)}`);
 
 /** Limits as a question says them: "under AED 1M", "between AED 1M and AED 2M". */
+/** "JVC or Dubai Marina", each name in Arabic. */
+const eitherPlace = (text: string, name: (label: string) => string): string => text.split(" or ").map(name).join(" أو ");
 const ASKED = `(?:(?:under|over) ${MONEY}|between ${MONEY} and ${MONEY})`;
 function asked(text: string): string {
   const [first, second] = [...text.matchAll(new RegExp(MONEY, "g"))].map((match) => arabicMoney(match[0]));
@@ -208,6 +210,17 @@ const SENTENCES: [RegExp, Write][] = [
   rule(`(?:It's the only area|(${N}) areas had|\\d+ areas had) (?:with )?sales in this price range\\.`, (m) => (m[1] ? `سُجلت صفقات ضمن هذا النطاق السعري في ${m[1] === "2" ? "منطقتين" : count(m[1], "area")}.` : "وهي المنطقة الوحيدة التي سُجلت فيها صفقات ضمن هذا النطاق السعري.")),
   rule(`No (.+) sold for (${LIMIT}) (${WHEN})\\.`, (m) => `لم تُسجل أي صفقات بيع ${forHomes(m[1]!)} بسعر ${limit(m[2]!)} ${when(m[3]!)}.`),
   rule(`Few (.+) sold for (${LIMIT}): (${N}) of (${N}) sales \\((<?${PCT})\\) across Dubai (${WHEN})\\.`, (m) => `صفقات بيع ${subject(m[1]!)} بسعر ${limit(m[2]!)} قليلة: ${outOf(m[3]!, m[4]!, m[5]!)} في دبي كلها ${when(m[6]!)}.`),
+  // Lists of buildings (buildingFits.ts)
+  rule(`Buildings (whose usual price for these homes is within the budget|with sales in this price range): (${N})\\.`, (m) => `عدد المباني التي ${m[1]!.startsWith("whose") ? "يقع سعرها المعتاد لهذه المنازل ضمن الميزانية" : "سُجلت فيها صفقات ضمن هذا النطاق السعري"}: ${m[2]}.`),
+  rule(`No building(?: in (.+?))? had a usual price of (${LIMIT}) for (.+?) (${WHEN})\\.`, (m) => `لا يوجد مبنى${m[1] ? ` في ${eitherPlace(m[1], place)}` : ""} سعره المعتاد ${limit(m[2]!)} ${forHomes(m[3]!)} ${when(m[4]!)}.`),
+  rule(`In no building(?: in (.+?))? did (.+) sell for (${LIMIT}) (${WHEN})\\.`, (m) => `لا يوجد مبنى${m[1] ? ` في ${eitherPlace(m[1], place)}` : ""} سُجلت فيه صفقات بيع ${subject(m[2]!)} بسعر ${limit(m[3]!)} ${when(m[4]!)}.`),
+  rule("No building(?: in (.+?))? has enough past sales of (.+) to compare\\.", (m) => `لا يوجد مبنى${m[1] ? ` في ${eitherPlace(m[1], place)}` : ""} لديه ما يكفي من صفقات بيع ${subject(m[2]!)} للمقارنة.`),
+  rule("The list shows the buildings with the lowest usual prices\\.", () => "تعرض القائمة المباني الأقل سعرًا في المعتاد."),
+  rule("Only buildings with their own page and at least (\\d+) of these sales are counted\\.", (m) => `تشمل القائمة فقط المباني التي لها صفحة خاصة و${m[1]} من هذه الصفقات على الأقل.`),
+  rule('This list counts ready homes\\. Add "off-plan" to see those instead\\.', () => "تشمل هذه القائمة العقارات الجاهزة. أضف «على الخارطة» لعرضها بدلًا منها."),
+  rule("Buildings are compared over one period, (.+)\\.", (m) => `تُقارن المباني خلال فترة واحدة: ${arabicPeriod(m[1]!)}.`),
+  rule("Add the bedrooms, so I can compare the same kind of home in each building\\.", () => "أضف عدد غرف النوم حتى تكون المقارنة بين النوع نفسه من المنازل في كل مبنى."),
+  rule("I can't limit a list of buildings to a size\\. Leave the size out to see the list\\.", () => "لا يمكنني حصر قائمة المباني بمساحة معينة. احذف المساحة لعرض القائمة."),
   rule("In no area did a quarter of these sales fit the budget\\. The list shows the areas with the lowest usual prices\\.", () => "لا توجد منطقة يناسب فيها ربع هذه الصفقات الميزانية. تعرض القائمة المناطق الأقل سعرًا في المعتاد."),
   rule('Off-plan and ready homes are counted together\\. Add "ready" or "off-plan" to see only those\\.', () => "تشمل الأرقام العقارات الجاهزة والعقارات على الخارطة معًا. أضف «جاهزة» أو «على الخارطة» لعرض نوع واحد فقط."),
   rule("These are past sales, not homes for sale now\\.", () => "هذه صفقات بيع سابقة، وليست منازل معروضة للبيع الآن."),
@@ -350,6 +363,7 @@ const SENTENCES: [RegExp, Write][] = [
   rule("(?:Claude|Today's Claude limit) .*, so the built-in reader answered\\.", () => "القارئ الذكي غير متاح الآن، لذلك أجاب القارئ المدمج."),
 
   // Questions to try, which the Arabic reader can read back
+  rule(`Which buildings(?: in (.+?))? have (.+) (${ASKED})\\?`, (m) => `ما المباني${m[1] ? ` في ${eitherPlace(m[1], askablePlace)}` : ""} التي فيها ${arabicHomes(m[2]!, false)} ${asked(m[3]!)}؟`),
   rule(`Rent for (.+?)(?: in (.+))? (${ASKED}) a year`, (m) => `إيجار ${arabicHomes(m[1]!)}${m[2] ? ` في ${askablePlace(m[2])}` : ""} ${asked(m[3]!)} في السنة`),
   rule(`Where can I buy an? (.+) (${ASKED})\\?`, (m) => `أين يمكنني شراء ${arabicHomes(m[1]!, false)} ${asked(m[2]!)}؟`),
   rule(`(.+?) in (.+) (${ASKED})`, (m) => `${arabicHomes(m[1]!, false)} في ${askablePlace(m[2]!)} ${asked(m[3]!)}`),

@@ -17,7 +17,7 @@ import { fitText, limitText, shareOf, sizeText, usualLabel, usualValue, withinLa
 import { leadingSides } from "./compared";
 import { aed, contractsCount, dirhams, monthMedium, num, perSqft, roomsLabel, salesCount, signedPercent } from "./format";
 import { historyTitle, historyValue } from "./history";
-import { t } from "./language";
+import { isArabic, t } from "./language";
 
 export interface CardColors {
   bg: string;
@@ -209,6 +209,7 @@ export function cardPlaceName(label: string): string {
 
 export function cardPlaces(result: AskResult): string[] {
   if (result.busiest) return [t("Areas with the most sales")];
+  if (result.budget?.unit === "building") return [`${result.placeLabels.map(cardPlaceName).join(isArabic() ? "، " : ", ") || t("Dubai")} · ${limitText(result.budget)}`];
   if (isAreaList(result)) return [limitText(result.budget!)];
   const labels = result.areas.length > 1 ? result.areas.map((area) => area.area) : result.placeLabels;
   if (labels.length === 0) return [t("Dubai")];

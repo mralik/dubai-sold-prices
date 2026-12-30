@@ -3,6 +3,7 @@
 
 import arabicNames from "./generated/arabicNames.json";
 import budget from "./generated/budget.json";
+import buildingFits from "./generated/buildingFits.json";
 import buildingPages from "./generated/buildingPages.json";
 import buildings from "./generated/buildings.json";
 import communityAreas from "./generated/communityAreas.json";
@@ -11,6 +12,7 @@ import unusual from "./generated/unusual.json";
 
 (globalThis as { __DLD_METADATA__?: unknown }).__DLD_METADATA__ = metadata;
 (globalThis as { __BUDGET_TABLE__?: unknown }).__BUDGET_TABLE__ = budget;
+(globalThis as { __BUILDING_FITS__?: unknown }).__BUILDING_FITS__ = buildingFits;
 (globalThis as { __COMMUNITY_AREAS__?: unknown }).__COMMUNITY_AREAS__ = communityAreas;
 (globalThis as { __BUILDING_INDEX__?: unknown }).__BUILDING_INDEX__ = buildings;
 (globalThis as { __BUILDING_PAGES__?: unknown }).__BUILDING_PAGES__ = buildingPages;

@@ -100,6 +100,7 @@ server/
   buildingStanding.ts  where a building stands among the others in its area
   areaStanding.ts      where an area stands among the others, on its own page
   findArea.ts          figures for the page that finds areas (sorted in web/src/findArea.ts)
+  buildingFitData.ts   the same for buildings, prepared from every sale (buildingFits.ts answers with it)
   compareAreas.ts      the same figures for the pages that compare areas or buildings
   answer.ts            plain-English answer from the numbers
   arabic/              reads Arabic questions, writes Arabic answers, and holds the place names

@@ -38,6 +38,7 @@ export const QueryPlanSchema = z.object({
   priceFrom: z.number().positive().optional().describe("The least to pay for a home. Filled in by code, never by the AI."),
   rentLimit: LimitsSchema.optional().describe("Yearly rents to count among past contracts. Filled in by code, never by the AI."),
   size: LimitsSchema.optional().describe("Sizes to include, in sq ft. Filled in by code, never by the AI."),
+  listBuildings: z.boolean().optional().describe("List the buildings where past sales fit a price. Filled in by code, never by the AI."),
   busiest: z.boolean().optional().describe("List the areas with the most sales. Filled in by code, never by the AI."),
   contracts: z.enum(["new", "renewed"]).optional().describe("Only new or only renewed rent contracts. Filled in by code, never by the AI."),
 });
@@ -111,13 +112,21 @@ export function validatePlan(input: unknown): PlanCheck {
   const limits = priceLimits(plan);
   if (plan.busiest && (placesIn(plan) > 0 || limits || plan.asking)) delete plan.busiest;
   if (plan.busiest) Object.assign(plan, { groupBy: "none", metric: "count" });
+  // Each building needs one clear figure, so ready and off-plan homes aren't mixed, nor apartments and villas.
+  if (plan.listBuildings && (!limits || plan.buildings?.length || plan.asking)) delete plan.listBuildings;
+  if (plan.listBuildings && plan.registration === "any") {
+    plan.registration = "ready";
+    if (plan.rooms !== "any" && !plan.size) warnings.push('This list counts ready homes. Add "off-plan" to see those instead.');
+  }
+  if (plan.listBuildings && plan.propertyType === "any") plan.propertyType = "apartment";
   if (limits) {
     if (limits.from && limits.to && limits.from > limits.to) [plan.priceFrom, plan.budget] = [limits.to, limits.from];
     if (plan.groupBy === "month" || plan.groupBy === "year") warnings.push(limits.from ? "A price range is compared with the whole period, so this shows no trend." : "A budget is compared with the whole period, so this shows no trend.");
     Object.assign(plan, { groupBy: sidesIn(plan) > 1 ? "area" : "none", metric: "median_price" });
     // Areas are compared from figures worked out in advance for the whole period.
-    if (placesIn(plan) === 0) {
-      if (plan.dateFrom !== DATA_START || plan.dateTo !== DATA_END) warnings.push(`Areas are compared over one period, ${periodLabel(DATA_START, DATA_END)}.`);
+    if (placesIn(plan) === 0 || plan.listBuildings) {
+      if (plan.listBuildings) plan.groupBy = "none";
+      if (plan.dateFrom !== DATA_START || plan.dateTo !== DATA_END) warnings.push(`${plan.listBuildings ? "Buildings" : "Areas"} are compared over one period, ${periodLabel(DATA_START, DATA_END)}.`);
       return { plan: { ...plan, ...defaultDateRange() }, warnings };
     }
   }

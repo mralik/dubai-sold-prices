@@ -413,7 +413,10 @@ function readRentLimit(q: string): (Limits & { rest: string }) | null {
 const SPEND_WORDS = /\b(?:where|budget|what can (?:i|we)|can (?:i|we) (?:get|find|afford)|afford|options)\b/;
 const SPEND_BEFORE = /\b(?:for|with|in|around|about|have|spend)\s*$/;
 /** Words that only phrase a budget question. "Best areas" gets the same list, which says how it's ranked. */
-const BUDGET_FILLER = /\b(?:price range|range|over|above|more|upwards|least|starting|where should (?:i|we)|(?:best|top|good|right) (?:areas?|places?|communit(?:y|ies)|locations?)|buy|buying|purchas(?:e|ing)|afford(?:able)?|cheap|budgets?|options?|spend(?:ing)?|live|living|max(?:imum)?|under|below|within|up|less|least|locations?)\b/g;
+const BUDGET_FILLER = /\b(?:price range|range|over|above|more|upwards|least|starting|where should (?:i|we)|(?:best|top|good|right) (?:areas?|places?|communit(?:y|ies)|locations?|buildings|towers|projects|developments)|buildings|towers|projects|developments|(?:which|what) (?:building|tower|project|development)|buy|buying|purchas(?:e|ing)|afford(?:able)?|cheap|budgets?|options?|spend(?:ing)?|live|living|max(?:imum)?|under|below|within|up|less|least|locations?)\b/g;
+
+/** With a budget, these ask for a list of buildings. "Tower" on its own could be part of a name. */
+const BUILDING_LIST = /\b(?:buildings|towers|projects|developments|(?:which|what) (?:building|tower|project|development))\b/;
 
 /** The prices someone wants to pay, or null. `q` has its place names blanked out. A size is left for readSize. */
 function readBudget(q: string): (Limits & { /** The question with the prices, and any size, blanked out. Same length. */ rest: string }) | null {
@@ -1003,6 +1006,7 @@ export function demoPlan(question: string): QueryPlan {
     ...(rentAsked ? { rentCheck: { amount: rentAsked.amount, monthly: rentAsked.monthly, sizeSqft: rentAsked.sizeSqft, assumed: rentAsked.assumed } } : {}),
     ...(budget?.to ? { budget: budget.to } : {}),
     ...(budget?.from ? { priceFrom: budget.from } : {}),
+    ...(budget && buildings.length === 0 && BUILDING_LIST.test(masked) ? { listBuildings: true } : {}),
     ...(rentLimit ? { rentLimit } : {}),
     ...(size ? { size } : {}),
     ...(places === 0 && !topic && q.includes(BUSIEST) ? { busiest: true } : {}),

@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import { query as runQuery, useDatabaseLoader } from "./database";
 import { rows, sqlString, withDuckDb } from "../data/duckdb";
+import { useFitSource } from "./buildingFits";
 import { BUILDING_SCHEMA, canonicalBuilding, groupByBuilding } from "./buildings";
 import { DATA_INFO, DATA_MODE, DLD_PARQUET_PATH } from "./dataMode";
 import { buildHistory, HISTORY_SCHEMA, summarizePlace } from "./history";
@@ -127,6 +128,7 @@ async function nodeQuery<T>(sql: string, params: SqlValue[]): Promise<T[]> {
 }
 
 useDatabaseLoader(async () => ({ all: nodeQuery }));
+useFitSource(async () => (await import("./buildingFitData")).packedFits());
 
 /** Runs a read-only, parameterised query and returns rows as objects. */
 export const query = runQuery;

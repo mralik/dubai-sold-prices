@@ -16,7 +16,7 @@ const DATA_END = DATA_INFO.to;
 export const CLAUDE_MODEL = "claude-opus-5-5";
 
 /** Questions about buildings, rents, rents to check, asking prices, price and rent limits, sizes and several bedroom counts are read by code before Claude is asked, so they aren't part of its output. */
-const ClaudePlanSchema = QueryPlanSchema.omit({ buildings: true, rentals: true, asking: true, budget: true, contracts: true, rentCheck: true, priceFrom: true, rentLimit: true, size: true, compareRooms: true, busiest: true });
+const ClaudePlanSchema = QueryPlanSchema.omit({ buildings: true, rentals: true, asking: true, budget: true, contracts: true, rentCheck: true, priceFrom: true, listBuildings: true, rentLimit: true, size: true, compareRooms: true, busiest: true });
 
 let client: Anthropic | null = null;
 const getClient = () => (client ??= new Anthropic());

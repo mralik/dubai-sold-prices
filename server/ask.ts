@@ -10,6 +10,7 @@ import { claudePlan, CLAUDE_MODEL, estimateCostUsd, PlannerError } from "./claud
 import { findBusiest, type BusiestResult } from "./busiest";
 import { budgetInPlaces, findAreas, type BudgetResult } from "./budget";
 import { decimalCommas } from "./decimals";
+import { findBuildingsWithin } from "./buildingFits";
 import { buildingPageFor, type BuildingLink } from "./buildingDirectory";
 import { buildingKey, loadBuildingSales, mergeSales, tidyName } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
@@ -297,8 +298,8 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
   }
 
   const limits = priceLimits(plan);
-  if (limits && resolvedPlaces.length === 0) {
-    const found = await findAreas(plan);
+  if (limits && (resolvedPlaces.length === 0 || plan.listBuildings)) {
+    const found = plan.listBuildings ? await findBuildingsWithin(plan, resolvedPlaces) : await findAreas(plan);
     if ("refusal" in found) return { ...refuse(found.refusal), ...(found.suggestions ? { suggestions: found.suggestions } : {}) };
     warnings.push(...found.warnings);
     return { ...base, unsupported: null, sql: found.sql, answer: found.answer, budget: found.budget, summary: null, lowSample: false, truncated: false, timingMs: Date.now() - started };

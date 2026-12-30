@@ -10,12 +10,12 @@ const LAST_YEAR = Number(DATA_INFO.to.slice(0, 4));
 /** A price or rent to check, or a limit on either. What it measures is fixed. */
 const isCheck = (plan: QueryPlan): boolean => Boolean(plan.asking || plan.rentCheck || plan.rentLimit || priceLimits(plan));
 /** These compare similar homes, so they need the number of bedrooms. */
-const needsBeds = (plan: QueryPlan): boolean => Boolean(plan.rentCheck || (plan.asking && !plan.asking.sizeSqft));
+const needsBeds = (plan: QueryPlan): boolean => Boolean(plan.rentCheck || plan.listBuildings || (plan.asking && !plan.asking.sizeSqft));
 
 const hasBeds = (plan: QueryPlan): boolean => plan.rooms !== "any" || plan.compareRooms !== undefined;
 
 function periodsFor(plan: QueryPlan): string[] {
-  if (plan.rentCheck || plan.rentLimit || (priceLimits(plan) && placesIn(plan) === 0)) return [];
+  if (plan.rentCheck || plan.rentLimit || plan.listBuildings || (priceLimits(plan) && placesIn(plan) === 0)) return [];
   const recent = plan.rentals ? ["latest"] : ["latest", "6m", "3m"];
   const starts = [DATA_INFO.historyFrom, plan.rentals && DATA_INFO.rents?.from].filter((year): year is string => Boolean(year));
   const first = plan.rentals === "rent" ? DATA_INFO.rents?.from : starts.sort().at(-1);
@@ -92,7 +92,7 @@ export function filterChoices(plan: QueryPlan): FilterChoices {
   const bedrooms = ["any", "studio", "1", "2", "3", "4", "5+"];
   const [periods, shows] = [periodsFor(plan), showFor(plan)];
   // A check compares one type and one status, so once those are known "any" would only lead back to them.
-  const only = (value: string, options: string[]) => ({ value, options: (plan.asking || plan.rentCheck) && value !== "any" ? options.filter((option) => option !== "any") : options });
+  const only = (value: string, options: string[]) => ({ value, options: (plan.asking || plan.rentCheck || plan.listBuildings) && value !== "any" ? options.filter((option) => option !== "any") : options });
   return {
     ...(shows.length > 1 ? { show: { value: plan.rentals ?? { median_price: "price", median_price_per_sqft: "psf", count: "sales" }[plan.metric], options: shows } } : {}),
     // Several bedroom counts are being compared, so none of them is chosen.

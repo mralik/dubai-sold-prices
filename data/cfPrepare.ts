@@ -8,6 +8,7 @@
 //   worker/generated/buildingPages.json  the address of each building's page
 //   worker/generated/unusual.json  ids of sales left out of the figures
 //   worker/generated/budget.json  prices counted by area, for "where can I buy" questions
+//   worker/generated/buildingFits.json  prices counted by building, for "which buildings" questions
 //   worker/generated/communityAreas.json  the areas each community's sales fall in
 // Pre-building /api/meta and /api/snapshot means they cost no database reads per visit.
 //
@@ -49,6 +50,8 @@ for (const community of COMMUNITIES) {
 }
 const { buildBudgetTable } = await import("../server/budget");
 writeFileSync(new URL("budget.json", outDir), `${JSON.stringify(await buildBudgetTable())}\n`);
+const { packedFits } = await import("../server/buildingFitData");
+writeFileSync(new URL("buildingFits.json", outDir), `${JSON.stringify(await packedFits())}\n`);
 
 const { buildingPageIndex, getBuildings } = await import("../server/buildingDirectory");
 const { salesLinks } = await import("../server/salesRecords");

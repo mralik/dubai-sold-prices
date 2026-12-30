@@ -1,13 +1,16 @@
 import { ArrowLeftRight, Check, ChevronDown, ChevronRight, History, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { FitBuilding } from "../../../server/buildingFitRows";
 import type { FindPlace } from "../../../server/findArea";
 import type { OffPlanHistory } from "../../../server/offPlanHistory";
 import type { PageMeta } from "../api";
 import { areaPath, comparePath, findPath } from "../areaRoute";
 import { findMatches, lowestBudget, ordersFor, parseBudget, sideFor, usualBudget, usualYield, yieldFor, type Goal, type Match, type Order, type Status, type Wish } from "../findArea";
+import { areasWithBuildings, loadBuildingFits } from "../findBuildings";
 import { aed, contractsCount, dirhams, keepAmounts, monthLong, num, salesCount, signedPercent } from "../format";
 import { getLanguage, t } from "../language";
 import { AreaShell, CopyLink, TITLE_ROW, Crumbs } from "./AreaView";
+import { BuildingMatches } from "./BuildingMatches";
 import { OffPlanCard } from "./OffPlanCard";
 import { FIELD } from "./PlacePicker";
 
@@ -21,6 +24,8 @@ const GOALS: Goal[] = ["live", "let", "rent"];
 
 const goalName = (goal: Goal) => (goal === "live" ? t("Buy to live in") : goal === "let" ? t("Buy to rent out") : t("Rent a home"));
 const orderName = (order: Order, goal: Goal) => (order === "choice" ? t("Most choice") : order === "yield" ? t("Highest yield") : order === "space" ? t("Most space") : goal === "rent" ? t("Lowest rent") : t("Lowest price"));
+const buildingHint = (order: Order) => (order === "choice" ? t("Buildings with the most sales within your budget come first.") : order === "yield" ? t("Buildings where a year's rent is the largest share of the price come first.")
+  : order === "space" ? t("Buildings where the usual home is largest come first.") : t("Buildings with the lowest usual price come first."));
 const orderHint = (order: Order, goal: Goal) => (order === "choice" ? (goal === "rent" ? t("Areas with the most rentals within your budget come first.") : t("Areas with the most sales within your budget come first."))
   : order === "yield" ? t("Areas where a year's rent is the largest share of the price come first.")
     : order === "space" ? t("Areas where the usual home is largest come first.")
@@ -33,8 +38,17 @@ export function homesFor(places: FindPlace[], wish: Pick<Wish, "goal" | "status"
   });
 }
 
-/** What the address asks for: #goal=let&home=apartment-1&budget=1200000&sort=price */
-export function readFindAddress(hash: string, places: FindPlace[]): Wish & { ownBudget: boolean } {
+/** The same for buildings. The names come from the areas, which have every kind of home. */
+export function buildingHomes(buildings: FitBuilding[], places: FindPlace[], { goal, status }: Pick<Wish, "goal" | "status">): { id: string; label: string }[] {
+  return HOME_ORDER.flatMap((id) => {
+    const label = places.flatMap((place) => place.homes).find((home) => home.id === id)?.home;
+    const count = buildings.filter((building) => building.homes.some((home) => home.id === id && home[status] && (goal !== "let" || home.yield !== null))).length;
+    return label && count >= MIN_PLACES ? [{ id, label }] : [];
+  });
+}
+
+/** What the address asks for: #goal=let&home=apartment-1&budget=1200000&sort=price, with &show=buildings&area=jvc for buildings. */
+export function readFindAddress(hash: string, places: FindPlace[]): Wish & { ownBudget: boolean; show: "areas" | "buildings"; area: string } {
   const params = new URLSearchParams(hash.replace(/^#/, "").replace(/\+/g, "%2B"));
   const goal = GOALS.find((item) => item === params.get("goal")) ?? "live";
   const status: Status = goal !== "rent" && params.get("prices") === "off-plan" ? "offPlan" : "ready";
@@ -42,7 +56,8 @@ export function readFindAddress(hash: string, places: FindPlace[]): Wish & { own
   const home = homes.find((item) => item.id === params.get("home"))?.id ?? homes.find((item) => item.id === "apartment-1")?.id ?? homes[0]?.id ?? "apartment-1";
   const budget = parseBudget(params.get("budget") ?? "");
   const order = ordersFor(goal, home).find((item) => item === params.get("sort")) ?? ordersFor(goal, home)[0]!;
-  return { goal, status, home, order, budget: budget ?? usualBudget(places, { goal, home, status }), ownBudget: budget !== null };
+  const show = goal !== "rent" && params.get("show") === "buildings" ? "buildings" : "areas";
+  return { show, area: show === "buildings" ? params.get("area") ?? "" : "", goal, status, home, order, budget: budget ?? usualBudget(places, { goal, home, status }), ownBudget: budget !== null };
 }
 
 /** Why an area is on the list, and what to keep in mind. Each line is a figure from the records. */
@@ -127,9 +142,16 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
   /** What the visitor typed. Null until then, so the starting budget follows the goal and the home. */
   const [typed, setTyped] = useState<string | null>(start.ownBudget ? num(start.budget) : null);
   const [all, setAll] = useState(false);
+  const [chosenShow, setShow] = useState(start.show);
+  const [area, setArea] = useState(start.area);
+  const [buildings, setBuildings] = useState<FitBuilding[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const status: Status = goal === "rent" ? "ready" : chosenStatus;
-  const homes = homesFor(places, { goal, status });
+  // Rents are recorded for too few buildings to list them.
+  const ofBuildings = goal !== "rent" && chosenShow === "buildings";
+  // A building's yield compares its own rents and ready prices.
+  const status: Status = goal === "rent" || (ofBuildings && goal === "let") ? "ready" : chosenStatus;
+  const homes = ofBuildings && buildings ? buildingHomes(buildings, places, { goal, status }) : homesFor(places, { goal, status });
   const home = homes.some((item) => item.id === chosenHome) ? chosenHome : homes[0]?.id ?? chosenHome;
   const homeName = homes.find((item) => item.id === home)?.label ?? "";
   const orders = ordersFor(goal, home);
@@ -143,7 +165,7 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
   const usual = goal === "let" ? usualYield(places, home, status) : null;
   const lowest = matches.length || invalid ? null : lowestBudget(places, wish);
   const shown = all ? matches : matches.slice(0, FIRST_ROWS);
-  const query = `#${new URLSearchParams({ goal, home, ...(invalid ? {} : { budget: String(budget) }), sort: order, ...(status === "offPlan" ? { prices: "off-plan" } : {}) })}`;
+  const query = `#${new URLSearchParams({ goal, home, ...(invalid ? {} : { budget: String(budget) }), sort: order, ...(status === "offPlan" ? { prices: "off-plan" } : {}), ...(ofBuildings ? { show: "buildings", ...(area ? { area } : {}) } : {}) })}`;
   // Keeps the choice when the visitor opens an area and comes back. It never reaches the server.
   useEffect(() => { window.history.replaceState(null, "", query); }, [query]);
   useEffect(() => {
@@ -151,6 +173,12 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
     window.addEventListener("hashchange", reload);
     return () => window.removeEventListener("hashchange", reload);
   }, []);
+
+  const load = () => { setFailed(false); loadBuildingFits().then(setBuildings, () => setFailed(true)); };
+  useEffect(() => { if (ofBuildings && !buildings) load(); }, [ofBuildings, buildings]);
+  const areas = buildings ? areasWithBuildings(buildings) : [];
+  // An address can name an area with no buildings to list.
+  const chosenArea = !buildings || areas.some(({ slug }) => slug === area) ? area : "";
 
   const chooseGoal = (next: Goal) => {
     // A budget for buying makes no sense as a yearly rent.
@@ -165,7 +193,7 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
       <Crumbs section="find" />
       <div className={TITLE_ROW}>
         <div className="min-w-0">
-          <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("Find areas that fit you")}</h1>
+          <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("Find areas and buildings that fit you")}</h1>
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("Say what you want and what you can spend. See where past deals match, and why.")}{meta && ` ${t("Sales from {from} to {to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) })}`}</p>
         </div>
         <CopyLink query={query} />
@@ -173,6 +201,20 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
 
       <section className="card space-y-5 px-5 py-5 sm:px-7" aria-label={t("Your choices")}>
         <Buttons label={t("I want to")} options={GOALS.map((key) => ({ key, label: goalName(key) }))} value={goal} onChange={chooseGoal} />
+        {goal !== "rent" && <div className="grid gap-4 sm:grid-cols-2">
+          <Buttons label={t("Show me")} options={[{ key: "areas", label: t("Areas") }, { key: "buildings", label: t("Buildings") }]} value={chosenShow} onChange={(next) => { setShow(next); setAll(false); }} />
+          {ofBuildings && <div>
+            <label htmlFor="find-area" className="block text-xs font-medium text-ink-400">{t("Area")}</label>
+            <div className="relative mt-1">
+              <select id="find-area" value={chosenArea} disabled={!buildings} onChange={(event) => setArea(event.target.value)} className={`${FIELD} appearance-none border-line/10 pe-9`}>
+                {!buildings && area && <option value={area}>…</option>}
+                <option value="">{t("All of Dubai")}</option>
+                {areas.map((item) => <option key={item.slug} value={item.slug}>{language === "ar" ? item.arabicName : item.name}</option>)}
+              </select>
+              <ChevronDown className="pointer-events-none absolute end-3 top-3.5 size-4 text-ink-500" aria-hidden />
+            </div>
+          </div>}
+        </div>}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="find-home" className="text-xs font-medium text-ink-400">{t("Home")}</label>
@@ -193,7 +235,8 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
             {invalid && <p id="find-budget-error" className="mt-1 text-xs text-ink-300">{t("Enter an amount, such as {example}.", { example: goal === "rent" ? "90,000" : "1,200,000" })}</p>}
           </div>
         </div>
-        {goal !== "rent" && <div>
+        {ofBuildings && goal === "let" && <p className="max-w-2xl text-xs leading-relaxed text-ink-400">{t("Only ready homes, in buildings with enough sales and new rent contracts to work out a yield.")}</p>}
+        {goal !== "rent" && !(ofBuildings && goal === "let") && <div>
           <Buttons label={t("Ready or off-plan")} options={[{ key: "ready", label: t("Ready") }, { key: "offPlan", label: t("Off-plan") }]} value={status} onChange={(next) => { setStatus(next); setAll(false); }} />
           {goal === "let" && status === "offPlan" && <p className="mt-2 max-w-2xl text-xs leading-relaxed text-ink-400">{t("An off-plan home earns no rent until it's handed over. This yield compares today's rents for finished homes in the area with the off-plan price. Rents may differ by handover, and a new home may rent for more or less.")}</p>}
           {status === "offPlan" && history && (
@@ -203,11 +246,11 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
         </div>}
         <div>
           <Buttons label={t("What matters most")} options={orders.map((key) => ({ key, label: orderName(key, goal) }))} value={order} onChange={setOrder} />
-          <p className="mt-2 text-xs text-ink-500">{orderHint(order, goal)}</p>
+          <p className="mt-2 text-xs text-ink-500">{ofBuildings ? buildingHint(order) : orderHint(order, goal)}</p>
         </div>
       </section>
 
-      <section aria-labelledby="matches-heading">
+      {ofBuildings ? <BuildingMatches key={`${home} ${chosenArea} ${status} ${goal}`} buildings={buildings} failed={failed} wish={wish} area={chosenArea} homeName={homeName} invalid={invalid} onRetry={load} onBudget={(value) => setTyped(num(value))} /> : <section aria-labelledby="matches-heading">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="matches-heading" className="section-title"><span role="status">
             {invalid ? t("Areas that fit") : t("Areas that fit: {count}", { count: matches.length })}{homeName && <span className="font-normal text-ink-400"> · {homeName}</span>}
@@ -226,15 +269,16 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
           {shown.map((match, i) => <AreaCard key={match.place.slug} match={match} rank={i + 1} wish={wish} usual={usual} />)}
         </ol>
         {matches.length > FIRST_ROWS && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="focus-ring mt-4 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400">{all ? t("Show fewer") : t("Show all {count}", { count: matches.length })}</button>}
-      </section>
+      </section>}
 
       {status === "offPlan" && history && <OffPlanCard history={history} dataTo={meta?.dataTo ?? null} />}
 
       <section className="card space-y-2 px-5 py-5 text-sm leading-relaxed text-ink-400 sm:px-7" aria-labelledby="how-heading">
         <h2 id="how-heading" className="section-title">{t("How this works")}</h2>
-        <p>{t("An area fits when its usual (median) price or rent for this home is within your budget, from at least 20 deals in the last 12 months. The order follows only what you chose. There is no hidden score.")}</p>
+        {ofBuildings ? <><p>{t("A building fits when its usual (median) price for this home is within your budget, from at least 10 sales in the last 12 months. Only buildings with their own page are listed. The order follows only what you chose. There is no hidden score.")}</p>
+          <p>{t("These are past sales, not homes for sale now. A usual price can hide big differences between floors, views and layouts.")}</p></> : <p>{t("An area fits when its usual (median) price or rent for this home is within your budget, from at least 20 deals in the last 12 months. The order follows only what you chose. There is no hidden score.")}</p>}
         <p>{t("Yields are before service charges, empty months, fees and tax. Past price changes don't tell you what happens next, so they never affect the order.")}</p>
-        <p>{t("This sorts official records. It isn't advice to buy or rent. The records don't show building quality, service charges, schools, transport or views, so check those before you decide.")}</p>
+        <p>{ofBuildings ? t("This sorts official records. It isn't advice to buy. The records don't show building quality, schools, transport or views, and only some buildings have an approved service charge listed, so check those before you decide.") : t("This sorts official records. It isn't advice to buy or rent. The records don't show building quality, service charges, schools, transport or views, so check those before you decide.")}</p>
       </section>
     </AreaShell>
   );

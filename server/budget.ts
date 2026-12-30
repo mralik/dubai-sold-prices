@@ -8,6 +8,7 @@
 import { percentile, summarize } from "./aggregate";
 import { formatNumber, subject, type Answer, MIXED_HOMES } from "./answer";
 import { AREAS, RENT_ONLY_AREAS } from "./areas";
+import { PRICE_STEP, stepOf } from "./buildingFitRows";
 import { tidyName } from "./buildings";
 import { COMMUNITIES } from "./communities";
 import { query } from "./database";
@@ -24,8 +25,7 @@ import type { SaleRecord } from "./sampleData";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 import { isUnusual } from "./unusual";
 
-/** Prices are counted in steps of AED 10,000. */
-export const PRICE_STEP = 10_000;
+export { PRICE_STEP };
 /** An area is listed when at least this share of its sales fit the budget. A few cheap sales don't make a place affordable. */
 export const MIN_SHARE = 0.25;
 export const MAX_ROWS = 10;
@@ -76,6 +76,10 @@ export interface BudgetResult {
   of: "sale" | "rent";
   /** "city" lists areas. "places" covers the places in the question. */
   scope: "city" | "places";
+  /** What the list is of, when it isn't areas. */
+  unit?: "building";
+  /** The address of the one area asked about, for a list of its buildings. */
+  area?: string;
   rows: BudgetRow[];
   /** How many areas fit in all, including any not listed. */
   matching: number;
@@ -97,9 +101,6 @@ export function askName(official: string, name: string): string {
 }
 
 type TableSale = Pick<SaleRecord, "transaction_id" | "instance_date" | "area_name_en" | "master_project" | "project_name" | "property_type" | "rooms" | "registration" | "price_aed">;
-
-/** Twice the price in steps, or the odd number below it for a price between two steps. */
-const stepOf = (price: number): number => (price % PRICE_STEP === 0 ? (price / PRICE_STEP) * 2 : Math.ceil(price / PRICE_STEP) * 2 - 1);
 
 /** Counts every sale once. Run when the data is prepared for Cloudflare, or on the first question locally. */
 export async function buildBudgetTable(): Promise<BudgetTable> {
@@ -208,7 +209,7 @@ export const askedAs = ({ from, to }: Limits, format: (value: number) => string 
   (from !== null && to !== null ? `between ${format(from)} and ${format(to)}` : from !== null ? `over ${format(from)}` : `under ${format(to!)}`);
 
 /** Limits moved to the steps the table counts in, and a note when that changes them. */
-function toSteps({ from, to }: Limits): { limits: Limits; warnings: string[] } {
+export function toSteps({ from, to }: Limits): { limits: Limits; warnings: string[] } {
   const limits = { from: from === null ? null : Math.ceil(from / PRICE_STEP) * PRICE_STEP, to: to === null ? null : Math.floor(to / PRICE_STEP) * PRICE_STEP };
   // A range inside one step, such as 1,001,000 to 1,009,000.
   if (limits.from !== null && limits.to !== null && limits.from > limits.to) limits.from = limits.to;
