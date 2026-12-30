@@ -7,7 +7,7 @@
 // It can be run again after a failure: it looks at what the database holds and carries on from there.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { D1, fingerprint, LIVE, PROCESSED, READY, replaceFolder, type Ready, type Totals } from "./liveCopy";
 
@@ -46,18 +46,21 @@ if (!local) {
 }
 
 const now = salesNow();
-const loaded = same(now, ready.next);
+// With the same totals before and after, only names or other details changed, so the database can't show whether they're in.
+// Loading them again is safe: each changed sale is replaced.
+const unclear = same(ready.live, ready.next);
+const loaded = same(now, ready.next) && !unclear;
 if (!loaded && !same(now, ready.live)) {
   fail(`The ${local ? "local" : "live"} database doesn't hold the data this update was made from, so nothing was changed.\n  Expected ${ready.live.sales} sales, ${ready.live.first} to ${ready.live.last}\n  Found    ${now.sales} sales, ${now.first} to ${now.last}`);
 }
-console.log(`${local ? "Local" : "Live"} database: ${now.sales.toLocaleString("en-US")} sales, ${now.first} to ${now.last}${loaded ? " (the new sales are already loaded)" : ""}.`);
+console.log(`${local ? "Local" : "Live"} database: ${now.sales.toLocaleString("en-US")} sales, ${now.first} to ${now.last}${loaded ? " (the new sales are already loaded)" : unclear ? " (the totals stay the same, so changed sales are loaded again)" : ""}.`);
 console.log(`This update: ${ready.next.sales.toLocaleString("en-US")} sales, ${ready.next.first} to ${ready.next.last}, about ${ready.rowsWritten.toLocaleString("en-US")} rows written.`);
 if (!local && !confirmed) {
   console.log("\nNothing was changed. To load the live database and deploy the site:\n  npm run data:publish -- --confirm");
   process.exit(0);
 }
 
-if (!loaded) {
+if (!loaded && statSync(join(D1, "update.sql")).size > 0) {
   load("update.sql");
   if (!same(salesNow(), ready.next)) fail("The sales table doesn't match the checked data. The site was not deployed.");
 }
