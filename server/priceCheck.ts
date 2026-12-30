@@ -52,6 +52,23 @@ export type Asking = NonNullable<QueryPlan["asking"]>;
 export const formatAsking = (n: number): string =>
   n >= 1_000_000 && n % 1000 === 0 ? `AED ${n / 1_000_000}M` : n >= 1000 && n % 1000 === 0 ? `AED ${n / 1000}K` : `AED ${formatNumber(Math.round(n))}`;
 
+/** A price rounded as the pages show it, so a question filled in for someone has the number they just read: AED 745K, AED 1.18M. */
+export const asShown = (n: number): number => {
+  // toFixed, as in web/src/format.ts, so an amount halfway between two goes the same way.
+  if (n >= 1_000_000) return Math.round(Number((n / 1_000_000).toFixed(2)) * 1_000_000);
+  return n >= 1000 ? Math.round(n / 1000) * 1000 : Math.round(n);
+};
+
+/**
+ * "Is AED 1.18M fair for an off-plan 1-bed apartment in Binghatti Circle?", with the median the page shows.
+ * When ready and off-plan both have enough sales it names neither, because the answer then compares the two.
+ */
+export function priceQuestion(home: { home: string; ready: { median: number | null }; offPlan: { median: number | null }; all: { median: number | null } }, place: string): string {
+  const [ready, offPlan] = [home.ready.median, home.offPlan.median];
+  const status = ready !== null && offPlan === null ? "a ready" : offPlan !== null && ready === null ? "an off-plan" : "a";
+  return `Is ${formatAsking(asShown(ready ?? offPlan ?? home.all.median!))} fair for ${status} ${home.home.replace(/s$/, "")} in ${place}?`;
+}
+
 interface Similar { rows: SaleRecord[]; basis: "price" | "psf"; sized: boolean; value: number }
 
 function similarSales(rows: SaleRecord[], { price, perSqft, sizeSqft }: Asking): Similar {

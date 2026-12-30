@@ -16,7 +16,7 @@ import { loadBuildingHomes, salesPer100 } from "./buildingHomes";
 import type { HomesFigures } from "./homeCounts";
 import { officialProject, type OfficialFigures } from "./officialProjects";
 import { serviceCharge } from "./serviceCharges";
-import { formatAsking } from "./priceCheck";
+import { formatAsking, priceQuestion } from "./priceCheck";
 import { rentsForSales } from "./rents";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 import { isUnusual } from "./unusual";
@@ -93,10 +93,9 @@ function compare(place: BuildingPlace, main: AreaHome | null, inArea: AreaSale[]
 function questionsFor(place: BuildingPlace, ask: string | null, main: AreaHome | null, hasYield: boolean, newRent: number | null): string[] {
   if (!main || !ask) return [];
   const one = main.home.replace(/s$/, "");
-  const asking = Number((main.ready.median ?? main.offPlan.median ?? main.all.median!).toPrecision(2));
   return [
-    `Is ${formatAsking(asking)} fair for a ${one} in ${ask}?`,
-    ...(newRent ? [`Is ${formatAsking(Number(newRent.toPrecision(2)))} a fair rent for a ${one} in ${ask}?`] : []),
+    priceQuestion(main, ask),
+    ...(newRent ? [`Is ${formatAsking(Math.round(newRent))} a fair rent for a ${one} in ${ask}?`] : []),
     ...(hasYield ? [`Rental yield for ${main.home} in ${ask}`] : []),
     `${ask} prices month by month`,
   ].filter((text) => readsAs(text, place.key));

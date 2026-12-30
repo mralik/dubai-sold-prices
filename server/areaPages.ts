@@ -23,7 +23,7 @@ import { demoPlan } from "./demoPlanner";
 import { initialSalesIn, type InitialSales } from "./initialSales";
 import { displayName } from "./displayName";
 import { loadHistory, type History } from "./history";
-import { formatAsking } from "./priceCheck";
+import { asShown, formatAsking, priceQuestion } from "./priceCheck";
 import type { ResolvedPlace } from "./placeLabels";
 import type { QueryPlan } from "./plan";
 import { toMap } from "./mapFrame";
@@ -185,7 +185,7 @@ function rangeOf(sales: HomeSale[], { type, rooms }: Pick<AreaHome, "type" | "ro
     const values = sales.map((sale) => sale[field]).sort((a, b) => a - b);
     return [Math.round(percentile(values, 0.25)!), Math.round(percentile(values, 0.75)!)];
   };
-  const asking = Number(medianOf(sales.map((sale) => sale.price_aed)).toPrecision(2));
+  const asking = asShown(medianOf(sales.map((sale) => sale.price_aed)));
   const check = place && `Is ${formatAsking(asking)} fair for ${registration === "ready" ? "a ready" : "an off-plan"} ${homeText(type, rooms).replace(/s$/, "")} in ${place.name}?`;
   const plan = check ? demoPlan(check) : null;
   const right = check !== null && plan?.asking?.price === asking && plan.registration === registration && plan.propertyType === type && plan.rooms === rooms && place!.fits(check);
@@ -252,10 +252,10 @@ function questionsFor(place: Place, main: AreaHome | null, hasYield: boolean, ne
   if (!main) return [];
   const one = main.home.replace(/s$/, "");
   const price = main.ready.median ?? main.offPlan.median ?? main.all.median!;
-  const asking = Number(price.toPrecision(2));
+  const asking = asShown(price);
   return [
-    `Is ${formatAsking(asking)} fair for a ${one} in ${place.name}?`,
-    ...(newRent ? [`Is ${formatAsking(Number(newRent.toPrecision(2)))} a fair rent for a ${one} in ${place.name}?`] : []),
+    priceQuestion(main, place.name),
+    ...(newRent ? [`Is ${formatAsking(Math.round(newRent))} a fair rent for a ${one} in ${place.name}?`] : []),
     ...(hasYield ? [`Rental yield for ${main.home} in ${place.name}`] : []),
     ...(DATA_INFO.historyFrom ? [`How have ${place.name} ${main.rooms === "studio" ? "studio apartment" : main.rooms === "5+" ? "5+ bed" : `${main.rooms}-bed`} prices changed since ${Math.max(2020, Number(DATA_INFO.historyFrom))}?`] : []),
     `${main.home} in ${place.name} under ${formatAsking(asking)}`,
