@@ -4,13 +4,13 @@ import { savedPath } from "../areaRoute";
 import { getLanguage, t } from "../language";
 import { setSaved, useSaved, type SavedKind } from "../saved";
 
-/** The same, as an icon on a card in a list of results. */
-export function SaveIcon({ kind, slug, name }: { kind: SavedKind; slug: string; name: string }) {
-  const saved = useSaved()[kind].includes(slug);
+/** The same, as an icon on a result of the finder. It saves the place for the home searched for, so it isn't pressed for a place saved for another one. */
+export function SaveIcon({ kind, slug, name, home }: { kind: SavedKind; slug: string; name: string; home: string }) {
+  const saved = useSaved()[kind].some((item) => item.slug === slug && item.home === home);
   const [failed, setFailed] = useState(false);
   return (
     <div className="flex shrink-0 flex-col items-end">
-      <button type="button" aria-pressed={saved} aria-label={t("Save {place}", { place: name })} onClick={() => setFailed(!setSaved(kind, slug, !saved))}
+      <button type="button" aria-pressed={saved} aria-label={t("Save {place}", { place: name })} onClick={() => setFailed(!setSaved(kind, slug, !saved, home))}
         className={`focus-ring grid size-11 place-items-center rounded-xl border ${saved ? "border-gulf-400/40 bg-gulf-400/10 text-gulf-300" : "border-line/10 text-ink-400 hover:border-gulf-400/40 hover:text-gulf-300"}`}>
         {saved ? <BookmarkCheck className="size-5" aria-hidden /> : <Bookmark className="size-5" aria-hidden />}
       </button>
@@ -27,7 +27,7 @@ export function SavedLink() {
 
 /** Saves this area or building in the visitor's browser, and then links to the list. */
 export function SaveButton({ kind, slug }: { kind: SavedKind; slug: string }) {
-  const saved = useSaved()[kind].includes(slug);
+  const saved = useSaved()[kind].some((item) => item.slug === slug);
   const [failed, setFailed] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

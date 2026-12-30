@@ -68,7 +68,7 @@ export function HeaderNav() {
   ];
   const tools: GroupItem[] = [
     { icon: Tag, label: t("Check a price"), about: t("Compare an asking price with past sales"), href: `${homePath(language)}#question` },
-    { icon: SearchCheck, label: t("Find areas by budget"), about: t("See where your budget fits"), href: findPath(language) },
+    { icon: SearchCheck, label: t("Find by budget"), about: t("See where your budget fits"), href: findPath(language) },
     { icon: ArrowLeftRight, label: t("Compare areas"), about: t("Up to four, side by side"), href: comparePath(language) },
     { icon: Columns2, label: t("Compare buildings"), about: t("Prices, rents and yields together"), href: compareBuildingsPath(language) },
     { icon: Scale, label: t("Rent or buy?"), about: t("What each would cost you over time"), href: rentBuyPath(language) },

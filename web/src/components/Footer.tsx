@@ -35,7 +35,7 @@ export function Footer({ meta }: { meta: PageMeta | null }) {
   const language = getLanguage();
   const groups: { title: string; items: Item[] }[] = [
     { title: t("Explore"), items: [[t("Areas"), areaPath(null, language)], [t("Buildings"), buildingPath(null, language)], [t("Map"), mapPath(language)], [t("Market"), marketPath(language)], [t("Sales records"), salesPath(language)]] },
-    { title: t("Tools"), items: [[t("Check a price"), `${homePath(language)}#question`], [t("Find areas"), findPath(language)], [t("Compare areas"), comparePath(language)], [t("Compare buildings"), compareBuildingsPath(language)], [t("Rent or buy"), rentBuyPath(language)], [t("Saved places"), savedPath(language)]] },
+    { title: t("Tools"), items: [[t("Check a price"), `${homePath(language)}#question`], [t("Find by budget"), findPath(language)], [t("Compare areas"), comparePath(language)], [t("Compare buildings"), compareBuildingsPath(language)], [t("Rent or buy"), rentBuyPath(language)], [t("Saved places"), savedPath(language)]] },
     { title: t("About"), items: [[t("About the data"), aboutDataPath(language)], [t("Common questions"), aboutDataPath(language, "faq")], [t("Who made this"), aboutDataPath(language, "creator")], [t("Contact"), "https://thealik.com/#contact", true], [t("Case study"), "https://thealik.com/work/dubai-sold-prices/", true], [t("Source code"), "https://github.com/mralik/dubai-sold-prices", true]] },
   ];
   return (

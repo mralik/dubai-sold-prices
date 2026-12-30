@@ -44,7 +44,7 @@ export function AreaShell({ path, meta, children }: { /** This page's address in
 }
 
 export function Crumbs({ name, section = "areas" }: { name?: string; section?: AreaRoute["section"] | "compare-buildings" }) {
-  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : section === "compare-buildings" ? t("Compare buildings") : section === "find" ? t("Find areas") : section === "market" ? t("Market") : section === "sales" ? t("Sales records") : section === "about-data" ? t("About the data") : section === "privacy" ? t("Privacy policy") : section === "terms" ? t("Terms of use") : section === "saved" ? t("Saved places") : t("Rent or buy");
+  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : section === "compare-buildings" ? t("Compare buildings") : section === "find" ? t("Find by budget") : section === "market" ? t("Market") : section === "sales" ? t("Sales records") : section === "about-data" ? t("About the data") : section === "privacy" ? t("Privacy policy") : section === "terms" ? t("Terms of use") : section === "saved" ? t("Saved places") : t("Rent or buy");
   const listPath = section === "areas" ? areaPath : buildingPath;
   const language = getLanguage();
   const link = "focus-ring tap rounded hover:text-gulf-300";

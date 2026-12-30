@@ -863,7 +863,7 @@ export const ARABIC: Record<string, string> = {
   "Higher isn't better or worse. Age, view, floor and finish differ, so a gap doesn't mean a home is cheap or dear. Only buildings with their own page are included, with at least 10 sales or new contracts for this home. Yields are before charges and tax.": "الأعلى لا يعني الأفضل ولا الأسوأ. يختلف العمر والإطلالة والطابق والتشطيب، لذا لا يعني الفرق أن المسكن رخيص أو غالٍ. تشمل المقارنة المباني التي لها صفحة فقط، وفيها 10 صفقات بيع أو عقود إيجار جديدة على الأقل لهذا النوع. والعوائد قبل الرسوم والضرائب.",
 
   // Finder
-  "Find areas": "ابحث عن مناطق",
+  "Find by budget": "ابحث حسب الميزانية",
   "Find areas and buildings that fit you": "مناطق ومبانٍ تناسبك",
   "Show me": "اعرض لي",
   "All of Dubai": "دبي كلها",
@@ -1044,6 +1044,7 @@ export const ARABIC: Record<string, string> = {
   "Total sales: {count}": "إجمالي الصفقات: {count}",
   "Home sold most": "المنزل الأكثر مبيعًا",
   "Save {place}": "حفظ {place}",
+  "Prices are medians for the home you searched for when you saved the place, or else the one sold most there. Ready and off-plan sales are apart. A dash means fewer than 10 sales.": "الأسعار هي الوسيط للمنزل الذي بحثت عنه عند حفظ المكان، وإلا فللمنزل الأكثر مبيعًا فيه، مع فصل الجاهز عن المباع على الخارطة. تعني الشرطة أن الصفقات أقل من 10.",
   "Prices are medians for the home sold most, with ready and off-plan sales apart. A dash means fewer than 10 sales.": "الأسعار هي الوسيط للمنزل الأكثر مبيعًا، مع فصل الجاهز عن المباع على الخارطة. تعني الشرطة أن الصفقات أقل من 10.",
   "Compare saved areas": "قارن المناطق المحفوظة",
   "Compare saved buildings": "قارن المباني المحفوظة",
@@ -1190,7 +1191,6 @@ export const ARABIC: Record<string, string> = {
   "Prices, rents and yields together": "الأسعار والإيجارات والعوائد معًا",
   "What each would cost you over time": "تكلفة كل خيار عليك مع مرور الوقت",
   "Market trends": "اتجاهات السوق",
-  "Find areas by budget": "ابحث عن مناطق حسب الميزانية",
   "No project name": "بدون اسم مشروع",
   "Enter a size such as 850, or 79 sqm.": "أدخل المساحة بالقدم المربعة مثل 850، أو بالمتر مثل 79 متر مربع.",
   "Top of the usual range": "أعلى النطاق المعتاد",

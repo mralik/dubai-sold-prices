@@ -6,18 +6,30 @@ import type { SavedPlaces } from "../../server/savedPlaces";
 import type { Language } from "./language";
 
 export type SavedKind = "areas" | "buildings";
-/** Addresses of pages, such as "jvc". The last one saved comes first. */
-export type Saved = Record<SavedKind, string[]>;
+/** A page's address, such as "jvc", and the home it was saved for in the finder, such as "apartment-2". */
+export interface SavedPlace { slug: string; home: string | null }
+/** The last one saved comes first. */
+export type Saved = Record<SavedKind, SavedPlace[]>;
 
 const KEY = "saved-places";
 const NONE: Saved = { areas: [], buildings: [] };
+/** In the browser each place is one word: "jvc", or "jvc:apartment-2". */
+const WORD = /^([a-z0-9-]{1,120})(?::((?:apartment|townhouse|villa)-(?:studio|[1-4]|5\+)))?$/;
+const wordFor = ({ slug, home }: SavedPlace) => (home ? `${slug}:${home}` : slug);
 
 /** Anything unexpected in the browser's copy is left out. */
 export function parseSaved(text: string | null): Saved {
+  const places = (list: unknown): SavedPlace[] => {
+    const found = new Map<string, SavedPlace>();
+    for (const word of Array.isArray(list) ? list : []) {
+      const [, slug, home] = (typeof word === "string" && WORD.exec(word)) || [];
+      if (slug && !found.has(slug)) found.set(slug, { slug, home: home ?? null });
+    }
+    return [...found.values()];
+  };
   try {
     const value = JSON.parse(text ?? "null") as Partial<Record<SavedKind, unknown>> | null;
-    const slugs = (list: unknown) => (Array.isArray(list) ? [...new Set(list.filter((slug): slug is string => typeof slug === "string" && /^[a-z0-9-]{1,120}$/.test(slug)))] : []);
-    return { areas: slugs(value?.areas), buildings: slugs(value?.buildings) };
+    return { areas: places(value?.areas), buildings: places(value?.buildings) };
   } catch {
     return NONE;
   }
@@ -37,12 +49,13 @@ export function readSaved(): Saved {
 }
 
 const listeners = new Set<() => void>();
-/** Adds a place, or takes it off the list. False when the browser doesn't allow saving. */
-export function setSaved(kind: SavedKind, slug: string, on: boolean): boolean {
+/** Adds a place, or takes it off the list. Each is there once, for the last home chosen. False when the browser doesn't allow saving. */
+export function setSaved(kind: SavedKind, slug: string, on: boolean, home: string | null = null): boolean {
   const saved = readSaved();
-  const others = saved[kind].filter((item) => item !== slug);
+  const others = saved[kind].filter((item) => item.slug !== slug);
+  const next: Saved = { ...saved, [kind]: on ? [{ slug, home }, ...others] : others };
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...saved, [kind]: on ? [slug, ...others] : others }));
+    localStorage.setItem(KEY, JSON.stringify({ areas: next.areas.map(wordFor), buildings: next.buildings.map(wordFor) }));
   } catch {
     return false;
   }

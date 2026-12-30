@@ -6,10 +6,10 @@ import { buildingData } from "../server/buildingData";
 import { compareData } from "../server/compareAreas";
 import { getAreaPages } from "../server/areaPages";
 import { getBuildingPages } from "../server/buildingPages";
-import { savedPlaces } from "../server/savedPlaces";
+import { savedPlaces, type SavedRow } from "../server/savedPlaces";
 import { readAreaRoute, savedPath } from "../web/src/areaRoute";
 import { PlaceCells } from "../web/src/components/PlaceRow";
-import { SavedView } from "../web/src/components/SavedView";
+import { savedRow, SavedView } from "../web/src/components/SavedView";
 import { aed } from "../web/src/format";
 import { setLanguage } from "../web/src/language";
 import { parseSaved, readSaved, setSaved } from "../web/src/saved";
@@ -21,23 +21,33 @@ function browser(text: string | null = null) {
   vi.stubGlobal("localStorage", { getItem: () => kept, setItem: (_key: string, value: string) => { kept = value; } });
 }
 
+const place = (slug: string, home: string | null = null) => ({ slug, home });
+
 describe("the saved list", () => {
+  it("keeps the home searched for, once for each place, and reads lists saved before that", () => {
+    browser('{"areas":["jvc","business-bay"],"buildings":[]}');
+    setSaved("areas", "jvc", true, "apartment-2");
+    setSaved("areas", "al-barari", true, "villa-5+");
+    expect(readSaved().areas).toEqual([place("al-barari", "villa-5+"), place("jvc", "apartment-2"), place("business-bay")]);
+    expect(parseSaved('{"areas":["jvc:castle-9","jvc:apartment-1","jvc"]}').areas).toEqual([place("jvc", "apartment-1")]);
+  });
+
   it("puts the last one saved first, keeps areas and buildings apart, and has each once", () => {
     browser();
     setSaved("areas", "jvc", true);
     setSaved("areas", "business-bay", true);
     setSaved("buildings", "jvc", true);
     setSaved("areas", "jvc", true);
-    expect(readSaved()).toEqual({ areas: ["jvc", "business-bay"], buildings: ["jvc"] });
+    expect(readSaved()).toEqual({ areas: [place("jvc"), place("business-bay")], buildings: [place("jvc")] });
     setSaved("areas", "jvc", false);
-    expect(readSaved()).toEqual({ areas: ["business-bay"], buildings: ["jvc"] });
+    expect(readSaved()).toEqual({ areas: [place("business-bay")], buildings: [place("jvc")] });
     // React needs the same list back while nothing has changed.
     expect(readSaved()).toBe(readSaved());
   });
 
   it("leaves out anything unexpected", () => {
     for (const text of [null, "", "{", "null", "[]", '"jvc"', '{"areas":"jvc"}']) expect(parseSaved(text)).toEqual({ areas: [], buildings: [] });
-    expect(parseSaved('{"areas":["jvc","jvc",5,"<b>","../x"],"buildings":[null,"a-1"]}')).toEqual({ areas: ["jvc"], buildings: ["a-1"] });
+    expect(parseSaved('{"areas":["jvc","jvc",5,"<b>","../x"],"buildings":[null,"a-1"]}')).toEqual({ areas: [place("jvc")], buildings: [place("a-1")] });
   });
 
   it("says so when the browser doesn't allow saving", () => {
@@ -57,8 +67,9 @@ describe("the page of saved places", () => {
     const places = await savedPlaces(language);
     const areas = await areaData(null, language) as unknown as { rows: Record<string, unknown>[] };
     const buildings = await buildingData(null, language) as unknown as { buildings: unknown[] };
-    expect(places.areas).toEqual(areas.rows.map(({ arabicName: _name, ...row }) => row));
-    expect(places.buildings).toEqual(buildings.buildings);
+    const bare = (rows: SavedRow[]) => rows.map(({ homes: _homes, ...row }) => row);
+    expect(bare(places.areas)).toEqual(areas.rows.map(({ arabicName: _name, ...row }) => row));
+    expect(bare(places.buildings)).toEqual(buildings.buildings);
     expect(places.areas.length).toBeGreaterThan(5);
     for (const kind of ["areas", "buildings"] as const) {
       const compared = new Set((await compareData(language, kind)).compare.places.map(({ slug }) => slug));
@@ -77,6 +88,23 @@ describe("the page of saved places", () => {
     expect(text).toContain(`Ready ${aed(both.ready!)} Yield ${both.yield!.toFixed(1)}% Off-plan ${aed(both.offPlan!)}`);
   });
 
+  it("shows the home a place was saved for, with the comparison's figures for it", async () => {
+    const { areas, names } = await savedPlaces("en");
+    const { places } = (await compareData("en", "areas")).compare;
+    let checked = 0;
+    for (const { slug, homes } of places) for (const home of homes) {
+      if (home.ready.median === null && home.offPlan.median === null) continue;
+      expect(savedRow({ slug, home: home.id }, areas, names)).toMatchObject({ slug, home: home.home, ready: home.ready.median, offPlan: home.offPlan.median, yield: home.yield });
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(10);
+    // Without one, it's the home sold most. With too few sales of it now, no other home's price takes its place.
+    expect(savedRow({ slug: areas[0]!.slug, home: null }, areas, names)).toMatchObject({ home: areas[0]!.home, ready: areas[0]!.ready });
+    const none = { ...areas[0]!, homes: {} };
+    expect(savedRow({ slug: none.slug, home: "apartment-1" }, [none], names)).toMatchObject({ home: "1-bed apartments", ready: null, offPlan: null, yield: null });
+    expect(savedRow({ slug: "no-such-place", home: null }, areas, names)).toBeUndefined();
+  });
+
   it("names each price in the saved list, which has no titles above it", () => {
     const row = { sales: 50, home: "1-bed apartments", ready: 1_000_000, offPlan: 1_160_000, yield: 7 };
     const html = (wide: boolean) => renderToStaticMarkup(<PlaceCells name="JVC" detail={null} row={row} wide={wide} />);
@@ -87,7 +115,7 @@ describe("the page of saved places", () => {
   it("is ready before the browser's list is known, in either language", () => {
     expect(renderToStaticMarkup(<SavedView meta={null} />)).not.toContain("Nothing saved yet");
     setLanguage("ar");
-    const html = renderToStaticMarkup(<SavedView meta={null} initial={{ areas: [], buildings: [] }} />);
+    const html = renderToStaticMarkup(<SavedView meta={null} initial={{ areas: [], buildings: [], names: {} }} />);
     expect(html.slice(html.indexOf("<main"), html.indexOf("</main>")).replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
   });
 

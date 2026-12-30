@@ -5,7 +5,7 @@ import type { PageMeta } from "../api";
 import { areaPath, buildingPath, compareBuildingsPath, comparePath, savedPath } from "../areaRoute";
 import { monthLong } from "../format";
 import { getLanguage, t } from "../language";
-import { loadSavedPlaces, setSaved, useSaved, type SavedKind } from "../saved";
+import { loadSavedPlaces, setSaved, useSaved, type SavedKind, type SavedPlace } from "../saved";
 import { AreaShell, Crumbs } from "./AreaView";
 import { MAX_PLACES } from "./CompareView";
 import { PlaceCells, placeGrid, placeNote } from "./PlaceRow";
@@ -13,7 +13,18 @@ import { ErrorState } from "./States";
 
 const BUTTON = "focus-ring inline-flex items-center gap-2 rounded-xl border border-gulf-400/40 bg-gulf-400/10 px-4 py-2 text-sm font-semibold text-gulf-300 hover:bg-gulf-400/20";
 
-function SavedList({ kind, rows, missing, onRemove }: { kind: SavedKind; rows: SavedRow[]; /** Saved, but without a page now. */ missing: string[]; onRemove: (row: SavedRow) => void }) {
+/** A place with the figures of the home it was saved for, or of the one sold most there. */
+type Row = SavedRow & { chosen: string | null };
+export function savedRow({ slug, home }: SavedPlace, rows: SavedRow[], names: SavedPlaces["names"]): Row | undefined {
+  const row = rows.find((item) => item.slug === slug);
+  if (!row) return undefined;
+  if (!home || !names[home]) return { ...row, chosen: null };
+  // With too few sales of that home now, the row says so. Another home's price would be a surprise.
+  const [ready, offPlan, homeYield] = row.homes[home] ?? [null, null, null];
+  return { ...row, home: names[home], ready, offPlan, yield: homeYield, chosen: home };
+}
+
+function SavedList({ kind, rows, missing, onRemove }: { kind: SavedKind; rows: Row[]; /** Saved, but without a page now. */ missing: string[]; onRemove: (row: Row) => void }) {
   const language = getLanguage();
   const areas = kind === "areas";
   // With more than can be compared at once, the visitor chooses. The last ones saved are chosen first.
@@ -21,7 +32,9 @@ function SavedList({ kind, rows, missing, onRemove }: { kind: SavedKind; rows: S
   const choosing = rows.length > MAX_PLACES;
   const chosen = choosing && choice ? rows.filter(({ slug }) => choice.includes(slug)) : rows.slice(0, MAX_PLACES);
   const chosenSlugs = chosen.map(({ slug }) => slug);
-  const compare = (areas ? comparePath : compareBuildingsPath)(language, chosenSlugs);
+  // Places saved for the same home are compared for it. Otherwise that page picks the home most of them have.
+  const homes = [...new Set(chosen.flatMap((row) => row.chosen ?? []))];
+  const compare = (areas ? comparePath : compareBuildingsPath)(language, chosenSlugs, homes.length === 1 ? homes[0] : undefined);
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby={`saved-${kind}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -65,7 +78,7 @@ export function SavedView({ meta, initial = null }: { meta: PageMeta | null; /**
   const saved = useSaved();
   const [places, setPlaces] = useState(initial);
   const [failed, setFailed] = useState(false);
-  const [removed, setRemoved] = useState<{ kind: SavedKind; row: SavedRow } | null>(null);
+  const [removed, setRemoved] = useState<{ kind: SavedKind; row: Row } | null>(null);
   const count = saved.areas.length + saved.buildings.length;
   const wanted = count > 0 && !places && !failed;
   useEffect(() => {
@@ -73,8 +86,8 @@ export function SavedView({ meta, initial = null }: { meta: PageMeta | null; /**
   }, [wanted, language]);
 
   const kinds = (["areas", "buildings"] as const).filter((kind) => saved[kind].length > 0).map((kind) => {
-    const found = saved[kind].map((slug) => places?.[kind].find((row) => row.slug === slug));
-    return { kind, rows: found.flatMap((row) => row ?? []), missing: saved[kind].filter((_, i) => !found[i]) };
+    const found = saved[kind].map((item) => places && savedRow(item, places[kind], places.names));
+    return { kind, rows: found.flatMap((row) => row ?? []), missing: saved[kind].filter((_, i) => !found[i]).map(({ slug }) => slug) };
   });
   return (
     <AreaShell path={savedPath} meta={meta}>
@@ -84,7 +97,7 @@ export function SavedView({ meta, initial = null }: { meta: PageMeta | null; /**
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("The areas and buildings you saved, with their latest figures.")}{meta && ` ${t("Sales from {from} to {to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) })}`}</p>
       </div>
       <p role="status" className={removed ? "text-sm text-ink-300" : "sr-only"}>
-        {removed && <>{t("Removed {place}.", { place: removed.row.name })} <button type="button" onClick={() => { setSaved(removed.kind, removed.row.slug, true); setRemoved(null); }} className="focus-ring tap rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Undo")}</button></>}
+        {removed && <>{t("Removed {place}.", { place: removed.row.name })} <button type="button" onClick={() => { setSaved(removed.kind, removed.row.slug, true, removed.row.chosen); setRemoved(null); }} className="focus-ring tap rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Undo")}</button></>}
       </p>
       {/* The ready-made page can't know what this browser has saved. */}
       {typeof window === "undefined" && !initial ? <div className="card h-48 animate-pulse bg-line/[0.03]" />
@@ -100,7 +113,7 @@ export function SavedView({ meta, initial = null }: { meta: PageMeta | null; /**
         : !places ? <div className="card h-48 animate-pulse bg-line/[0.03]" />
         : kinds.map((item) => <SavedList key={item.kind} {...item} onRemove={(row) => { if (setSaved(item.kind, row.slug, false)) setRemoved({ kind: item.kind, row }); }} />)}
       <div className="space-y-1 text-xs leading-relaxed text-ink-500">
-        {count > 0 && <p>{placeNote()}</p>}
+        {count > 0 && <p>{placeNote(true)}</p>}
         <p>{t("Your list is kept in this browser only, so it won't show on your other devices. Clearing this site's data removes it, and some browsers clear it if you don't visit for a while.")}</p>
       </div>
     </AreaShell>

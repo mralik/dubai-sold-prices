@@ -4,7 +4,7 @@ import { t } from "../language";
 
 export interface PlaceFigures {
   sales: number;
-  /** The home sold most. */
+  /** The home sold most, or the one the place was saved for. */
   home: string | null;
   /** Its median prices. Null with fewer than 10 sales. */
   ready: number | null;
@@ -43,10 +43,10 @@ export function PlaceCells({ name, detail, row, wide = true }: { name: ReactNode
     <>
       <span className="col-span-2 min-w-0 md:col-span-1"><span className="block font-medium text-ink-100">{name}</span><span className="block text-xs text-ink-500">{detail}{total}</span></span>
       {wide && <span className="text-sm text-ink-300 tabular-nums max-md:hidden">{salesCount(row.sales)}</span>}
+      {row.home !== null && <span className="col-span-2 min-w-0 text-sm text-ink-300 first-letter:uppercase md:col-span-1">{row.home}</span>}
       {row.home === null || (row.ready === null && row.offPlan === null)
-        ? <span className="col-span-2 text-xs text-ink-500 md:col-span-3">{t("Too few similar sales for a median")}</span>
+        ? <span className={`col-span-2 text-xs text-ink-500 ${row.home === null ? "md:col-span-3" : ""}`}>{t("Too few similar sales for a median")}</span>
         : <>
-          <span className="col-span-2 min-w-0 text-sm text-ink-300 first-letter:uppercase md:col-span-1">{row.home}</span>
           {/* On phones the second price goes under the first when both don't fit, as in Arabic. */}
           <span className="col-span-2 flex flex-wrap gap-x-4 gap-y-1 md:contents">
             <Price label={t("Ready")} titled={wide} value={row.ready}>{row.yield !== null && <span data-yield="" className="block text-xs text-ink-300 tabular-nums">{t("Yield")} {row.yield.toFixed(1)}%</span>}</Price>
@@ -58,4 +58,4 @@ export function PlaceCells({ name, detail, row, wide = true }: { name: ReactNode
 }
 
 /** What the prices and yields in a list are. */
-export const placeNote = (): string => `${t("Prices are medians for the home sold most, with ready and off-plan sales apart. A dash means fewer than 10 sales.")} ${t("Yield is the gross rental yield of ready homes, before charges, empty months, fees and tax.")}`;
+export const placeNote = (saved = false): string => `${saved ? t("Prices are medians for the home you searched for when you saved the place, or else the one sold most there. Ready and off-plan sales are apart. A dash means fewer than 10 sales.") : t("Prices are medians for the home sold most, with ready and off-plan sales apart. A dash means fewer than 10 sales.")} ${t("Yield is the gross rental yield of ready homes, before charges, empty months, fees and tax.")}`;

@@ -16,7 +16,7 @@ export function NotFoundView({ meta }: { meta: PageMeta | null }) {
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <ToolLink icon={House} href={askPath(null, language)}>{t("Go to the home page")}</ToolLink>
-        <ToolLink icon={SearchCheck} href={findPath(language)}>{t("Find areas")}</ToolLink>
+        <ToolLink icon={SearchCheck} href={findPath(language)}>{t("Find by budget")}</ToolLink>
         <ToolLink icon={MapPin} href={areaPath(null, language)}>{t("Prices by area")}</ToolLink>
         <ToolLink icon={Building2} href={buildingPath(null, language)}>{t("Prices by building")}</ToolLink>
       </div>

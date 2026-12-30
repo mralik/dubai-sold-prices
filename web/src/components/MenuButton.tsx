@@ -18,7 +18,7 @@ const groups = (language: Language) => [
     { icon: ReceiptText, label: t("Sales records"), href: salesPath(language) },
   ] },
   { title: t("Tools"), links: [
-    { icon: SearchCheck, label: t("Find areas by budget"), href: findPath(language) },
+    { icon: SearchCheck, label: t("Find by budget"), href: findPath(language) },
     { icon: ArrowLeftRight, label: t("Compare areas or buildings"), href: comparePath(language) },
     { icon: Scale, label: t("Rent or buy?"), href: rentBuyPath(language) },
     { icon: Bookmark, label: t("Saved places"), href: savedPath(language) },

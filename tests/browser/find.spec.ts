@@ -32,6 +32,22 @@ test("saves areas and buildings from the results", async ({ page }) => {
   await expect(page.locator("main li")).toHaveCount(3);
 });
 
+test("a saved place keeps the home searched for", async ({ page }) => {
+  await page.goto("/find#goal=live&home=apartment-2&budget=9000000&sort=choice");
+  const save = page.getByRole("button", { name: /^Save / });
+  await save.nth(0).click();
+  await save.nth(1).click();
+  await page.getByRole("link", { name: "See your list" }).click();
+  await expect(page.locator("main li").filter({ hasText: "2-bed apartments" })).toHaveCount(2);
+  await page.getByRole("link", { name: "Compare saved areas" }).click();
+  await expect(page).toHaveURL(/#areas=[a-z0-9,-]+&home=apartment-2/);
+  await expect(page.locator("#compare-home")).toHaveValue("apartment-2");
+  // The same area isn't marked as saved for another home.
+  await page.goto("/find#goal=live&home=apartment-1&budget=9000000&sort=choice");
+  await expect(save.first()).toBeVisible();
+  await expect(page.locator('button[aria-label^="Save "][aria-pressed="true"]')).toHaveCount(0);
+});
+
 test("offers to try again when the buildings don't load", async ({ page }) => {
   await page.route("**/building-fits.json", (route) => route.abort());
   await page.goto("/find#goal=live&show=buildings");

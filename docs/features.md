@@ -40,7 +40,7 @@ What each part of the site does, and the rules behind its figures. The [README](
 |---|---|---|
 | ![Answer for 1-bed apartments in JVC](screenshots/jvc-answer.jpg) | ![Share card comparing JLT and JVC](screenshots/share-card.jpg) | ![Printable client report](screenshots/client-report.jpg) |
 
-| Find areas | Compare areas | Compare buildings |
+| Find by budget | Compare areas | Compare buildings |
 |---|---|---|
 | ![Areas that fit an AED 1.1M budget for a ready 1-bed to rent out, each with its price, rent, yield, reasons and cautions](screenshots/find-areas.jpg) | ![JVC, Business Bay and Dubai Marina side by side for 1-bed apartments, with ready and off-plan prices and price per sq ft as bars](screenshots/compare.jpg) | ![Princess Tower, Torch Tower and Elite Residence side by side for 1-bed apartments, with prices, rent, yield and sales as bars](screenshots/compare-buildings.jpg) |
 
@@ -201,7 +201,8 @@ The search uses the same figures, rule and order (`matchBuildings` in `server/bu
 **Save**, on every area and building page and on each result of the finder, keeps the place in the visitor's browser (`web/src/saved.ts`). There are no accounts, and the list isn't sent anywhere.
 
 - **The list:** `/saved` (`/ar/saved`) shows each place with its latest figures, the same as in the lists of areas and buildings. It reads one file with every place (`dist/saved-places.json`, `server/savedPlaces.ts`), so the site doesn't learn which ones were saved.
-- **Prices:** ready and off-plan are apart, for the home sold most, with the yield under the ready price it's worked out from. The lists of areas and buildings show the same row (`web/src/components/PlaceRow.tsx`).
+- **Which home:** a place saved from the finder keeps the home searched for, such as a 2-bed apartment, and the comparison opens with it when the places share one. A place saved from its own page shows the home sold most there. Each place is on the list once, for the last home chosen.
+- **Prices:** ready and off-plan are apart, with the yield under the ready price it's worked out from. The lists of areas and buildings show the same row (`web/src/components/PlaceRow.tsx`).
 - **Comparing:** one button opens the saved areas, or the saved buildings, side by side. With more than four, the visitor chooses which.
 - **Its limits:** the list is on one device, and some browsers clear it after a while without a visit. The page says so. A place that lost its page after a data update is mentioned, not dropped.
 - **Search engines:** the page is marked `noindex` and isn't in the sitemap.

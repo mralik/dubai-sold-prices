@@ -1,19 +1,34 @@
 // The key figures of every area and building with a page, for the page of saved places. They're
-// the rows of the two lists. One file for each language has them all, so the browser picks the
+// the rows of the two lists, with the prices of each kind of home. One file for each language has them all, so the browser picks the
 // saved ones itself (see web/src/saved.ts).
 
 import { pageMeta } from "./areaData";
-import { arabicAreaList, areaList, getAreaPages, type AreaListRow } from "./areaPages";
+import { arabicHomes } from "./arabic/homes";
+import { arabicAreaList, areaList, getAreaPages, type AreaListRow, type AreaPage } from "./areaPages";
 import { buildingList, getBuildingPages } from "./buildingPages";
 
-export type SavedRow = Omit<AreaListRow, "arabicName">;
-export interface SavedPlaces { areas: SavedRow[]; buildings: SavedRow[] }
+/** Median prices of ready and off-plan sales, null with fewer than 10, and the gross yield of ready homes. */
+export type HomeFigures = [ready: number | null, offPlan: number | null, grossYield: number | null];
+export interface SavedRow extends Omit<AreaListRow, "arabicName"> {
+  /** Every kind of home with a price, for places saved for one of them. */
+  homes: Record<string, HomeFigures>;
+}
+export interface SavedPlaces { areas: SavedRow[]; buildings: SavedRow[]; /** "apartment-1" is "1-bed apartments". */ names: Record<string, string> }
 
 export async function savedPlaces(language: "en" | "ar"): Promise<SavedPlaces> {
-  const areas = areaList(await getAreaPages());
+  const [areaPages, buildingPages] = [await getAreaPages(), await getBuildingPages()];
+  const areas = areaList(areaPages);
+  const names: Record<string, string> = {};
+  const homesOf = ({ homes, rent }: Pick<AreaPage, "homes" | "rent">) => Object.fromEntries(homes.flatMap(({ type, rooms, home, ready, offPlan }): [string, HomeFigures][] => {
+    if (ready.median === null && offPlan.median === null) return [];
+    const id = `${type}-${rooms}`;
+    names[id] ??= language === "ar" ? arabicHomes(home, false) ?? home : home;
+    return [[id, [ready.median, offPlan.median, rent?.rows.find((row) => row.type === type && row.rooms === rooms)?.yield ?? null]]];
+  }));
   return {
-    areas: (language === "ar" ? arabicAreaList(areas) : areas).map(({ arabicName: _name, ...row }) => row),
-    buildings: buildingList(await getBuildingPages(), language === "ar"),
+    areas: (language === "ar" ? arabicAreaList(areas) : areas).map(({ arabicName: _name, ...row }, i) => ({ ...row, homes: homesOf(areaPages[i]!) })),
+    buildings: buildingList(buildingPages, language === "ar").map((row, i) => ({ ...row, homes: homesOf(buildingPages[i]!) })),
+    names,
   };
 }
 
