@@ -225,7 +225,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
       <Header meta={meta} homeHref={homePath(isArabic() ? "ar" : "en")} languageHref={languageHref} onLanguage={changeLanguage} />
 
       {!compactHero && (
-        <section id="main" tabIndex={-1} className="relative overflow-hidden outline-none">
+        <section id="main" tabIndex={-1} className="relative z-10 outline-none">
           <div className="pattern pointer-events-none absolute inset-0 opacity-[0.035]" aria-hidden />
           <div className="relative mx-auto grid max-w-6xl gap-x-6 gap-y-6 px-4 pt-9 sm:px-6 sm:pt-14 md:grid-cols-[minmax(0,1fr)_19rem] lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-x-10">
             <div className="min-w-0">
@@ -262,7 +262,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
       )}
 
       {compactHero && (
-        <section className="relative overflow-hidden">
+        <section className="relative z-10">
           <div className="pattern pointer-events-none absolute inset-0 opacity-[0.035]" aria-hidden />
           <div className="relative mx-auto max-w-4xl px-4 pt-6 pb-8 text-center sm:px-6 sm:pt-8 sm:pb-10">
             <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-line/10 bg-line/[0.03] px-3.5 py-1.5 text-xs font-medium text-ink-300 backdrop-blur">

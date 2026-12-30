@@ -1221,4 +1221,6 @@ export const ARABIC: Record<string, string> = {
   "We couldn't find this building. Showing all buildings in {area} instead.": "لم نجد هذا المبنى. نعرض كل المباني في {area} بدلًا منه.",
   "This mixes different kinds of homes. Choose a type and bedrooms for figures you can compare.": "تجمع هذه الأرقام أنواعًا مختلفة من المساكن. اختر النوع وعدد الغرف لتحصل على أرقام قابلة للمقارنة.",
   "Median size": "المساحة الوسيطة",
+  "Matching places": "أماكن مطابقة",
+  "Building": "المبنى",
 };

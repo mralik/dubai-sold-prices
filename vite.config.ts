@@ -10,7 +10,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), fontPreloads()],
   server: {
     port: 5173,
-    proxy: { "/api": "http://localhost:8787", "/records": "http://localhost:8787", "/building-names.json": "http://localhost:8787" },
+    proxy: { "/api": "http://localhost:8787", "/records": "http://localhost:8787", "/building-names.json": "http://localhost:8787", "/suggestions.json": "http://localhost:8787" },
   },
   build: { assetsDir: "static", outDir: "../dist", emptyOutDir: true },
   // Tests use the local sql.js database. Building its sample data takes several seconds on GitHub's slower machine.

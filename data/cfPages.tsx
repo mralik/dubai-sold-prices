@@ -18,6 +18,7 @@ import { findData } from "../server/findArea";
 import type { AskResult } from "../server/ask";
 import { READY_ANSWERS } from "../web/src/api";
 import { buildingNames } from "../server/buildingNames";
+import { suggestions } from "../server/suggestions";
 import { salesData, salesFile, salesSlugs } from "../server/salesRecords";
 import { loadMarket, marketData } from "../server/market";
 import { rentBuyData } from "../server/rentOrBuy";
@@ -138,6 +139,10 @@ console.log(`Wrote the sales of ${recordPlaces.length} places for the sales page
 const names = await buildingNames();
 writeFileSync(new URL("building-names.json", dist), JSON.stringify(names));
 console.log(`Wrote the names of ${names.rows.length} more buildings for the search on the buildings page.`);
+// Every place the search knows, for the list shown while someone types.
+const offered = await suggestions();
+writeFileSync(new URL("suggestions.json", dist), JSON.stringify(offered));
+console.log(`Wrote ${offered.rows.length} names for the search box's suggestions.`);
 // The home page shows the newest month, so its date is the data's.
 const homeDate = datePage(datesBefore, dates, "/", await pageMeta(), today);
 const addresses = [{ en: "/", ar: "/ar", date: homeDate }, ...sets.flatMap(({ slugs: names, path }) => names.map((slug) => {
