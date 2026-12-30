@@ -105,8 +105,7 @@ async function cachedAsk(request: Request, env: Env, ctx: Context): Promise<Resp
     // Invalid JSON: the app returns the error.
   }
   const count = (response: Response) => {
-    const kind = countedAs(response, filters !== "");
-    if (kind) ctx.waitUntil(addOne(env.DB, kind));
+    for (const kind of countedAs(response, filters !== "")) ctx.waitUntil(addOne(env.DB, kind));
   };
   const forward = () => app.fetch(new Request(request.url, { method: "POST", headers: request.headers, body }), env, ctx as unknown as HonoContext);
   if (question.length < 3 || question.length > 300) return forward();

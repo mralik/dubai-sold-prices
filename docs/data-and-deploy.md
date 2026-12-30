@@ -139,11 +139,12 @@ Cloudflare Web Analytics counts page visits. Cloudflare adds its script to the l
 
 ## Search totals
 
-The Worker adds up, for each day in Dubai, the searches that got figures, those that didn't, and the client reports opened. They're in one small table, `search_counts`, with a day, one of three fixed words and a number (`worker/searchCounts.ts`). No question, place, address or browser is kept.
+The Worker adds up, for each day in Dubai, the searches that got figures, those that didn't, those that checked a price or rent, and the client reports opened. They're in one small table, `search_counts`, with a day, one of four fixed words and a number (`worker/searchCounts.ts`). No question, place, address or browser is kept.
 
 - **To read them:** `npm run counts` shows the last 30 days.
-- **To set it up once:** `npm run counts -- --create`. Until the table exists, nothing is counted and answers work as usual.
+- **To set it up,** or after adding a kind of count: `npm run counts -- --create`. It keeps the counts. Until the table exists, nothing is counted and answers work as usual.
 - **What isn't counted:** the ready-made example answers, which are files, and changes to the filters under an answer. Asking the same thing again counts again.
+- **A price or rent check** is also counted as answered. One with too few similar sales to compare counts as not answered.
 - **"Not answered"** covers questions the reader refused or didn't understand, and those with no matching sales.
 - **Limit:** each number stops at 5,000 a day, so a flood of requests can't use up the database's free daily writes.
 

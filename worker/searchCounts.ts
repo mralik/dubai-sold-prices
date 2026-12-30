@@ -1,21 +1,28 @@
-// Counts, per day, how many questions got an answer, how many didn't, and how many reports
-// were opened. The table has a day, one of three fixed words and a number, so there's
+// Counts, per day, how many questions got an answer, how many didn't, how many were price or
+// rent checks, and how many reports were opened. The table has a day, one of four fixed words and a number, so there's
 // nowhere for a question, a place or anything about a visitor to go.
 //
 // Read them with: npm run counts
 
 import type { D1Database } from "./d1";
 
-export type Counted = "answered" | "unanswered" | "report";
-/** Set by the app on each answer (server/app.ts), and kept with the cached copy. */
+/** A "check" is also counted as answered. */
+export type Counted = "answered" | "unanswered" | "check" | "report";
+/** "yes", "no" or "check". Set by the app on each answer (server/app.ts), and kept with the cached copy. */
 export const ANSWERED_HEADER = "x-answered";
 
-export const COUNTS_SCHEMA = `CREATE TABLE IF NOT EXISTS search_counts (
+const table = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
   day   TEXT NOT NULL,
-  kind  TEXT NOT NULL CHECK (kind IN ('answered', 'unanswered', 'report')),
+  kind  TEXT NOT NULL CHECK (kind IN ('answered', 'unanswered', 'check', 'report')),
   count INTEGER NOT NULL,
   PRIMARY KEY (day, kind)
 ) WITHOUT ROWID;
+`;
+/** Makes the table, or remakes an older one that knows fewer words. The counts are kept. */
+export const COUNTS_SETUP = `${table("search_counts")}DROP TABLE IF EXISTS search_counts_next;
+${table("search_counts_next")}INSERT INTO search_counts_next SELECT day, kind, count FROM search_counts;
+DROP TABLE search_counts;
+ALTER TABLE search_counts_next RENAME TO search_counts;
 `;
 
 /** Counting stops here each day, so a flood of requests can't use up the database's free daily writes. */
@@ -35,7 +42,8 @@ export async function addOne(db: D1Database, kind: Counted, now?: number): Promi
 }
 
 /** What an answer counts as. Errors, and a change to the filters under an answer, aren't new searches. */
-export function countedAs(response: Response, filtered: boolean): Counted | null {
+export function countedAs(response: Response, filtered: boolean): Counted[] {
   const answered = response.headers.get(ANSWERED_HEADER);
-  return response.status !== 200 || filtered || !answered ? null : answered === "yes" ? "answered" : "unanswered";
+  if (response.status !== 200 || filtered || !answered) return [];
+  return answered === "check" ? ["answered", "check"] : [answered === "yes" ? "answered" : "unanswered"];
 }
