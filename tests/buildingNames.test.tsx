@@ -21,7 +21,7 @@ afterEach(() => setLanguage("en"));
 const names: BuildingNames = {
   areas: [["Palm Jumeirah", "نخلة جميرا"], ["JVC", "قرية جميرا الدائرية"]],
   buildings: [
-    { name: "Balqis Residence", arabicName: "بلقيس ريزيدنس", area: 0, sales: 14, at: ["palm-jumeirah", "balqis-residence"], main: { home: "2-bed apartments", arabicHome: "شقق بغرفتي نوم", median: 5_250_000 } },
+    { name: "Balqis Residence", arabicName: "بلقيس ريزيدنس", area: 0, sales: 14, at: ["palm-jumeirah", "balqis-residence"], main: { home: "2-bed apartments", arabicHome: "شقق بغرفتي نوم", ready: 5_250_000, offPlan: null } },
     { name: "Al Basri", arabicName: "البصري", area: 0, sales: 6, ask: ["Al Basri", "البصري"], part: { slug: "shoreline-apartments", name: "Shoreline Apartments", arabicName: "شقق شورلاين" } },
     ...Array.from({ length: 25 }, (_, i) => ({ name: `Garden ${i}`, arabicName: `حديقة ${i}`, area: 1, sales: 3, at: ["jvc", `garden-${i}`] as [string, string] })),
   ],

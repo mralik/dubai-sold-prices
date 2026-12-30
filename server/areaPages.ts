@@ -124,8 +124,11 @@ export interface AreaListRow extends AreaLink {
   fullName: string | null;
   subtitle: string | null;
   sales: number;
+  /** The home sold most, and its median prices. They're null with fewer than 10 sales. */
   home: string | null;
-  median: number | null;
+  ready: number | null;
+  offPlan: number | null;
+  /** Of ready homes. */
   yield: number | null;
 }
 
@@ -323,7 +326,7 @@ export function getAreaPages(): Promise<AreaPage[]> {
 }
 
 export const areaList = (pages: AreaPage[]): AreaListRow[] => pages.map(({ slug, name, arabicName, fullName, subtitle, sales, main, mainYield }) =>
-  ({ slug, name, arabicName, fullName, subtitle, sales, home: main?.home ?? null, median: main?.all.median ?? null, yield: mainYield }));
+  ({ slug, name, arabicName, fullName, subtitle, sales, home: main?.home ?? null, ready: main?.ready.median ?? null, offPlan: main?.offPlan.median ?? null, yield: mainYield }));
 
 /** For links to the pages. A community that shares its page with an area is found under both names. */
 /** The small map on the home page shows this kind of home, which the most areas have. Ready homes only: off-plan ones cost more per sq ft, so a mix would rank areas by how much is being built. */

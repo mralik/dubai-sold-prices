@@ -17,6 +17,21 @@ test("finds buildings for a budget, keeps the choice in the address, and opens o
   await expect(page).toHaveURL(/\/buildings\/[a-z0-9-]+/);
 });
 
+test("saves areas and buildings from the results", async ({ page }) => {
+  await page.goto("/find#goal=live&home=apartment-1&budget=5000000&sort=choice");
+  const save = page.getByRole("button", { name: /^Save / });
+  await expect(page.getByRole("link", { name: "See your list" })).toHaveCount(0);
+  await save.nth(0).click();
+  await save.nth(1).click();
+  await expect(save.nth(0)).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Buildings", exact: true }).click();
+  await expect(page.getByText(/^Buildings that fit: [1-9]/)).toBeVisible();
+  await expect(save.nth(0)).toHaveAttribute("aria-pressed", "false");
+  await save.nth(0).click();
+  await page.getByRole("link", { name: "See your list" }).click();
+  await expect(page.locator("main li")).toHaveCount(3);
+});
+
 test("offers to try again when the buildings don't load", async ({ page }) => {
   await page.route("**/building-fits.json", (route) => route.abort());
   await page.goto("/find#goal=live&show=buildings");

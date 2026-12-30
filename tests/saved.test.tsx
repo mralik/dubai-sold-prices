@@ -4,9 +4,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { areaData } from "../server/areaData";
 import { buildingData } from "../server/buildingData";
 import { compareData } from "../server/compareAreas";
+import { getAreaPages } from "../server/areaPages";
+import { getBuildingPages } from "../server/buildingPages";
 import { savedPlaces } from "../server/savedPlaces";
 import { readAreaRoute, savedPath } from "../web/src/areaRoute";
+import { PlaceCells } from "../web/src/components/PlaceRow";
 import { SavedView } from "../web/src/components/SavedView";
+import { aed } from "../web/src/format";
 import { setLanguage } from "../web/src/language";
 import { parseSaved, readSaved, setSaved } from "../web/src/saved";
 
@@ -60,6 +64,24 @@ describe("the page of saved places", () => {
       const compared = new Set((await compareData(language, kind)).compare.places.map(({ slug }) => slug));
       expect(places[kind].filter(({ slug }) => !compared.has(slug))).toEqual([]);
     }
+  });
+
+  it.each(["areas", "buildings"] as const)("shows ready and off-plan prices apart, as on each place's own page (%s)", async (kind) => {
+    const pages = kind === "areas" ? await getAreaPages() : await getBuildingPages();
+    const rows = (await savedPlaces("en"))[kind];
+    expect(rows.map(({ slug, ready, offPlan }) => [slug, ready, offPlan])).toEqual(pages.map(({ slug, main }) => [slug, main?.ready.median ?? null, main?.offPlan.median ?? null]));
+    // The yield is worked out from the ready price, so it's never beside a price that isn't there.
+    expect(rows.filter((row) => row.yield !== null && row.ready === null)).toEqual([]);
+    const both = rows.find((row) => row.ready !== null && row.offPlan !== null && row.yield !== null) ?? { ...rows[0]!, home: "1-bed apartments", ready: 1_000_000, offPlan: 1_160_000, yield: 7 };
+    const text = renderToStaticMarkup(<PlaceCells name={both.name} detail={null} row={both} />).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain(`Ready ${aed(both.ready!)} Yield ${both.yield!.toFixed(1)}% Off-plan ${aed(both.offPlan!)}`);
+  });
+
+  it("names each price in the saved list, which has no titles above it", () => {
+    const row = { sales: 50, home: "1-bed apartments", ready: 1_000_000, offPlan: 1_160_000, yield: 7 };
+    const html = (wide: boolean) => renderToStaticMarkup(<PlaceCells name="JVC" detail={null} row={row} wide={wide} />);
+    expect(html(true)).toContain("md:sr-only");
+    expect(html(false)).not.toContain("sr-only");
   });
 
   it("is ready before the browser's list is known, in either language", () => {

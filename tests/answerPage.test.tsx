@@ -55,7 +55,7 @@ describe("a shared answer's link preview", () => {
 });
 
 describe("the list of buildings", () => {
-  const row = (slug: string, value: number | null) => ({ slug, name: slug, fullName: null, subtitle: "JVC", sales: 50, home: "studio apartments", median: 700_000, yield: value }) as unknown as PlaceRow;
+  const row = (slug: string, value: number | null) => ({ slug, name: slug, fullName: null, subtitle: "JVC", sales: 50, home: "studio apartments", ready: 700_000, offPlan: 810_000, yield: value }) as unknown as PlaceRow;
   it("shows a yield where there is one, and no dash where there isn't", () => {
     for (const language of ["en", "ar"] as const) {
       setLanguage(language);

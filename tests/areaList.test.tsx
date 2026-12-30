@@ -5,7 +5,7 @@ import { setLanguage } from "../web/src/language";
 
 afterEach(() => setLanguage("en"));
 
-const rows = (count: number) => Array.from({ length: count }, (_, i) => ({ slug: `place-${i + 1}`, name: `Place ${i + 1}`, fullName: null, subtitle: null, sales: 500 - i, median: 1_000_000, home: "1-bed apartments", yield: 6 })) as unknown as PlaceRow[];
+const rows = (count: number) => Array.from({ length: count }, (_, i) => ({ slug: `place-${i + 1}`, name: `Place ${i + 1}`, fullName: null, subtitle: null, sales: 500 - i, ready: 1_000_000, offPlan: 1_160_000, home: "1-bed apartments", yield: 6 })) as unknown as PlaceRow[];
 const html = (count: number, kind: "areas" | "buildings" = "areas") => renderToStaticMarkup(<AreaListView kind={kind} rows={rows(count)} meta={null} />);
 const items = (page: string) => page.match(/<li[^>]*><a href="[^"]*place-\d+"/g) ?? [];
 

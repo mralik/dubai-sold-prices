@@ -27,9 +27,11 @@ test("suggestions keep the rest of the question, by keyboard", async ({ page }) 
 
 test("a suggestion can be clicked, in Arabic", async ({ page }) => {
   await page.goto("/ar");
-  await page.getByRole("combobox").pressSequentially("شقق في دبي مار");
+  // Not by its role: the filters under an answer are comboboxes too.
+  const box = page.locator("#question");
+  await box.pressSequentially("شقق في دبي مار");
   await page.getByRole("option", { name: "دبي مارينا" }).first().click();
-  await expect(page.getByRole("combobox")).toHaveValue("شقق في دبي مارينا");
+  await expect(box).toHaveValue("شقق في دبي مارينا");
   await expect(page.locator("main")).toContainText("السعر الوسيط");
 });
 

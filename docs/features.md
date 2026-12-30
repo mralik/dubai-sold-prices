@@ -198,9 +198,10 @@ The search uses the same figures, rule and order (`matchBuildings` in `server/bu
 
 ## Saved places
 
-**Save**, on every area and building page, keeps the place in the visitor's browser (`web/src/saved.ts`). There are no accounts, and the list isn't sent anywhere.
+**Save**, on every area and building page and on each result of the finder, keeps the place in the visitor's browser (`web/src/saved.ts`). There are no accounts, and the list isn't sent anywhere.
 
 - **The list:** `/saved` (`/ar/saved`) shows each place with its latest figures, the same as in the lists of areas and buildings. It reads one file with every place (`dist/saved-places.json`, `server/savedPlaces.ts`), so the site doesn't learn which ones were saved.
+- **Prices:** ready and off-plan are apart, for the home sold most, with the yield under the ready price it's worked out from. The lists of areas and buildings show the same row (`web/src/components/PlaceRow.tsx`).
 - **Comparing:** one button opens the saved areas, or the saved buildings, side by side. With more than four, the visitor chooses which.
 - **Its limits:** the list is on one device, and some browsers clear it after a while without a visit. The page says so. A place that lost its page after a data update is mentioned, not dropped.
 - **Search engines:** the page is marked `noindex` and isn't in the sitemap.

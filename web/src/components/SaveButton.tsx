@@ -4,6 +4,27 @@ import { savedPath } from "../areaRoute";
 import { getLanguage, t } from "../language";
 import { setSaved, useSaved, type SavedKind } from "../saved";
 
+/** The same, as an icon on a card in a list of results. */
+export function SaveIcon({ kind, slug, name }: { kind: SavedKind; slug: string; name: string }) {
+  const saved = useSaved()[kind].includes(slug);
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="flex shrink-0 flex-col items-end">
+      <button type="button" aria-pressed={saved} aria-label={t("Save {place}", { place: name })} onClick={() => setFailed(!setSaved(kind, slug, !saved))}
+        className={`focus-ring grid size-11 place-items-center rounded-xl border ${saved ? "border-gulf-400/40 bg-gulf-400/10 text-gulf-300" : "border-line/10 text-ink-400 hover:border-gulf-400/40 hover:text-gulf-300"}`}>
+        {saved ? <BookmarkCheck className="size-5" aria-hidden /> : <Bookmark className="size-5" aria-hidden />}
+      </button>
+      <span role="status" className="max-w-32 text-end text-xs text-ink-400">{failed && t("This browser doesn't allow saving.")}</span>
+    </div>
+  );
+}
+
+/** Shown once something is saved. */
+export function SavedLink() {
+  const { areas, buildings } = useSaved();
+  return areas.length + buildings.length > 0 ? <a href={savedPath(getLanguage())} className="focus-ring tap rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400">{t("See your list")}</a> : null;
+}
+
 /** Saves this area or building in the visitor's browser, and then links to the list. */
 export function SaveButton({ kind, slug }: { kind: SavedKind; slug: string }) {
   const saved = useSaved()[kind].includes(slug);

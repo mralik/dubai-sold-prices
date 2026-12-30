@@ -61,7 +61,7 @@ export async function findNames(): Promise<BuildingNames> {
       ...(at ? { at } : question ? { ask: [question, arabic && hasArabic(arabic) ? arabic : null] as [string, string | null] } : {}),
       ...(community ? { part: community } : whole ? { part: { slug: whole.slug, name: whole.name, arabicName: arabicPlace(whole.name) } } : {}),
       ...(known ? { known } : {}),
-      ...(main?.all.median ? { main: { home: main.home, arabicHome: arabicHomes(main.home, false) ?? main.home, median: main.all.median } } : {}),
+      ...(main && (main.ready.median ?? main.offPlan.median) ? { main: { home: main.home, arabicHome: arabicHomes(main.home, false) ?? main.home, ready: main.ready.median, offPlan: main.offPlan.median } } : {}),
     });
   }
   result.buildings.sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name) || a.area - b.area);

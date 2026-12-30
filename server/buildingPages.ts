@@ -191,7 +191,7 @@ export function getBuildingPages(): Promise<BuildingPage[]> {
 /** The list of buildings has the same columns as the list of areas. */
 export const buildingList = (pages: BuildingPage[], arabic: boolean): Omit<AreaListRow, "arabicName">[] => pages.map(({ slug, name, arabicName, areaName, arabicAreaName, sales, main, mainYield }) => ({
   slug, name: arabic ? arabicName : name, fullName: null, subtitle: arabic ? arabicAreaName : areaName, sales,
-  home: main && (arabic ? arabicHomes(main.home, false) ?? main.home : main.home), median: main?.all.median ?? null, yield: mainYield,
+  home: main && (arabic ? arabicHomes(main.home, false) ?? main.home : main.home), ready: main?.ready.median ?? null, offPlan: main?.offPlan.median ?? null, yield: mainYield,
 }));
 
 /** A page in Arabic, with the same figures. Names without an Arabic form stay in English. */

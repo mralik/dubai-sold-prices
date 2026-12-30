@@ -3,11 +3,12 @@ import { useEffect, useState } from "react";
 import type { SavedPlaces, SavedRow } from "../../../server/savedPlaces";
 import type { PageMeta } from "../api";
 import { areaPath, buildingPath, compareBuildingsPath, comparePath, savedPath } from "../areaRoute";
-import { aed, monthLong, salesCount } from "../format";
+import { monthLong } from "../format";
 import { getLanguage, t } from "../language";
 import { loadSavedPlaces, setSaved, useSaved, type SavedKind } from "../saved";
 import { AreaShell, Crumbs } from "./AreaView";
 import { MAX_PLACES } from "./CompareView";
+import { PlaceCells, placeGrid, placeNote } from "./PlaceRow";
 import { ErrorState } from "./States";
 
 const BUTTON = "focus-ring inline-flex items-center gap-2 rounded-xl border border-gulf-400/40 bg-gulf-400/10 px-4 py-2 text-sm font-semibold text-gulf-300 hover:bg-gulf-400/20";
@@ -40,13 +41,8 @@ function SavedList({ kind, rows, missing, onRemove }: { kind: SavedKind; rows: S
                     onChange={() => setChoice(on ? chosenSlugs.filter((slug) => slug !== row.slug) : [...chosenSlugs, row.slug])} />
                 </label>
               )}
-              <a href={(areas ? areaPath : buildingPath)(row.slug, language)} className="focus-ring grid min-w-0 flex-1 gap-x-4 gap-y-1 rounded-lg hover:bg-line/[0.03] sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_6rem] sm:items-center">
-                <span className="min-w-0">
-                  <span className="block font-medium text-ink-100"><bdi>{row.name}</bdi>{row.fullName && <span className="font-normal text-ink-400"> · {row.fullName}</span>}</span>
-                  <span className="block text-xs text-ink-500">{!areas && row.subtitle && `${row.subtitle} · `}{salesCount(row.sales)}</span>
-                </span>
-                <span className="min-w-0"><span className="font-semibold whitespace-nowrap text-ink-100 tabular-nums">{aed(row.median)}</span><span className="block text-xs text-ink-500 first-letter:uppercase">{row.home}</span></span>
-                <span className="text-sm text-ink-300 tabular-nums">{row.yield !== null && <>{t("Yield")} {row.yield.toFixed(1)}%</>}</span>
+              <a href={(areas ? areaPath : buildingPath)(row.slug, language)} className={`focus-ring min-w-0 flex-1 rounded-lg hover:bg-line/[0.03] ${placeGrid(false)}`}>
+                <PlaceCells wide={false} name={<><bdi>{row.name}</bdi>{row.fullName && <span className="font-normal text-ink-400"> · {row.fullName}</span>}</>} detail={areas ? null : row.subtitle} row={row} />
               </a>
               <button type="button" onClick={() => onRemove(row)} aria-label={t("Remove {place}", { place: row.name })} className="focus-ring tap grid size-9 shrink-0 place-items-center rounded-full text-ink-400 hover:bg-line/[0.06] hover:text-ink-100"><X className="size-4" aria-hidden /></button>
             </li>
@@ -104,7 +100,7 @@ export function SavedView({ meta, initial = null }: { meta: PageMeta | null; /**
         : !places ? <div className="card h-48 animate-pulse bg-line/[0.03]" />
         : kinds.map((item) => <SavedList key={item.kind} {...item} onRemove={(row) => { if (setSaved(item.kind, row.slug, false)) setRemoved({ kind: item.kind, row }); }} />)}
       <div className="space-y-1 text-xs leading-relaxed text-ink-500">
-        {count > 0 && <p>{t("Prices are the median of the home sold most in each place, ready and off-plan sales together. Yields are gross, before charges and tax.")}</p>}
+        {count > 0 && <p>{placeNote()}</p>}
         <p>{t("Your list is kept in this browser only, so it won't show on your other devices. Clearing this site's data removes it, and some browsers clear it if you don't visit for a while.")}</p>
       </div>
     </AreaShell>
