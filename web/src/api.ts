@@ -138,6 +138,11 @@ async function readyAnswer(question: string, signal?: AbortSignal): Promise<AskR
   }
 }
 
+/** Adds one to the day's number of opened reports. Nothing about the report is sent, and a failure doesn't matter. */
+export function countReport(): void {
+  fetch("/api/report-opened", { method: "POST", keepalive: true }).catch(() => {});
+}
+
 export async function askQuestion(question: string, filters: Filters = {}, signal?: AbortSignal): Promise<AskResult> {
   const ready = hasFilters(filters) ? null : await readyAnswer(question, signal);
   if (ready) return ready;

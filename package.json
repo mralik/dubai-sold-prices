@@ -42,6 +42,7 @@
     "d1:export": "tsx data/d1Export.ts",
     "d1:history": "tsx data/d1HistoryRun.ts",
     "d1:load:local": "tsx data/d1Load.ts --local",
+    "counts": "tsx data/searchCounts.ts",
     "d1:diff": "tsx data/d1Diff.ts data/processed/sales.previous.parquet data/processed/sales.parquet"
   },
   "dependencies": {

@@ -137,6 +137,16 @@ Cloudflare Web Analytics counts page visits. Cloudflare adds its script to the l
 - **What it doesn't send:** questions (`?q=`) and calculator numbers (`#price=`). This was checked in December 2026 by running the real script and reading what it sent. It set no cookies and stored nothing in the browser. Cloudflare can change its script, so check again now and then.
 - **To turn it off,** remove the `static.cloudflareinsights.com` entries and the sentence in the privacy policy, or disable it in the dashboard, which can also leave out visitors in the EU.
 
+## Search totals
+
+The Worker adds up, for each day in Dubai, the searches that got figures, those that didn't, and the client reports opened. They're in one small table, `search_counts`, with a day, one of three fixed words and a number (`worker/searchCounts.ts`). No question, place, address or browser is kept.
+
+- **To read them:** `npm run counts` shows the last 30 days.
+- **To set it up once:** `npm run counts -- --create`. Until the table exists, nothing is counted and answers work as usual.
+- **What isn't counted:** the ready-made example answers, which are files, and changes to the filters under an answer. Asking the same thing again counts again.
+- **"Not answered"** covers questions the reader refused or didn't understand, and those with no matching sales.
+- **Limit:** each number stops at 5,000 a day, so a flood of requests can't use up the database's free daily writes.
+
 ## Browser tests
 
 `npm run test:browser` opens the site in Google Chrome (`tests/browser/`), on ports of its own, with the sample data. GitHub runs it on every push.

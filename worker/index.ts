@@ -11,6 +11,7 @@ import { countRows, d1Backend, type D1Database } from "./d1";
 import { hasHumanPass, verifyHuman } from "./human";
 import { answerPage } from "./answerPage";
 import { missingPage, type Assets } from "./pages";
+import { addOne, countedAs } from "./searchCounts";
 import { withinLimit, type RateLimiter } from "./rateLimit";
 import build from "./generated/build.json";
 import meta from "./generated/meta.json";
@@ -103,14 +104,22 @@ async function cachedAsk(request: Request, env: Env, ctx: Context): Promise<Resp
   } catch {
     // Invalid JSON: the app returns the error.
   }
+  const count = (response: Response) => {
+    const kind = countedAs(response, filters !== "");
+    if (kind) ctx.waitUntil(addOne(env.DB, kind));
+  };
   const forward = () => app.fetch(new Request(request.url, { method: "POST", headers: request.headers, body }), env, ctx as unknown as HonoContext);
   if (question.length < 3 || question.length > 300) return forward();
 
   const key = new Request(`https://cache.dubai-sold-prices/ask?v=${encodeURIComponent(build.id)}&lang=${language}&f=${encodeURIComponent(filters)}&q=${encodeURIComponent(question)}`);
   const hit = await caches.default.match(key);
-  if (hit) return withHeaders(hit, { "x-answer-cache": "hit" });
+  if (hit) {
+    count(hit);
+    return withHeaders(hit, { "x-answer-cache": "hit" });
+  }
 
   const { result: response, rowsRead } = await contexts.run(ctx, () => countRows(async () => forward()));
+  count(response);
   if (response.status === 200 && response.headers.get("cache-control") !== "no-store") {
     const copy = new Response(response.clone().body, response);
     copy.headers.set("cache-control", `public, max-age=${DAY}`);
@@ -156,6 +165,11 @@ export default {
         return withHeaders(Response.json({ error: "Too many questions. Please wait a minute and try again." }, { status: 429 }), { "cache-control": "no-store", "retry-after": "60" });
       }
       return cachedAsk(request, env, ctx);
+    }
+    // Sent by the page when a client report is opened. Nothing comes with it.
+    if (request.method === "POST" && pathname === "/api/report-opened") {
+      if (request.headers.get("sec-fetch-site") === "same-origin" && (await withinLimit(request, env.ASK_LIMIT))) ctx.waitUntil(addOne(env.DB, "report"));
+      return withHeaders(new Response(null, { status: 204 }), { "cache-control": "no-store" });
     }
     return await answerPage(request, env.ASSETS, meta.areaPages, build.id) ?? await missingPage(request, env.ASSETS) ?? withHeaders(await app.fetch(request, env, ctx as unknown as HonoContext));
   },

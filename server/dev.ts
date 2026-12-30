@@ -48,6 +48,8 @@ app.get("/records/:file{[a-z0-9-]+\\.json}", async (c) => {
   return file ? c.json(file) : c.notFound();
 });
 
+// Counted on the live site only (worker/searchCounts.ts).
+app.post("/api/report-opened", (c) => c.body(null, 204));
 app.get("/api/about-data", async (c) => c.json(await aboutData()));
 app.get("/api/privacy", async (c) => c.json(await legalData("privacy")));
 app.get("/api/terms", async (c) => c.json(await legalData("terms")));

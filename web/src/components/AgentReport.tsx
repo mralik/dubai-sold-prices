@@ -1,7 +1,7 @@
 import { FileText } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import type { AskResult } from "../api";
+import { countReport, type AskResult } from "../api";
 import { reportKind, type AgentDetails } from "../report";
 import { t } from "../language";
 
@@ -51,6 +51,7 @@ export function AgentReport({ result, shareHref = "" }: { result: AskResult; sha
     if (!clean.name) return;
     setAgent(clean);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(clean)); } catch { /* storage blocked */ }
+    countReport();
     setReportOpen(true);
   };
 

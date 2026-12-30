@@ -116,6 +116,8 @@ app.post("/api/ask", async (c) => {
     const result = await ask(question, language, readFilters((body as { filters?: unknown }).filters));
     // Without the AI backup's reply the answer may be better next time, so it isn't cached.
     if (result.planner.retry) c.header("cache-control", "no-store");
+    // Only whether it had figures to show, for the daily counts (worker/searchCounts.ts).
+    c.header("x-answered", result.unsupported !== null || result.summary?.count === 0 ? "no" : "yes");
     return c.json(result);
   } catch (err) {
     console.error("ask failed:", err);
