@@ -4,7 +4,9 @@ import type { AreaData } from "./AreaApp";
 import type { BuildingPage } from "../../server/buildingPages";
 import type { AreaPage } from "../../server/areaPages";
 import { monthLong, salesCount } from "./format";
+import type { Report } from "../../server/reports";
 import { t } from "./language";
+import { headline } from "./marketReport";
 
 export const areaTitle = (page: Pick<AreaPage, "name" | "fullName">): string => (page.fullName ? `${page.name} (${page.fullName})` : page.name);
 
@@ -68,6 +70,16 @@ export const marketMeta = (): { title: string; description: string } => ({
   description: t("Dubai home sales by month and by year, with the share sold off-plan and the share of ready homes bought with a mortgage, from official records."),
 });
 
+export const reportMeta = (report: Report): { title: string; description: string } => ({
+  title: `${t("Dubai property market report, {month}", { month: monthLong(report.month) })} · ${t("Sold in Dubai")}`,
+  description: headline(report.market),
+});
+
+export const reportListMeta = (): { title: string; description: string } => ({
+  title: `${t("Dubai property market reports")} · ${t("Sold in Dubai")}`,
+  description: t("One short report a month: how many homes sold, where, and how that compares with the month and the year before."),
+});
+
 export const salesMeta = (): { title: string; description: string } => ({
   title: `${t("Dubai home sales records: every sale, with filters")} · ${t("Sold in Dubai")}`,
   description: t("Browse registered Dubai home sales one by one. Filter by area, building, bedrooms, price, size and date, from official records."),
@@ -100,4 +112,4 @@ export const notFoundMeta = (): { title: string; description: string } => ({
   description: t("This page doesn't exist."),
 });
 
-export const metaFor = (data: AreaData): { title: string; description: string } => ("notFound" in data ? notFoundMeta() : "aboutData" in data ? aboutDataMeta() : "legal" in data ? legalMeta(data.legal) : "saved" in data ? savedMeta() : "page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? (data.compare.kind === "buildings" ? compareBuildingsMeta() : compareMeta()) : "find" in data ? findMeta() : "market" in data ? marketMeta() : "salesPlaces" in data ? salesMeta() : areaListMeta());
+export const metaFor = (data: AreaData): { title: string; description: string } => ("notFound" in data ? notFoundMeta() : "aboutData" in data ? aboutDataMeta() : "legal" in data ? legalMeta(data.legal) : "saved" in data ? savedMeta() : "page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? (data.compare.kind === "buildings" ? compareBuildingsMeta() : compareMeta()) : "find" in data ? findMeta() : "reports" in data ? reportListMeta() : "market" in data ? marketMeta() : "report" in data ? reportMeta(data.report) : "salesPlaces" in data ? salesMeta() : areaListMeta());

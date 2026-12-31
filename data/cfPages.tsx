@@ -22,6 +22,7 @@ import { packedFits } from "../server/buildingFitData";
 import { suggestions } from "../server/suggestions";
 import { salesData, salesFile, salesSlugs } from "../server/salesRecords";
 import { loadMarket, marketData } from "../server/market";
+import { reportMonths, reportsData, reportSlug } from "../server/reports";
 import { rentBuyData } from "../server/rentOrBuy";
 import { buildingData } from "../server/buildingData";
 import { getBuildingPages } from "../server/buildingPages";
@@ -31,8 +32,9 @@ import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import type { HomeData } from "../web/src/homeData";
 import { PlaceCard } from "../web/src/components/PlaceCard";
 import { placeCard } from "../web/src/placeCard";
+import { reportCard } from "../web/src/marketReport";
 import { homeMeta, metaFor } from "../web/src/areaMeta";
-import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, privacyPath, rentBuyPath, savedPath, termsPath } from "../web/src/areaRoute";
+import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, privacyPath, rentBuyPath, reportsPath, savedPath, termsPath } from "../web/src/areaRoute";
 import { salesPath } from "../web/src/sales";
 import { setLanguage, type Language } from "../web/src/language";
 import { savedData, savedPlaces } from "../server/savedPlaces";
@@ -53,6 +55,12 @@ const slugs = [null, MAP_SLUG, ...pages.map((page) => page.slug)];
 const unplaced = pages.filter((page) => !pointFor(page)).map((page) => `${page.kind}:${page.place}`);
 if (unplaced.length) console.warn(`Not on the map until server/areaPoints.json has a position: ${unplaced.join(", ")}`);
 const buildingSlugs = [null, ...(await getBuildingPages()).map((page) => page.slug)];
+const reports = reportMonths().map(reportSlug);
+/** The share picture is only here, where it's drawn (see cardFor). */
+const reportData = async (slug: string | null, language: Language) => {
+  const data = await reportsData(slug, language);
+  return data && "report" in data ? { ...data, report: { ...data.report, picture: `/cards/${language}${reportsPath(slug, "en")}.jpg` } } : data;
+};
 const sets = [
   { slugs, path: areaPath, load: areaData },
   { slugs: buildingSlugs, path: buildingPath, load: buildingData },
@@ -60,6 +68,7 @@ const sets = [
   { slugs: [null, "buildings"], path: (slug: string | null, language: Language) => (slug ? compareBuildingsPath : comparePath)(language), load: (slug: string | null, language: Language) => compareData(language, slug ? "buildings" : "areas") },
   { slugs: [null], path: (_slug: string | null, language: Language) => findPath(language), load: (_slug: string | null, language: Language) => findData(language) },
   { slugs: [null], path: (_slug: string | null, language: Language) => marketPath(language), load: () => marketData() },
+  ...(reports.length ? [{ slugs: [null, ...reports], path: reportsPath, load: reportData }] : []),
   { slugs: [null], path: (_slug: string | null, language: Language) => salesPath(language), load: (_slug: string | null, language: Language) => salesData(language) },
   { slugs: [null], path: (_slug: string | null, language: Language) => aboutDataPath(language), load: () => aboutData() },
   { slugs: [null], path: (_slug: string | null, language: Language) => privacyPath(language), load: () => legalData("privacy") },
@@ -75,7 +84,7 @@ const cards: CardJob[] = [];
 
 /** The preview picture of an area or building. Its address changes with it, because apps keep the pictures they have seen. */
 function cardFor(data: AreaData, path: string, language: Language) {
-  const card = "page" in data ? placeCard(data.page) : "building" in data ? placeCard(data.building) : null;
+  const card = "page" in data ? placeCard(data.page) : "building" in data ? placeCard(data.building) : "report" in data ? reportCard(data.report) : null;
   if (!card) return undefined;
   const html = renderToStaticMarkup(<PlaceCard card={card} />);
   const file = `/cards/${language}${path}.jpg`;
@@ -97,7 +106,8 @@ for (const language of ["en", "ar"] satisfies Language[]) {
       const data = JSON.parse(JSON.stringify(await load(slug, language))) as AreaData;
       // The small map is part of the design, so it doesn't change the page's date.
       const { spot: _spot, ...figures } = data as AreaData & { spot?: unknown };
-      datePage(datesBefore, dates, path(slug, language), figures, today);
+      // Every update has a new file date, which isn't new information either.
+      datePage(datesBefore, dates, path(slug, language), "report" in figures ? { ...figures, report: { ...figures.report, asOf: "" } } : figures, today);
       const html = fillPage(template, {
         ...metaFor(data),
         language, path: path(slug, language), englishPath: path(slug, "en"), arabicPath: path(slug, "ar"),

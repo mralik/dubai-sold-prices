@@ -238,6 +238,17 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 - **The rest aren't "cash".** Some loans are registered later or in another way, so the page doesn't call them that.
 - **Checked each month.** `data:validate` counts every month again from the raw files, and the monthly update warns when the mortgage share moves far from the usual one.
 
+## Monthly reports
+
+`/reports/december-2026` (and the same under `/ar`) is a short report on one month, and `/reports` lists them. The first public one is December 2026 (`FIRST_REPORT`). Until its data is in, there are no report pages, no link and nothing in the sitemap.
+
+- **What it shows.** Homes sold, their total value, the off-plan share and the estimated mortgage share, each beside the same month a year earlier and the month before. Then prices of ready homes, like for like, the busiest areas, the biggest changes in sales and the projects with the most sales. December adds the full year beside the year before.
+- **Written by code.** Every sentence comes from the figures. The report says what happened, not why or what comes next. An area's change names a project only when that project makes up at least half of it.
+- **Always matches the site.** Every update works out each report again from the dated sales, so a late or corrected sale changes it too. The page shows the date of the official file. Prices use only sales up to that month.
+- **Left out on purpose.** Prices of single areas, because one month has too few sales in most of them.
+- **Share picture.** Each report has a preview picture in both languages, which can be saved from the page.
+- **Checked each month.** `data:validate` counts every area and project in the reports again in SQL.
+
 ## Sales records
 
 `/sales` (`/ar/sales` in Arabic) lists every registered home sale of the last 12 months, one area at a time, 25 to a page.

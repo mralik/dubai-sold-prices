@@ -20,4 +20,4 @@ What the site can't do, and what the records leave out.
 - Rent records name the project, not the building, so a tower inside a larger project may have no rents of its own. They also don't say whether a home is furnished.
 - Yields are gross, and there's no net yield. Some building pages also show a yield after service charges, but repairs, empty months, other fees and tax aren't in it. Areas don't have one, because their charge would be a guess.
 - A list of areas, such as "where can I buy a 1-bed under 1M", has no client report. It can be shared as an image or a link.
-- Sales counts for the most recent months may rise as late registrations are added.
+- Sales counts for the most recent months may rise as late registrations are added. A monthly report is worked out again at each update, so its figures can change a little too.

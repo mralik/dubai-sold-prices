@@ -22,7 +22,7 @@ export default defineConfig({
   projects: [{ name: "desktop" }, { name: "phone", use: phone }],
   webServer: [
     // The built-in reader only, so no question goes to an AI.
-    { command: "npx tsx server/dev.ts", url: `http://localhost:${API}/api/meta`, env: { PORT: String(API), DATA_MODE: process.env.BROWSER_DATA ?? "sample", ANTHROPIC_API_KEY: "" }, timeout: 90_000 },
+    { command: "npx tsx server/dev.ts", url: `http://localhost:${API}/api/meta`, env: { PORT: String(API), DATA_MODE: process.env.BROWSER_DATA ?? "sample", REPORTS_FROM: "2025-12", ANTHROPIC_API_KEY: "" }, timeout: 90_000 },
     { command: `npx vite --port ${WEB} --strictPort`, url: `http://localhost:${WEB}`, env: { API_PORT: String(API) }, timeout: 60_000 },
   ],
 });

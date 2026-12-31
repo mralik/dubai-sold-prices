@@ -112,6 +112,7 @@ npm run data:publish -- --confirm   # loads the live database, deploys and check
 - **It stops** when the data looks broken: a missing file, an export that shrank, a month with under 40% of the usual sales, prices far from normal, shared sales that vanished or changed, a renamed area, or more database writes than the free plan allows in a day. The live data is then put back in `data/processed/`.
 - **It warns** about smaller things to look at, such as rents that end a month before sales, or a median that moved by more than 25%.
 - **The limits** are in `data/monthlyChecks.ts`. They come from how much real months have differed since 2021.
+- The new month's report (`/reports`) goes live with the update. To look at a month before the first public one, run `REPORTS_FROM=2026-11 DATA_MODE=dld npm run dev`. A build made that way stops at `check:dist`, so it can't be deployed.
 - `npm run data:monthly -- --undo` puts the live data back if you decide not to publish.
 
 **`data:publish`** only accepts files that passed and haven't changed since. It needs the `main` branch with nothing uncommitted, because it also deploys the code. It first checks that the live database holds the data the update was made from. If it fails partway, run it again and it carries on. To try it on the local database, use `-- --local`.

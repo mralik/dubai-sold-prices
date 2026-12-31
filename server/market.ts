@@ -7,6 +7,7 @@ import { pageMeta } from "./areaData";
 import { loadCompletions } from "./homesOnTheWay";
 import type { MortgageBands } from "./mortgages";
 import type { QuarterPrice } from "./priceTrend";
+import { latestReport } from "./reports";
 
 export interface MarketMonth {
   month: string;
@@ -29,5 +30,5 @@ export function loadMarket(): MarketFigures | null {
 }
 
 export async function marketData() {
-  return { meta: await pageMeta(), market: loadMarket(), completions: loadCompletions() };
+  return { meta: await pageMeta(), market: loadMarket(), completions: loadCompletions(), newestReport: latestReport() };
 }

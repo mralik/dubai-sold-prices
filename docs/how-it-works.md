@@ -90,6 +90,7 @@ server/
   priceChange.ts       yearly price changes for the map, each project against itself
   offPlanHistory.ts    off-plan prices against those after handover, by year
   market.ts            the whole market by month, for its own page (counted in data/market.ts)
+  reports.ts           the monthly reports, with names and links (worked out in data/reports.ts)
   salesRecords.ts      every sale by area, one file each, for the page that lists them
   priceTrend.ts        prices of ready homes across Dubai by quarter, each project against itself
   homesOnTheWay.ts     off-plan sales in unfinished projects, for each area

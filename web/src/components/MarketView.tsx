@@ -1,9 +1,9 @@
-import { BarChart3, Building2, ChevronDown, Coins, Info, Landmark, Map as MapIcon, Percent } from "lucide-react";
+import { BarChart3, Building2, ChevronDown, Coins, FileText, Info, Landmark, Map as MapIcon, Percent } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { Completions } from "../../../server/homesOnTheWay";
 import type { MarketFigures, MarketMonth } from "../../../server/market";
 import type { PageMeta } from "../api";
-import { mapPath, marketPath } from "../areaRoute";
+import { mapPath, marketPath, reportsPath } from "../areaRoute";
 import { monthLong, monthShort, num } from "../format";
 import { getLanguage, t } from "../language";
 import { against, billions, byYear, HOMES, marketHash, monthsFor, mortgageShare, offPlanShare, readHomes, readSpan, recentMonths, sameMonthLastYear, yearLine, type Homes, type MarketSpan } from "../market";
@@ -16,7 +16,7 @@ import { AreaShell, CopyLink, Crumbs, TITLE_ROW, ToolLink } from "./AreaView";
 const MarketChart = lazy(() => import("./MarketCharts").then((module) => ({ default: module.MarketChart })));
 
 /** The whole of Dubai by month and by year: sales, the off-plan share and the mortgage share. */
-export function MarketView({ market: figures, completions = null, meta }: { market: MarketFigures | null; completions?: Completions | null; meta: PageMeta | null }) {
+export function MarketView({ market: figures, completions = null, report = null, meta }: { market: MarketFigures | null; completions?: Completions | null; /** The newest monthly report. */ report?: { month: string; slug: string } | null; meta: PageMeta | null }) {
   const [homes, setHomes] = useState<Homes>(() => (typeof window === "undefined" ? "all" : readHomes(window.location.hash)));
   const [view, setView] = useState<MarketSpan>(() => (typeof window === "undefined" ? "months" : readSpan(window.location.hash)));
   const [tableOpen, setTableOpen] = useState(false);
@@ -96,6 +96,7 @@ export function MarketView({ market: figures, completions = null, meta }: { mark
         <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("Sales counts for recent months may rise as late registrations are added.")}</p>
       </section>
 
+      {report && <ToolLink icon={FileText} href={reportsPath(report.slug, getLanguage())}>{t("Read the report on {month}", { month: monthLong(report.month) })}</ToolLink>}
       <PriceTrendCard prices={figures.prices} homes={homes} lastMonth={last.month} />
       <MortgageBandsCard bands={figures.bands} homes={homes} title={named(t("Estimated mortgage share by price"))} from={market.at(-12)!.month} to={last.month} />
       {completions && completions[homes].sales > 0 && <CompletionsCard figures={completions[homes]} title={named(t("Upcoming completions"))} />}

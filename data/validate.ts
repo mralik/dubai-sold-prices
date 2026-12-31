@@ -4,6 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { DLD_PARQUET_PATH } from "../server/dataMode";
 import { addMonths } from "../server/plan";
+import type { SavedReports } from "../server/reports";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 import { newestBuildingsFile, newestChargesFile, newestExportGlob, newestProjectsFile, newestRentGlob, newestUnitsGlob } from "./rawFiles";
 
@@ -445,12 +446,42 @@ async function main() {
   if (!byArea.length || wrongShares.length) throw new Error(`Mortgage validation failed. Different: ${JSON.stringify(wrongShares.slice(0, 3))}. Run npm run data:market.`);
   console.log(`Mortgage shares: ${byPrice.length} price bands and ${Object.keys(areaMortgages.places).length} places match the raw files.`);
   console.log(`Market page: ${market.length / 2} months of apartments and of villas match the raw files.`);
-  // The price trend: with its own figures taken away, no quarter may be left above or below the homes' usual prices.
-  const priceQuarters = Object.entries(figures!.prices).flatMap(([homes, list]) => list.map((item) => ({ homes, ...item })));
+  // The unusually low prices of every year, not just the last 12 months.
   const { findUnusualSales } = await import("../server/unusual");
   const { from: recentFrom } = JSON.parse(await readFile(resolve("data/processed/sales.parquet.meta.json"), "utf8")) as { from: string };
   const everySince2015 = await withDuckDb((db) => rows(db, `SELECT * REPLACE (price_aed::DOUBLE AS price_aed, price_per_sqft::DOUBLE AS price_per_sqft, size_sqft::DOUBLE AS size_sqft) FROM read_parquet(${sqlString(historyFile)})`)) as unknown as Parameters<typeof findUnusualSales>[0];
   const tooLow = [...findUnusualSales(everySince2015, recentFrom)];
+  // The monthly reports: every area and project they name, counted again in SQL.
+  const { asOf, months: reports } = JSON.parse(await readFile(resolve("data/processed/reports.json"), "utf8")) as SavedReports;
+  const reportCounts = await withDuckDb((db) => rows(db, `SELECT substr(instance_date, 1, 7) AS month, area_name_en AS area, coalesce(lower(trim(project_name)), '') AS project, count(*)::INT AS sales, count(*) FILTER (WHERE registration = 'off-plan')::INT AS off_plan
+    FROM read_parquet(${sqlString(historyFile)}) WHERE transaction_id NOT IN (${["", ...tooLow].map(sqlString).join(", ")}) GROUP BY ALL`));
+  const tally = (month: string, area: string | null, project?: string, field: "sales" | "off_plan" = "sales") => reportCounts.reduce((sum, row) => (String(row.month).startsWith(month) && (area === null || row.area === area) && (project === undefined || row.project === project.toLowerCase()) ? sum + Number(row[field]) : sum), 0);
+  const top = (month: string, key: (row: Record<string, unknown>) => string, named = false) => {
+    const counts = new Map<string, number>();
+    for (const row of reportCounts) if (String(row.month).startsWith(month) && !(named && /^(?:|-|n\/a|unspecified.*)$/.test(String(row.project)))) counts.set(key(row), (counts.get(key(row)) ?? 0) + Number(row.sales));
+    return [...counts.values()].sort((a, b) => b - a);
+  };
+  for (const report of reports) {
+    const { month } = report;
+    const last = addMonths(month, -1), year = month.slice(0, 4), yearBefore = String(Number(year) - 1);
+    const total = market.filter((row) => row.month === month).reduce((sum, row) => sum + row.sales, 0);
+    const same = (own: number[], counted: number[]) => own.join() === counted.slice(0, own.length).join();
+    const wrong = [
+      tally(month, null) !== total && "sales",
+      [...report.busiest, ...report.more, ...report.fewer].some((row) => row.sales !== tally(month, row.area) || row.before !== tally(last, row.area)) && "areas",
+      [...report.more, ...report.fewer].some(({ area, cause }) => cause && (cause.sales !== tally(month, area, cause.project) || cause.before !== tally(last, area, cause.project))) && "projects behind a change",
+      report.projects.some((row) => row.sales !== tally(month, row.area, row.project) || row.offPlan !== tally(month, row.area, row.project, "off_plan")) && "projects",
+      !same(report.busiest.map((row) => row.sales), top(month, (row) => String(row.area))) && "order of areas",
+      !same(report.projects.map((row) => row.sales), top(month, (row) => `${row.project}|${row.area}`, true)) && "order of projects",
+      (month.endsWith("-12") !== Boolean(report.year) || (report.year ?? []).some((row) => row.sales !== tally(year, row.area) || row.before !== tally(yearBefore, row.area))) && "year",
+    ].filter(Boolean);
+    if (wrong.length) throw new Error(`The report on ${month} differs from the records: ${wrong.join(", ")}. Run npm run data:market.`);
+  }
+  const newest = reports.at(-1);
+  if (!newest || newest.month !== market.at(-1)!.month || !rawSales.includes(asOf) || JSON.stringify(newest.prices) !== JSON.stringify(figures!.prices)) throw new Error("The newest report doesn't go with the market page. Run npm run data:market.");
+  console.log(`Monthly reports: ${reports.length} months match the records.`);
+  // The price trend: with its own figures taken away, no quarter may be left above or below the homes' usual prices.
+  const priceQuarters = Object.entries(figures!.prices).flatMap(([homes, list]) => list.map((item) => ({ homes, ...item })));
   const leftOver = await withDuckDb((db) => rows(db, `WITH trend(kind, quarter, change, sales) AS (VALUES ${priceQuarters.map((item) => `(${sqlString(item.homes)}, ${sqlString(item.quarter)}, ${item.change}::DOUBLE, ${item.sales})`).join(", ")}),
       cells AS (SELECT CASE property_type WHEN 'apartment' THEN 'apartments' ELSE 'villas' END AS kind, area_name_en AS area, lower(trim(project_name)) AS project, rooms, year(instance_date::DATE) || '-' || quarter(instance_date::DATE) AS quarter, ln(median(price_per_sqft)) AS price, count(*) AS n
         FROM read_parquet(${sqlString(historyFile)}) WHERE registration = 'ready' AND instance_date >= '2020-01-01' AND lower(trim(project_name)) NOT IN ('', '-', 'n/a') AND lower(trim(project_name)) NOT LIKE 'unspecified%'

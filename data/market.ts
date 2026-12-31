@@ -1,6 +1,7 @@
 // Counts Dubai's home sales by month since 2015, apartments and villas apart, for the market page (see server/market.ts):
 //   data/processed/market.json          (with the last 12 months' mortgages by price)
 //   data/processed/areaMortgages.json   the last 12 months' mortgages by area, for the area pages
+//   data/processed/reports.json         the monthly reports (see data/reports.ts)
 //
 //   npm run data:market     (npm run data:history and data:update run this too)
 //
@@ -15,11 +16,12 @@ import { pathToFileURL } from "node:url";
 import type { MarketCounts, MarketFigures } from "../server/market";
 import { countAreas, countBands, type ReadySale } from "../server/mortgages";
 import { addMonths } from "../server/plan";
-import { buildPriceTrend, type TrendSale } from "../server/priceTrend";
+import { buildPriceTrend } from "../server/priceTrend";
 import type { SaleRecord } from "../server/sampleData";
 import { findUnusualSales } from "../server/unusual";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 import { newestExportGlob } from "./rawFiles";
+import { writeReports, type ReportSale } from "./reports";
 
 /**
  * Loans for buying a home. Changes to a loan and portfolios are left out.
@@ -58,7 +60,7 @@ export async function countMarket(input: string, history: string, unusual: Itera
 }
 
 /** `sales` are all sales since 2015 without the unusually low prices, and `unusual` the ids of those. */
-export async function writeMarket(input: string, sales: (TrendSale & Pick<SaleRecord, "property_type">)[], unusual: Iterable<string>): Promise<void> {
+export async function writeMarket(input: string, sales: ReportSale[], unusual: Iterable<string>): Promise<void> {
   const { ready, ...counts } = await countMarket(input, resolve("data/processed/sales.history.parquet"), unusual);
   const to = counts.apartments.at(-1)!.month;
   const prices = (apartments: boolean) => buildPriceTrend(sales.filter((sale) => (sale.property_type === "apartment") === apartments), to);
@@ -70,6 +72,7 @@ export async function writeMarket(input: string, sales: (TrendSale & Pick<SaleRe
     await rename(`${out}.tmp`, out);
   }
   console.log(`Counted the Dubai market for ${figures.apartments.length} months, ${figures.apartments[0]?.month} to ${figures.apartments.at(-1)?.month}, and mortgages in ${Object.keys(areas.places).length} areas.`);
+  await writeReports(sales, to, /transactions_(\d{4}-\d{2}-\d{2})/.exec(input)?.[1] ?? "");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
