@@ -157,7 +157,7 @@ function AreaCard({ match, rank, wish, usual }: { match: Match; rank: number; wi
           <h3 className="text-lg leading-snug font-bold text-ink-100"><a href={link} className="focus-ring inline-flex items-center gap-1 rounded hover:text-gulf-300"><bdi>{place.name}</bdi><ChevronRight className="size-4 shrink-0 text-ink-500 rtl:-scale-x-100" aria-hidden /></a></h3>
           {place.detail && <p className="text-xs text-ink-500"><span className="inline-block first-letter:uppercase">{place.detail}</span></p>}
         </div>
-        {place.page && <SaveIcon kind="areas" slug={place.slug} name={place.name} home={home.id === ANY_VILLA ? null : home.id} offPlan={home.id !== ANY_VILLA && wish.status === "offPlan"} />}
+        {place.page && <SaveIcon kind="areas" slug={place.slug} name={place.name} home={home.id} offPlan={wish.status === "offPlan"} />}
       </div>
       <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
         {figures.map(([label, value]) => <div key={label}><dt className="text-xs text-ink-400">{label}</dt><dd className="mt-0.5 text-lg font-bold text-ink-100 tabular-nums"><bdi>{value.split(" – ").map((part, i) => <Fragment key={part}>{i > 0 && " – "}<span className="whitespace-nowrap">{part}</span></Fragment>)}</bdi></dd></div>)}
@@ -179,7 +179,7 @@ function NothingInRange({ places, prices, wish, few, onRemove, onStatus, onLive,
   const other = found({ status: wish.status === "ready" ? "offPlan" : "ready" }) > 0;
   const actions: [string, () => void][] = [
     ...(withoutYield ? [[t("Show them without a yield"), onLive] as [string, () => void]] : []),
-    ...(anyVilla ? [[t("Villas with any bedrooms"), onAnyVilla] as [string, () => void]] : []),
+    ...(anyVilla ? [[t("See villas with any bedrooms in this budget"), onAnyVilla] as [string, () => void]] : []),
     ...(other ? [[wish.status === "ready" ? t("See off-plan homes") : t("See ready homes"), onStatus] as [string, () => void]] : []),
     [t("Remove the minimum"), onRemove],
   ];
@@ -188,6 +188,7 @@ function NothingInRange({ places, prices, wish, few, onRemove, onStatus, onLive,
       <p>{withoutYield ? t("Areas with enough sales in your range: {count}. None has enough new rents to work out a yield.", { count: withoutYield })
         : few ? t("No area has 10 or more sales of this home in your range, so there's no reliable price to show.")
           : t("The records show no sales of this home in your range, in the areas with enough sales to compare.")}{anyVilla && ` ${t("The records leave out the bedrooms for many villas.")}`}</p>
+      {anyVilla && wish.goal === "let" && <p className="mt-2 text-ink-400">{t("Villas with any bedrooms are under “Buy to live in”. They have no rental yield, because a yield needs homes with the same bedrooms.")}</p>}
       <div className="mt-3 flex flex-wrap gap-2">{actions.map(([label, act]) => <button key={label} type="button" onClick={act} className="focus-ring rounded-xl border border-line/10 px-4 py-2 font-semibold text-gulf-300 hover:border-gulf-400/40">{label}</button>)}</div>
     </div>
   );
@@ -235,8 +236,8 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
 
   const matches = invalid || waiting ? [] : findMatches(places, wish, prices);
   const few = invalid || waiting ? [] : findFew(places, wish, prices);
-  // Only places with a page of their own can be compared.
-  const comparable = matches.filter(({ place }) => place.page);
+  // The comparison has no figures for all villas together, and would show another home.
+  const comparable = home === ANY_VILLA ? [] : matches;
   const usual = goal === "let" ? usualYield(places, home, status) : null;
   const lowest = matches.length || invalid || from !== null ? null : lowestBudget(places, wish);
   const shown = all ? matches : matches.slice(0, FIRST_ROWS);
@@ -328,7 +329,7 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
           <h2 id="matches-heading" className="section-title"><span role="status">
             {needsPrices && pricesFailed ? t("The prices didn't load.") : waiting && !invalid ? t("Loading the prices…") : invalid ? t("Areas that fit") : t("Areas that fit: {count}", { count: matches.length })}{homeName && <span className="font-normal text-ink-400"> · {homeName}</span>}
           </span></h2>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><SavedLink />{comparable.length > 1 && <a href={comparePath(language, comparable.slice(0, 4).map(({ place }) => place.slug), home === ANY_VILLA ? undefined : home) + (status === "offPlan" ? "&prices=off-plan" : "")} className="focus-ring inline-flex items-center gap-2 rounded-xl bg-gulf-300 px-4 py-2 text-sm font-semibold text-night-850 hover:opacity-90"><ArrowLeftRight className="size-4" aria-hidden />{comparable.length > 4 ? t("Compare the first four") : t("Compare these")}</a>}</div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><SavedLink />{comparable.length > 1 && <a href={comparePath(language, comparable.slice(0, 4).map(({ place }) => place.slug), home) + (status === "offPlan" ? "&prices=off-plan" : "")} className="focus-ring inline-flex items-center gap-2 rounded-xl bg-gulf-300 px-4 py-2 text-sm font-semibold text-night-850 hover:opacity-90"><ArrowLeftRight className="size-4" aria-hidden />{comparable.length > 4 ? t("Compare the first four") : t("Compare these")}</a>}</div>
         </div>
         {needsPrices && pricesFailed && <button type="button" onClick={loadPrices} className="focus-ring mt-3 rounded-xl border border-line/10 px-4 py-2 text-sm font-semibold text-gulf-300 hover:border-gulf-400/40">{t("Try again")}</button>}
         {from !== null && matches.length > 0 && <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-400">{t("Each area listed has at least 10 sales from {from} to {to}.", { from: budgetPrice(from), to: budgetPrice(budget) })}{goal === "let" && ` ${t("The rent and yield cover this home across the whole area, at every price. Homes in your range may rent for more or less.")}`}</p>}
@@ -347,6 +348,7 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
         </ol>
         {matches.length > FIRST_ROWS && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="focus-ring mt-4 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400">{all ? t("Show fewer") : t("Show all {count}", { count: matches.length })}</button>}
         {few.length > 0 && <FewSales title={t("Areas with fewer than 10 sales in your range: {count}", { count: few.length })} open={matches.length === 0} rows={few.map((match) => ({ slug: match.place.slug, name: match.place.name, href: salesFor(match, wish), within: match.within, count: match.side.count }))} />}
+        {!invalid && !waiting && from !== null && <p className="mt-3 max-w-3xl text-xs leading-relaxed text-ink-500">{goal === "let" ? t("Areas with fewer than 20 sales of this home in the last 12 months, or without enough new rents for a yield, aren't listed or counted here.") : t("Areas with fewer than 20 sales of this home in the last 12 months aren't listed or counted here.")}</p>}
       </section>}
 
       {status === "offPlan" && history && <OffPlanCard history={history} dataTo={meta?.dataTo ?? null} />}

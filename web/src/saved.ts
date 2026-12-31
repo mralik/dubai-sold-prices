@@ -14,7 +14,7 @@ export type Saved = Record<SavedKind, SavedPlace[]>;
 const KEY = "saved-places";
 const NONE: Saved = { areas: [], buildings: [] };
 /** In the browser each place is one word: "jvc", "jvc:apartment-2" or "jvc:apartment-2:off-plan". */
-const WORD = /^([a-z0-9-]{1,120})(?::((?:apartment|townhouse|villa)-(?:studio|[1-4]|5\+))(:off-plan)?)?$/;
+const WORD = /^([a-z0-9-]{1,120})(?::((?:apartment|townhouse|villa)-(?:studio|[1-4]|5\+)|villa-any)(:off-plan)?)?$/;
 const wordFor = ({ slug, home, offPlan }: SavedPlace) => (home ? `${slug}:${home}${offPlan ? ":off-plan" : ""}` : slug);
 
 /** Anything unexpected in the browser's copy is left out. */

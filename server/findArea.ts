@@ -20,6 +20,7 @@ import { loadPriceChanges, type PriceChanges } from "./priceChange";
 import { grossYield, RECENT, type RentPlace } from "./rents";
 import type { SaleRecord } from "./sampleData";
 import { slugFor } from "./slug";
+import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 import { isUnusual } from "./unusual";
 
 /** Points kept from the lowest price to the highest. */
@@ -85,7 +86,7 @@ type Inside = Map<string, Set<string>>;
 function anyVillas(sales: FindSale[], inside: Inside): FindHome[] {
   const villas = sales.filter((sale) => sale.property_type === "villa");
   const [ready, offPlan] = (["ready", "off-plan"] as const).map((status) => sideFrom(villas.filter((sale) => sale.registration === status), inside));
-  return ready || offPlan ? [{ id: ANY_VILLA, home: "villas, any bedrooms", ready: ready!, offPlan: offPlan!, rent: null, yield: null, offPlanYield: null, change: null }] : [];
+  return ready || offPlan ? [{ id: ANY_VILLA, home: anyVillaName("en"), ready: ready!, offPlan: offPlan!, rent: null, yield: null, offPlanYield: null, change: null }] : [];
 }
 
 function placeFrom(page: AreaPage, sales: FindSale[], rents: RentPlace | undefined, changes: PriceChanges, waiting: HomesOnTheWay, inside: Inside): FindPlace {
@@ -143,7 +144,11 @@ async function build() {
     const packed = (home: FindHome, status: "ready" | "off-plan") => packPrices(countPrices(own.filter((sale) => sale.registration === status && (home.id === ANY_VILLA ? sale.property_type === "villa" : `${sale.property_type}-${sale.rooms}` === home.id)).map((sale) => sale.price_aed)));
     return [place.slug, Object.fromEntries(place.homes.filter((home) => home.ready || home.offPlan).map((home) => [home.id, [home.ready ? packed(home, "ready") : 0, home.offPlan ? packed(home, "off-plan") : 0]]))];
   }));
-  return { places, prices, arabicNames: new Map(places.map((place) => [place.slug, pages.find((page) => page.slug === place.slug)?.arabicName ?? arabicPlace(place.name)])), subtitles: new Map(pages.map((page) => [page.slug, page.subtitle])) };
+  const villas = new Map(listed.filter((place) => place.page).map(({ slug, sales: own }) => [slug, (["ready", "off-plan"] as const).map((status): VillaSide => {
+    const sold = own.filter((sale) => sale.property_type === "villa" && sale.registration === status).map((sale) => sale.price_aed);
+    return { count: sold.length, median: sold.length < LOW_SAMPLE_THRESHOLD ? null : Math.round(percentile(inOrder(sold), 0.5)!) };
+  }) as [VillaSide, VillaSide]]));
+  return { places, prices, villas, arabicNames: new Map(places.map((place) => [place.slug, pages.find((page) => page.slug === place.slug)?.arabicName ?? arabicPlace(place.name)])), subtitles: new Map(pages.map((page) => [page.slug, page.subtitle])) };
 }
 
 /** Every price of each home, ready and off-plan, packed (buildingFitRows.ts). A file of its own, loaded once someone sets a minimum price. */
@@ -156,6 +161,11 @@ const getPlaces = () => (built ??= build().catch((err: unknown) => {
   throw err;
 }));
 
+export interface VillaSide { count: number; /** Null with fewer than 10 sales. */ median: number | null }
+/** Every villa in each area with a page, ready then off-plan, for the saved places. Like the other prices there, it needs 10 sales, not the finder's 20. */
+export const villasByArea = async (): Promise<Map<string, [ready: VillaSide, offPlan: VillaSide]>> => (await getPlaces()).villas;
+export const anyVillaName = (language: "en" | "ar") => (language === "ar" ? "فلل بأي عدد من غرف النوم" : "villas, any bedrooms");
+
 export const findPrices = async (): Promise<FindPrices> => (await getPlaces()).prices;
 
 export async function findData(language: "en" | "ar") {
@@ -163,7 +173,7 @@ export async function findData(language: "en" | "ar") {
   if (language === "en") return { meta: await pageMeta(), find: places, offPlanHistory: loadOffPlanHistory() };
   const find = places.map((place): FindPlace => {
     const subtitle = subtitles.get(place.slug);
-    return { ...place, name: arabicNames.get(place.slug)!, detail: subtitle ? arabicPlace(subtitle) : null, homes: place.homes.map((home) => ({ ...home, home: home.id === ANY_VILLA ? "فلل بأي عدد من غرف النوم" : arabicHomes(home.home, false) ?? home.home })) };
+    return { ...place, name: arabicNames.get(place.slug)!, detail: subtitle ? arabicPlace(subtitle) : null, homes: place.homes.map((home) => ({ ...home, home: home.id === ANY_VILLA ? anyVillaName("ar") : arabicHomes(home.home, false) ?? home.home })) };
   });
   return { meta: await pageMeta(), find, offPlanHistory: loadOffPlanHistory() };
 }
