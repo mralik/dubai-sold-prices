@@ -39,6 +39,65 @@ for (const language of ["en", "ar"] as const) for (const path of PATHS) {
   });
 }
 
+for (const language of ["", "/ar"]) test(`${language}/commercial finds areas for a budget`, async ({ page }) => {
+  await page.goto(`${language}/commercial`);
+  const form = page.locator("form[aria-labelledby=budget-heading]"), budget = form.locator("input").first();
+  // An amount that can't be read keeps the visitor here.
+  await budget.fill("3MM");
+  await form.getByRole("button").click();
+  await expect(form.getByRole("alert")).toBeVisible();
+  await expect(page).toHaveURL(/\/commercial$/);
+  await budget.fill("2.5m");
+  await form.locator("input").nth(1).fill("500");
+  await form.locator("input").nth(1).press("Enter");
+  await expect(page).toHaveURL(/\/commercial\/sales#status=ready&price-to=2500000&size-from=500$/);
+  const areas = page.locator("[aria-labelledby=by-area-heading]"), row = areas.locator("li button").first();
+  await expect(areas).toBeInViewport();
+  const count = /[\d,]+(?= )/.exec(await row.locator("span", { hasText: "·" }).last().innerText())![0];
+  await row.click();
+  await expect(page).toHaveURL(/#area=[a-z0-9-]+&status=ready&price-to=2500000&size-from=500$/);
+  await expect(page.locator("#sales-heading [role=status]")).toContainText(count);
+  await expect(areas).toHaveCount(0);
+});
+
+for (const path of ["/commercial", "/commercial/sales#price-to=2000000", "/sales#price-to=2000000"]) for (const language of ["", "/ar"]) test(`the boxes of ${language}${path} have room on the smallest phones`, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`${language}${path}`);
+  const boxes = page.locator("main label").filter({ has: page.locator("input[inputmode=decimal], select") });
+  await expect(boxes.first()).toBeVisible();
+  // One in a row, or two: never squeezed by an extra column.
+  for (const width of await boxes.evaluateAll((all) => all.map((box) => box.getBoundingClientRect().width))) expect(width).toBeGreaterThan(100);
+});
+
+test("the areas of offices can be searched and sorted", async ({ page }) => {
+  await page.goto("/commercial/offices");
+  const table = page.locator("section[aria-labelledby=areas-heading]"), rows = table.locator("ul > li");
+  await expect(rows.first()).toBeVisible();
+  const total = await rows.count();
+  await table.getByLabel("Sort by").selectOption("ready-low");
+  const prices = (await rows.evaluateAll((all) => all.map((row) => row.querySelector("a")!.children[2]!.lastElementChild!.textContent!.replace(/\D/g, "")))).filter(Boolean).map(Number);
+  expect(prices).toEqual([...prices].sort((a, b) => a - b));
+  await table.getByLabel("Find an area").fill("business");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Business Bay");
+  await table.getByLabel("Find an area").fill("zzz");
+  await expect(table.getByRole("status")).toHaveText("Nothing by that name");
+  await table.getByLabel("Find an area").fill("");
+  await expect(rows).toHaveCount(total);
+});
+
+test("an area shows all its office buildings when asked", async ({ page }) => {
+  test.skip(process.env.BROWSER_DATA !== "dld", "The sample areas have fewer than 12 buildings.");
+  await page.goto("/commercial/offices/business-bay");
+  const section = page.locator("section[aria-labelledby=buildings-heading]"), button = section.getByRole("button");
+  await expect(section.locator("ol > li")).toHaveCount(12);
+  const total = Number(/\d+/.exec(await button.innerText())![0]);
+  expect(total).toBeGreaterThan(12);
+  await button.click();
+  await expect(section.locator("ol > li")).toHaveCount(total);
+  await expect(section).toContainText(`in ${total} buildings and projects`);
+});
+
 for (const path of ["/sales", "/commercial/sales"]) for (const language of ["", "/ar"]) test(`${language}${path} keeps its filters when a box is left as it was`, async ({ page }) => {
   await page.goto(`${language}${path}#price-from=500000&price-to=3000000&size-from=300&size-to=5000`);
   const status = page.locator("#sales-heading [role=status]"), boxes = page.locator("main details input");
@@ -93,7 +152,7 @@ test("the list of office and shop sales keeps its filters in the address", async
   await page.getByLabel("Ready or off-plan").selectOption("ready");
   await expect(page).toHaveURL(/#kind=shops&status=ready$/);
   await expect(page.getByRole("status")).toContainText(/Matching sales: \d/);
-  await expect(page.locator("section[aria-labelledby=sales-heading] li").first()).toContainText("Shop · Ready");
+  await expect(page.locator("section[aria-labelledby=sales-heading] li").filter({ hasText: "Shop ·" }).first()).toContainText("Shop · Ready");
   const count = await page.getByRole("status").innerText();
   await page.reload();
   await expect(page.getByRole("status")).toHaveText(count);

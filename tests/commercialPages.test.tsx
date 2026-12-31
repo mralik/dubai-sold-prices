@@ -11,7 +11,11 @@ import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import type { PageMeta } from "../web/src/api";
 import { metaFor } from "../web/src/areaMeta";
 import { commercialPath, readAreaRoute } from "../web/src/areaRoute";
-import { commercialSalesPath, readCommercialChoice, readKind } from "../web/src/commercial";
+import { commercialHash, commercialSalesPath, opensAtAreas, readCommercialChoice, readKind, withAreas } from "../web/src/commercial";
+import { sortAreas } from "../web/src/components/CommercialViews";
+import { matchSales, NO_CHOICE, salesByArea } from "../web/src/sales";
+import { placesFor } from "../server/commercialPages";
+import type { SaleRow, SalesFile } from "../server/saleRows";
 import { CommercialSalesView } from "../web/src/components/CommercialSalesView";
 import { UnsupportedState } from "../web/src/components/States";
 import { setLanguage, type Language } from "../web/src/language";
@@ -106,6 +110,80 @@ describe("the list of sales", () => {
     const file = (await commercialRecords()).get("commercial-offices-all")!;
     const { meta, commercialSales } = await commercialSalesData("en");
     expect(text(renderToStaticMarkup(<CommercialSalesView places={commercialSales} meta={meta as unknown as PageMeta} initialFile={file} start={{ unusual: true }} />))).toContain("Sales that aren't counted: 1");
+  });
+});
+
+type Row = { transaction_id: string; area_name_en: string };
+
+describe("matching sales by area", () => {
+  it("have the same count in each area as the list it opens, whatever the filters", async () => {
+    const { files, places } = await getCommercial();
+    for (const kind of ["office", "shop"] as const) for (const start of [{}, { status: "ready" as const, priceTo: 2_000_000, sizeFrom: 1000 }]) {
+      const choice = { ...NO_CHOICE, ...start }, file = files[kind].get("all")!, { sales } = matchSales(file, choice);
+      const rows = salesByArea(file, sales, places[kind]);
+      expect(rows.reduce((sum, row) => sum + row.count, 0)).toBe(sales.length);
+      for (const row of rows) expect(row.count, row.place!.id).toBe(matchSales(files[kind].get(row.place!.id)!, choice).sales.length);
+      for (const { sides } of rows) for (const side of sides) expect(side.price === null).toBe(side.count < 10);
+    }
+  });
+
+  it("count in the community that stands for an area, and by the official name when they're outside it", () => {
+    // The sample has no communities. JLT stands for Al Thanyah Fifth, with one sale beside it and one in another area.
+    const [inside, beside, across, other] = [["1", "Al Thanyah Fifth"], ["2", "Al Thanyah Fifth"], ["3", "Jabal Ali First"], ["4", "Jabal Ali First"]].map(([transaction_id, area_name_en]) => ({ transaction_id: transaction_id!, area_name_en: area_name_en! })) as [Row, Row, Row, Row];
+    const placeOf = placesFor([inside, beside, across, other], [
+      { id: "jabal-ali-first", kind: "area", place: "Jabal Ali First", sales: [across, other] },
+      { id: "jlt", kind: "community", place: "JLT", sales: [inside, across] }, { id: "al-furjan", kind: "community", place: "Al Furjan", sales: [other] },
+    ]);
+    expect([inside, beside, across, other].map(placeOf)).toEqual([["jlt"], [], ["jabal-ali-first", "jlt"], ["jabal-ali-first"]]);
+    // The one beside it keeps its official name, and has no list to open.
+    const row = (id: string, area: number): SaleRow => [id, 1, area, -1, 0, 0, 0, 1000, 1_000_000, 1000, 0];
+    const file: SalesFile = { slug: "all", from: "2025-12-01", projects: [], areas: [{ name: "Al Thanyah Fifth", arabicName: "", places: ["jlt"] }, { name: "Al Thanyah Fifth", arabicName: "", places: [] }], sales: [row("1", 0), row("5", 0), row("2", 1)] };
+    expect(salesByArea(file, file.sales, [{ id: "jlt", name: "JLT", within: null, sales: 2, page: true }]).map(({ place, name, count }) => [place?.id ?? null, name.name, count])).toEqual([["jlt", "Al Thanyah Fifth", 2], [null, "Al Thanyah Fifth", 1]]);
+  });
+
+  it("are shown for all of Dubai, and not inside one area", async () => {
+    const records = await commercialRecords(), { meta, commercialSales } = await commercialSalesData("en");
+    const page = (name: string, start: object) => text(renderToStaticMarkup(<CommercialSalesView places={commercialSales} meta={meta as unknown as PageMeta} initialFile={records.get(name)!} start={start} />));
+    expect(page("commercial-offices-all", { status: "ready" })).toContain("Areas with matching sales");
+    expect(page("commercial-offices-all", { status: "ready" })).toContain("These are past sales, not units for sale.");
+    expect(page("commercial-offices-all", { unusual: true })).not.toContain("Areas with matching sales");
+    expect(page("commercial-offices-business-bay", { area: "business-bay" })).not.toContain("Areas with matching sales");
+  });
+
+  it("have no English place names on the Arabic page", async () => {
+    setLanguage("ar");
+    const file = (await commercialRecords()).get("commercial-offices-all")!, { meta, commercialSales } = await commercialSalesData("ar");
+    const html = renderToStaticMarkup(<CommercialSalesView places={commercialSales} meta={meta as unknown as PageMeta} initialFile={file} />);
+    const areas = text(/aria-labelledby="by-area-heading">(.*?)<\/ul>/s.exec(html)![1]!);
+    expect(areas).toMatch(/\d/);
+    expect(areas).not.toMatch(/[A-Za-z]{2,}/);
+  });
+
+  it("open from the budget box, and the page's own address stays the same", () => {
+    const address = withAreas(commercialSalesPath("en", "shop", { status: "ready", priceTo: 2_000_000 }));
+    expect(address).toBe("/commercial/sales#kind=shops&status=ready&price-to=2000000&show=areas");
+    expect(opensAtAreas(address.slice(address.indexOf("#")))).toBe(true);
+    expect(opensAtAreas("#status=ready")).toBe(false);
+    expect(opensAtAreas(withAreas(""))).toBe(true);
+    expect(commercialHash("shop", readCommercialChoice(address.slice(address.indexOf("#"))))).toBe("#kind=shops&status=ready&price-to=2000000");
+  });
+});
+
+describe("the table of areas", () => {
+  it("sorts by either price, with areas that have none last", async () => {
+    const { overview } = await getCommercial(), row = overview.office.areas[0]!;
+    const rows = [[10, 5], [null, 9], [30, null], [20, 7]].map(([ready, offPlan], i) => ({ ...row, salesSlug: String(i), ready: ready!, offPlan: offPlan! }));
+    const order = (by: Parameters<typeof sortAreas>[1]) => sortAreas(rows, by).map(({ salesSlug }) => salesSlug).join("");
+    expect([order("sales"), order("ready-low"), order("ready-high"), order("off-plan-low"), order("off-plan-high")]).toEqual(["0123", "0321", "2301", "0312", "1302"]);
+  });
+});
+
+describe("rents that aren't shown", () => {
+  it("are explained by the kind of page", async () => {
+    const [offices, shops] = [text(draw(await load("offices", "en"))), text(draw(await load("shops", "en")))];
+    expect(offices).toContain("virtual offices");
+    expect(shops).toContain("Many shop rent contracts cover several units");
+    expect(shops).not.toContain("virtual offices");
   });
 });
 

@@ -19,4 +19,8 @@ export const commercialHash = (kind: CommercialKind, choice: Partial<SalesChoice
   const rest = choiceHash(choice);
   return kind === "office" ? rest : `#kind=${KIND_SLUGS[kind]}${rest && `&${rest.slice(1)}`}`;
 };
+const SHOW_AREAS = "show=areas";
+/** The same address, opened at the areas of the matching sales. The page takes this part out of the address. */
+export const withAreas = (path: string): string => `${path}${path.includes("#") ? "&" : "#"}${SHOW_AREAS}`;
+export const opensAtAreas = (hash: string): boolean => hash.replace(/^#/, "").split("&").includes(SHOW_AREAS);
 export const commercialSalesPath = (language: Language, kind: CommercialKind = "office", choice: Partial<SalesChoice> = {}): string => `${commercialPath("sales", language)}${commercialHash(kind, choice)}`;

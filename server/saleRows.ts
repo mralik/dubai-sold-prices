@@ -13,11 +13,12 @@ export interface SalesFile {
   slug: string;
   /** First day of the period, YYYY-MM-DD. */
   from: string;
-  areas: { name: string; arabicName: string }[];
+  /** `places`: the places to choose that hold these sales, in the file of every office or shop. An area is there twice when only some of its sales are in one. */
+  areas: { name: string; arabicName: string; places?: string[] }[];
   /** `slug` is the name in this page's address, `page` the building's own page. */
   projects: { slug: string; name: string; arabicName: string; page?: string }[];
   /** Newest first. */
   sales: SaleRow[];
 }
 
-export interface SalesPlace { /** Its name in the address. */ id: string; name: string; within: string | null; /** Without the unusually low ones. */ sales: number; /** Whether the place has a page of its own. */ page: boolean }
+export interface SalesPlace { /** Its name in the address. */ id: string; name: string; within: string | null; /** `within` in Arabic, for Arabic pages. `within` itself stays English there, so both can be searched. */ arabicWithin?: string | null; /** Without the unusually low ones. */ sales: number; /** Whether the place has a page of its own. */ page: boolean }

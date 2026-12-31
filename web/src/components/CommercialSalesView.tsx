@@ -4,7 +4,7 @@ import { COMMERCIAL_KINDS, KIND_SLUGS, type CommercialKind } from "../../../serv
 import type { SalesFile, SalesPlace } from "../../../server/saleRows";
 import type { PageMeta } from "../api";
 import { commercialPath } from "../areaRoute";
-import { commercialHash, commercialSalesPath, kindName, oneOf, readCommercialChoice, readKind } from "../commercial";
+import { commercialHash, commercialSalesPath, kindName, oneOf, opensAtAreas, readCommercialChoice, readKind } from "../commercial";
 import { parseBudget } from "../findArea";
 import { monthLong, monthMedium, num, salesCount } from "../format";
 import { getLanguage, isArabic, t } from "../language";
@@ -13,6 +13,7 @@ import { buildingsIn, choiceHash, inOrder, matchSales, monthsBetween, NO_CHOICE,
 import { AreaShell, CopyLink, TITLE_ROW, Trail } from "./AreaView";
 import { PlacePicker } from "./PlacePicker";
 import { Amount, COLUMNS, loadSales, Pages, Sale, Select, sortName, Summary } from "./SalesView";
+import { SalesByArea } from "./SalesByArea";
 import { ErrorState } from "./States";
 
 /** The file with every area (server/commercialPages.ts). */
@@ -22,6 +23,8 @@ const ALL = "all";
 export function CommercialSalesView({ places, meta, start, initialFile = null }: { places: Record<CommercialKind, SalesPlace[]>; meta: PageMeta | null; /** For tests. */ start?: Partial<SalesChoice> & { kind?: CommercialKind }; initialFile?: SalesFile | null }) {
   const hash = () => (typeof window === "undefined" ? "" : window.location.hash);
   const [kind, setKind] = useState<CommercialKind>(() => start?.kind ?? readKind(hash()));
+  /** From the budget box: straight to the results, once they are there. */
+  const [toAreas, setToAreas] = useState(() => opensAtAreas(hash()));
   const [choice, setChoice] = useState<SalesChoice>(() => { const { kind: _kind, ...rest } = start ?? {}; return { ...readCommercialChoice(hash()), ...rest }; });
   const [loaded, setLoaded] = useState<{ name: string; file: SalesFile } | null>(initialFile && { name: `${KIND_SLUGS[start?.kind ?? "office"]}-${initialFile.slug}`, file: initialFile });
   const [failed, setFailed] = useState(false);
@@ -72,6 +75,7 @@ export function CommercialSalesView({ places, meta, start, initialFile = null }:
   const tidy = () => setChoice(inOrder);
   const reset = () => { setChoice(NO_CHOICE); setResets((count) => count + 1); };
   const toResults = () => results.current?.scrollIntoView({ block: "start" });
+  useEffect(() => { if (toAreas && file) { toResults(); results.current?.focus({ preventScroll: true }); setToAreas(false); } }, [toAreas, file]);
   const toPage = (next: number) => { setChoice({ ...wish, page: next }); toResults(); results.current?.focus({ preventScroll: true }); };
   const everyBuilding = { id: "", name: t("All buildings and projects"), within: null };
   const pickable = [everyBuilding, ...buildings.map((item) => ({ id: item.slug, name: isArabic() ? item.arabicName : item.name, within: salesCount(item.sales) }))];
@@ -109,7 +113,7 @@ export function CommercialSalesView({ places, meta, start, initialFile = null }:
           <summary className="focus-ring tap inline-flex cursor-pointer list-none items-center gap-2 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400 [&::-webkit-details-marker]:hidden">
             <SlidersHorizontal className="size-4" aria-hidden />{t("Price, size and dates")}{more > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-gulf-400/15 px-1.5 text-xs tabular-nums">{more}</span>}<ChevronDown className="size-4 transition group-open:rotate-180" aria-hidden />
           </summary>
-          <div key={`${resets}-${name}`} className="mt-4 grid grid-cols-2 gap-4 max-[359px]:grid-cols-1 lg:grid-cols-4">
+          <div key={`${resets}-${name}`} className="mt-4 grid grid-cols-2 gap-4 max-[359px]:flex max-[359px]:flex-col max-[359px]:items-stretch lg:grid-cols-4">
             <Amount label={t("Lowest price (AED)")} value={wish.priceFrom} placeholder={t("Any")} read={parseBudget} error={badPrice} onChange={(priceFrom) => change({ priceFrom })} onLeave={tidy} onWrong={countWrong} />
             <Amount label={t("Highest price (AED)")} value={wish.priceTo} placeholder={t("Any")} read={parseBudget} error={badPrice} onChange={(priceTo) => change({ priceTo })} onLeave={tidy} onWrong={countWrong} />
             <Amount label={t("Smallest size (sq ft)")} value={wish.sizeFrom} placeholder={t("Any")} read={readExactSize} error={badSize} onChange={(sizeFrom) => change({ sizeFrom })} onLeave={tidy} onWrong={countWrong} />
@@ -132,6 +136,7 @@ export function CommercialSalesView({ places, meta, start, initialFile = null }:
           </div>
           {!wrong && wish.unusual && file && <div className="border-t border-line/[0.06] px-5 py-3 text-sm leading-relaxed text-ink-300 sm:px-7">{t("These look like small parts of a unit, or were registered far below others in the same building. Some are many units registered together at one price. The records don't say why, so no figure on this site counts them.")} <button type="button" onClick={() => change({})} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Back to the other sales")}</button></div>}
           {!wrong && summary.length > 0 && <Summary groups={summary} mixed={false} />}
+          {!wrong && file && !wish.unusual && !area && !wish.building && <SalesByArea key={kind} file={file} sales={sales} places={places[kind]} onPick={(next) => { change({ area: next, building: null }); toResults(); results.current?.focus({ preventScroll: true }); }} />}
           {wrong > 0 ? <div className="border-t border-line/[0.06] px-5 py-8 text-sm text-ink-300 sm:px-7">{t("One of the amounts above can't be read, so no sales are shown. Correct it or empty the box.")}</div> : !file ? <div className="h-96 animate-pulse border-t border-line/[0.06] bg-line/[0.02]" /> : shown.length > 0 ? (
             <>
               <div className={`hidden gap-x-4 border-t border-line/[0.06] bg-line/[0.02] px-7 py-2.5 text-xs font-medium text-ink-400 lg:grid ${COLUMNS}`} aria-hidden>

@@ -17,7 +17,6 @@ import { slugFor } from "./slug";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 
 /** Buildings on an area's page, areas beside it, and the newest sales. */
-const MAX_BUILDINGS = 12;
 const MAX_NEAR = 8;
 const LATEST = 10;
 
@@ -245,13 +244,24 @@ function alsoCalled(place: { kind: string; name: string; place: string; sales: C
 
 const days = (from: string, date: string) => Math.round((Date.parse(date) - Date.parse(from)) / 86_400_000);
 
-function salesFileOf(slug: string, sales: CommercialSale[], firstMonth: string, names: Map<string, Named>, slugs: Map<string, string>): SalesFile {
+/** Which place each sale counts in when sales are listed by area: its official area, or the community that stands for it (JLT for Al Thanyah Fifth). A row then has the same sales as the list it opens. */
+export function placesFor<T extends Pick<CommercialSale, "transaction_id" | "area_name_en">>(sales: T[], places: { id: string; kind: string; place: string; sales: T[] }[]): (sale: T) => string[] {
+  const areas = new Map(places.filter(({ kind }) => kind === "area").map(({ id, place }) => [place, id]));
+  const within = (community: { sales: T[] }, area: string) => community.sales.filter((sale) => sale.area_name_en === area).length;
+  const standIns = [...new Set(sales.map((sale) => sale.area_name_en))].filter((area) => !areas.has(area)).map((area) =>
+    places.filter(({ kind }) => kind === "community").reduce((best, next) => (within(next, area) > within(best, area) ? next : best)));
+  const members = [...new Set(standIns)].map(({ id, sales: own }) => ({ id, ids: new Set(own.map((sale) => sale.transaction_id)) }));
+  return (sale) => [areas.get(sale.area_name_en), ...members.map(({ id, ids }) => (ids.has(sale.transaction_id) ? id : undefined))].filter((id) => id !== undefined);
+}
+
+function salesFileOf(slug: string, sales: CommercialSale[], firstMonth: string, names: Map<string, Named>, slugs: Map<string, string>, placesOf?: (sale: CommercialSale) => string[]): SalesFile {
   const from = `${firstMonth}-01`;
   const file: SalesFile = { slug, from, areas: [], projects: [], sales: [] };
   const areas = new Map<string, number>(), projects = new Map<string, number>();
   for (const sale of latestFirst(sales)) {
-    let area = areas.get(sale.area_name_en);
-    if (area === undefined) areas.set(sale.area_name_en, (area = file.areas.push({ name: sale.area_name_en, arabicName: arabicPlace(sale.area_name_en) }) - 1));
+    const inPlaces = placesOf?.(sale), areaKey = [sale.area_name_en, ...(inPlaces ?? [])].join("|");
+    let area = areas.get(areaKey);
+    if (area === undefined) areas.set(areaKey, (area = file.areas.push({ name: sale.area_name_en, arabicName: arabicPlace(sale.area_name_en), ...(inPlaces && { places: inPlaces }) }) - 1));
     const named = names.get(sale.transaction_id);
     let project = named ? projects.get(named.key) : -1;
     if (project === undefined) projects.set(named!.key, (project = file.projects.push({ slug: slugs.get(named!.key)!, name: named!.name, arabicName: named!.arabicName }) - 1));
@@ -320,7 +330,7 @@ export function buildCommercial(file: CommercialFile, homePages: HomePages = new
       return {
         ...link, key, fullName, subtitle, official: official.filter((area) => area !== link.name),
         ...figuresOf(kind, inPlace, file),
-        buildingCount: buildings.length, buildings: buildings.slice(0, MAX_BUILDINGS),
+        buildingCount: buildings.length, buildings,
         latest: latestFirst(own).slice(0, LATEST).map((sale) => {
           const named = names.get(sale.transaction_id);
           return { id: sale.transaction_id, date: sale.instance_date, name: named?.name ?? null, arabicName: named?.arabicName ?? null, offPlan: sale.registration === "off-plan", size: sale.size_sqft, price: sale.price_aed, psf: sale.price_per_sqft };
@@ -332,7 +342,7 @@ export function buildCommercial(file: CommercialFile, homePages: HomePages = new
 
     result.places[kind] = places.map((item) => ({ id: item.link.slug, name: item.link.name, arabicName: item.link.arabicName, within: item.fullName, sales: item.own.length, page: withPage.includes(item) }));
     for (const { link, place } of places) result.files[kind].set(link.slug, salesFileOf(link.slug, place.sales, file.from, names, slugs));
-    result.files[kind].set(ALL_AREAS, salesFileOf(ALL_AREAS, recent, file.from, names, slugs));
+    result.files[kind].set(ALL_AREAS, salesFileOf(ALL_AREAS, recent, file.from, names, slugs, placesFor(recent, places.map(({ link, place }) => ({ id: link.slug, ...place })))));
   }
   for (const kind of COMMERCIAL_KINDS) for (const page of result.pages[kind]) page.other = result.pages[kind === "office" ? "shop" : "office"].find((other) => other.key === page.key)?.slug ?? null;
   return result;
@@ -342,7 +352,7 @@ const arabicTrend = (trend: History | null) => trend && arabicTrends([{ home: ""
 const inArabic = <T extends { name: string; arabicName: string }>(item: T): T => ({ ...item, name: item.arabicName });
 
 /** The second name goes when it's only the long form of the first, or has no Arabic. */
-const alsoInArabic = <T extends { name: string; fullName: string | null; subtitle: string | null }>(item: T): T => {
+export const alsoInArabic = <T extends { name: string; fullName: string | null; subtitle: string | null }>(item: T): T => {
   const second = item.fullName && arabicPlace(item.fullName);
   return { ...item, fullName: second && hasArabic(second) && second !== item.name ? second : null, subtitle: item.subtitle && arabicPlace(item.subtitle) };
 };

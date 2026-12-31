@@ -57,11 +57,19 @@ The number for each procedure is under `procedures` in `data/processed/commercia
 
 The limits are `COMMERCIAL_PAGE` in `server/commercial.ts` and `server/thresholds.ts`. An area whose sales are nearly all in one community gets the community's page, not a second copy of it.
 
+## Sales by area
+
+The list of sales shows which areas the matching sales are in, with medians for ready and off-plan apart. A median needs 10 matching sales.
+
+- A sale counts in its official area. Where a community stands for the area, as JLT does for Al Thanyah Fifth, it counts in the community.
+- A row always has the same sales as the list it opens. `npm run data:validate` checks this. A few sales outside the community are listed under the official name, and a sale of the community in another area counts in both.
+
 ## What isn't shown, and why
 
 | Left out | Why |
 |---|---|
-| Office and shop rents | About two thirds of office contracts in the rent export are for a "virtual unit", which is a licence address and not a space. Many of the rest are identical contracts for shared desks. A median would describe licences, not offices |
+| Office rents | About two thirds of office contracts in the rent export are for a "virtual unit", which is a licence address and not a space. Many of the rest are identical contracts for shared desks. A median would describe licences, not offices |
+| Shop rents | About 1 in 5 shop contracts covers several units at once. In more than half of the areas with 30 or more new contracts, the middle half of rents per sq ft still spans more than double. Some areas look steady, such as International City, so this could be looked at again |
 | Yields | They need a rent that can be trusted |
 | Land | One area can have plots for a villa and for a tower. The records don't give the floor area that may be built, so a price per sq ft of land can't be compared. Hundreds of plots are also registered on one day at one price |
 | Whole buildings and commercial villas | Each one is different, and few are sold |

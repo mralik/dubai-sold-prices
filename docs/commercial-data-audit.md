@@ -62,7 +62,7 @@ The figures for homes are before the site's own rules. Records marked "Mortgages
 
 | File | Offices and shops | Good enough? |
 |---|---|---|
-| Rent contracts | About 272,700 office rows in 12 months, 65% of them for a "virtual unit". About 76,000 shop rows, 45,300 of them usable | Not yet. Only a few areas, such as Business Bay and JLT, look plausible |
+| Rent contracts | About 272,700 office rows in 12 months, 65% of them for a "virtual unit". About 76,000 shop rows, 45,300 of them usable | Not yet. Offices: only a few areas, such as Business Bay and JLT, look plausible. Shops: better, but about 1 in 5 contracts covers several units, and in more than half of the areas with 30 or more new contracts the middle half of rents spans more than double |
 | Project register | Joins by project name, as for homes | Yes, but the progress of a project isn't shown on these pages |
 | Service charges | Per project and usage | Not used, as there are no yields |
 | Units, buildings | Register offices and shops too | Not used. The share of units sold isn't shown for commercial property |
@@ -72,7 +72,7 @@ The figures for homes are before the site's own rules. Records marked "Mortgages
 | Group | Published | Reason |
 |---|---|---|
 | Offices, shops | Sales | Enough sales, complete records, and every figure matches a separate count |
-| Office and shop rents, yields | No | Licence addresses and shared desks can't be told apart from real offices everywhere |
+| Office and shop rents, yields | No | Licence addresses and shared desks can't be told apart from real offices everywhere, and shop rents vary too much within an area |
 | Residential land | No | Many sales, but many plots are registered in blocks at one price, and the area that may be built isn't given |
 | Commercial, industrial and mixed-use land | No | As above, and plots differ far more |
 | Hotel apartments and rooms | No | A few projects make up most sales |

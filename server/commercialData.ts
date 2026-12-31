@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { pageMeta } from "./areaData";
 import { getAreaPages } from "./areaPages";
 import { COMMERCIAL_KINDS, KIND_SLUGS, kindOf, type CommercialFile, type CommercialKind, type KindSlug } from "./commercial";
-import { ALL_AREAS, arabicCommercialArea, arabicCommercialOverview, buildCommercial, type Commercial, type CommercialAreaRow } from "./commercialPages";
+import { ALL_AREAS, alsoInArabic, arabicCommercialArea, arabicCommercialOverview, buildCommercial, type Commercial, type CommercialAreaRow } from "./commercialPages";
 import { sampleCommercial } from "./commercialSample";
 import { DATA_INFO } from "./dataMode";
 import type { SalesFile, SalesPlace } from "./saleRows";
@@ -65,7 +65,7 @@ export async function commercialSlugs(): Promise<string[]> {
 /** /commercial/sales: the places to choose from, most sales first. */
 export async function commercialSalesData(language: Language) {
   const { places } = await getCommercial();
-  const inLanguage = (kind: CommercialKind): SalesPlace[] => places[kind].map(({ arabicName, ...place }) => ({ ...place, name: language === "ar" ? arabicName : place.name }));
+  const inLanguage = (kind: CommercialKind): SalesPlace[] => places[kind].map(({ arabicName, ...place }) => ({ ...place, name: language === "ar" ? arabicName : place.name, ...(language === "ar" && { arabicWithin: alsoInArabic({ name: arabicName, fullName: place.within, subtitle: null }).fullName }) }));
   return { meta: await pageMeta(), commercialSales: { office: inLanguage("office"), shop: inLanguage("shop") } };
 }
 

@@ -9,6 +9,7 @@ import { readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import "../server/db";
 import { getCommercial } from "../server/commercialData";
+import { salesByArea } from "../web/src/sales";
 import { rows, sqlString as s, withDuckDb } from "./duckdb";
 import { newestExportGlob } from "./rawFiles";
 
@@ -16,7 +17,7 @@ type Row = { kind: string; place: string; status: string; n: number; psf: number
 
 const dir = resolve("data/raw");
 const input = newestExportGlob(dir, await readdir(dir));
-const { overview, pages, files, period } = await getCommercial();
+const { overview, pages, files, places, period } = await getCommercial();
 const problems: string[] = [];
 let checks = 0;
 const same = (what: string, ours: unknown, raw: unknown) => {
@@ -84,6 +85,11 @@ await withDuckDb(async (db) => {
     same(`${kind}s in the list of sales`, listed.length, ids.length);
     const raw = new Set(ids.map((row) => `${row.id}|${row.out ? 1 : 0}`));
     same(`${kind}s marked differently in the list`, listed.filter((item) => !raw.has(item)).slice(0, 5), []);
+    // By area: every sale is there, and each row has the same sales as the list it opens.
+    const all = files[kind].get("all")!, counted = all.sales.filter((sale) => sale[10] === 0), byArea = salesByArea(all, counted, places[kind]);
+    const inAreas = new Set(byArea.flatMap((row) => (row.place ? files[kind].get(row.place.id)!.sales.filter((sale) => sale[10] === 0).map((sale) => sale[0]) : [])));
+    same(`${kind}s by area, all sales`, counted.filter((sale) => !inAreas.has(sale[0])).length, byArea.filter((row) => !row.place).reduce((sum, row) => sum + row.count, 0));
+    for (const row of byArea) if (row.place) same(`${kind}s by area, ${row.place.name}`, row.count, files[kind].get(row.place.id)!.sales.filter((sale) => sale[10] === 0).length);
   }
 });
 

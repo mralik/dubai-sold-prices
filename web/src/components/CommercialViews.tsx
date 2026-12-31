@@ -1,8 +1,9 @@
 import { BarChart3, BriefcaseBusiness, Building2, ChevronRight, Coins, House, Info, MapPin, ReceiptText, Ruler, Store, Tag, TriangleAlert, type LucideIcon } from "lucide-react";
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { COMMERCIAL_PAGE, COMMERCIAL_RULES, KIND_SLUGS, type CommercialKind } from "../../../server/commercial";
 import type { CommercialSummary } from "../../../server/commercialData";
 import type { CommercialArea, CommercialAreaRow, CommercialOverview, CommercialSide, Figure, SizeRow } from "../../../server/commercialPages";
+import { matchKey } from "../../../server/arabic/letters";
 import { FEW_SALES, LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import type { PageMeta } from "../api";
 import { aboutDataPath, areaPath, commercialPath } from "../areaRoute";
@@ -11,6 +12,9 @@ import { aed, dateShort, dirhams, keepAmounts, monthLong, monthShort, moneyRange
 import { getLanguage, t } from "../language";
 import { billions } from "../market";
 import { AreaShell, chip, CopyLink, ProjectPrices, salesSummary, TITLE_ROW, ToolLink, Trail } from "./AreaView";
+import { CommercialBudget } from "./CommercialBudget";
+import { FIELD } from "./PlacePicker";
+import { Select } from "./SalesView";
 import { SectionNav } from "./SectionNav";
 
 const HistoryChart = lazy(() => import("./HistoryChart").then((module) => ({ default: module.HistoryChart })));
@@ -98,6 +102,10 @@ function Trend({ page }: { page: Figures }) {
   return <section id="trends" className="scroll-mt-32" aria-label={t("Prices by year")}><Suspense fallback={<div className="card h-96 animate-pulse bg-line/[0.03]" aria-label={t("Loading chart")} />}><HistoryChart result={{ history: page.trend }} note={t("Each year shows whatever sold then, so part of a change can come from different buildings.")} /></Suspense></section>;
 }
 
+const officeRents = () => t("Rents and yields aren't shown. Most registered office rents are for virtual offices and shared desks, so a typical rent would mislead.");
+const SHOP_RENTS = "Many shop rent contracts cover several units at once, and rents per sq ft in one area often differ by more than double.";
+const shopRents = () => `${t("Rents and yields aren't shown.")} ${t(SHOP_RENTS)}`;
+
 /** What is counted, what isn't, and what the records can't show. */
 function Notes({ page, area }: { page: Pick<Figures, "kind" | "leftOut">; area?: string }) {
   const { kind, leftOut } = page;
@@ -110,7 +118,7 @@ function Notes({ page, area }: { page: Pick<Figures, "kind" | "leftOut">; area?:
         <li>{t("Ready and off-plan sales are always apart. Off-plan prices are mostly set by developers.")}</li>
         {leftOut > 0 && <li>{t("Listed but not counted: {sales} smaller than {size} sq ft or registered far below others in the same building. The records don't say why.", { sales: salesCount(leftOut), size: COMMERCIAL_RULES.minSqft })} <a href={commercialSalesPath(getLanguage(), kind, { area: area ?? null, unusual: true })} className={LINK}>{t("Show them")}</a></li>}
         <li>{t("The records don't show the floor, the fit-out, how many parking spaces come with a unit or whether a tenant was in place, and these can change a price a lot. This isn't a valuation.")}</li>
-        <li>{t("Rents and yields aren't shown. Most registered office rents are for virtual offices and shared desks, so a typical rent would mislead.")}</li>
+        <li>{kind === "office" ? officeRents() : shopRents()}</li>
       </ul>
       <p className="mt-3 text-sm"><a href={aboutDataPath(getLanguage())} className={LINK}>{t("About the data")}</a></p>
     </section>
@@ -153,11 +161,12 @@ export function CommercialView({ period, summaries, meta }: { period: { from: st
         })}
       </div>
       <p className="text-xs leading-relaxed text-ink-500">{t("Prices are medians. Ready and off-plan sales are always apart.")}</p>
+      <CommercialBudget />
       <ToolLink icon={ReceiptText} href={commercialSalesPath(language)}>{t("See every office and shop sale, with filters")}</ToolLink>
       <section className="card px-5 py-5 sm:px-7" aria-labelledby="left-heading">
         <h2 id="left-heading" className="flex items-center gap-2 section-title"><Info className="size-4 text-ink-500" aria-hidden />{t("What isn't here, and why")}</h2>
         <ul className="mt-3 max-w-3xl list-disc space-y-2 ps-5 text-sm leading-relaxed text-ink-300">
-          <li>{t("Rents and yields aren't shown. Most registered office rents are for virtual offices and shared desks, so a typical rent would mislead.")}</li>
+          <li>{officeRents()} {t(SHOP_RENTS)}</li>
           <li>{t("Land and whole buildings aren't shown. Plots differ in size and in what may be built on them, and the records don't say what that is.")}</li>
           <li>{t("Warehouses, showrooms and workshops aren't shown. Too few are sold for a reliable median.")}</li>
           <li>{t("Hotel rooms and hotel apartments aren't shown. They are sold as investments in a hotel, so they aren't like homes or offices.")}</li>
@@ -187,10 +196,46 @@ function AreaRow({ row, kind }: { row: CommercialAreaRow; kind: CommercialKind }
   );
 }
 
+type AreaOrder = "sales" | "ready-low" | "ready-high" | "off-plan-low" | "off-plan-high";
+
+/** The rows as they are, most sales first, or by one of the two prices. An area without that price comes last. */
+export function sortAreas(rows: CommercialAreaRow[], order: AreaOrder): CommercialAreaRow[] {
+  if (order === "sales") return rows;
+  const price = (row: CommercialAreaRow) => (order.startsWith("ready") ? row.ready : row.offPlan), sign = order.endsWith("low") ? 1 : -1;
+  return [...rows].sort((a, b) => { const [x, y] = [price(a), price(b)]; return x === null || y === null ? Number(x === null) - Number(y === null) : sign * (x - y); });
+}
+
+function Areas({ overview: { kind, areas, otherAreas, otherSales } }: { overview: CommercialOverview }) {
+  const [find, setFind] = useState("");
+  const [order, setOrder] = useState<AreaOrder>("sales");
+  const key = matchKey(find);
+  const shown = sortAreas(areas, order).filter((row) => matchKey([row.name, row.fullName, row.subtitle, row.salesSlug.replace(/-/g, " ")].filter(Boolean).join(" ")).includes(key));
+  return (
+    <section className="card px-5 py-5 sm:px-7" aria-labelledby="areas-heading">
+      <h2 id="areas-heading" className="flex items-center gap-2 section-title"><MapPin className="size-4 text-ink-500" aria-hidden />{t("Median price per sq ft by area")}</h2>
+      <div className="mt-4 grid grid-cols-2 gap-4">
+        <label className="block min-w-0 max-sm:col-span-2">
+          <span className="text-xs font-medium text-ink-400">{t("Find an area")}</span>
+          <input type="search" value={find} onChange={(event) => setFind(event.target.value)} autoComplete="off" className={`${FIELD} mt-1 border-line/10`} />
+        </label>
+        <Select wide label={t("Sort by")} value={order} onChange={setOrder} options={[{ key: "sales", label: t("Most sales") }, { key: "ready-low", label: t("Ready: lowest price") }, { key: "ready-high", label: t("Ready: highest price") }, { key: "off-plan-low", label: t("Off-plan: lowest price") }, { key: "off-plan-high", label: t("Off-plan: highest price") }]} />
+      </div>
+      <div className={`mt-4 hidden gap-x-4 pb-2 text-xs text-ink-500 sm:grid ${AREA_COLUMNS}`} aria-hidden><span>{t("Area")}</span><span>{t("Sales")}</span><span>{t("Ready")}</span><span>{t("Off-plan")}</span></div>
+      <ul className="mt-3 divide-y divide-line/[0.06] border-t border-line/[0.06] sm:mt-0">{shown.map((row) => <li key={row.salesSlug}><AreaRow row={row} kind={kind} /></li>)}</ul>
+      {shown.length === 0 && <p role="status" className="py-6 text-sm text-ink-400">{t("Nothing by that name")}</p>}
+      <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
+        {t("A dash means fewer than {count} sales. An area has a page of its own with at least {sales} sales in {buildings} or more projects. The others open their list of sales.", { count: LOW_SAMPLE_THRESHOLD, sales: COMMERCIAL_PAGE.sales, buildings: COMMERCIAL_PAGE.buildings })}
+        {otherAreas > 0 && ` ${t("Not listed: {sales} in areas with fewer than {count}.", { sales: salesCount(otherSales), count: LOW_SAMPLE_THRESHOLD })}`}
+        {" "}{t("A community inside a larger area is listed too, so a sale can count in both.")}
+      </p>
+    </section>
+  );
+}
+
 /** All of Dubai's offices or shops, by area. */
 export function CommercialKindView({ overview, meta }: { overview: CommercialOverview; meta: PageMeta | null }) {
   const language = getLanguage();
-  const { kind, areas, months, otherAreas, otherSales } = overview;
+  const { kind, months } = overview;
   const other: CommercialKind = kind === "office" ? "shop" : "office";
   const chartTitle = kind === "office" ? t("Office sales by month") : t("Shop sales by month");
   return (
@@ -202,16 +247,7 @@ export function CommercialKindView({ overview, meta }: { overview: CommercialOve
       </div>
       <SectionNav items={[["areas-heading", t("Areas")], ["sizes-heading", t("By size")], overview.trend !== null && ["trends", t("By year")], ["months-heading", t("By month")], ["how-heading", t("How these are counted")]]} />
       <Tiles page={overview} />
-      <section className="card px-5 py-5 sm:px-7" aria-labelledby="areas-heading">
-        <h2 id="areas-heading" className="flex items-center gap-2 section-title"><MapPin className="size-4 text-ink-500" aria-hidden />{t("Median price per sq ft by area")}</h2>
-        <div className={`mt-4 hidden gap-x-4 pb-2 text-xs text-ink-500 sm:grid ${AREA_COLUMNS}`} aria-hidden><span>{t("Area")}</span><span>{t("Sales")}</span><span>{t("Ready")}</span><span>{t("Off-plan")}</span></div>
-        <ul className="mt-3 divide-y divide-line/[0.06] border-t border-line/[0.06] sm:mt-0">{areas.map((row) => <li key={row.salesSlug}><AreaRow row={row} kind={kind} /></li>)}</ul>
-        <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
-          {t("A dash means fewer than {count} sales. An area has a page of its own with at least {sales} sales in {buildings} or more projects. The others open their list of sales.", { count: LOW_SAMPLE_THRESHOLD, sales: COMMERCIAL_PAGE.sales, buildings: COMMERCIAL_PAGE.buildings })}
-          {otherAreas > 0 && ` ${t("Not listed: {sales} in areas with fewer than {count}.", { sales: salesCount(otherSales), count: LOW_SAMPLE_THRESHOLD })}`}
-          {" "}{t("A community inside a larger area is listed too, so a sale can count in both.")}
-        </p>
-      </section>
+      <Areas overview={overview} />
       <ToolLink icon={ReceiptText} href={commercialSalesPath(language, kind)}>{kind === "office" ? t("See every office sale, with filters") : t("See every shop sale, with filters")}</ToolLink>
       <Sizes rows={overview.sizes} />
       <Trend page={overview} />
@@ -248,10 +284,14 @@ function Latest({ page }: { page: CommercialArea }) {
   );
 }
 
+/** The list of buildings starts with these. */
+const FIRST_BUILDINGS = 12;
+
 /** Offices or shops in one area. */
 export function CommercialAreaView({ page, meta }: { page: CommercialArea; meta: PageMeta | null }) {
   const language = getLanguage();
   const { kind, buildings } = page;
+  const [allBuildings, setAllBuildings] = useState(false);
   const slug = KIND_SLUGS[kind], other: CommercialKind = kind === "office" ? "shop" : "office";
   const [top] = buildings;
   const share = top ? Math.round((top.count / page.sales) * 100) : 0;
@@ -274,7 +314,7 @@ export function CommercialAreaView({ page, meta }: { page: CommercialArea; meta:
       <section className="card px-5 py-5 sm:px-7" aria-labelledby="buildings-heading">
         <h2 id="buildings-heading" className="flex items-center gap-2 section-title"><Building2 className="size-4 text-ink-500" aria-hidden />{t("Buildings and projects with the most sales")}</h2>
         <ol className="mt-3 grid sm:grid-cols-2 sm:gap-x-10">
-          {buildings.map((building) => (
+          {(allBuildings ? buildings : buildings.slice(0, FIRST_BUILDINGS)).map((building) => (
             <li key={building.slug} className="border-t border-line/[0.06]">
               <a href={sales(building.slug)} className="focus-ring block rounded-lg hover:bg-line/[0.03]">
                 <span className="flex w-full min-w-0 items-start justify-between gap-4 py-3">
@@ -285,6 +325,7 @@ export function CommercialAreaView({ page, meta }: { page: CommercialArea; meta:
             </li>
           ))}
         </ol>
+        {buildings.length > FIRST_BUILDINGS && <button type="button" onClick={() => setAllBuildings(!allBuildings)} aria-expanded={allBuildings} className="focus-ring mt-1 rounded py-2 text-sm font-semibold text-gulf-300 hover:text-gulf-400">{allBuildings ? t("Show fewer") : t("Show all {count}", { count: buildings.length })}</button>}
         <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">{t("Sales here are in {count} buildings and projects. Choose one to see each sale.", { count: num(page.buildingCount) })}</p>
       </section>
       <Sizes rows={page.sizes} />

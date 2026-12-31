@@ -1,7 +1,7 @@
 // The sales page (/sales): what the address asks for, and which sales match it.
 // Everything happens in the browser, from one file for each place (server/salesRecords.ts).
 
-import { SALE_ROOMS, SALE_TYPES, type SaleRow, type SalesFile } from "../../server/saleRows";
+import { SALE_ROOMS, SALE_TYPES, type SaleRow, type SalesFile, type SalesPlace } from "../../server/saleRows";
 import { LOW_SAMPLE_THRESHOLD } from "../../server/thresholds";
 import { similarSizes } from "../../server/sizeBand";
 import type { AskResult, Meta } from "./api";
@@ -119,6 +119,25 @@ export const summarise = (sales: SaleRow[]): SalesSummary[] => [false, true].fla
   const usual = (at: 7 | 8 | 9) => (group.length < LOW_SAMPLE_THRESHOLD ? null : median(group.map((row) => row[at])));
   return [{ offPlan, count: group.length, price: usual(8), perSqft: usual(9), size: usual(7) }];
 });
+
+export interface AreaOfSales { /** Null when no place to choose has these sales. */ place: SalesPlace | null; name: SalesFile["areas"][number]; count: number; sides: SalesSummary[] }
+
+/** The same figures for each area, most sales first. Only for a file whose areas know their places. */
+export function salesByArea(file: SalesFile, sales: SaleRow[], places: SalesPlace[]): AreaOfSales[] {
+  const groups = new Map<string, { place: SalesPlace | null; name: SalesFile["areas"][number]; sales: SaleRow[] }>();
+  for (const row of sales) {
+    const name = file.areas[row[2]]!;
+    const found = (name.places ?? []).flatMap((id) => places.find((place) => place.id === id) ?? []);
+    for (const place of found.length ? found : [null]) {
+      const key = place?.id ?? `|${name.name}`;
+      const group = groups.get(key);
+      if (group) group.sales.push(row);
+      else groups.set(key, { place, name, sales: [row] });
+    }
+  }
+  return [...groups.values()].map(({ place, name, sales: own }) => ({ place, name, count: own.length, sides: summarise(own) }))
+    .sort((a, b) => b.count - a.count || (a.place?.name ?? a.name.name).localeCompare(b.place?.name ?? b.name.name));
+}
 
 /** The buildings to choose from, most sales first. */
 export function buildingsIn(file: SalesFile): { slug: string; name: string; arabicName: string; sales: number }[] {
