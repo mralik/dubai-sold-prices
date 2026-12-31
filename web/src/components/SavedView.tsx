@@ -8,20 +8,24 @@ import { getLanguage, t } from "../language";
 import { loadSavedPlaces, setSaved, useSaved, type SavedKind, type SavedPlace } from "../saved";
 import { AreaShell, Crumbs } from "./AreaView";
 import { MAX_PLACES } from "./CompareView";
-import { PlaceCells, placeGrid, placeNote } from "./PlaceRow";
+import { PlaceCells, placeGrid, placeNote, type PlaceFigures } from "./PlaceRow";
 import { ErrorState } from "./States";
 
 const BUTTON = "focus-ring inline-flex items-center gap-2 rounded-xl border border-gulf-400/40 bg-gulf-400/10 px-4 py-2 text-sm font-semibold text-gulf-300 hover:bg-gulf-400/20";
 
 /** A place with the figures of the home it was saved for, or of the one sold most there. */
-type Row = SavedRow & { chosen: string | null; /** Saved while looking at off-plan homes. */ chosenOffPlan: boolean };
+type Row = SavedRow & Pick<PlaceFigures, "readySales" | "offPlanSales"> & { chosen: string | null; /** Saved while looking at off-plan homes. */ chosenOffPlan: boolean };
 export function savedRow({ slug, home, offPlan: chosenOffPlan }: SavedPlace, rows: SavedRow[], names: SavedPlaces["names"]): Row | undefined {
   const row = rows.find((item) => item.slug === slug);
   if (!row) return undefined;
-  if (!home || !names[home]) return { ...row, chosen: null, chosenOffPlan: false };
+  if (!home || !names[home]) {
+    const most = Object.keys(row.homes).find((id) => names[id] === row.home);
+    const [, , , readySales, offPlanSales] = (most && row.homes[most]) || [];
+    return { ...row, readySales, offPlanSales, chosen: null, chosenOffPlan: false };
+  }
   // With too few sales of that home now, the row says so. Another home's price would be a surprise.
-  const [ready, offPlan, homeYield] = row.homes[home] ?? [null, null, null];
-  return { ...row, home: names[home], ready, offPlan, yield: homeYield, chosen: home, chosenOffPlan };
+  const [ready, offPlan, homeYield, readySales, offPlanSales] = row.homes[home] ?? [null, null, null];
+  return { ...row, home: names[home], ready, offPlan, yield: homeYield, readySales, offPlanSales, chosen: home, chosenOffPlan };
 }
 
 export function SavedList({ kind, rows, missing, onRemove }: { kind: SavedKind; rows: Row[]; /** Saved, but without a page now. */ missing: string[]; onRemove: (row: Row) => void }) {

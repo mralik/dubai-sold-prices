@@ -11,6 +11,9 @@ export interface PlaceFigures {
   offPlan: number | null;
   /** Of ready homes. */
   yield: number | null;
+  /** The sales behind each price, on the list of saved places. The other lists have only the total. */
+  readySales?: number;
+  offPlanSales?: number;
 }
 
 const PRICES = "md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_7rem_7rem]";
@@ -26,11 +29,12 @@ export function PlaceTitles() {
   );
 }
 
-function Price({ label, titled, value, children }: { label: string; /** The label is above the column on wide screens. */ titled: boolean; value: number | null; children?: ReactNode }) {
+function Price({ label, titled, value, sales, children }: { label: string; /** The label is above the column on wide screens. */ titled: boolean; value: number | null; sales?: number; children?: ReactNode }) {
   return (
     <span className="min-w-[calc(50%-0.5rem)] md:min-w-0 md:self-start">
       <span className={`block text-xs text-ink-500 ${titled ? "md:sr-only" : ""}`}>{label}</span>
       <span className="block font-semibold whitespace-nowrap text-ink-100 tabular-nums">{value === null ? "–" : aed(value)}</span>
+      {value !== null && sales !== undefined && <span className="block text-xs text-ink-500 tabular-nums">{salesCount(sales)}</span>}
       {children}
     </span>
   );
@@ -49,8 +53,8 @@ export function PlaceCells({ name, detail, row, wide = true }: { name: ReactNode
         : <>
           {/* On phones the second price goes under the first when both don't fit, as in Arabic. */}
           <span className="col-span-2 flex flex-wrap gap-x-4 gap-y-1 md:contents">
-            <Price label={t("Ready")} titled={wide} value={row.ready}>{row.yield !== null && <span data-yield="" className="block text-xs text-ink-300 tabular-nums">{t("Yield")} {row.yield.toFixed(1)}%</span>}</Price>
-            <Price label={t("Off-plan")} titled={wide} value={row.offPlan} />
+            <Price label={t("Ready")} titled={wide} value={row.ready} sales={row.readySales}>{row.yield !== null && <span data-yield="" className="block text-xs text-ink-300 tabular-nums">{t("Yield")} {row.yield.toFixed(1)}%</span>}</Price>
+            <Price label={t("Off-plan")} titled={wide} value={row.offPlan} sales={row.offPlanSales} />
           </span>
         </>}
     </>

@@ -10,7 +10,7 @@ import { savedPlaces, type SavedRow } from "../server/savedPlaces";
 import { readAreaRoute, savedPath } from "../web/src/areaRoute";
 import { PlaceCells } from "../web/src/components/PlaceRow";
 import { SavedList, savedRow, SavedView } from "../web/src/components/SavedView";
-import { aed } from "../web/src/format";
+import { aed, salesCount } from "../web/src/format";
 import { setLanguage } from "../web/src/language";
 import { parseSaved, readSaved, setSaved } from "../web/src/saved";
 
@@ -104,7 +104,7 @@ describe("the page of saved places", () => {
     let checked = 0;
     for (const { slug, homes } of places) for (const home of homes) {
       if (home.ready.median === null && home.offPlan.median === null) continue;
-      expect(savedRow(place(slug, home.id), areas, names)).toMatchObject({ slug, home: home.home, ready: home.ready.median, offPlan: home.offPlan.median, yield: home.yield });
+      expect(savedRow(place(slug, home.id), areas, names)).toMatchObject({ slug, home: home.home, ready: home.ready.median, offPlan: home.offPlan.median, yield: home.yield, readySales: home.ready.count, offPlanSales: home.offPlan.count });
       checked++;
     }
     expect(checked).toBeGreaterThan(10);
@@ -138,6 +138,32 @@ describe("the page of saved places", () => {
     const html = (wide: boolean) => renderToStaticMarkup(<PlaceCells name="JVC" detail={null} row={row} wide={wide} />);
     expect(html(true)).toContain("md:sr-only");
     expect(html(false)).not.toContain("sr-only");
+  });
+
+  it.each(["areas", "buildings"] as const)("counts the sales behind each price, not all sales there (%s)", async (kind) => {
+    const pages = kind === "areas" ? await getAreaPages() : await getBuildingPages();
+    for (const language of ["en", "ar"] as const) {
+      setLanguage(language);
+      const places = await savedPlaces(language);
+      let shown = 0;
+      for (const { slug, main } of pages) {
+        if (!main || (main.ready.median === null && main.offPlan.median === null)) continue;
+        const row = savedRow(place(slug), places[kind], places.names)!;
+        expect(row).toMatchObject({ readySales: main.ready.count, offPlanSales: main.offPlan.count });
+        const html = renderToStaticMarkup(<PlaceCells name={slug} detail={null} row={row} wide={false} />);
+        for (const side of [main.ready, main.offPlan]) if (side.median !== null) expect(html).toContain(`>${salesCount(side.count)}</span>`);
+        shown++;
+      }
+      expect(shown).toBeGreaterThan(0);
+    }
+  });
+
+  it("has no count beside a missing price, or in the lists that show only the total", () => {
+    const row = { sales: 293, home: "1-bed apartments", ready: 1_150_000, offPlan: null, yield: 6.5 };
+    const text = (own: typeof row & { readySales?: number; offPlanSales?: number }) => renderToStaticMarkup(<PlaceCells name="Apex" detail={null} row={own} wide={false} />).replace(/<[^>]+>/g, " ");
+    expect(text({ ...row, readySales: 135, offPlanSales: 4 })).toContain("135 sales");
+    expect(text({ ...row, readySales: 135, offPlanSales: 4 })).not.toContain("4 sales");
+    expect(text(row)).not.toMatch(/\d sales/);
   });
 
   it("is ready before the browser's list is known, in either language", () => {

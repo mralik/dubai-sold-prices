@@ -7,8 +7,8 @@ import { arabicHomes } from "./arabic/homes";
 import { arabicAreaList, areaList, getAreaPages, type AreaListRow, type AreaPage } from "./areaPages";
 import { buildingList, getBuildingPages } from "./buildingPages";
 
-/** Median prices of ready and off-plan sales, null with fewer than 10, and the gross yield of ready homes. */
-export type HomeFigures = [ready: number | null, offPlan: number | null, grossYield: number | null];
+/** Median prices of ready and off-plan sales, null with fewer than 10, the gross yield of ready homes, and the number of ready and off-plan sales. */
+export type HomeFigures = [ready: number | null, offPlan: number | null, grossYield: number | null, readySales: number, offPlanSales: number];
 export interface SavedRow extends Omit<AreaListRow, "arabicName"> {
   /** Every kind of home with a price, for places saved for one of them. */
   homes: Record<string, HomeFigures>;
@@ -23,7 +23,7 @@ export async function savedPlaces(language: "en" | "ar"): Promise<SavedPlaces> {
     if (ready.median === null && offPlan.median === null) return [];
     const id = `${type}-${rooms}`;
     names[id] ??= language === "ar" ? arabicHomes(home, false) ?? home : home;
-    return [[id, [ready.median, offPlan.median, rent?.rows.find((row) => row.type === type && row.rooms === rooms)?.yield ?? null]]];
+    return [[id, [ready.median, offPlan.median, rent?.rows.find((row) => row.type === type && row.rooms === rooms)?.yield ?? null, ready.count, offPlan.count]]];
   }));
   return {
     areas: (language === "ar" ? arabicAreaList(areas) : areas).map(({ arabicName: _name, ...row }, i) => ({ ...row, homes: homesOf(areaPages[i]!) })),
