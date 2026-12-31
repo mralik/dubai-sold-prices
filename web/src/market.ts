@@ -1,6 +1,7 @@
 // The sums and sentences on the market page. Every sentence is worked out from the figures.
 
 import type { MarketCounts, MarketMonth, PriceRanges, RangeCount } from "../../server/market";
+import type { PageMeta } from "./api";
 import type { QuarterPrice } from "../../server/priceTrend";
 import { MIN_READY_SALES } from "../../server/thresholds";
 import { monthLong, num } from "./format";
@@ -116,6 +117,14 @@ export function changes(months: MarketMonth[]): string[] {
   }
   if (first && first <= (months.at(-3)?.month ?? "")) lines.push(way < 0 ? t("Total sales have been lower than a year earlier in every month since {month}.", { month: monthLong(first) }) : t("Total sales have been higher than a year earlier in every month since {month}.", { month: monthLong(first) }));
   return lines;
+}
+
+/** How many of the footer's sales the market figures leave out for their price, so the two totals can be matched. Nothing if the two cover different months. */
+export function leftOutLine(figures: MarketCounts, meta: Pick<PageMeta, "dataFrom" | "dataTo" | "totalSales"> | null): string | null {
+  const months = monthsFor(figures, "all").slice(-12);
+  if (!meta || months[0]?.month !== meta.dataFrom || months.at(-1)?.month !== meta.dataTo) return null;
+  const left = meta.totalSales - addUp(months, "").sales;
+  return left > 0 ? t("This leaves out {left} of the {total} sales from {from} to {to}.", { left: num(left), total: num(meta.totalSales), from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) }) : null;
 }
 
 /** Sales by price for the chosen homes. */

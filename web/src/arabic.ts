@@ -1221,6 +1221,7 @@ export const ARABIC: Record<string, string> = {
   "The share fell because other ready sales rose by more.": "وانخفضت النسبة لأن بقية صفقات المساكن الجاهزة ارتفعت أكثر.",
   "Total sales have been lower than a year earlier in every month since {month}.": "إجمالي الصفقات أقل مما كان قبل عام في كل شهر منذ {month}.",
   "Total sales have been higher than a year earlier in every month since {month}.": "إجمالي الصفقات أعلى مما كان قبل عام في كل شهر منذ {month}.",
+  "This leaves out {left} of the {total} sales from {from} to {to}.": "وبذلك استُبعدت {left} من أصل {total} صفقة من {from} إلى {to}.",
   "What changed since {month}": "ما الذي تغيّر منذ {month}",
   "The records show where sales changed, not why.": "تُظهر السجلات أين تغيّرت المبيعات، لا سبب تغيّرها.",
   "{year} and {before}": "{year} و{before}",

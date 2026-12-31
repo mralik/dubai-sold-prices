@@ -13,7 +13,7 @@ import { MarketView } from "../web/src/components/MarketView";
 import { AreaMortgageCard, bandName, bandsFor } from "../web/src/components/MortgageCards";
 import { countAreas, countBands, mortgagesIn, type ReadySale } from "../server/mortgages";
 import { setLanguage } from "../web/src/language";
-import { against, billions, byYear, changes, monthsFor, mortgageShare, offPlanShare, priceLine, readHomes, readMeasure, readSpan, marketHash, yearLine, yearPairs } from "../web/src/market";
+import { against, billions, byYear, changes, leftOutLine, monthsFor, mortgageShare, offPlanShare, priceLine, readHomes, readMeasure, readSpan, marketHash, yearLine, yearPairs } from "../web/src/market";
 
 afterEach(() => setLanguage("en"));
 
@@ -181,6 +181,23 @@ describe("what changed", () => {
   it("is in Arabic", () => {
     setLanguage("ar");
     expect(pair([800, 200, 80], [400, 150, 75]).join(" ")).not.toMatch(/[A-Za-z]/);
+  });
+});
+
+describe("the sales left out for their price", () => {
+  const total = monthsFor(figures, "all").slice(-12).reduce((sum, month) => sum + month.sales, 0);
+  const meta = { dataFrom: "2025-12", dataTo: "2026-11", totalSales: total + 226 };
+
+  it("matches the market's total with the footer's", () => {
+    expect(leftOutLine(figures, meta)).toBe(`This leaves out 226 of the ${(total + 226).toLocaleString("en-US")} sales from December 2025 to November 2026.`);
+    setLanguage("ar");
+    expect(leftOutLine(figures, meta)).toContain("226");
+    expect(leftOutLine(figures, meta)).not.toMatch(/[A-Za-z]/);
+  });
+  it("says nothing when no sale is left out, or the two cover different months", () => {
+    expect(leftOutLine(figures, { ...meta, totalSales: total })).toBeNull();
+    expect(leftOutLine(figures, { ...meta, dataTo: "2026-12" })).toBeNull();
+    expect(leftOutLine(figures, null)).toBeNull();
   });
 });
 

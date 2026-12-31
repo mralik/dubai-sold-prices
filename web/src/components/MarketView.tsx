@@ -6,7 +6,7 @@ import type { PageMeta } from "../api";
 import { mapPath, marketPath, reportsPath } from "../areaRoute";
 import { monthLong, monthName, monthShort, num } from "../format";
 import { getLanguage, t } from "../language";
-import { against, billions, byYear, changes, HOMES, marketHash, monthsFor, mortgageShare, offPlanShare, readHomes, readMeasure, readSpan, recentMonths, sameMonthLastYear, yearLine, yearPairs, type Homes, type MarketSpan, type Measure } from "../market";
+import { against, billions, byYear, changes, HOMES, leftOutLine, marketHash, monthsFor, mortgageShare, offPlanShare, readHomes, readMeasure, readSpan, recentMonths, sameMonthLastYear, yearLine, yearPairs, type Homes, type MarketSpan, type Measure } from "../market";
 import { BusinessCard } from "./BusinessCard";
 import { CompletionsCard } from "./CompletionsCard";
 import { MortgageBandsCard } from "./MortgageCards";
@@ -72,6 +72,7 @@ export function MarketView({ market: figures, completions = null, report = null,
   const lighter = view === "years" && partYear ? t("{period} is not a full year, so its bar is lighter.", { period: partYear }) : "";
   const chartLabel = (title: string) => t("{title}, {from} to {to}. The figures are in the table below.", { title, ...range });
   const moved = changes(market);
+  const leftOut = leftOutLine(figures, meta);
   const cell = "py-1.5 pe-4 whitespace-nowrap";
 
   return (
@@ -177,7 +178,7 @@ export function MarketView({ market: figures, completions = null, report = null,
       <section className="card px-5 py-5 sm:px-7" aria-labelledby="how-heading">
         <h2 id="how-heading" className="flex items-center gap-2 section-title"><Info className="size-4 text-ink-500" aria-hidden />{t("How these are counted")}</h2>
         <ul className="mt-3 max-w-3xl list-disc space-y-2 ps-5 text-sm leading-relaxed text-ink-300">
-          <li>{t("Homes are apartments, villas and townhouses. Land, offices and shops aren't counted, and unusually low prices are left out.")}</li>
+          <li>{t("Homes are apartments, villas and townhouses. Land, offices and shops aren't counted, and unusually low prices are left out.")}{leftOut && <> {leftOut}</>}</li>
           <li>{t("A ready home counts as mortgaged when a mortgage was registered the same day for a home of the same size in the same building or project. The records don't link the two, so it's an estimate.")}</li>
           <li>{t("The other buyers didn't all pay cash. Some loans are registered later or in another way.")}</li>
           <li>{t("The price lines follow ready homes with the same number of bedrooms in the same project. Off-plan homes are left out, because developers set those prices, and so are sales without a project name. The lines start in 2020, as earlier years had too few sales to compare well.")}</li>
