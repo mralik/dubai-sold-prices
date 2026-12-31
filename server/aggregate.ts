@@ -4,6 +4,7 @@
 import type { SaleRecord } from "./sampleData";
 import type { QueryPlan } from "./plan";
 import { saleMatchesPlace, type ResolvedPlace } from "./placeLabels";
+import { percentile } from "./percentile";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 
 export interface Summary {
@@ -26,15 +27,7 @@ export interface AreaSummary extends Summary {
   area: string;
 }
 
-export function percentile(sorted: number[], p: number): number | null {
-  if (sorted.length === 0) return null;
-  const idx = (sorted.length - 1) * p;
-  const lo = Math.floor(idx);
-  const hi = Math.ceil(idx);
-  const a = sorted[lo]!;
-  const b = sorted[hi]!;
-  return a + (b - a) * (idx - lo);
-}
+export { percentile };
 
 const sortedBy = (rows: SaleRecord[], key: "price_aed" | "price_per_sqft" | "size_sqft") =>
   rows.map((r) => r[key]).sort((x, y) => x - y);

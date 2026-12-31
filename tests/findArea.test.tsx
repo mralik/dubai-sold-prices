@@ -1,12 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { getAreaPages } from "../server/areaPages";
-import { findData, MIN_DEALS, spreadOf, type FindHome, type FindPlace } from "../server/findArea";
+import { ANY_VILLA, countPrices, packPrices } from "../server/buildingFitRows";
+import { findData, findPrices, MIN_DEALS, spreadOf, type FindHome, type FindPlace, type FindPrices } from "../server/findArea";
 import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import { metaFor } from "../web/src/areaMeta";
 import { findPath, readAreaRoute } from "../web/src/areaRoute";
 import { explain, homesFor, readFindAddress } from "../web/src/components/FindView";
-import { findMatches, lowestBudget, ordersFor, parseBudget, shareWithin, usualBudget, usualYield, type Wish } from "../web/src/findArea";
+import { findFew, findMatches, lowestBudget, ordersFor, parseBudget, shareWithin, startingMost, usualBudget, usualYield, type Wish } from "../web/src/findArea";
 import { setLanguage } from "../web/src/language";
 
 afterEach(() => setLanguage("en"));
@@ -14,7 +15,7 @@ afterEach(() => setLanguage("en"));
 const id = "apartment-1";
 const side = (median: number, count = 100, size = 700) => ({ count, median, size, points: spreadOf([median * 0.5, median, median * 1.5]) });
 const place = (slug: string, home: Partial<FindHome>, more: Partial<FindPlace> = {}): FindPlace => ({
-  slug, name: slug.toUpperCase(), detail: null, sales: 1000, offPlan: 100, onTheWay: null, overlaps: [],
+  slug, name: slug.toUpperCase(), detail: null, sales: 1000, offPlan: 100, onTheWay: null, inside: [], page: true,
   homes: [{ id, home: "1-bed apartments", ready: null, offPlan: null, rent: null, yield: null, offPlanYield: null, change: null, ...home }], ...more,
 });
 const wish = (more: Partial<Wish> = {}): Wish => ({ goal: "live", home: id, budget: 1_000_000, order: "choice", status: "ready", ...more });
@@ -24,7 +25,7 @@ describe("the figures", () => {
   it("are the medians and yields on each area's page", async () => {
     const { find } = await findData("en");
     let checked = 0;
-    for (const page of await getAreaPages()) for (const home of find.find((item) => item.slug === page.slug)!.homes) {
+    for (const page of await getAreaPages()) for (const home of find.find((item) => item.slug === page.slug)!.homes.filter((item) => item.id !== ANY_VILLA)) {
       const own = page.homes.find((item) => `${item.type}-${item.rooms}` === home.id)!;
       const rent = page.rent?.rows.find((row) => `${row.type}-${row.rooms}` === home.id);
       if (home.ready) expect([home.ready.count, home.ready.median]).toEqual([own.ready.count, own.ready.median]);
@@ -99,9 +100,45 @@ describe("the order", () => {
     for (const goal of ["live", "let", "rent"] as const) for (const order of ordersFor(goal, id)) expect(names(grown, { goal, order })).toEqual(names(places, { goal, order }));
   });
 
-  it("lists shared sales once, under the smaller place", () => {
+  it("leaves out a larger place that would mostly repeat smaller ones, whatever the order", () => {
+    const home = { yield: 6, rent: side(60_000) };
+    const larger = (shared: number) => place("area", { ...home, ready: { ...side(900_000), inside: { jlt: shared } } }, { inside: ["jlt"] });
+    const smaller = place("jlt", { ...home, ready: side(800_000, 60) }), other = place("other", { ...home, ready: side(700_000) });
+    for (const goal of ["live", "let"] as const) for (const order of ordersFor(goal, id)) {
+      expect(names([larger(50), smaller, other], { goal, order }).sort()).toEqual(["jlt", "other"]);
+      expect(names([larger(49), smaller, other], { goal, order }).sort()).toEqual(["area", "jlt", "other"]);
+    }
+    const both = findMatches([larger(49), smaller], wish());
+    expect(both.find((match) => match.place.slug === "area")!.includes.map(({ slug }) => slug)).toEqual(["jlt"]);
+    // On its own, the larger place stays: the smaller one doesn't fit the budget.
+    expect(names([larger(50), place("jlt", { ready: side(5_000_000, 60) })])).toEqual(["area"]);
+  });
+
+  it("counts a place inside another inside place once", () => {
+    const outer = place("marina", { ready: { ...side(900_000), inside: { harbour: 40, beachfront: 30 } } }, { inside: ["harbour", "beachfront"] });
+    const harbour = place("harbour", { ready: { ...side(900_000, 40), inside: { beachfront: 10 } } }, { inside: ["beachfront"] });
+    expect(names([outer, harbour, place("beachfront", { ready: side(900_000, 30) })]).sort()).toEqual(["beachfront", "harbour", "marina"]);
+  });
+
+  it("never changes which areas are listed with the order, in the sample records", async () => {
+    const { find } = await findData("en"), prices = await findPrices();
+    for (const goal of ["live", "let", "rent"] as const) for (const home of new Set(find.flatMap((item) => item.homes.map((own) => own.id)))) for (const status of ["ready", "offPlan"] as const) for (const from of [null, 700_000]) {
+      const lists = ordersFor(goal, home).map((order) => findMatches(find, { goal, home, status, from, budget: 3_000_000, order }, prices).map((match) => match.place.slug).sort());
+      for (const list of lists) expect(list).toEqual(lists[0]);
+    }
+  });
+
+  it("sorts by yearly rent, with areas without one last", () => {
+    const own = (rent: number | null) => ({ ready: side(900_000), yield: 6, rent: rent === null ? null : side(rent) });
+    expect(names([place("none", own(null)), place("low", own(50_000)), place("high", own(90_000))], { goal: "let", order: "income" })).toEqual(["high", "low", "none"]);
+    expect(ordersFor("live", id)).not.toContain("income");
+    expect(ordersFor("let", id, true)).not.toContain("income");
+  });
+
+  it("breaks ties the same way in both languages", () => {
     const home = { ready: side(900_000) };
-    expect(names([place("area", home, { overlaps: ["jlt"], sales: 1001 }), place("jlt", home, { overlaps: ["area"] }), place("other", home)])).toEqual(["jlt", "other"]);
+    const named = (a: string, b: string) => names([place("b", home, { name: b }), place("a", home, { name: a })]);
+    expect(named("Z", "A")).toEqual(named("A", "Z"));
   });
 
   it("doesn't sort villas by size", () => {
@@ -162,5 +199,63 @@ describe("the page", () => {
     const listed = data.find.flatMap((item) => [item.name, item.detail ?? ""]).filter((name) => /[A-Za-z]/.test(name));
     const text = listed.reduce((left, name) => left.replaceAll(name, ""), html.replace(/<bdi[^>]*>[\s\S]*?<\/bdi>/g, "").replace(/<[^>]+lang="en"[^>]*>[\s\S]*?<\/(?:p|a)>/g, "").replace(/<[^>]+>/g, " "));
     expect((text.match(/[A-Za-z]{3,}/g) ?? []).filter((word) => !["data", "dubai"].includes(word))).toEqual([]);
+  });
+});
+
+describe("a minimum price", () => {
+  const priced = (slug: string, all: number[], more: Partial<FindHome> = {}, about: Partial<FindPlace> = {}) => {
+    const sorted = [...all].sort((a, b) => a - b);
+    return { place: place(slug, { ready: { count: all.length, median: sorted[Math.floor(all.length / 2)]!, size: 700, points: spreadOf(all) }, ...more }, about), prices: { [slug]: { [id]: [packPrices(countPrices(all)), 0] } } as FindPrices };
+  };
+  const many = (price: number, count: number) => Array.from({ length: count }, () => price);
+  const run = (areas: ReturnType<typeof priced>[], more: Partial<Wish>) => {
+    const prices = Object.assign({}, ...areas.map((area) => area.prices)) as FindPrices, places = areas.map((area) => area.place);
+    return { matches: findMatches(places, wish(more), prices), few: findFew(places, wish(more), prices) };
+  };
+
+  it("finds an area by its sales in the range, not by its usual price", () => {
+    const { matches, few } = run([priced("mixed", [...many(500_000, 60), ...many(2_000_000, 5), ...many(3_000_000, 5)]), priced("cheap", many(500_000, 60)), priced("nine", [...many(500_000, 60), ...many(2_000_000, 9)])], { from: 2_000_000, budget: 3_000_000 });
+    // Both ends count. Nine sales are too few for a price, and none isn't listed at all.
+    expect(matches.map((match) => [match.place.slug, match.within, match.range])).toEqual([["mixed", 10, { count: 10, median: 2_500_000, low: 2_000_000, high: 3_000_000 }]]);
+    expect(few.map((match) => [match.place.slug, match.within, match.range])).toEqual([["nine", 9, null]]);
+  });
+
+  it("changes nothing when it's empty", () => {
+    const { matches, few } = run([priced("a", many(500_000, 60)), priced("b", many(2_000_000, 60))], { from: null });
+    expect(matches.map((match) => [match.place.slug, match.range])).toEqual([["a", null]]);
+    expect(few).toEqual([]);
+  });
+
+  it("never reaches a search for rents", () => {
+    const rents = place("a", { rent: side(90_000) });
+    expect(findMatches([rents], wish({ goal: "rent", from: 5_000_000, budget: 100_000 }), null).map((match) => match.range)).toEqual([null]);
+    expect(readFindAddress(`#goal=rent&home=${id}&min=50000&budget=100000`, [rents]).from).toBeNull();
+  });
+
+  it("sorts by the usual price in the range", () => {
+    const { matches } = run([priced("high", [...many(100_000, 90), ...many(2_900_000, 10)]), priced("low", [...many(9_000_000, 90), ...many(2_100_000, 10)])], { from: 2_000_000, budget: 3_000_000, order: "price" });
+    expect(matches.map((match) => match.place.slug)).toEqual(["low", "high"]);
+  });
+
+  it("warns about few sales, and says what they include", () => {
+    const { matches } = run([priced("a", [...many(500_000, 60), ...many(2_000_000, 12)])], { from: 2_000_000, budget: 3_000_000 });
+    const { reasons, cautions } = explain(matches[0]!, "live", null);
+    expect(reasons[0]).toBe("Sold in your price range: 12 of 72 sales.");
+    expect(cautions).toEqual(["Based on only 12 sales, so the figures could shift."]);
+  });
+
+  it("is in the address, and old links still open", () => {
+    const areas = [place("a", { ready: side(900_000), yield: 6, rent: side(60_000) })];
+    expect(readFindAddress(`#goal=let&home=${id}&min=10M&budget=15M&sort=income`, areas)).toMatchObject({ from: 10_000_000, budget: 15_000_000, order: "income" });
+    expect(readFindAddress(`#goal=live&home=${id}&budget=1200000&sort=price`, areas)).toMatchObject({ from: null, budget: 1_200_000, order: "price" });
+    // The most to pay starts above a least given on its own.
+    expect(readFindAddress(`#goal=live&home=${id}&min=10000000`, areas).budget).toBe(15_000_000);
+    expect(startingMost(1_000_000, 500_000)).toBe(1_000_000);
+  });
+
+  it("puts villas together only for living in", () => {
+    const areas = ["a", "b", "c", "d", "e"].map((slug) => { const { place: own } = priced(slug, many(2_000_000, 30)); return { ...own, homes: own.homes.map((home) => ({ ...home, id: ANY_VILLA, home: "villas, any bedrooms" })) }; });
+    expect(homesFor(areas, { goal: "live", status: "ready" }).map((home) => home.id)).toEqual([ANY_VILLA]);
+    for (const goal of ["let", "rent"] as const) expect(homesFor(areas, { goal, status: "ready" })).toEqual([]);
   });
 });

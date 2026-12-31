@@ -17,14 +17,18 @@ export function loadBuildingFits(): Promise<FitBuilding[]> {
 }
 
 const inArea = (buildings: FitBuilding[], area: string) => (area ? buildings.filter(({ areas }) => areas.some(({ slug }) => slug === area)) : buildings);
-const fitWish = ({ goal, home, status, budget, order }: Wish): FitWish => ({ home, status, from: null, to: budget, order, needsYield: goal === "let" });
+const fitWish = ({ goal, home, status, budget, from, order }: Wish): FitWish => ({ home, status, from: from ?? null, to: budget, order: order === "income" ? "yield" : order, needsYield: goal === "let" });
 
-/** Buildings whose usual price for this home is within the budget. `area` is a page's address, or "" for all of Dubai. */
-export const findBuildings = (buildings: FitBuilding[], wish: Wish, area: string): FitMatch[] => matchBuildings(inArea(buildings, area), fitWish(wish));
+/** Buildings whose usual price for this home is within the budget, or with a least to pay, those with enough sales in the range. `area` is a page's address, or "" for all of Dubai. */
+export const findBuildings = (buildings: FitBuilding[], wish: Wish, area: string): FitMatch[] => matchBuildings(inArea(buildings, area), fitWish(wish)).filter((match) => (wish.from ?? null) === null || match.range !== null);
+
+/** Buildings with some sales in the price range, but too few for figures. */
+export const fewInBuildings = (buildings: FitBuilding[], wish: Wish, area: string): FitMatch[] =>
+  ((wish.from ?? null) === null ? [] : matchBuildings(inArea(buildings, area), { ...fitWish(wish), order: "choice" }).filter((match) => match.range === null));
 
 /** The lowest usual price for this home in the area, rounded up. Null when no building there has enough sales of it. */
 export function lowestInBuildings(buildings: FitBuilding[], wish: Wish, area: string): number | null {
-  const [first] = lowestPriced(inArea(buildings, area), fitWish(wish));
+  const [first] = lowestPriced(inArea(buildings, area), fitWish({ ...wish, from: null }));
   return first ? Math.ceil(first.side.median / PRICE_STEP) * PRICE_STEP : null;
 }
 

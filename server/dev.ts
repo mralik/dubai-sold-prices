@@ -6,7 +6,7 @@ import app from "./app";
 import { areaData } from "./areaData";
 import { buildingData } from "./buildingData";
 import { compareData } from "./compareAreas";
-import { findData } from "./findArea";
+import { findData, findPrices } from "./findArea";
 import { buildingNames } from "./buildingNames";
 import { packedFits } from "./buildingFitData";
 import { suggestions } from "./suggestions";
@@ -41,6 +41,7 @@ app.get("/api/buildings/:slug?", async (c) => {
 app.get("/api/rent-or-buy", async (c) => c.json(await rentBuyData(c.req.query("lang") === "ar" ? "ar" : "en")));
 
 app.get("/api/sales", async (c) => c.json(await salesData(c.req.query("lang") === "ar" ? "ar" : "en")));
+app.get("/find-prices.json", async (c) => c.json(await findPrices()));
 app.get("/building-fits.json", async (c) => c.json(await packedFits()));
 app.get("/suggestions.json", async (c) => c.json(await suggestions()));
 app.get("/building-names.json", async (c) => c.json(await buildingNames()));

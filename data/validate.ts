@@ -462,6 +462,39 @@ async function main() {
   const wrongQuarters = leftOver.filter((row) => Math.abs(Number(row.gap)) > 0.001 || Number(row.n) !== Number(row.sales));
   if (leftOver.length !== priceQuarters.length || !leftOver.length || wrongQuarters.length) throw new Error(`Price trend validation failed: ${leftOver.length} of ${priceQuarters.length} quarters found. Different: ${JSON.stringify(wrongQuarters.slice(0, 3))}. Run npm run data:market.`);
   console.log(`Price trend: ${leftOver.length} quarters fit the sales, with at most ${(Math.max(...leftOver.map((row) => Math.abs(Number(row.gap)))) * 100).toFixed(2)}% left over.`);
+  // The area finder with a minimum price: every area, home and price range, counted again in SQL.
+  const { findData, findPrices } = await import("../server/findArea");
+  const { getAreaPages } = await import("../server/areaPages");
+  const { COMMUNITIES } = await import("../server/communities");
+  const { slugFor } = await import("../server/slug");
+  const { ANY_VILLA, figuresBetween, salesBetween, unpackPrices } = await import("../server/buildingFitRows");
+  const RANGES = [[500_000, 1_000_000], [1_000_000, 2_000_000], [2_000_000, 3_000_000], [5_000_000, 10_000_000], [10_000_000, 15_000_000]] as const;
+  const inList = (values: string[]) => ["", ...values].map(sqlString).join(", ");
+  const ranged = await withDuckDb((db) => rows(db, `WITH s AS (SELECT * FROM ${counted(file)}),
+      placed AS (SELECT 'area:' || area_name_en AS place, * FROM s ${COMMUNITIES.map((item) => `UNION ALL SELECT ${sqlString(`community:${item.name}`)}, * FROM s WHERE (master_project IN (${inList(item.values)}) AND master_project <> '') OR (project_name IN (${inList(item.projects ?? [])}) AND project_name <> '')`).join(" ")}),
+      homes AS (SELECT place, property_type || '-' || rooms AS home, registration, price_aed FROM placed UNION ALL SELECT place, '${ANY_VILLA}', registration, price_aed FROM placed WHERE property_type = 'villa'),
+      ranges(low, high) AS (VALUES ${RANGES.map(([low, high]) => `(${low}, ${high})`).join(", ")})
+    SELECT place, home, registration, low, count(*)::INT AS total, count(*) FILTER (WHERE price_aed BETWEEN low AND high)::INT AS n,
+      median(price_aed) FILTER (WHERE price_aed BETWEEN low AND high) AS mid, quantile_cont(price_aed, 0.25) FILTER (WHERE price_aed BETWEEN low AND high) AS q1, quantile_cont(price_aed, 0.75) FILTER (WHERE price_aed BETWEEN low AND high) AS q3
+    FROM homes, ranges GROUP BY ALL HAVING count(*) >= 20`));
+  const slugs = new Map((await getAreaPages()).map((page) => [`${page.kind}:${page.place}`, page.slug]));
+  const { find: found } = await findData("en"), exact = await findPrices();
+  const expected = new Map(ranged.map((row) => [`${slugs.get(String(row.place)) ?? slugFor(String(row.place).replace(/^\w+:/, ""))}|${row.home}|${row.registration}|${row.low}`, row]));
+  let recounted = 0;
+  for (const area of found) for (const home of area.homes) for (const [index, registration] of (["ready", "off-plan"] as const).entries()) {
+    const side = index ? home.offPlan : home.ready, packed = exact[area.slug]?.[home.id]?.[index];
+    if (Boolean(side) !== Boolean(packed)) throw new Error(`Finder validation failed: ${area.name}, ${home.id}, ${registration} has prices or figures, not both.`);
+    if (!side || !packed) continue;
+    for (const [low, high] of RANGES) {
+      const row = expected.get(`${area.slug}|${home.id}|${registration}|${low}`);
+      const own = unpackPrices(packed), n = salesBetween(own, low, high), range = figuresBetween(own, low, high);
+      const same = (value: number, sql: unknown) => Math.abs(value - Number(sql)) <= 0.5;
+      if (Number(row?.total) !== side.count || Number(row?.n) !== n || (range && !(same(range.median, row?.mid) && same(range.low, row?.q1) && same(range.high, row?.q3)))) throw new Error(`Finder validation failed: ${area.name}, ${home.id}, ${registration}, from ${low}: ${JSON.stringify({ total: side.count, n, range })}, SQL says ${JSON.stringify(row)}.`);
+      recounted++;
+    }
+  }
+  if (!recounted) throw new Error("Finder validation failed: nothing to count.");
+  console.log(`Area finder: ${recounted.toLocaleString("en")} counts in price ranges match SQL, with their medians and middle halves.`);
   console.table(comparisons);
   console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, homes on the way in " + unfinished.length + " areas, upcoming completions by year, construction progress of " + progressChecked + " projects, service charges of " + chargesChecked + " buildings, homes in " + homesChecked + " buildings, " + historyChecked + ", and " + rentsChecked + ".");
 }

@@ -40,6 +40,21 @@ function RowContent({ budget, row, rank, showYield }: { budget: Budget; row: Row
   );
 }
 
+/** The finder, opened with the home and prices of a list. Null when the question left out something it needs. */
+function finderLink({ plan }: AskResult, budget: Budget): string | null {
+  const ofBuildings = budget.unit === "building";
+  if (budget.of === "rent" || budget.budget === null || (!ofBuildings && budget.scope !== "city")) return null;
+  const { rooms } = plan;
+  // "A 1-bed" on its own means an apartment. A larger home could be either.
+  const type = plan.propertyType !== "any" ? plan.propertyType : rooms === "studio" || rooms === "1" ? "apartment" : null;
+  // Only villas can be found without their bedrooms.
+  if (!type || (rooms === "any" && (ofBuildings || type !== "villa"))) return null;
+  return `${findPath(getLanguage())}#${new URLSearchParams({
+    goal: "live", home: `${type}-${rooms}`, ...(budget.from === null ? {} : { min: String(budget.from) }), budget: String(budget.budget),
+    ...(plan.registration === "off-plan" ? { prices: "off-plan" } : {}), ...(ofBuildings ? { show: "buildings", ...(budget.area ? { area: budget.area } : {}) } : {}),
+  })}`;
+}
+
 /** The areas where most past sales fit a budget, or the share that fits in the places asked about. */
 export function BudgetCard({ result, onAsk }: { result: AskResult; onAsk: (question: string) => void }) {
   const { budget } = result;
@@ -49,6 +64,7 @@ export function BudgetCard({ result, onAsk }: { result: AskResult; onAsk: (quest
   const isRent = budget.of === "rent";
   const ofBuildings = budget.unit === "building";
   const isBudget = budget.from === null && !isRent;
+  const finder = finderLink(result, budget);
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="budget-heading">
       <h2 id="budget-heading" className="flex items-center gap-2 section-title">
@@ -78,9 +94,9 @@ export function BudgetCard({ result, onAsk }: { result: AskResult; onAsk: (quest
           <Gauge className="size-4 shrink-0" aria-hidden /> {t("Compare {price} with similar sales here", { price: budgetPrice(budget.budget!) })}
         </button>
       )}
-      {ofBuildings && isBudget && (
-        <a href={`${findPath(getLanguage())}#${new URLSearchParams({ goal: "live", home: `${result.plan.propertyType}-${result.plan.rooms}`, budget: String(budget.budget), ...(result.plan.registration === "off-plan" ? { prices: "off-plan" } : {}), show: "buildings", ...(budget.area ? { area: budget.area } : {}) })}`} className="focus-ring mt-3 inline-flex items-center gap-2 rounded-xl border border-line/10 bg-line/[0.03] px-4 py-2 text-start text-sm font-medium text-gulf-300 hover:border-gulf-400/40">
-          <Building2 className="size-4 shrink-0" aria-hidden /> {t("Sort these buildings by price or size")}
+      {finder && (
+        <a href={finder} className="focus-ring mt-3 inline-flex items-center gap-2 rounded-xl border border-line/10 bg-line/[0.03] px-4 py-2 text-start text-sm font-medium text-gulf-300 hover:border-gulf-400/40">
+          <Building2 className="size-4 shrink-0" aria-hidden /> {ofBuildings ? t("Sort these buildings by price or size") : t("Open the area finder with this home and price")}
         </a>
       )}
       <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">

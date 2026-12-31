@@ -80,3 +80,51 @@ test("offers to try again when the buildings don't load", async ({ page }) => {
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText(/^Buildings that fit: /)).toBeVisible();
 });
+
+test("finds areas between two prices, loading the prices only then", async ({ page }) => {
+  const loaded: string[] = [];
+  page.on("request", (request) => { if (request.url().endsWith("/find-prices.json")) loaded.push(request.url()); });
+  await page.goto("/find#goal=live&home=apartment-1&budget=5000000&sort=choice");
+  await expect(page.getByText(/^Areas that fit: [1-9]/)).toBeVisible();
+  expect(loaded).toEqual([]);
+  await page.getByLabel("Minimum price (optional)").fill("500K");
+  await expect(page.getByText(/^Sold in your price range: /).first()).toBeVisible();
+  await expect(page).toHaveURL(/min=500000/);
+  await page.reload();
+  await expect(page.getByText(/^Sold in your price range: /).first()).toBeVisible();
+  // A minimum above the maximum shows an error, and no old results.
+  await page.getByLabel("Minimum price (optional)").fill("6M");
+  await expect(page.getByText("The minimum is higher than the maximum.")).toBeVisible();
+  await expect(page.getByLabel("Minimum price (optional)")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("ol h3")).toHaveCount(0);
+  // Purchase prices never carry over to rents.
+  await page.getByRole("button", { name: "Rent a home" }).click();
+  await expect(page.getByLabel("Minimum price (optional)")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/min=/);
+});
+
+test("says so when the prices don't load, and tries again", async ({ page }) => {
+  await page.route("**/find-prices.json", (route) => route.abort(), { times: 1 });
+  await page.goto("/find#goal=live&home=apartment-1&min=500000&budget=5000000");
+  await expect(page.getByText("The prices didn't load.")).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText(/^Areas that fit: [1-9]/)).toBeVisible();
+});
+
+test("offers a way on when nothing is in the range", async ({ page }) => {
+  await page.goto("/find#goal=live&home=apartment-1&min=900000000&budget=950000000");
+  await expect(page.getByText(/^The records show no sales/)).toBeVisible();
+  await page.getByRole("button", { name: "Remove the minimum" }).click();
+  await expect(page.getByText(/^Areas that fit: [1-9]/)).toBeVisible();
+});
+
+test("a price range fits the narrowest phones, in both languages", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const path of ["/find", "/ar/find"]) for (const show of ["areas", "buildings"]) {
+    await page.goto(`${path}?${show}#goal=live&home=apartment-1&min=1010000&budget=1990000&show=${show}`);
+    await expect(page.locator("ol h3").first()).toBeVisible();
+    // Too wide on the left isn't a scrollbar in Arabic, so the cards themselves are measured.
+    const outside = await page.locator("ol > li").evaluateAll((cards) => cards.filter((card) => { const { left, right } = card.getBoundingClientRect(); return left < 0 || right > window.innerWidth; }).length);
+    expect(outside).toBe(0);
+  }
+});

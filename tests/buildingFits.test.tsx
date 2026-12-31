@@ -10,7 +10,7 @@ import { BuildingMatches } from "../web/src/components/BuildingMatches";
 import { BudgetCard } from "../web/src/components/BudgetCard";
 import { buildingHomes, readFindAddress } from "../web/src/components/FindView";
 import type { Wish } from "../web/src/findArea";
-import { areasWithBuildings, findBuildings, lowestInBuildings } from "../web/src/findBuildings";
+import { areasWithBuildings, fewInBuildings, findBuildings, lowestInBuildings } from "../web/src/findBuildings";
 import { setLanguage } from "../web/src/language";
 
 afterEach(() => setLanguage("en"));
@@ -105,6 +105,24 @@ describe("finding buildings", () => {
     setLanguage("ar");
     const html = renderToStaticMarkup(<BuildingMatches buildings={fits} failed={false} wish={wish({ budget: 50_000_000 })} area="" homeName="" invalid={false} onRetry={() => {}} onBudget={() => {}} />);
     expect(html.replace(/<bdi>.*?<\/bdi>/g, "").replace(/<[^>]*>/g, " ")).not.toMatch(/[A-Za-z]{2,}/);
+  });
+});
+
+describe("a minimum price", () => {
+  const many = (price: number, count: number) => Array.from({ length: count }, () => price);
+  const list = [building("mixed", [...many(500_000, 40), ...many(2_000_000, 10)]), building("cheap", many(500_000, 40)), building("nine", [...many(500_000, 40), ...many(3_000_000, 9)])];
+  it("needs 10 sales in the range, whatever the usual price is", () => {
+    const chosen = wish({ from: 2_000_000, budget: 3_000_000 });
+    expect(findBuildings(list, chosen, "").map((match) => [match.building.slug, match.range?.median])).toEqual([["mixed", 2_000_000]]);
+    expect(fewInBuildings(list, chosen, "").map((match) => [match.building.slug, match.within])).toEqual([["nine", 9]]);
+    expect(fewInBuildings(list, wish({ from: null }), "")).toEqual([]);
+  });
+
+  it("is kept in the link from a search answer", async () => {
+    const link = async (question: string) => { const result = await ask(question); return renderToStaticMarkup(<BudgetCard result={result} onAsk={() => {}} />).match(/href="([^"]*find#[^"]*)"/)?.[1]?.replaceAll("&amp;", "&") ?? null; };
+    expect(await link("Which buildings in Dubai Marina have 1-beds between 1M and 3M?")).toContain("home=apartment-1&min=1000000&budget=3000000&show=buildings");
+    expect(await link("Where can I buy a 1-bed under AED 2M?")).toContain("/find#goal=live&home=apartment-1&budget=2000000");
+    expect(await link("Where can I rent a 1-bed under AED 90,000 a year?")).toBeNull();
   });
 });
 

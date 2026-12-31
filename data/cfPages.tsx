@@ -14,7 +14,7 @@ import { MAP_SLUG, pointFor } from "../server/areaMap";
 import { aboutData, legalData } from "../server/aboutData";
 import { getAreaPages } from "../server/areaPages";
 import { compareData } from "../server/compareAreas";
-import { findData } from "../server/findArea";
+import { findData, findPrices } from "../server/findArea";
 import type { AskResult } from "../server/ask";
 import { READY_ANSWERS } from "../web/src/api";
 import { buildingNames } from "../server/buildingNames";
@@ -155,6 +155,8 @@ console.log(`Wrote ${offered.rows.length} names for the search box's suggestions
 const fits = await packedFits();
 writeFileSync(new URL("building-fits.json", dist), JSON.stringify(fits));
 console.log(`Wrote the prices of ${fits.rows.length} buildings for the page that finds them by budget.`);
+// Every price in each area, for a search with a minimum price.
+writeFileSync(new URL("find-prices.json", dist), JSON.stringify(await findPrices()));
 // The home page shows the newest month, so its date is the data's.
 const homeDate = datePage(datesBefore, dates, "/", await pageMeta(), today);
 const addresses = [{ en: "/", ar: "/ar", date: homeDate }, ...sets.flatMap(({ slugs: names, path }) => names.map((slug) => {

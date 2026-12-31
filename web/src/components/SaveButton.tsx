@@ -5,7 +5,7 @@ import { getLanguage, t } from "../language";
 import { setSaved, useSaved, type SavedKind } from "../saved";
 
 /** The same, as an icon on a result of the finder. It saves the place for the home searched for, so it isn't pressed for a place saved for another one, or for the other of ready and off-plan. */
-export function SaveIcon({ kind, slug, name, home, offPlan }: { kind: SavedKind; slug: string; name: string; home: string; offPlan: boolean }) {
+export function SaveIcon({ kind, slug, name, home, offPlan }: { kind: SavedKind; slug: string; name: string; home: string | null; offPlan: boolean }) {
   const saved = useSaved()[kind].some((item) => item.slug === slug && item.home === home && item.offPlan === offPlan);
   const [failed, setFailed] = useState(false);
   return (
