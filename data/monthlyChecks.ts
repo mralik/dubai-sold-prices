@@ -16,6 +16,7 @@ import { addMonths } from "../server/plan";
 import { COMMERCIAL_KINDS } from "../server/commercial";
 import type { CommercialReport } from "./commercialImporter";
 import { rows, sqlString, withDuckDb } from "./duckdb";
+import { RENTS_FROM } from "./rentImporter";
 import { newestBuildingsFile, newestChargesFile, newestProjectsFile, newestUnitsGlob } from "./rawFiles";
 
 export interface Finding { level: "stop" | "warn" | "info"; text: string }
@@ -98,6 +99,12 @@ export async function compareWithLive(live: string, next: string, places: string
     const empty = monthsFrom(after.from, after.to).filter((month) => !found.has(month));
     if (empty.length) add("stop", `There isn't a single home sale in ${empty.join(", ")}. Part of the export is probably missing.`);
 
+    if (existsSync(join(next, "sales.history.parquet.meta.json"))) {
+      const history = json<{ from: string; to: string; keptByMonth: Record<string, number> }>(next, "sales.history.parquet.meta.json");
+      const gaps = monthsFrom(history.from, history.to).filter((month) => !history.keptByMonth[month]);
+      if (gaps.length) add("stop", `The yearly prices have no sales in ${gaps.join(", ")}. Part of the export is probably missing.`);
+    }
+
     // Each new month against the usual month in the live data.
     const byMonth = (source: string, where: string) => `SELECT substr(instance_date::VARCHAR, 1, 7) AS month, count(*) AS sales, median(price_per_sqft)::DOUBLE AS psf, avg((registration = 'off-plan')::INT) AS off_plan FROM ${source} WHERE ${where} GROUP BY 1`;
     const [usual] = await rows(db, `SELECT median(sales) AS sales, median(psf) AS psf, median(off_plan) AS off_plan FROM (${byMonth(old, "true")})`);
@@ -137,6 +144,12 @@ export async function compareWithLive(live: string, next: string, places: string
       add(rentSize < 0.995 ? "stop" : "info", `The rent export has ${n(newRents.total)} rows (${change(rentSize)}).${rentSize < 0.995 ? " It should only grow, so a file is probably missing or cut short." : ""}`);
       if (newRents.to < oldRents.to) add("stop", `The new rents end in ${newRents.to}, before the live rents (${oldRents.to}).`);
       else if (newRents.to < after.to) add("warn", `Rents end in ${newRents.to} but sales end in ${after.to}. Download the newest rent export too, or publish with older rents.`);
+      const rentMonths = await rows(db, `SELECT DISTINCT kind, substr(start_date, 1, 7) AS month FROM ${table(next, "rents.parquet")}`);
+      for (const kind of ["new", "renewed"]) {
+        const found = new Set(rentMonths.filter((row) => row.kind === kind).map((row) => String(row.month)));
+        const none = monthsFrom(`${RENTS_FROM}-01`, newRents.to).filter((month) => !found.has(month));
+        if (none.length) add("stop", `There isn't a single ${kind} rent contract in ${none.join(", ")}. Part of the export is probably missing.`);
+      }
       const rentMonth = (dir: string, where: string) => `SELECT substr(start_date, 1, 7) AS month, kind, count(*) AS contracts, median(rent) AS rent FROM ${table(dir, "rents.parquet")} WHERE ${where} GROUP BY 1, 2`;
       const usualRents = await rows(db, `SELECT kind, median(contracts) AS contracts, median(rent) AS rent FROM (${rentMonth(live, `substr(start_date, 1, 7) > '${Number(oldRents.to.slice(0, 4)) - 1}${oldRents.to.slice(4)}'`)}) GROUP BY 1`);
       for (const month of await rows(db, `${rentMonth(next, `substr(start_date, 1, 7) > '${oldRents.to}'`)} ORDER BY 1, 2`)) {

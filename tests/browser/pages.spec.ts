@@ -39,6 +39,24 @@ for (const language of ["en", "ar"] as const) for (const path of PATHS) {
   });
 }
 
+for (const path of ["/sales", "/commercial/sales"]) for (const language of ["", "/ar"]) test(`${language}${path} keeps its filters when a box is left as it was`, async ({ page }) => {
+  await page.goto(`${language}${path}#price-from=500000&price-to=3000000&size-from=300&size-to=5000`);
+  const status = page.locator("#sales-heading [role=status]"), boxes = page.locator("main details input");
+  await expect(status).toContainText(/\d/);
+  await expect(boxes).toHaveCount(4);
+  const [before, url] = [await status.innerText(), page.url()];
+  const values = await boxes.evaluateAll((all) => all.map((box) => (box as HTMLInputElement).value));
+  expect(values).toEqual(["500,000", "3,000,000", "300", "5,000"]);
+  for (let i = 0; i < 4; i++) { await boxes.nth(i).click(); await page.locator("h1").click(); }
+  // By keyboard too, and with Enter.
+  await boxes.first().focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+  await boxes.nth(1).press("Enter");
+  expect(await boxes.evaluateAll((all) => all.map((box) => (box as HTMLInputElement).value))).toEqual(values);
+  await expect(status).toHaveText(before);
+  expect(page.url()).toBe(url);
+});
+
 for (const path of ["/sales", "/commercial/sales"]) test(`${path} shows no figures while an amount can't be read`, async ({ page }) => {
   await page.goto(path);
   const status = page.locator("#sales-heading [role=status]"), rows = page.locator("section[aria-labelledby=sales-heading] li"), box = page.getByLabel("Highest price (AED)");

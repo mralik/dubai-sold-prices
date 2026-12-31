@@ -15,12 +15,13 @@ interface Month { from: string; to: string; sales?: string; rents?: string; rent
 async function folder(name: string, month: Month): Promise<string> {
   const dir = join(root, name);
   mkdirSync(dir);
-  const months = "(SELECT strftime(m, '%Y-%m') AS month FROM generate_series(DATE '2025-01-01', DATE '2027-12-01', INTERVAL 1 MONTH) t(m))";
-  const cross = (to: string) => `FROM ${months}, (VALUES ('Alpha'), ('Beta'), ('Gamma')) a(area), range(40) r(i) WHERE month BETWEEN '${month.from}' AND '${to}'`;
+  const months = "(SELECT strftime(m, '%Y-%m') AS month FROM generate_series(DATE '2013-01-01', DATE '2027-12-01', INTERVAL 1 MONTH) t(m))";
+  // Rents go back to 2013, whatever the sales cover.
+  const cross = (to: string, from = month.from) => `FROM ${months}, (VALUES ('Alpha'), ('Beta'), ('Gamma')) a(area), range(40) r(i) WHERE month BETWEEN '${from}' AND '${to}'`;
   await withDuckDb(async (db) => {
     await db.run(`COPY (${month.sales ?? "SELECT * FROM base"}) TO ${sqlString(join(dir, "sales.parquet"))} (FORMAT PARQUET)`.replace("(", `(WITH base AS (SELECT month || area || i AS transaction_id, month || '-10' AS instance_date, area AS area_name_en, 'Master' AS master_project, 'Project' AS project_name,
         'apartment' AS property_type, '1' AS rooms, CASE WHEN i % 2 = 0 THEN 'ready' ELSE 'off-plan' END AS registration, 700.0 AS size_sqft, 1000000 + i * 1000 AS price_aed, (1000000 + i * 1000) / 700.0 AS price_per_sqft ${cross(month.to)}) `));
-    if (!month.noRents) await db.run(`COPY (WITH base AS (SELECT month || '-05' AS start_date, CASE WHEN i % 2 = 0 THEN 'new' ELSE 'renewed' END AS kind, 70000.0 + i AS rent ${cross(month.rentsTo ?? month.to)}) ${month.rents ?? "SELECT * FROM base"}) TO ${sqlString(join(dir, "rents.parquet"))} (FORMAT PARQUET)`);
+    if (!month.noRents) await db.run(`COPY (WITH base AS (SELECT month || '-05' AS start_date, CASE WHEN i % 2 = 0 THEN 'new' ELSE 'renewed' END AS kind, 70000.0 + i AS rent ${cross(month.rentsTo ?? month.to, "2013-01")}) ${month.rents ?? "SELECT * FROM base"}) TO ${sqlString(join(dir, "rents.parquet"))} (FORMAT PARQUET)`);
   });
   const save = (file: string, data: unknown) => writeFileSync(join(dir, file), JSON.stringify(data));
   save("sales.parquet.meta.json", { from: month.from, to: month.to, kept: 1440, dropped: { not_sale: (month.exportRows ?? 10_000) - 1440 }, areas: month.areas ?? ["Alpha", "Beta", "Gamma"] });
@@ -48,6 +49,33 @@ describe("a month with no home sales", () => {
   it("stops the update", async () => {
     expect((await problems({ sales: "SELECT * FROM base WHERE month(instance_date::DATE) <> 3" })).stop).toContain("There isn't a single home sale in 2026-03.");
     expect((await problems({})).stop).not.toContain("single home sale");
+  });
+});
+
+describe("a month with no rents", () => {
+  const without = (where: string) => problems({ rents: `SELECT * FROM base WHERE NOT (${where})` });
+  it("stops the update, for new and renewed contracts apart", async () => {
+    const both = (await without("start_date LIKE '2026-11%'")).stop;
+    expect(both).toContain("There isn't a single new rent contract in 2026-11.");
+    expect(both).toContain("There isn't a single renewed rent contract in 2026-11.");
+    const one = (await without("start_date LIKE '2026-03%' AND kind = 'renewed'")).stop;
+    expect(one).toContain("single renewed rent contract in 2026-03.");
+    expect(one).not.toContain("single new rent");
+    // The yearly rents use the older years.
+    expect((await without("start_date LIKE '2013-01%' OR start_date LIKE '2019-06%'")).stop).toContain("single new rent contract in 2013-01, 2019-06.");
+  });
+  it("doesn't expect months after the rents end", async () => expect((await problems({ rentsTo: "2026-10" })).stop).toBe(""));
+});
+
+describe("a gap in the yearly prices", () => {
+  it("stops the update", async () => {
+    const check = async (keptByMonth: Record<string, number>) => {
+      const dir = await folder(`history-${made++}`, next);
+      writeFileSync(join(dir, "sales.history.parquet.meta.json"), JSON.stringify({ from: "2026-09", to: "2026-11", keptByMonth }));
+      return (await compareWithLive(live, dir)).filter(({ level }) => level === "stop").map(({ text }) => text).join();
+    };
+    expect(await check({ "2026-09": 5, "2026-10": 5, "2026-11": 5 })).toBe("");
+    expect(await check({ "2026-09": 5, "2026-11": 5 })).toContain("no sales in 2026-10.");
   });
 });
 

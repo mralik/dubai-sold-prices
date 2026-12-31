@@ -53,7 +53,12 @@ export function Amount({ label, value, placeholder, read, error, onChange, onLea
           const next = read(text);
           if (next !== null || text.trim() === "") onChange(next);
         }}
-        onBlur={() => { if (typed !== null && (typed.trim() === "" || read(typed) !== null)) setTyped(null); else { setLeft(true); onChange(null); } onLeave(); }}
+        onBlur={() => {
+          // Nothing typed: the filter stays as it was.
+          if (typed !== null && (typed.trim() === "" || read(typed) !== null)) setTyped(null);
+          else if (typed !== null) { setLeft(true); onChange(null); }
+          onLeave();
+        }}
         onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
         className={`${FIELD} mt-1 ${wrong ? "border-red-400" : "border-line/10"}`} />
       {wrong && <span role="alert" className="mt-1 block text-xs text-ink-300">{error}</span>}

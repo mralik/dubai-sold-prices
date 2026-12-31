@@ -28,13 +28,14 @@ Records that can't be used at all (no date, price or size, or a repeated number)
 
 ## Which registrations count as a sale
 
-Every record in the official "Sales" group is counted, as for homes. The group holds several procedures. DLD publishes no definitions, so these names are translated from the Arabic, and nothing is left out because of its name alone.
+Every kind of record in the official "Sales" group counts, as for homes. Only the rules above leave a sale out. The group holds several procedures. DLD publishes no definitions, so these names are translated from the Arabic, and nothing is left out because of its name alone.
 
 | Procedure in the English files | Arabic name | In words | How common |
 |---|---|---|---|
 | Sell - Pre registration | بيع - تسجيل مبدئي | Off-plan sale | Nearly all off-plan sales |
 | Sell | بيع | Sale | Most ready sales |
 | Sell Development, Development Registration | بيع حق منفعة، تسجيل حق منفعة | A right to use the unit for a period (usufruct), not full ownership | A few in a hundred ready offices, fewer shops |
+| Development Registration Pre-Registration | تسجيل حق منفعة - تسجيل مبدئي | The same right to use a unit, bought off-plan | One office in the 12 months to November 2026 |
 | Delayed Sell | بيع مبدئي | Initial sale | About 1 in 8 ready shops, few offices |
 | Sale On Payment Plan | بيع مقيد بسنوات الدفع | Sale tied to a payment period | Few |
 | Lease to Own Registration | تسجيل إيجارة تنتهي بالتملك | A bank's lease that ends in ownership | Few |
@@ -43,7 +44,9 @@ What this does to the figures, checked in December 2026:
 
 - **Rights of use** are nearly all in Dubai Silicon Oasis and Dubai Investment Park 1, where they are the normal way to buy. In the towers that have both, they sold at much the same price per sq ft as the other sales. Without them, the median for ready offices in all of Dubai would be about 4% higher, because those two areas cost less than most. No area with a page would move by more than 1%.
 - **The rest** can move a small area. Ready offices in Al Thanyah First (Barsha Heights) would be about 5% higher without five payment-plan sales in one tower, and ready shops in Al Merkadh about 5% lower without 30 initial sales, which are in newer buildings.
-- Those are real differences between buildings, so leaving these sales out would hide part of the market. The counts are in `data/processed/commercial.report.json` after each import.
+- Those are real differences between buildings, so leaving these sales out would hide part of the market.
+
+The number for each procedure is under `procedures` in `data/processed/commercial.report.json` after each import. Those numbers include the sales left out by the rules above (73 of 6,887 in the 12 months to November 2026), so they add up to slightly more than the counts on the pages.
 
 ## When a place has a page
 
