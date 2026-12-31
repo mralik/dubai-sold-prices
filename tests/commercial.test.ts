@@ -102,14 +102,23 @@ describe("reading the official export", () => {
   it("notices a month with no sales at all, and one with only offices or only shops", async () => {
     const months = ["2025-12", ...Array.from({ length: 11 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`)];
     const all = (skip: (month: string, kind: string) => boolean) => months.flatMap((month) => ["Office", "Shop"].filter((kind) => !skip(month, kind)).map((kind) => line(`${month}-${kind}`, { instance_date: `${month}-10`, property_sub_type_en: kind })));
-    expect(emptyMonths((await read("full.csv", all(() => false))).report)).toEqual([]);
-    const { report } = await read("gap.csv", all((month, kind) => month === "2026-03" || (month === "2026-07" && kind === "Shop")));
+    const gaps = (sales: CommercialSale[]) => emptyMonths(sales, "2025-12", "2026-11");
+    expect(gaps((await read("full.csv", all(() => false))).sales)).toEqual([]);
+    const { report, sales } = await read("gap.csv", all((month, kind) => month === "2026-03" || (month === "2026-07" && kind === "Shop")));
     expect(Object.keys(report.byMonth)).toEqual(months);
     expect(report.byMonth["2026-03"]).toEqual({ office: 0, shop: 0 });
-    expect(emptyMonths(report)).toEqual(["2026-03 (offices and shops)", "2026-07 (shops)"]);
+    expect(gaps(sales)).toEqual(["2026-03 (offices and shops)", "2026-07 (shops)"]);
     expect(report.warnings.join("\n")).toContain("2026-03 (0)");
     // The first and the last month count too.
-    expect(emptyMonths((await read("ends.csv", all((month) => month === "2025-12" || month === "2026-11"))).report)).toEqual(["2025-12 (offices and shops)", "2026-11 (offices and shops)"]);
+    expect(gaps((await read("ends.csv", all((month) => month === "2025-12" || month === "2026-11"))).sales)).toEqual(["2025-12 (offices and shops)", "2026-11 (offices and shops)"]);
+  });
+
+  it("notices a gap in the earlier years too, in either kind", async () => {
+    const months = Array.from({ length: 143 }, (_, i) => `${2015 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`);
+    const every = (skip: string[]) => months.flatMap((month) => ["Office", "Shop"].filter((kind) => !skip.includes(`${month} ${kind}`)).map((kind) => line(`${month}-${kind}`, { instance_date: `${month}-10`, property_sub_type_en: kind })));
+    const gaps = async (name: string, skip: string[]) => emptyMonths((await read(name, every(skip))).sales, "2015-01", "2026-11");
+    expect(await gaps("years.csv", [])).toEqual([]);
+    expect(await gaps("years-gap.csv", ["2015-01 Office", "2015-01 Shop", "2020-04 Shop", "2021-08 Office"])).toEqual(["2015-01 (offices and shops)", "2020-04 (shops)", "2021-08 (offices)"]);
   });
 
   it("packs and unpacks without a change", () => {

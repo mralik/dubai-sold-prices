@@ -81,5 +81,5 @@ These are classified and counted at each import ([Property classification](prope
 
 - `npm run data:commercial` rebuilds the files. `data:update` and `data:monthly` include it.
 - `npm run data:validate` also counts the offices and shops again with separate SQL on the raw export, with the rules written a second time, and compares every place: counts, medians, ranges and values (`data/commercialValidate.ts`).
-- The import stops, and saves nothing, when any of the 12 months has no office sales or no shop sales.
+- The import stops, and saves nothing, when any month since 2015 has no office sales or no shop sales. The records have some of each in every month, though only 3 shops in April and in May 2020.
 - The monthly report compares the new counts with the live ones, and warns about a new official class or a month with few sales.

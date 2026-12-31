@@ -39,11 +39,16 @@ export interface CommercialReport {
   warnings: string[];
 }
 
-/** Months without a single office sale, or without a shop sale: "2026-03 (offices and shops)". Even the quieter kind sells dozens a month, so data is missing. */
-export const emptyMonths = ({ byMonth }: Pick<CommercialReport, "byMonth">): string[] => Object.entries(byMonth).flatMap(([month, counts]) => {
-  const none = COMMERCIAL_KINDS.filter((kind) => !counts[kind]);
-  return none.length ? [`${month} (${none.map((kind) => KIND_SLUGS[kind]).join(" and ")})`] : [];
-});
+/** Months without a single counted office sale, or without a shop sale: "2026-03 (offices and shops)". Data is missing then: there were some of each in every month since 2015, even if only 3 shops in April 2020. */
+export function emptyMonths(sales: CommercialSale[], from: string, to: string): string[] {
+  const found = new Set(sales.filter((sale) => !sale.leftOut).map((sale) => `${sale.kind} ${sale.instance_date.slice(0, 7)}`));
+  const empty: string[] = [];
+  for (let month = from; month <= to; month = addMonths(month, 1)) {
+    const none = COMMERCIAL_KINDS.filter((kind) => !found.has(`${kind} ${month}`));
+    if (none.length) empty.push(`${month} (${none.map((kind) => KIND_SLUGS[kind]).join(" and ")})`);
+  }
+  return empty;
+}
 
 const COLUMNS = { ...m, type: "property_type_en", building: "building_name_en", buildingArabic: "building_name_ar", projectArabic: "project_name_ar" } as const;
 /** No office or shop has sold for this much per sq ft. One that does needs a look before it's published. */

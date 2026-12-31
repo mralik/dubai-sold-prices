@@ -21,7 +21,7 @@ export async function buildCommercialFiles(): Promise<void> {
   const range = { from, to, historyFrom: HISTORY_FROM };
   const { sales, arabic, report } = await importCommercial(newestExportGlob(dir, await readdir(dir)), range);
   // Stops before anything is written, so neither the monthly update nor a build can go on.
-  const empty = emptyMonths(report);
+  const empty = emptyMonths(sales, `${HISTORY_FROM}-01`, to);
   if (empty.length) throw new Error(`No sales in ${empty.join(", ")}. Part of the export is probably missing, or an official name changed (see server/propertyClassification.ts). Nothing was saved.`);
   const save = async (name: string, data: string) => {
     const out = resolve("data/processed", name);
