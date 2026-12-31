@@ -33,6 +33,7 @@ What each part of the site does, and the rules behind its figures. The [README](
 - **English and Arabic.** Ask "كم سعر شقة غرفتين في دبي مارينا؟" and the answer, charts, share card and client report come back in Arabic, laid out from right to left. See [Arabic](how-it-works.md#arabic).
 - **Built for agents.** A share card (square or story) for every answer, ready for WhatsApp and Instagram, a printable client report, and a link that reopens the same answer.
 - **Honest limits.** Past sales and rents only: it refuses forecast, net-yield and investment questions, warns when there are fewer than 10 sales, and says when it doesn't recognise a place instead of guessing.
+- **Offices and shops.** What commercial units sold for, by area, size, year and building, apart from the homes. See [Offices and shops](#offices-and-shops).
 
 ## Screenshots
 
@@ -264,6 +265,21 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 - **Unusual prices.** Sales registered far below similar homes are left out and counted under the list, and can be shown on their own.
 - **Same sales as the answers.** "View all matching sales" under an answer opens exactly the sales behind it, and tests compare the counts. Comparisons, rents and yearly history have no such link, and neither do buildings whose sales the records list only under a larger project.
 - **No database reads.** The build writes one file for each area (`dist/records/`, from `server/salesRecords.ts`), and the browser filters it. The largest has about 15,700 sales and is under 200 KB compressed.
+
+## Offices and shops
+
+What offices and shops sold for, on pages of their own (`/commercial`). They never mix with homes: they have their own import, rules and files.
+
+- **The first page** has both side by side, and says what isn't shown and why.
+- **`/commercial/offices` and `/commercial/shops`** list every area with at least 10 sales by its median price per sq ft, ready and off-plan apart, with prices by size, by year and by month.
+- **An area's page** (`/commercial/offices/business-bay`) adds the buildings with the most sales and the latest ones. It needs at least 20 sales in 3 projects. Smaller places open their list of sales instead.
+- **When one project makes up half or more of an area's sales,** the page says so first.
+- **`/commercial/sales`** lists every sale, with filters for area, building, price, size and date. The choices stay after the `#`, so they never reach the server.
+- **Links go both ways** between an area's homes, offices and shops.
+- **Questions about offices or shops** are still refused by the search box, which only knows homes. The answer links to these pages.
+- **Rents and yields aren't shown.** Most registered office rents are for virtual offices and shared desks.
+
+The rules are in [Offices and shops](commercial-methodology.md), the official names in [Property classification](property-classification.md), and what the records hold in the [audit](commercial-data-audit.md).
 
 ## About the data
 

@@ -44,6 +44,30 @@ async function problems(month: Partial<Month>, places?: string[]) {
   return { stop: of("stop"), warn: of("warn"), info: of("info") };
 }
 
+describe("offices and shops", () => {
+  const report = (to: string, office: number, warnings: string[] = []) => ({ to, warnings, recent: { office: { counted: office, ready: office, offPlan: 0, leftOut: { part: 2 } }, shop: { counted: 100, ready: 60, offPlan: 40, leftOut: {} } } });
+  const compare = async (before: object | null, after: object | null) => {
+    const [old, now] = [await folder(`shops-live-${made++}`, { from: "2025-11", to: "2026-10" }), await folder(`shops-next-${made++}`, next)];
+    for (const [dir, data] of [[old, before], [now, after]] as const) if (data) writeFileSync(join(dir, "commercial.report.json"), JSON.stringify(data));
+    const findings = (await compareWithLive(old, now)).filter(({ text }) => /office|shop/i.test(text));
+    return (level: string) => findings.filter((finding) => finding.level === level).map(({ text }) => text).join("\n");
+  };
+
+  it("pass on their first month, and in a normal one", async () => {
+    const first = await compare(null, report("2026-11", 500));
+    expect(first("info")).toContain("500 office sales counted (500 ready, 0 off-plan) and 2 listed but not counted (new on the site).");
+    const usual = await compare(report("2026-10", 480), report("2026-11", 500));
+    expect(usual("stop") + usual("warn")).toBe("");
+  });
+
+  it("stop when they vanish, shrink or cover other months, and pass warnings on", async () => {
+    expect((await compare(report("2026-10", 500), null))("stop")).toContain("the new data has none");
+    expect((await compare(report("2026-10", 500), report("2026-11", 200)))("stop")).toContain("200 office sales");
+    expect((await compare(report("2026-10", 500), report("2026-10", 500)))("stop")).toContain("end in 2026-10");
+    expect((await compare(report("2026-10", 500), report("2026-11", 500, ["New official class"])))("warn")).toContain("Offices and shops: New official class");
+  });
+});
+
 describe("export files", () => {
   const file = (part: number, size = 10) => ({ name: `transactions_2026-12-01_16-01-22_000${part}.csv`, size });
   it("finds missing and empty parts", () => {

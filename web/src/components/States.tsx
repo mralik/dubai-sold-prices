@@ -1,6 +1,6 @@
 import { AlertCircle, ChevronRight, MessageCircleQuestion, RefreshCw } from "lucide-react";
 import type { AskResult, Meta } from "../api";
-import { areaPath, marketPath } from "../areaRoute";
+import { areaPath, commercialPath, marketPath } from "../areaRoute";
 import { getLanguage, isArabic, t } from "../language";
 import { keepAmounts } from "../format";
 
@@ -22,6 +22,8 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 
 const SUGGESTIONS = ["Median 1-bed price in Dubai Marina last year", "What's the rental yield for 1-bed apartments in Dubai Marina?"];
 
+const PAGE_LINK = "focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-gulf-400/30 bg-gulf-400/10 px-4 text-sm font-semibold text-gulf-300 hover:border-gulf-400/60";
+
 /** Where the mortgage estimates are: the place's own page, if it has one, and the whole market's. */
 function MortgageLinks({ place, areas }: { place: string | null; areas: NonNullable<Meta["areaPages"]> }) {
   const area = place ? areas.find((item) => item.mortgages && item.places.includes(place)) : undefined;
@@ -31,7 +33,17 @@ function MortgageLinks({ place, areas }: { place: string | null; areas: NonNulla
   ] as [string, string][];
   return (
     <ul className="mt-4 flex flex-wrap gap-2">
-      {links.map(([label, href]) => <li key={href}><a href={href} className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-gulf-400/30 bg-gulf-400/10 px-4 text-sm font-semibold text-gulf-300 hover:border-gulf-400/60">{label}<ChevronRight className="size-4 rtl:-scale-x-100" aria-hidden /></a></li>)}
+      {links.map(([label, href]) => <li key={href}><a href={href} className={PAGE_LINK}>{label}<ChevronRight className="size-4 rtl:-scale-x-100" aria-hidden /></a></li>)}
+    </ul>
+  );
+}
+
+/** The pages that do show offices and shops. */
+function CommercialLinks({ page }: { page: NonNullable<AskResult["commercialPage"]> }) {
+  const links = [...(page !== "shops" ? [[t("See office prices by area"), "offices"]] : []), ...(page !== "offices" ? [[t("See shop prices by area"), "shops"]] : [])] as [string, string][];
+  return (
+    <ul className="mt-4 flex flex-wrap gap-2">
+      {links.map(([label, slug]) => <li key={slug}><a href={commercialPath(slug, getLanguage())} className={PAGE_LINK}>{label}<ChevronRight className="size-4 rtl:-scale-x-100" aria-hidden /></a></li>)}
     </ul>
   );
 }
@@ -44,7 +56,8 @@ export function UnsupportedState({ result, areas = [], onPick }: { result: AskRe
         {result.unsupported && keepAmounts(result.unsupported)}
       </p>
       {result.mortgagePlace !== undefined && <MortgageLinks place={result.mortgagePlace} areas={areas} />}
-      <p className={`${result.mortgagePlace !== undefined ? "mt-5" : "mt-2"} text-sm text-ink-400`}>{result.suggestionsRelated ? t("Try one of these instead:") : result.suggestions?.length === 1 ? t("Try this one:") : result.suggestions?.length ? t("Which one do you mean?") : t("I answer questions about past sale prices, sales volumes and rents. Try one of these:")}</p>
+      {result.commercialPage && <CommercialLinks page={result.commercialPage} />}
+      <p className={`${result.mortgagePlace !== undefined || result.commercialPage ? "mt-5" : "mt-2"} text-sm text-ink-400`}>{result.suggestionsRelated ? t("Try one of these instead:") : result.suggestions?.length === 1 ? t("Try this one:") : result.suggestions?.length ? t("Which one do you mean?") : t("I answer questions about past sale prices, sales volumes and rents. Try one of these:")}</p>
       <ul className="mt-4 flex flex-wrap gap-2">
         {(result.suggestions?.length ? result.suggestions : SUGGESTIONS.map((question) => t(question))).map((q) => (
           <li key={q}>

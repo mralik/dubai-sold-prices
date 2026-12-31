@@ -1,6 +1,6 @@
-import { ArrowLeftRight, Bookmark, Building2, ChevronDown, Columns2, Map, MapPin, Scale, SearchCheck, Tag, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Bookmark, BriefcaseBusiness, Building2, ChevronDown, Columns2, Map, MapPin, Scale, SearchCheck, Tag, type LucideIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, mapPath, marketPath, rentBuyPath, savedPath } from "../areaRoute";
+import { areaPath, buildingPath, commercialPath, compareBuildingsPath, comparePath, findPath, mapPath, marketPath, rentBuyPath, savedPath } from "../areaRoute";
 import { t, useLanguage } from "../language";
 import { salesPath } from "../sales";
 import { homePath } from "../shareLink";
@@ -65,6 +65,7 @@ export function HeaderNav() {
     { icon: MapPin, label: t("Prices by area"), about: t("Sales, rents and yields in each area"), href: areaPath(null, language) },
     { icon: Building2, label: t("Prices by building"), about: t("Look up a tower or project"), href: buildingPath(null, language) },
     { icon: Map, label: t("Price map"), about: t("See prices, rents and yields across Dubai"), href: mapPath(language) },
+    { icon: BriefcaseBusiness, label: t("Offices and shops"), about: t("What commercial units sold for"), href: commercialPath(null, language) },
   ];
   const tools: GroupItem[] = [
     { icon: Tag, label: t("Check a price"), about: t("Compare an asking price with past sales"), href: `${homePath(language)}#question` },

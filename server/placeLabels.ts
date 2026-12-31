@@ -72,7 +72,7 @@ export function resolvedPlacesForQuestion(question: string, plan: QueryPlan): Re
   return places.flatMap((place, i) => plan.compareRooms!.map((rooms) => ({ ...place, rooms, place: names[i]!, label: sideLabel(rooms, names[i]!) })));
 }
 
-export function saleMatchesPlace(sale: SaleRecord, place: ResolvedPlace): boolean {
+export function saleMatchesPlace(sale: Pick<SaleRecord, "area_name_en" | "master_project" | "project_name"> & Partial<Pick<SaleRecord, "rooms" | "building_keys">>, place: ResolvedPlace): boolean {
   if (place.rooms && sale.rooms !== place.rooms) return false;
   if (place.kind === "building") return sale.building_keys?.includes(place.name) ?? false;
   if (place.kind === "area") return place.values.includes(sale.area_name_en);

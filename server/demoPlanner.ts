@@ -572,6 +572,14 @@ function askingProblem(asking: AskingPrice, q: string, places: number): string |
 /** How the answer to a question about penthouses starts. */
 export const PENTHOUSE_REASON = "The official records rarely label a home ";
 
+/** How the answer to a question about offices, shops or land starts. */
+export const HOMES_ONLY_REASON = "This data only covers homes, so I can't answer about ";
+/** Where the site shows what was asked for. Null for land and warehouses, which it doesn't show. */
+export const commercialPageFor = (reason: string): "offices" | "shops" | "both" | null => {
+  const asked = reason.slice(HOMES_ONLY_REASON.length);
+  return /office/.test(asked) ? "offices" : /shop|retail/.test(asked) ? "shops" : /commercial/.test(asked) ? "both" : null;
+};
+
 /** Things a question can ask for that the query plan has no field for. Checked in order. */
 const UNSUPPORTED_FILTERS: [RegExp, (phrase: string) => string][] = [
   [new RegExp(String.raw`\b(?:${LIMIT_WORD}\s+)?\d[\d,.]*\s*(?:sq\.?\s*(?:ft|feet|m|metres?|meters?)|sqft|sqm|square\s+(?:foot|feet|metres?|meters?))\b`),
@@ -581,7 +589,7 @@ const UNSUPPORTED_FILTERS: [RegExp, (phrase: string) => string][] = [
   [/\b(?:(?:most|least) expensive|most popular|cheapest|priciest|highest|lowest|biggest|largest|smallest|busiest|maximum|minimum|best|top(?:\s+\d+)?)\b/,
     (phrase) => `I can only rank areas by their number of sales, so I can't use "${phrase}". Leave it out to see the median and the usual range.`],
   [/\b(?:offices?|shops?|retail|warehouses?|commercial|land|plots?)\b/,
-    (phrase) => `This data only covers homes, so I can't answer about "${phrase}".`],
+    (phrase) => `${HOMES_ONLY_REASON}"${phrase}".`],
   // A label from adverts. In the records, about 30 sales a year have it in all of Dubai.
   [/\bpenthouses?\b/, () => `${PENTHOUSE_REASON}"penthouse", so I can't show them separately. Many are listed as ordinary large apartments.`],
   [/\b(?:duplex(?:es)?|triplex(?:es)?|lofts?|mansions?|bungalows?|(?:hotel|serviced)\s+(?:apartments?|flats?|units?))\b/,

@@ -12,6 +12,8 @@ import type { BuildingHomes } from "../server/buildingHomes";
 import type { ServiceCharges } from "../server/serviceCharges";
 import type { MarketFigures, MarketMonth } from "../server/market";
 import type { AreaMortgages } from "../server/mortgages";
+import { COMMERCIAL_KINDS } from "../server/commercial";
+import type { CommercialReport } from "./commercialImporter";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 import { newestBuildingsFile, newestChargesFile, newestProjectsFile, newestUnitsGlob } from "./rawFiles";
 
@@ -190,6 +192,21 @@ export async function compareWithLive(live: string, next: string, places: string
     limit(Number.isNaN(revised) ? 1 : revised, [0, 0, 0.03, 0.1], `Past quarters of the price trend for ${homes} moved by up to ${pct(revised)}.`);
     const [before, last] = now.slice(-2);
     if (before && last) limit((100 + last.change) / (100 + before.change), [0.8, 0.9, 1.1, 1.2], `Prices of ready ${homes} moved ${change((100 + last.change) / (100 + before.change))} in the newest quarter.`);
+  }
+  // Offices and shops have their own file and rules (data/commercialImporter.ts).
+  const shops = (dir: string) => (existsSync(join(dir, "commercial.report.json")) ? json<CommercialReport>(dir, "commercial.report.json") : null);
+  const [oldShops, newShops] = [shops(live), shops(next)];
+  if (oldShops && !newShops) add("stop", "The live data has office and shop sales, but the new data has none. Run npm run data:commercial.");
+  if (newShops) {
+    if (newShops.to !== after.to) add("stop", `Office and shop sales end in ${newShops.to}, but home sales end in ${after.to}.`);
+    for (const warning of newShops.warnings) add("warn", `Offices and shops: ${warning}`);
+    for (const kind of COMMERCIAL_KINDS) {
+      const { counted, ready, offPlan, leftOut } = newShops.recent[kind];
+      const text = `${n(counted)} ${kind} sales counted (${n(ready)} ready, ${n(offPlan)} off-plan) and ${n(Object.values(leftOut).reduce((sum, count) => sum + count, 0))} listed but not counted`;
+      // One new month in twelve, so a year's count moves slowly. Few shops are sold, so the limits are wide.
+      if (oldShops) limit(counted / oldShops.recent[kind].counted, [0.6, 0.8, 1.25, 1.6], `${text} (live: ${n(oldShops.recent[kind].counted)} counted).`);
+      else add("info", `${text} (new on the site).`);
+    }
   }
   const arabic = json<{ areas: Record<string, string> }>(next, "arabicNames.json").areas;
   for (const area of after.areas.filter((name) => !before.areas.includes(name))) add(arabic[area] ? "info" : "warn", `New area: ${area}${arabic[area] ? ` (${arabic[area]})` : ", which has no Arabic name in the export"}.`);

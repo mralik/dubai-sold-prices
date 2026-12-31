@@ -1,0 +1,93 @@
+// Checks the office and shop figures against the raw export, with SQL of its own.
+//
+// It shares no code with the import or the pages, apart from the finished files it checks: the filters,
+// the medians and the rules for sales that aren't counted are written again here.
+//
+//   npm run data:validate          (after the check of the homes)
+
+import { readdir } from "node:fs/promises";
+import { resolve } from "node:path";
+import "../server/db";
+import { getCommercial } from "../server/commercialData";
+import { rows, sqlString as s, withDuckDb } from "./duckdb";
+import { newestExportGlob } from "./rawFiles";
+
+type Row = { kind: string; place: string; status: string; n: number; psf: number; price: number; size: number; value: number };
+
+const dir = resolve("data/raw");
+const input = newestExportGlob(dir, await readdir(dir));
+const { overview, pages, files, period } = await getCommercial();
+const problems: string[] = [];
+let checks = 0;
+const same = (what: string, ours: unknown, raw: unknown) => {
+  checks += 1;
+  if (JSON.stringify(ours) !== JSON.stringify(raw)) problems.push(`${what}: the site has ${JSON.stringify(ours)}, the raw file ${JSON.stringify(raw)}`);
+};
+
+const SQL = `
+  WITH typed AS (
+    SELECT transaction_id AS id, instance_date[:7] AS month, instance_date[:4] AS year, lower(property_sub_type_en) AS kind, CASE reg_type_en WHEN 'Existing Properties' THEN 'ready' WHEN 'Off-Plan Properties' THEN 'offPlan' END AS status,
+      area_name_en AS area, trim(coalesce(master_project_en, '')) AS master, lower(trim(coalesce(nullif(trim(building_name_en), ''), project_name_en))) AS building,
+      CAST(actual_worth AS DOUBLE) AS price, CAST(procedure_area AS DOUBLE) * 10.7639 AS size
+    FROM read_csv(${s(input)}, header = true, all_varchar = true, null_padding = true)
+    WHERE trans_group_en = 'Sales' AND property_usage_en = 'Commercial' AND property_type_en = 'Unit' AND property_sub_type_en IN ('Office', 'Shop') AND instance_date[:7] BETWEEN '2015-01' AND ${s(period.to)}
+  ), periods AS (
+    -- A sale in the 12 months is compared with them, and an older one with its calendar year.
+    SELECT *, round(price / size, 2) AS psf, 'recent' AS period FROM typed WHERE month >= ${s(period.from)}
+    UNION ALL SELECT *, round(price / size, 2), year FROM typed
+  ), low AS (
+    SELECT *, count(*) OVER same AS same_n, median(psf) OVER same AS same_psf FROM periods WINDOW same AS (PARTITION BY period, area, building, status, kind)
+  ), blocks AS (
+    SELECT a.period, a.area, a.building, a.status, a.rounded FROM (SELECT period, area, building, status, round(psf) AS rounded, count(*) AS n, median(psf) AS psf FROM periods GROUP BY ALL) a
+    JOIN periods b ON b.period = a.period AND b.area = a.area AND b.building = a.building AND b.status = a.status AND round(b.psf) <> a.rounded
+    WHERE a.n >= 10 GROUP BY ALL HAVING count(*) >= 5 AND any_value(a.psf) < 0.5 * median(b.psf)
+  ), judged AS (
+    SELECT low.*, (round(low.size, 2) < 100 OR low.psf < 100 OR (same_n >= 10 AND low.psf < 0.3 * same_psf) OR blocks.rounded IS NOT NULL) AS out
+    FROM low LEFT JOIN blocks ON blocks.period = low.period AND blocks.area = low.area AND blocks.building = low.building AND blocks.status = low.status AND blocks.rounded = round(low.psf)
+    WHERE low.period = 'recent' OR low.month < ${s(period.from)}
+  )`;
+
+await withDuckDb(async (db) => {
+  await db.run(`CREATE TEMP TABLE judged AS ${SQL} SELECT * FROM judged`);
+  const measure = "count(*)::DOUBLE AS n, round(median(psf))::DOUBLE AS psf, round(median(round(price)))::DOUBLE AS price, round(median(round(size, 2)))::DOUBLE AS size, sum(round(price))::DOUBLE AS value";
+  const recent = "FROM judged WHERE period = 'recent' AND NOT out";
+  const dubai = await rows(db, `SELECT kind, '' AS place, status, ${measure} ${recent} GROUP BY ALL`) as unknown as Row[];
+  const areas = await rows(db, `SELECT kind, area AS place, status, ${measure} ${recent} GROUP BY ALL`) as unknown as Row[];
+  const jlt = await rows(db, `SELECT kind, 'JLT' AS place, status, ${measure} ${recent} AND master = 'DMCC Master Community' GROUP BY ALL`) as unknown as Row[];
+  const years = await rows(db, `SELECT kind, status, year, count(*)::DOUBLE AS n, round(median(psf))::DOUBLE AS psf FROM judged WHERE NOT out GROUP BY ALL`);
+  const out = new Map((await rows(db, "SELECT kind, count(*) FILTER (WHERE out)::DOUBLE AS n FROM judged WHERE period = 'recent' GROUP BY 1")).map((row) => [String(row.kind), Number(row.n)]));
+
+  for (const kind of ["office", "shop"] as const) {
+    const figures = overview[kind];
+    const check = (name: string, page: Pick<typeof figures, "ready" | "offPlan" | "value" | "sales">, found: Row[]) => {
+      same(`${name}, sales`, page.sales, found.reduce((sum, row) => sum + row.n, 0));
+      same(`${name}, value`, page.value, found.reduce((sum, row) => sum + row.value, 0));
+      for (const status of ["ready", "offPlan"] as const) {
+        const side = page[status], row = found.find((item) => item.status === status);
+        same(`${name}, ${status} sales`, side.count, row?.n ?? 0);
+        for (const field of ["psf", "price", "size"] as const) same(`${name}, ${status} median ${field}`, side[field]?.median ?? null, row && row.n >= 10 ? row[field] : null);
+      }
+    };
+    check(`All ${kind}s`, figures, dubai.filter((row) => row.kind === kind));
+    same(`All ${kind}s, not counted`, figures.leftOut, out.get(kind));
+    for (const page of pages[kind]) {
+      if (page.key.startsWith("area:")) check(`${kind}s in ${page.name}`, page, areas.filter((row) => row.kind === kind && `area:${row.place}` === page.key));
+      else if (page.key === "community:JLT") check(`${kind}s in JLT`, page, jlt.filter((row) => row.kind === kind));
+    }
+    for (const line of figures.trend!.lines) for (const point of line.points) {
+      const row = years.find((item) => item.kind === kind && item.status === (line.label === "Ready" ? "ready" : "offPlan") && item.year === point.year);
+      same(`All ${kind}s, ${line.label} in ${point.year}`, [point.count, point.value], [Number(row?.n ?? 0), row && Number(row.n) >= 10 ? Number(row.psf) : null]);
+    }
+    // The list of sales has every one, and marks the same ones as not counted.
+    const ids = await rows(db, `SELECT id, out FROM judged WHERE period = 'recent' AND kind = ${s(kind)} ORDER BY id`);
+    const listed = [...files[kind].get("all")!.sales].map((sale) => `${sale[0]}|${sale[10]}`).sort();
+    same(`${kind}s in the list of sales`, listed.length, ids.length);
+    const raw = new Set(ids.map((row) => `${row.id}|${row.out ? 1 : 0}`));
+    same(`${kind}s marked differently in the list`, listed.filter((item) => !raw.has(item)).slice(0, 5), []);
+  }
+});
+
+if (problems.length) {
+  console.error(`Office and shop figures: ${problems.length} of ${checks} checks failed.\n${problems.slice(0, 20).join("\n")}`);
+  process.exitCode = 1;
+} else console.log(`Office and shop figures: all ${checks} checks against the raw export passed, ${period.from} to ${period.to}.`);

@@ -15,7 +15,7 @@ import { buildingPageFor, type BuildingLink } from "./buildingDirectory";
 import { buildingKey, loadBuildingSales, mergeSales, tidyName } from "./buildings";
 import { compilePlan, ROW_LIMIT } from "./compile";
 import { query } from "./database";
-import { largeHomeQuestions, PENTHOUSE_REASON, asksAboutPrice, asksBusiest, asksWithLimits, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, similarBuildings, unusedPhrases, MORTGAGE_REASON } from "./demoPlanner";
+import { commercialPageFor, HOMES_ONLY_REASON, largeHomeQuestions, PENTHOUSE_REASON, asksAboutPrice, asksBusiest, asksWithLimits, buildingChoices, comparisonUnsupportedReason, demoPlan, filterIntentUnsupportedReason, MONTH_WORDS, namesBuilding, partOfArea, relatedQuestions, rentQuestion, similarBuildings, unusedPhrases, MORTGAGE_REASON } from "./demoPlanner";
 import { applyFilters, filterChoices } from "./applyFilters";
 import { hasFilters, type FilterChoices, type Filters } from "./filters";
 import { assist, ASSIST_MODEL, assistantReady, isUnsure } from "./assist";
@@ -52,6 +52,8 @@ export interface AskResult {
   suggestions?: string[];
   /** For a mortgage question: the place it names, such as "area:Mirdif", or null. Its page may have an estimate. */
   mortgagePlace?: string | null;
+  /** For a question about offices or shops: the part of the site that shows them. */
+  commercialPage?: "offices" | "shops" | "both";
   /** True when the suggestions are other questions, not choices for an unclear name. */
   suggestionsRelated?: boolean;
   sql: string | null;
@@ -277,7 +279,8 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
       return { ...refuse(plan.unsupportedReason), ...(suggestions.length ? { suggestions, suggestionsRelated: true } : {}) };
     }
     const choices = nearby?.questions ?? buildingChoices(question);
-    const refused = refuse(plan.unsupportedReason || "I can't answer that from sales data.");
+    const asked = plan.unsupportedReason.startsWith(HOMES_ONLY_REASON) ? commercialPageFor(plan.unsupportedReason) : null;
+    const refused = { ...refuse(plan.unsupportedReason || "I can't answer that from sales data."), ...(asked ? { commercialPage: asked } : {}) };
     if (choices.length) return { ...refused, suggestions: choices };
     const similar = plan.unsupportedReason.startsWith("I don't recognise") ? similarPlaces(question) : [];
     if (similar.length) return { ...refused, suggestions: similar };

@@ -3,6 +3,7 @@
 import type { AreaData } from "./AreaApp";
 import type { BuildingPage } from "../../server/buildingPages";
 import type { AreaPage } from "../../server/areaPages";
+import type { CommercialArea, CommercialOverview } from "../../server/commercialPages";
 import { monthLong, salesCount } from "./format";
 import type { Report } from "../../server/reports";
 import { t } from "./language";
@@ -90,6 +91,34 @@ export const salesMeta = (): { title: string; description: string } => ({
   description: t("Browse registered Dubai home sales one by one. Filter by area, building, bedrooms, price, size and date, from official records."),
 });
 
+export const commercialMeta = (): { title: string; description: string } => ({
+  title: `${t("Dubai office and shop prices")} · ${t("Sold in Dubai")}`,
+  description: t("What offices and shops in Dubai really sold for: median price per sq ft by area, ready and off-plan apart, from official records."),
+});
+
+export const commercialKindMeta = ({ kind, sales, period }: Pick<CommercialOverview, "kind" | "sales" | "period">): { title: string; description: string } => {
+  const values = { sales: salesCount(sales), from: monthLong(period.from), to: monthLong(period.to) };
+  return {
+    title: `${kind === "office" ? t("Dubai office prices per sq ft, by area") : t("Dubai shop prices per sq ft, by area")} · ${t("Sold in Dubai")}`,
+    description: kind === "office" ? t("What Dubai offices sold for from {from} to {to}, from {sales}. Median price per sq ft by area, size and year, from official records.", values)
+      : t("What Dubai shops sold for from {from} to {to}, from {sales}. Median price per sq ft by area, size and year, from official records.", values),
+  };
+};
+
+export const commercialAreaMeta = (page: Pick<CommercialArea, "kind" | "name" | "fullName" | "sales" | "period">): { title: string; description: string } => {
+  const values = { place: areaTitle(page), sales: salesCount(page.sales), from: monthLong(page.period.from), to: monthLong(page.period.to) };
+  return {
+    title: `${page.kind === "office" ? t("{place} office prices and sales", values) : t("{place} shop prices and sales", values)} · ${t("Sold in Dubai")}`,
+    description: page.kind === "office" ? t("What offices in {place} sold for from {from} to {to}, from {sales}. Prices per sq ft, by size, year and building, from official records.", values)
+      : t("What shops in {place} sold for from {from} to {to}, from {sales}. Prices per sq ft, by size, year and building, from official records.", values),
+  };
+};
+
+export const commercialSalesMeta = (): { title: string; description: string } => ({
+  title: `${t("Dubai office and shop sales records")} · ${t("Sold in Dubai")}`,
+  description: t("Browse registered Dubai office and shop sales one by one. Filter by area, building, price, size and date, from official records."),
+});
+
 export const aboutDataMeta = (): { title: string; description: string } => ({
   title: `${t("Dubai property data sources and methodology")} · ${t("Sold in Dubai")}`,
   description: t("Learn how Sold in Dubai turns Dubai Land Department records into property prices, rental yields, mortgage estimates and market trends."),
@@ -117,4 +146,4 @@ export const notFoundMeta = (): { title: string; description: string } => ({
   description: t("This page doesn't exist."),
 });
 
-export const metaFor = (data: AreaData): { title: string; description: string } => ("notFound" in data ? notFoundMeta() : "aboutData" in data ? aboutDataMeta() : "legal" in data ? legalMeta(data.legal) : "saved" in data ? savedMeta() : "page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? (data.compare.kind === "buildings" ? compareBuildingsMeta() : compareMeta()) : "find" in data ? findMeta() : "reports" in data ? reportListMeta() : "market" in data ? marketMeta() : "priceChanges" in data ? priceChangesMeta() : "report" in data ? reportMeta(data.report) : "salesPlaces" in data ? salesMeta() : areaListMeta());
+export const metaFor = (data: AreaData): { title: string; description: string } => ("notFound" in data ? notFoundMeta() : "aboutData" in data ? aboutDataMeta() : "legal" in data ? legalMeta(data.legal) : "saved" in data ? savedMeta() : "page" in data ? areaPageMeta(data.page) : "map" in data ? areaMapMeta() : "building" in data ? buildingPageMeta(data.building) : "buildings" in data ? buildingListMeta() : "calculator" in data ? rentBuyMeta() : "compare" in data ? (data.compare.kind === "buildings" ? compareBuildingsMeta() : compareMeta()) : "find" in data ? findMeta() : "reports" in data ? reportListMeta() : "market" in data ? marketMeta() : "priceChanges" in data ? priceChangesMeta() : "report" in data ? reportMeta(data.report) : "salesPlaces" in data ? salesMeta() : "commercialHome" in data ? commercialMeta() : "commercialKind" in data ? commercialKindMeta(data.commercialKind) : "commercialArea" in data ? commercialAreaMeta(data.commercialArea) : "commercialSales" in data ? commercialSalesMeta() : areaListMeta());

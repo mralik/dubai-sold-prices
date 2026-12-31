@@ -11,6 +11,7 @@ import { MAP_SLUG } from "../server/areaMap";
 import { getAreaPages } from "../server/areaPages";
 import { buildingData } from "../server/buildingData";
 import { getBuildingPages } from "../server/buildingPages";
+import { commercialData, commercialKindData, commercialSalesData, commercialSlugs } from "../server/commercialData";
 import { compareData } from "../server/compareAreas";
 import { findData } from "../server/findArea";
 import { marketData } from "../server/market";
@@ -57,11 +58,15 @@ describe("every kind of ready-made page", () => {
     setLanguage(language);
     const [area] = await getAreaPages();
     const [building] = await getBuildingPages();
+    const office = (await commercialSlugs()).find((slug) => slug.startsWith("offices/"));
+    expect(office).toBeDefined();
     const pages: Record<string, unknown> = {
       areas: await areaData(null, language), map: await areaData(MAP_SLUG, language), area: await areaData(area!.slug, language),
       buildings: await buildingData(null, language), ...(building ? { building: await buildingData(building.slug, language) } : {}),
       rentOrBuy: await rentBuyData(language), compare: await compareData(language, "areas"), compareBuildings: await compareData(language, "buildings"),
-      find: await findData(language), market: await marketData(), sales: await salesData(language), missing: { meta: await pageMeta(), notFound: true },
+      find: await findData(language), market: await marketData(), sales: await salesData(language),
+      commercial: await commercialData(language), offices: await commercialKindData("offices", null, language), shops: await commercialKindData("shops", null, language), commercialSales: await commercialSalesData(language),
+      ...(office ? { officeArea: await commercialKindData("offices", office.split("/")[1]!, language) } : {}), missing: { meta: await pageMeta(), notFound: true },
     };
     for (const [name, data] of Object.entries(pages)) {
       const html = await renderPage(<AreaContent data={JSON.parse(JSON.stringify(data)) as AreaData} />);

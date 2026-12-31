@@ -6,7 +6,7 @@ import { expect, test } from "./visitor";
 const real = process.env.BROWSER_DATA === "dld";
 const BUILDING = real ? "shoreline-apartments" : "jumeirah-sample-tower-5-jvc";
 const PATHS = ["/", "/answer?q=1-bed+apartments+in+JVC", "/answer?q=Is+AED+1.2M+fair+for+a+1-bed+apartment+in+JVC%3F", "/areas", "/areas/jvc", "/areas/map", "/buildings", `/buildings/${BUILDING}`,
-  "/market", "/market/price-changes", "/sales", "/compare", "/compare/buildings", "/find", "/rent-or-buy", "/about-data", "/privacy", "/terms", "/saved",
+  "/market", "/market/price-changes", "/sales", "/commercial", "/commercial/offices", "/commercial/shops", "/commercial/offices/business-bay", "/commercial/sales", "/compare", "/compare/buildings", "/find", "/rent-or-buy", "/about-data", "/privacy", "/terms", "/saved",
   // Only the real records have reports (playwright.config.ts adds the test ones), a page without bedroom counts, and a row for all villas.
   ...(real ? ["/market/price-changes#home=apartment-2&status=off-plan", "/market/price-changes#period=6", "/market#by=compare&show=value", "/market#homes=villas&by=year&show=value", "/reports", "/reports/november-2026", "/reports/december-2025", "/areas/the-villa", "/areas/damac-hills", "/compare#areas=the-villa,arabian-ranches&home=villa-any"] : [])];
 
@@ -38,6 +38,22 @@ for (const language of ["en", "ar"] as const) for (const path of PATHS) {
     expect(errors).toEqual([]);
   });
 }
+
+test("the list of office and shop sales keeps its filters in the address", async ({ page }) => {
+  await page.goto("/commercial/sales");
+  await expect(page.getByRole("status")).toContainText(/Matching sales: \d/);
+  await page.getByRole("button", { name: "Shops", exact: true }).click();
+  await expect(page).toHaveURL(/#kind=shops$/);
+  await page.getByLabel("Ready or off-plan").selectOption("ready");
+  await expect(page).toHaveURL(/#kind=shops&status=ready$/);
+  await expect(page.getByRole("status")).toContainText(/Matching sales: \d/);
+  await expect(page.locator("section[aria-labelledby=sales-heading] li").first()).toContainText("Shop · Ready");
+  const count = await page.getByRole("status").innerText();
+  await page.reload();
+  await expect(page.getByRole("status")).toHaveText(count);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/#kind=shops$/);
+});
 
 if (real) test("an area shows its change over 6 and 12 months", async ({ page }) => {
   await page.goto("/market/price-changes");

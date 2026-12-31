@@ -44,7 +44,7 @@ const ROOM_WEIGHTS: Record<PropertyType, [Rooms, number][]> = {
 };
 
 // Small, deterministic random number generator (mulberry32).
-function rng(seed: number) {
+export function rng(seed: number) {
   let t = seed >>> 0;
   return () => {
     t = (t + 0x6d2b79f5) >>> 0;
@@ -64,7 +64,7 @@ function pickWeighted<T>(items: [T, number][], rand: () => number): T {
   return items[items.length - 1]![0];
 }
 
-function monthsBetween(start: string, end: string): string[] {
+export function monthsBetween(start: string, end: string): string[] {
   const [sy, sm] = start.split("-").map(Number) as [number, number];
   const [ey, em] = end.split("-").map(Number) as [number, number];
   const out: string[] = [];

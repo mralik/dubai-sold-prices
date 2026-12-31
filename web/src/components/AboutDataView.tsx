@@ -75,7 +75,7 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
             <>{t("Coverage {from}–{to}, with yearly figures since {year}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo), year: meta.historyFrom ?? "" })} {t("That's {sales}, the latest on {date}.", { sales: salesCount(meta.totalSales), date: dateShort(meta.latestTransactionDate) })}</>,
             ...(meta.rents ? [t("Rents cover {from}–{to}, with yearly figures since {year}.", { from: monthLong(meta.rents.windowFrom), to: monthLong(meta.rents.windowTo), year: meta.rents.from })] : []),
             t("New records are added about once a month, after they're published. Counts for recent months may still rise as late registrations arrive."),
-            t("Homes are apartments, villas and townhouses. Land, offices and shops aren't included."),
+            t("Homes are apartments, villas and townhouses. Offices and shops have pages of their own and are never mixed with homes. Land, whole buildings and hotels aren't included."),
             t(NOT_AFFILIATED_LINE),
           ]} />}
       </Part>
@@ -101,6 +101,7 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
           t("The records don't show the floor, view, condition or furniture, and these can change a price a lot."),
           t("These are registered prices, not asking prices, and they're in the past. Nothing here is a forecast."),
           t("About 1 sale in 650 was registered far below similar homes in the same building or project. Some look like a sale of only a share in a home, such as 5% of its size and price. The records don't say why, so these are left out of every figure and listed separately."),
+          t("Office and shop pages show sales only. Most registered office rents are for virtual offices and shared desks, so there are no commercial rents or yields. Sales of small parts of a unit, or far below others in the same building, are listed but not counted."),
           t("Some sales have no project name or number of bedrooms, so they count for an area but not for a building or a kind of home."),
           t("For information only, not a valuation, financial advice or investment advice."),
         ]} />

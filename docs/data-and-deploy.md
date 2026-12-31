@@ -27,6 +27,8 @@ Questions about whole years before the 12-month window ("in 2022", "since 2020",
 - **Gross yield** is the median rent on new contracts ÷ the median price of ready sales, for the same place, type, bedrooms and months. It needs at least 10 of each. It isn't shown when the homes rented and sold aren't alike: median sizes more than 25% larger or 20% smaller, or a yield per sq ft more than a quarter away from the yield. There's no yield for the whole city, because homes rent and sell in different places.
 - **Areas without recent sales,** such as Al Karama, answer rent questions only.
 
+**Offices and shops** come from the same sales export, through their own import (`data/commercial.ts`). It writes `commercial.json`, which only the ready-made pages read, and `commercial.report.json`, which counts everything left out. The live database isn't used or changed. The rules are in [Offices and shops](commercial-methodology.md).
+
 **The project register** is the [Real Estate Projects](https://data.dubai/en/l/467654) export, one CSV file of about 3 MB. It says which projects are finished, how far the others are and when they're planned to end. It's optional too: put it in `data/raw/`. Without it, finished projects are found from their ready sales and rents. `data/projects.ts` reads it, and stops at a status it doesn't know. Keep the old files: each one is a dated record of progress, and the register itself only shows today's.
 
 **Service charges** are the [Owners Association Service Charges](https://data.dubai/en/l/466633) export, one CSV file of about 70 MB. The first import works without it, but the monthly update needs both this and the project register. It changes a few times a year, so look for a new one every three months; the last one keeps working, and the monthly report warns when it's over six months old. `data/serviceCharges.ts` reads it.
@@ -51,9 +53,10 @@ A community has its own yearly prices and rents, so after adding one run `npm ru
 | `npm run data:monthly` | Builds a new month from `data/raw/` and checks it against the live data |
 | `npm run data:publish` | Shows what publishing that month would do; `-- --confirm` does it |
 | `npm run data:rents` | Imports the rent contracts and works out rents and yields (`data:update` includes this) |
+| `npm run data:commercial` | Rebuilds only the office and shop sales (`data:update` includes this) |
 | `npm run data:inspect` | Lists the columns and row counts of the raw DLD CSV files |
 | `npm run data:import` | Imports the latest 12 complete months into `data/processed/sales.parquet` |
-| `npm run data:validate` | Checks the imported data and compares app answers with direct DuckDB queries |
+| `npm run data:validate` | Checks the imported data and compares app answers, and the office and shop figures, with direct DuckDB queries |
 
 ## Deploying to Cloudflare (free plan)
 
@@ -111,6 +114,7 @@ npm run data:publish -- --confirm   # loads the live database, deploys and check
 
 - **It stops** when the data looks broken: a missing file, an export that shrank, a month with under 40% of the usual sales, prices far from normal, shared sales that vanished or changed, a renamed area, or more database writes than the free plan allows in a day. The live data is then put back in `data/processed/`.
 - **It warns** about smaller things to look at, such as rents that end a month before sales, or a median that moved by more than 25%.
+- **Offices and shops** are part of it: it stops when their sales vanish or cover other months, and warns about a new official class. After an undo or a stopped update, the files are those of the live data.
 - **The limits** are in `data/monthlyChecks.ts`. They come from how much real months have differed since 2021.
 - The new month's report (`/reports`) goes live with the update. To look at a month before the first public one, run `REPORTS_FROM=2026-11 DATA_MODE=dld npm run dev`. A build made that way stops at `check:dist`, so it can't be deployed.
 - `npm run data:monthly -- --undo` puts the live data back if you decide not to publish.

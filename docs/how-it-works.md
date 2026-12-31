@@ -104,6 +104,8 @@ server/
   findArea.ts          figures for the page that finds areas (sorted in web/src/findArea.ts)
   buildingFitData.ts   the same for buildings, prepared from every sale (buildingFits.ts answers with it)
   compareAreas.ts      the same figures for the pages that compare areas or buildings
+  propertyClassification.ts  what kind of property each official record is
+  commercial.ts        offices and shops: the rules for their sales and pages (the figures are in commercialPages.ts)
   answer.ts            plain-English answer from the numbers
   arabic/              reads Arabic questions, writes Arabic answers, and holds the place names
   snapshot.ts          latest-month panel: busiest places, like-for-like changes, sales surges

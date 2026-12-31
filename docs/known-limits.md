@@ -21,3 +21,5 @@ What the site can't do, and what the records leave out.
 - Yields are gross, and there's no net yield. Some building pages also show a yield after service charges, but repairs, empty months, other fees and tax aren't in it. Areas don't have one, because their charge would be a guess.
 - A list of areas, such as "where can I buy a 1-bed under 1M", has no client report. It can be shared as an image or a link.
 - Sales counts for the most recent months may rise as late registrations are added. A monthly report is worked out again at each update, so its figures can change a little too.
+- Offices and shops have sales only, no rents or yields, and the search box doesn't answer questions about them. Land, whole buildings, warehouses and hotels aren't shown. See [Offices and shops](commercial-methodology.md#what-isnt-shown-and-why).
+- An office or shop price doesn't say what the fit-out, floor or parking was, or whether a tenant was in place. In some areas one or two projects make up most of the sales, and the page says so.

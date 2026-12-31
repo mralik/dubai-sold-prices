@@ -20,6 +20,7 @@ import { READY_ANSWERS } from "../web/src/api";
 import { buildingNames } from "../server/buildingNames";
 import { packedFits } from "../server/buildingFitData";
 import { suggestions } from "../server/suggestions";
+import { commercialData, commercialKindData, commercialRecords, commercialSalesData, commercialSlugs } from "../server/commercialData";
 import { salesData, salesFile, salesSlugs } from "../server/salesRecords";
 import { priceChangesData } from "../server/changeRanking";
 import { loadMarket, marketData } from "../server/market";
@@ -35,7 +36,7 @@ import { PlaceCard } from "../web/src/components/PlaceCard";
 import { placeCard } from "../web/src/placeCard";
 import { reportCard } from "../web/src/marketReport";
 import { homeMeta, metaFor } from "../web/src/areaMeta";
-import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, priceChangesPath, privacyPath, rentBuyPath, reportsPath, savedPath, termsPath } from "../web/src/areaRoute";
+import { aboutDataPath, areaPath, buildingPath, commercialPath, compareBuildingsPath, comparePath, findPath, marketPath, priceChangesPath, privacyPath, rentBuyPath, reportsPath, savedPath, termsPath } from "../web/src/areaRoute";
 import { salesPath } from "../web/src/sales";
 import { setLanguage, type Language } from "../web/src/language";
 import { savedData, savedPlaces } from "../server/savedPlaces";
@@ -62,6 +63,11 @@ const reportData = async (slug: string | null, language: Language) => {
   const data = await reportsData(slug, language);
   return data && "report" in data ? { ...data, report: { ...data.report, picture: `/cards/${language}${reportsPath(slug, "en")}.jpg` } } : data;
 };
+const commercialPage = (slug: string | null, language: Language) => {
+  if (slug === null) return commercialData(language);
+  const [kind, area = null] = slug.split("/") as [string, string?];
+  return kind === "sales" ? commercialSalesData(language) : commercialKindData(kind, area, language);
+};
 const sets = [
   { slugs, path: areaPath, load: areaData },
   { slugs: buildingSlugs, path: buildingPath, load: buildingData },
@@ -72,6 +78,7 @@ const sets = [
   { slugs: [null], path: (_slug: string | null, language: Language) => priceChangesPath(language), load: (_slug: string | null, language: Language) => priceChangesData(language) },
   ...(reports.length ? [{ slugs: [null, ...reports], path: reportsPath, load: reportData }] : []),
   { slugs: [null], path: (_slug: string | null, language: Language) => salesPath(language), load: (_slug: string | null, language: Language) => salesData(language) },
+  { slugs: [null, ...await commercialSlugs(), "sales"], path: commercialPath, load: commercialPage },
   { slugs: [null], path: (_slug: string | null, language: Language) => aboutDataPath(language), load: () => aboutData() },
   { slugs: [null], path: (_slug: string | null, language: Language) => privacyPath(language), load: () => legalData("privacy") },
   { slugs: [null], path: (_slug: string | null, language: Language) => termsPath(language), load: () => legalData("terms") },
@@ -103,11 +110,10 @@ async function getJson<T>(path: string): Promise<T> {
 for (const language of ["en", "ar"] satisfies Language[]) {
   setLanguage(language);
   for (const { slugs: names, path, load } of sets) {
-    mkdirSync(new URL(`.${path(null, language)}/`, dist), { recursive: true });
     for (const slug of names) {
       const data = JSON.parse(JSON.stringify(await load(slug, language))) as AreaData;
-      // The small map is part of the design, so it doesn't change the page's date.
-      const { spot: _spot, ...figures } = data as AreaData & { spot?: unknown };
+      // The small map and the links to offices and shops are part of the design, so they don't change the page's date.
+      const { spot: _spot, commercial: _commercial, ...figures } = data as AreaData & { spot?: unknown; commercial?: unknown };
       // Every update has a new file date, which isn't new information either.
       datePage(datesBefore, dates, path(slug, language), "report" in figures ? { ...figures, report: { ...figures.report, asOf: "" } } : figures, today);
       const html = fillPage(template, {
@@ -118,7 +124,9 @@ for (const language of ["en", "ar"] satisfies Language[]) {
       });
       checkPage(html, path(slug, language));
       bytes += html.length;
-      writeFileSync(new URL(`.${path(slug, language)}.html`, dist), html);
+      const file = new URL(`.${path(slug, language)}.html`, dist);
+      mkdirSync(new URL("./", file), { recursive: true });
+      writeFileSync(file, html);
     }
   }
   const homePath = language === "ar" ? "/ar" : "/";
@@ -155,6 +163,9 @@ mkdirSync(new URL("records/", dist), { recursive: true });
 const recordPlaces = await salesSlugs();
 for (const slug of recordPlaces) writeFileSync(new URL(`records/${slug}.json`, dist), JSON.stringify(await salesFile(slug)));
 console.log(`Wrote the sales of ${recordPlaces.length} places for the sales page.`);
+const commercialFiles = await commercialRecords();
+for (const [name, file] of commercialFiles) writeFileSync(new URL(`records/${name}.json`, dist), JSON.stringify(file));
+console.log(`Wrote ${commercialFiles.size} lists of office and shop sales.`);
 // Buildings without a page of their own, for the box on the list of buildings.
 const names = await buildingNames();
 writeFileSync(new URL("building-names.json", dist), JSON.stringify(names));

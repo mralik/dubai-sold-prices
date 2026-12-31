@@ -19,6 +19,7 @@ Ask what Dubai homes actually sold for, in plain English or Arabic. Every answer
 - **Shows the records.** [Every sale](https://soldindubai.com/sales) in an area, with filters for building, price, size and date.
 - **Helps people choose.** An [area finder](https://soldindubai.com/find), a [map](https://soldindubai.com/areas/map), side-by-side [comparisons](https://soldindubai.com/compare) and a [rent-or-buy calculator](https://soldindubai.com/rent-or-buy).
 - **Has a page for each area and busy building,** such as [JVC](https://soldindubai.com/areas/jvc) and [Princess Tower](https://soldindubai.com/buildings/princess-tower).
+- **Covers offices and shops too,** on [pages of their own](https://soldindubai.com/commercial), never mixed with homes.
 - **Works in Arabic,** right to left, from the question to the printed report.
 - **Gives agents something to send:** share cards, printable client reports and links that reopen the same answer.
 - **Says no when it should.** It refuses forecasts and investment advice, and warns when there are too few sales.
@@ -89,7 +90,7 @@ To use the real records, refresh them each month or deploy the site, see [Data a
 | `evals/` | The three question sets and the script that scores them |
 | `tests/` | Unit tests, and browser tests in `tests/browser/` |
 
-**Docs:** [Features](docs/features.md) · [How it works](docs/how-it-works.md) · [Data and deployment](docs/data-and-deploy.md) · [Known limits](docs/known-limits.md)
+**Docs:** [Features](docs/features.md) · [How it works](docs/how-it-works.md) · [Data and deployment](docs/data-and-deploy.md) · [Known limits](docs/known-limits.md) · [Offices and shops](docs/commercial-methodology.md) · [Property classification](docs/property-classification.md) · [Commercial data audit](docs/commercial-data-audit.md)
 
 ## Data licence and attribution
 

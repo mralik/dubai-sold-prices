@@ -3,7 +3,7 @@ import type { PageMeta } from "../api";
 import { monthLong, salesCount } from "../format";
 import { DLD_SOURCE_URL, NOT_AFFILIATED_LINE } from "../dataSource";
 import { Logo } from "./Header";
-import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, mapPath, marketPath, privacyPath, rentBuyPath, savedPath, termsPath } from "../areaRoute";
+import { aboutDataPath, areaPath, buildingPath, commercialPath, compareBuildingsPath, comparePath, findPath, mapPath, marketPath, privacyPath, rentBuyPath, savedPath, termsPath } from "../areaRoute";
 import { ARABIC_NAME } from "../arabic";
 import { getLanguage, isArabic, t } from "../language";
 import { salesPath } from "../sales";
@@ -34,7 +34,7 @@ function Go({ item: [label, href, outside = false], className = LINK }: { item: 
 export function Footer({ meta }: { meta: PageMeta | null }) {
   const language = getLanguage();
   const groups: { title: string; items: Item[] }[] = [
-    { title: t("Explore"), items: [[t("Areas"), areaPath(null, language)], [t("Buildings"), buildingPath(null, language)], [t("Map"), mapPath(language)], [t("Market"), marketPath(language)], [t("Sales records"), salesPath(language)]] },
+    { title: t("Explore"), items: [[t("Areas"), areaPath(null, language)], [t("Buildings"), buildingPath(null, language)], [t("Map"), mapPath(language)], [t("Offices and shops"), commercialPath(null, language)], [t("Market"), marketPath(language)], [t("Sales records"), salesPath(language)]] },
     { title: t("Tools"), items: [[t("Check a price"), `${homePath(language)}#question`], [t("Find by budget"), findPath(language)], [t("Compare areas"), comparePath(language)], [t("Compare buildings"), compareBuildingsPath(language)], [t("Rent or buy"), rentBuyPath(language)], [t("Saved places"), savedPath(language)]] },
     { title: t("About"), items: [[t("About the data"), aboutDataPath(language)], [t("Common questions"), aboutDataPath(language, "faq")], [t("Who made this"), aboutDataPath(language, "creator")], [t("Contact"), "https://thealik.com/#contact", true], [t("Case study"), "https://thealik.com/work/dubai-sold-prices/", true], [t("Source code"), "https://github.com/mralik/dubai-sold-prices", true]] },
   ];

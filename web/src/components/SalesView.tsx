@@ -2,7 +2,7 @@ import { Building2, ChevronDown, ChevronLeft, ChevronRight, ReceiptText, RotateC
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SALE_ROOMS, SALE_TYPES, type SaleRow, type SalesFile, type SalesPlace } from "../../../server/saleRows";
 import type { PageMeta } from "../api";
-import { buildingPath } from "../areaRoute";
+import { buildingPath, commercialPath } from "../areaRoute";
 import { parseBudget } from "../findArea";
 import { dateShort, dirhams, monthLong, monthMedium, num, roomsLabel, salesCount, typeLabel } from "../format";
 import { getLanguage, isArabic, t } from "../language";
@@ -14,14 +14,14 @@ import { ErrorState } from "./States";
 
 const SQFT_IN_SQM = 10.7639;
 // The table needs a wide screen. Phones and tablets get a compact card for each sale.
-const COLUMNS = "lg:grid-cols-[6.5rem_minmax(0,1.3fr)_minmax(0,1fr)_5.5rem_7.5rem_5rem_1rem]";
+export const COLUMNS = "lg:grid-cols-[6.5rem_minmax(0,1.3fr)_minmax(0,1fr)_5.5rem_7.5rem_5rem_1rem]";
 
-const sortName = (sort: Sort): string => ({
+export const sortName = (sort: Sort): string => ({
   newest: t("Newest first"), oldest: t("Oldest first"), "price-low": t("Lowest price"), "price-high": t("Highest price"),
   "size-small": t("Smallest size"), "size-large": t("Largest size"), "sqft-low": t("Lowest price per sq ft"), "sqft-high": t("Highest price per sq ft"),
 })[sort];
 
-function Select<T extends string>({ label, value, options, onChange, wide = false }: { label: string; value: T; options: { key: T; label: string }[]; onChange: (next: T) => void; /** A whole row on phones, for long choices. In Arabic every one has it. */ wide?: boolean }) {
+export function Select<T extends string>({ label, value, options, onChange, wide = false }: { label: string; value: T; options: { key: T; label: string }[]; onChange: (next: T) => void; /** A whole row on phones, for long choices. In Arabic every one has it. */ wide?: boolean }) {
   return (
     <label className={`block min-w-0 ${wide ? "max-sm:col-span-2" : "rtl:max-sm:col-span-2"}`}>
       <span className="text-xs font-medium text-ink-400">{label}</span>
@@ -36,7 +36,7 @@ function Select<T extends string>({ label, value, options, onChange, wide = fals
 }
 
 /** A number to filter by. It's used as soon as it can be read, and only complained about once the visitor has left the box. */
-function Amount({ label, value, placeholder, read, error, onChange, onLeave }: { label: string; value: number | null; placeholder: string; read: (text: string) => number | null; error: string; onChange: (next: number | null) => void; /** The visitor has finished with the box. */ onLeave: () => void }) {
+export function Amount({ label, value, placeholder, read, error, onChange, onLeave }: { label: string; value: number | null; placeholder: string; read: (text: string) => number | null; error: string; onChange: (next: number | null) => void; /** The visitor has finished with the box. */ onLeave: () => void }) {
   const [typed, setTyped] = useState<string | null>(null);
   const [left, setLeft] = useState(false);
   const wrong = left && typed !== null;
@@ -63,13 +63,13 @@ function Fact({ label, wide = false, children }: { label: string; wide?: boolean
   return <div className={wide ? "col-span-2" : ""}><dt className="text-xs text-ink-500">{label}</dt><dd className="mt-0.5 text-ink-200">{children}</dd></div>;
 }
 
-function Sale({ file, row, only }: { file: SalesFile; row: SaleRow; /** Lists only this building. Missing when it already does. */ only?: (building: string) => void }) {
+export function Sale({ file, row, kind, only }: { file: SalesFile; row: SaleRow; /** What was sold, when it isn't a home. */ kind?: string; /** Lists only this building. Missing when it already does. */ only?: (building: string) => void }) {
   const [id, , areaAt, projectAt, type, rooms, offPlan, size, price, perSqft, unusual] = row;
   const nameOf = (item: { name: string; arabicName: string }) => (isArabic() ? item.arabicName : item.name);
   const project = file.projects[projectAt];
   const area = nameOf(file.areas[areaAt]!);
   const bedrooms = SALE_ROOMS[rooms]!;
-  const home = `${typeLabel(SALE_TYPES[type]!)}${bedrooms === "unknown" ? "" : ` · ${roomsLabel(bedrooms)}`}`;
+  const home = kind ?? `${typeLabel(SALE_TYPES[type]!)}${bedrooms === "unknown" ? "" : ` · ${roomsLabel(bedrooms)}`}`;
   const date = dateShort(dateOf(file, row));
   const link = "focus-ring tap inline-flex items-center gap-1 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400";
   return (
@@ -105,7 +105,7 @@ function Sale({ file, row, only }: { file: SalesFile; row: SaleRow; /** Lists on
 }
 
 /** The usual figures of every matching sale. */
-function Summary({ groups, mixed }: { groups: SalesSummary[]; mixed: boolean }) {
+export function Summary({ groups, mixed }: { groups: SalesSummary[]; mixed: boolean }) {
   const figure = (value: string, few: boolean) => (few ? <span className="text-sm font-normal text-ink-500">{t("Too few sales")}</span> : value);
   return (
     <div className="border-t border-line/[0.06] px-5 py-4 sm:px-7">
@@ -126,7 +126,7 @@ function Summary({ groups, mixed }: { groups: SalesSummary[]; mixed: boolean }) 
   );
 }
 
-function Pages({ page, pages, onPage }: { page: number; pages: number; onPage: (next: number) => void }) {
+export function Pages({ page, pages, onPage }: { page: number; pages: number; onPage: (next: number) => void }) {
   const button = "focus-ring inline-flex h-10 min-w-10 items-center justify-center gap-1 rounded-xl border px-2.5 text-sm font-semibold tabular-nums disabled:opacity-40";
   const plain = "border-line/10 bg-line/[0.03] text-ink-300 enabled:hover:border-gulf-400/40 enabled:hover:text-gulf-300";
   return (
@@ -145,7 +145,7 @@ function Pages({ page, pages, onPage }: { page: number; pages: number; onPage: (
 
 const fileCache = new Map<string, Promise<SalesFile>>();
 /** Each place is read once. A failed read can be tried again. */
-function loadSales(slug: string): Promise<SalesFile> {
+export function loadSales(slug: string): Promise<SalesFile> {
   let file = fileCache.get(slug);
   if (!file) {
     file = fetch(`/records/${slug}.json`).then((response) => {
@@ -283,7 +283,7 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
           )}
         </section>
       )}
-      <p className="text-xs leading-relaxed text-ink-500">{t("Homes only: land, offices and shops aren't listed. The records don't include the unit number, floor or view. Prices are as registered with the Dubai Land Department.")}</p>
+      <p className="text-xs leading-relaxed text-ink-500">{t("Homes only. The records don't include the unit number, floor or view. Prices are as registered with the Dubai Land Department.")} <a href={commercialPath("sales", getLanguage())} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Office and shop sales records")}</a></p>
     </AreaShell>
   );
 }

@@ -69,7 +69,7 @@ describe("the header on wider screens", () => {
   it("has every main page in two groups and two links, in the page's language", () => {
     for (const [language, start] of [["en", ""], ["ar", "/ar"]] as const) {
       setLanguage(language);
-      expect([...nav().matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual([...["areas", "buildings", "areas/map", "market", "sales"].map((page) => `${start}/${page}`), `${start || "/"}#question`, ...["find", "compare", "compare/buildings", "rent-or-buy", "saved"].map((page) => `${start}/${page}`)]);
+      expect([...nav().matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual([...["areas", "buildings", "areas/map", "commercial", "market", "sales"].map((page) => `${start}/${page}`), `${start || "/"}#question`, ...["find", "compare", "compare/buildings", "rent-or-buy", "saved"].map((page) => `${start}/${page}`)]);
       if (language === "ar") expect(nav().replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
     }
   });
@@ -77,7 +77,7 @@ describe("the header on wider screens", () => {
   it("opens its groups without the page's code, and marks the page the visitor is on", () => {
     expect(nav().match(/<details/g)).toHaveLength(2);
     const at = (pathname: string) => { vi.stubGlobal("window", { location: { pathname } }); return [...nav().matchAll(/<a href="([^"]+)" aria-current="page"/g)].map((match) => match[1]); };
-    expect([at("/market"), at("/areas/jvc"), at("/compare/buildings"), at("/")]).toEqual([["/market"], ["/areas"], ["/compare/buildings"], []]);
+    expect([at("/market"), at("/commercial/offices/jlt"), at("/areas/jvc"), at("/compare/buildings"), at("/")]).toEqual([["/market"], ["/commercial"], ["/areas"], ["/compare/buildings"], []]);
   });
 });
 
@@ -86,7 +86,7 @@ describe("the menu on phones", () => {
     for (const [language, start] of [["en", ""], ["ar", "/ar"]] as const) {
       setLanguage(language);
       const menu = /<nav id="main-menu"[\s\S]*?<\/nav>/.exec(renderToStaticMarkup(<Header meta={null} languageHref="/ar" />))![0];
-      expect([...menu.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual([`${start || "/"}#question`, ...["areas", "buildings", "areas/map", "market", "sales", "find", "compare", "rent-or-buy", "saved"].map((path) => `${start}/${path}`)]);
+      expect([...menu.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual([`${start || "/"}#question`, ...["areas", "buildings", "areas/map", "commercial", "market", "sales", "find", "compare", "rent-or-buy", "saved"].map((path) => `${start}/${path}`)]);
       if (language === "ar") expect(menu.replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);
     }
   });

@@ -7,6 +7,7 @@ import { areaSpot } from "./areaSpot";
 import { areaStanding } from "./areaStanding";
 import { onTheWay } from "./homesOnTheWay";
 import { mortgagesIn } from "./mortgages";
+import { commercialPagesAt } from "./commercialData";
 import { placeKey } from "./history";
 import { loadOffPlanHistory } from "./offPlanHistory";
 import { loadPriceChanges } from "./priceChange";
@@ -28,5 +29,5 @@ export async function areaData(slug: string | null, language: "en" | "ar") {
   const page = pages.find((item) => item.slug === slug);
   if (!page) return null;
   const place = placeKey({ kind: page.kind, name: page.place });
-  return { spot: areaSpot(page, pages, language), mortgages: mortgagesIn(place), homes: areaHomes(place), onTheWay: await onTheWay(place, language), wait: loadOffPlanHistory()?.wait ?? null, meta: await pageMeta(), page: language === "ar" ? arabicAreaPage(page) : page, rentBuy: await rentBuyHome(`area:${page.slug}`), standing: areaStanding(page, pages, await loadPriceChanges(), language) };
+  return { spot: areaSpot(page, pages, language), mortgages: mortgagesIn(place), homes: areaHomes(place), commercial: await commercialPagesAt(place), onTheWay: await onTheWay(place, language), wait: loadOffPlanHistory()?.wait ?? null, meta: await pageMeta(), page: language === "ar" ? arabicAreaPage(page) : page, rentBuy: await rentBuyHome(`area:${page.slug}`), standing: areaStanding(page, pages, await loadPriceChanges(), language) };
 }

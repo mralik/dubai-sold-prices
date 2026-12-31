@@ -147,27 +147,27 @@ export const sideOf = (sales: Pick<PageSale, "price_aed" | "price_per_sqft">[]):
   return { count: sales.length, median: middle("price_aed"), psf: middle("price_per_sqft") };
 };
 
-interface Place { kind: "area" | "community"; place: string; name: string; aliases: string[]; sales: PageSale[]; resolved: ResolvedPlace }
+interface Place<T = PageSale> { kind: "area" | "community"; place: string; name: string; aliases: string[]; sales: T[]; resolved: ResolvedPlace }
 
-/** Every area and community, most sales first. */
-export function findPlaces(sales: PageSale[]): Place[] {
-  const byArea = new Map<string, PageSale[]>();
+/** Every area and community, most sales first. Office and shop sales use it too (server/commercialPages.ts). */
+export function findPlaces<T extends Pick<PageSale, "area_name_en" | "master_project" | "project_name">>(sales: T[]): Place<T>[] {
+  const byArea = new Map<string, T[]>();
   for (const sale of sales) {
     const list = byArea.get(sale.area_name_en);
     if (list) list.push(sale);
     else byArea.set(sale.area_name_en, [sale]);
   }
-  const communities = COMMUNITIES.map((community): Place => ({
+  const communities = COMMUNITIES.map((community): Place<T> => ({
     kind: "community", place: community.name, name: community.name, aliases: community.aliases,
     sales: sales.filter((sale) => community.values.includes(sale.master_project ?? "") || (community.projects ?? []).includes(sale.project_name)),
     resolved: { kind: "community", name: community.name, label: community.name, index: 0, values: community.values, projects: community.projects ?? [] },
   }));
-  const areas = [...byArea].map(([official, list]): Place => {
+  const areas = [...byArea].map(([official, list]): Place<T> => {
     const aliases = AREAS.find((area) => area.name === official)?.aliases ?? [];
     const name = askName(official, displayName(official, aliases));
     return { kind: "area", place: official, name, aliases: name === official ? [] : aliases, sales: list, resolved: { kind: "area", name: official, label: name, index: 0, values: [official] } };
   });
-  const covered = (area: Place) => communities.some((community) => community.sales.filter((sale) => sale.area_name_en === area.place).length >= area.sales.length * SAME_PLACE_SHARE);
+  const covered = (area: Place<T>) => communities.some((community) => community.sales.filter((sale) => sale.area_name_en === area.place).length >= area.sales.length * SAME_PLACE_SHARE);
   return [...areas.filter((area) => !covered(area)), ...communities]
     .sort((a, b) => b.sales.length - a.sales.length || a.name.localeCompare(b.name));
 }

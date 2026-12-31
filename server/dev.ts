@@ -10,6 +10,7 @@ import { findData, findPrices } from "./findArea";
 import { buildingNames } from "./buildingNames";
 import { packedFits } from "./buildingFitData";
 import { suggestions } from "./suggestions";
+import { commercialData, commercialKindData, commercialRecords, commercialSalesData } from "./commercialData";
 import { salesData, salesFile } from "./salesRecords";
 import { aboutData, legalData } from "./aboutData";
 import { savedData, savedPlaces } from "./savedPlaces";
@@ -42,6 +43,11 @@ app.get("/api/buildings/:slug?", async (c) => {
 
 app.get("/api/rent-or-buy", async (c) => c.json(await rentBuyData(c.req.query("lang") === "ar" ? "ar" : "en")));
 
+app.get("/api/commercial/:kind?/:slug?", async (c) => {
+  const language = c.req.query("lang") === "ar" ? "ar" : "en", kind = c.req.param("kind"), slug = c.req.param("slug");
+  const data = !kind ? await commercialData(language) : kind === "sales" && !slug ? await commercialSalesData(language) : await commercialKindData(kind, slug ?? null, language);
+  return data ? c.json(data) : c.json({ error: "There's no page for this address." }, 404);
+});
 app.get("/api/sales", async (c) => c.json(await salesData(c.req.query("lang") === "ar" ? "ar" : "en")));
 app.get("/find-prices.json", async (c) => c.json(await findPrices()));
 app.get("/building-fits.json", async (c) => c.json(await packedFits()));
@@ -51,7 +57,8 @@ app.get("/saved-places.json", async (c) => c.json(await savedPlaces("en")));
 app.get("/saved-places-ar.json", async (c) => c.json(await savedPlaces("ar")));
 app.get("/api/saved", async (c) => c.json(await savedData()));
 app.get("/records/:file{[a-z0-9-]+\\.json}", async (c) => {
-  const file = await salesFile(c.req.param("file").replace(/\.json$/, ""));
+  const name = c.req.param("file").replace(/\.json$/, "");
+  const file = (await commercialRecords()).get(name) ?? await salesFile(name);
   return file ? c.json(file) : c.notFound();
 });
 

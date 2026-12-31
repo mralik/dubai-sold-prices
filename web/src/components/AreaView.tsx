@@ -1,10 +1,11 @@
-import { Building2, Check, ChevronDown, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, Scale, MapPin, Percent, ReceiptText, Table2, Tag, type LucideIcon } from "lucide-react";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { BriefcaseBusiness, Building2, Check, ChevronDown, ChevronRight, Coins, CornerDownRight, KeyRound, Link2, Scale, MapPin, Percent, ReceiptText, Store, Table2, Tag, type LucideIcon } from "lucide-react";
+import { Fragment, lazy, Suspense, useState, type ReactNode } from "react";
 import type { AreaHome, AreaPage, AreaSide, HomeRange } from "../../../server/areaPages";
 import type { OnTheWayFigures } from "../../../server/homesOnTheWay";
+import type { KindSlug } from "../../../server/commercial";
 import type { HomeStanding } from "../../../server/areaStanding";
 import type { PageMeta } from "../api";
-import { areaPath, askPath, buildingPath, marketPath, rentBuyPath, reportsPath } from "../areaRoute";
+import { areaPath, askPath, buildingPath, commercialPath, marketPath, rentBuyPath, reportsPath } from "../areaRoute";
 import type { AreaRoute } from "../areaRoute";
 import { aed, dirhams, keepAmounts, moneyRange, monthLong, num, salesCount } from "../format";
 import { getLanguage, t, type Language } from "../language";
@@ -44,15 +45,20 @@ export function AreaShell({ path, meta, children }: { /** This page's address in
 }
 
 export function Crumbs({ name, section = "areas" }: { name?: string; section?: AreaRoute["section"] | "compare-buildings" }) {
-  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : section === "compare-buildings" ? t("Compare buildings") : section === "find" ? t("Find by budget") : section === "market" ? t("Market") : section === "reports" ? t("Market reports") : section === "sales" ? t("Sales records") : section === "about-data" ? t("About the data") : section === "privacy" ? t("Privacy policy") : section === "terms" ? t("Terms of use") : section === "saved" ? t("Saved places") : t("Rent or buy");
+  const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : section === "compare-buildings" ? t("Compare buildings") : section === "find" ? t("Find by budget") : section === "market" ? t("Market") : section === "reports" ? t("Market reports") : section === "sales" ? t("Sales records") : section === "commercial" ? t("Offices and shops") : section === "about-data" ? t("About the data") : section === "privacy" ? t("Privacy policy") : section === "terms" ? t("Terms of use") : section === "saved" ? t("Saved places") : t("Rent or buy");
   const listPath = section === "areas" ? areaPath : section === "reports" ? reportsPath : section === "market" ? (_slug: string | null, to: Language) => marketPath(to) : buildingPath;
-  const language = getLanguage();
+  return name ? <Trail steps={[[list, listPath(null, getLanguage())]]} here={name} /> : <Trail here={list} />;
+}
+
+/** The way back to the home page. Search engines read it too (data/structuredData.ts). */
+export function Trail({ steps = [], here }: { steps?: [label: string, href: string][]; here: string }) {
   const link = "focus-ring tap rounded hover:text-gulf-300";
   const arrow = <ChevronRight className="size-3 text-ink-500 rtl:-scale-x-100" aria-hidden />;
   return (
     <nav aria-label={t("You are here")} className="flex flex-wrap items-center gap-1.5 text-xs text-ink-400">
-      <a href={askPath(null, language)} className={link}>{t("Home page")}</a>{arrow}
-      {name ? <><a href={listPath(null, language)} className={link}>{list}</a>{arrow}<span aria-current="page" className="text-ink-300"><bdi>{name}</bdi></span></> : <span aria-current="page" className="text-ink-300">{list}</span>}
+      <a href={askPath(null, getLanguage())} className={link}>{t("Home page")}</a>{arrow}
+      {steps.map(([label, href]) => <Fragment key={href}><a href={href} className={link}>{label}</a>{arrow}</Fragment>)}
+      <span aria-current="page" className="text-ink-300">{steps.length ? <bdi>{here}</bdi> : here}</span>
     </nav>
   );
 }
@@ -295,7 +301,7 @@ export function salesSummary(page: Pick<AreaPage, "sales" | "offPlan" | "ready" 
       : t("{sales} from {from} to {to}, {percent}% of them off-plan.", { ...dates, percent: Math.min(99, Math.max(1, Math.round((page.offPlan / page.sales) * 100))) });
 }
 
-export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing, mortgages = null, homes = null, meta }: { page: AreaPage; spot?: AreaSpot | null; mortgages?: MortgageFigures | null; homes?: AreaHomesFigures | null; onTheWay: OnTheWayFigures | null; wait: number | null; rentBuy: string | null; standing: HomeStanding[]; meta: PageMeta | null }) {
+export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing, mortgages = null, homes = null, commercial = [], meta }: { page: AreaPage; spot?: AreaSpot | null; mortgages?: MortgageFigures | null; homes?: AreaHomesFigures | null; /** The pages of offices and shops here. */ commercial?: KindSlug[]; onTheWay: OnTheWayFigures | null; wait: number | null; rentBuy: string | null; standing: HomeStanding[]; meta: PageMeta | null }) {
   const language = getLanguage();
   const places = [...(page.parent ? [page.parent] : []), ...page.inside];
   const priceQuestion = page.questions.find((question) => /fair for a|سعر عادل/.test(question));
@@ -332,6 +338,7 @@ export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing,
       {homes && <AreaHomesCard homes={homes} selling={onTheWay?.projects ?? null} />}
       {onTheWay && <OnTheWayCard figures={onTheWay} wait={wait} />}
       <Projects page={page} />
+      {commercial.map((kind) => <ToolLink key={kind} icon={kind === "offices" ? BriefcaseBusiness : Store} href={commercialPath(`${kind}/${page.slug}`, language)}>{kind === "offices" ? t("Office prices in {place}", { place: page.name }) : t("Shop prices in {place}", { place: page.name })}</ToolLink>)}
       {page.questions.length > 0 && (
         <section aria-labelledby="ask-heading">
           <h2 id="ask-heading" className="section-title">{t("Ask more about {place}", { place: page.name })}</h2>

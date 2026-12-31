@@ -115,6 +115,15 @@ describe("ask (demo reader, sample data)", () => {
   });
 
   it.each([
+    ["offices in Business Bay", "offices"], ["shop prices in JVC", "shops"], ["retail prices in JVC", "shops"], ["commercial sales in JVC", "both"], ["أسعار المكاتب في الخليج التجاري", "offices"],
+    ["land in JVC", undefined], ["warehouses in Al Quoz", undefined], ["penthouse in Business Bay", undefined],
+  ])("links %s to the office and shop pages only when they cover it", async (question, page) => {
+    const result = await ask(question);
+    expect(result.unsupported).toBeTruthy();
+    expect(result.commercialPage).toBe(page);
+  });
+
+  it.each([
     ["most expensive villa sold in Palm Jumeirah", "only rank areas by their number of sales", "most expensive"],
     ["top 5 areas by price", "only rank areas by their number of sales", "top 5"],
     ["penthouse in Business Bay", "rarely label a home", "penthouse"],
