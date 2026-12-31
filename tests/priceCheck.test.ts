@@ -155,6 +155,25 @@ describe("the sales listed under a price check", () => {
     const rows = [sale("far", 1140, "2026-11-20"), sale("old", 1000, "2026-01-05"), sale("smaller", 930, "2026-11-10"), sale("new", 960, "2026-10-01", 9_000_000)];
     expect(closestInSize(rows, 1000).map((row) => row.transaction_id)).toEqual(["new", "old", "smaller", "far"]);
   });
+  // A plain division puts 850 sq ft and 1,150 sq ft in different steps for a home of 1,000.
+  it.each([[1000], [750], [807.4], [861.11], [1234.56]])("puts sizes equally far above and below %s sq ft in one step, the newest first", (size) => {
+    const at = (percent: number) => (size * (100 + percent)) / 100;
+    for (const percent of [5, 10, 15]) {
+      const ids = (above: string, below: string) => closestInSize([sale("above", at(percent), above), sale("below", at(-percent), below)], size).map((row) => row.transaction_id);
+      expect(ids("2026-11-02", "2026-11-01"), `${percent}%`).toEqual(["above", "below"]);
+      expect(ids("2026-11-01", "2026-11-02"), `${percent}%`).toEqual(["below", "above"]);
+    }
+  });
+  it("counts a size exactly on an edge in the nearer step, as the 15% limit does", () => {
+    // Older sales are nearer, so only the steps can put them first.
+    const rows = [sale("15", 850, "2026-11-06"), sale("10.1", 1101, "2026-11-05"), sale("10", 900, "2026-11-04"), sale("5.1", 949, "2026-11-03"), sale("5", 1050, "2026-11-02"), sale("same", 1000, "2026-11-01")];
+    expect(closestInSize(rows, 1000).map((row) => row.transaction_id)).toEqual(["5", "same", "10", "5.1", "15", "10.1"]);
+  });
+  it("handles sizes with decimals on an edge", () => {
+    // 807.4 sq ft: 5% is 767.03 and 847.77, and 10% is 726.66 and 888.14.
+    const rows = [sale("888.14", 888.14, "2026-11-01"), sale("726.66", 726.66, "2026-11-02"), sale("847.77", 847.77, "2026-10-01"), sale("767.03", 767.03, "2026-10-02")];
+    expect(closestInSize(rows, 807.4).map((row) => row.transaction_id)).toEqual(["767.03", "847.77", "726.66", "888.14"]);
+  });
   it("does so only when the question has a size", async () => {
     const gaps = (records: SaleRecord[]) => records.map((row) => Math.floor(Math.abs(row.size_sqft / 750 - 1) / 0.05));
     const sized = await ask("Is AED 1.2M fair for a 750 sq ft 1-bed apartment in JVC?");

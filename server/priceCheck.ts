@@ -85,7 +85,8 @@ function similarSales(rows: SaleRecord[], { price, perSqft, sizeSqft }: Asking):
  * Never by price: that would pick the sales that agree with the price being checked.
  */
 export function closestInSize(rows: SaleRecord[], sizeSqft: number): SaleRecord[] {
-  const step = (row: SaleRecord) => Math.floor(Math.abs(row.size_sqft / sizeSqft - 1) / SIZE_STEP);
+  // A size exactly on an edge belongs to the nearer step. The tiny allowance is for rounding: 1.15 - 1 and 1 - 0.85 aren't equal to a computer.
+  const step = (row: SaleRecord) => Math.max(1, Math.ceil(Math.abs(row.size_sqft - sizeSqft) / (sizeSqft * SIZE_STEP) - 1e-9));
   return [...rows].sort((a, b) => step(a) - step(b) || newestFirst(a, b));
 }
 export const newestFirst = (a: SaleRecord, b: SaleRecord): number => b.instance_date.localeCompare(a.instance_date) || b.transaction_id.localeCompare(a.transaction_id);
