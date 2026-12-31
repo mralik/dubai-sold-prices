@@ -38,3 +38,23 @@ for (const language of ["en", "ar"] as const) for (const path of PATHS) {
     expect(errors).toEqual([]);
   });
 }
+
+// The sample data has too few areas for the button.
+if (real) test("the full list of price changes keeps the keyboard's place", async ({ page }) => {
+  await page.goto("/market/price-changes");
+  const rows = page.locator("ol button[aria-expanded]");
+  await expect(rows).toHaveCount(16);
+  const last = (await rows.nth(7).innerText()).trim();
+  const more = page.getByRole("button", { name: /areas in between/ });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(more).toHaveCount(0);
+  // The first area it brought in, right after the last one shown before.
+  expect((await rows.nth(7).innerText()).trim()).toBe(last);
+  await expect(rows.nth(8)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(rows.nth(8)).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("link", { name: "See all sales of this home here" })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).include("ol").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).exclude("span[aria-hidden=true]").analyze();
+  expect(violations.map(({ id }) => id)).toEqual([]);
+});

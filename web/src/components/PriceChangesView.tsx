@@ -1,5 +1,5 @@
 import { ArrowUpDown, ChevronDown, Info, Map as MapIcon, TrendingUp } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeRanking } from "../../../server/changeRanking";
 import { MIN_PROJECT_SALES, MIN_YEAR_SALES } from "../../../server/changeRules";
 import type { PageMeta } from "../api";
@@ -56,9 +56,10 @@ function Details({ row: { place, change }, choice, meta }: { row: RankedPlace; c
       {more > 0 && <p className="mt-2 text-xs text-ink-500">{t("More projects counted, with less weight: {count}.", { count: num(more) })}</p>}
       {change.projects > 1 && <p className="mt-2 text-xs text-ink-500">{t("The area's figure is the average of its projects' changes. Projects with more sales in both years count for more.")}</p>}
       <p className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-        <a href={salesPath(language, { area: place.slug, type, beds: rooms, status: choice.status })} className={LINK}>{t("See these sales")}</a>
+        <a href={salesPath(language, { area: place.slug, type, beds: rooms, status: choice.status })} className={LINK}>{t("See all sales of this home here")}</a>
         <a href={areaPath(place.slug, language)} className={LINK}>{t("Open the area's page")}</a>
       </p>
+      <p className="mt-2 text-xs text-ink-500">{t("The list of sales also has projects that can't be compared, such as new launches.")}</p>
     </div>
   );
 }
@@ -68,6 +69,7 @@ export function PriceChangesView({ ranking, meta }: { ranking: ChangeRanking; me
   const [choice, setChoice] = useState(() => readChangeChoice(typeof window === "undefined" ? "" : window.location.hash, ranking.homes));
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  const list = useRef<HTMLOListElement>(null);
   const query = changeHash(choice);
 
   useEffect(() => {
@@ -76,6 +78,11 @@ export function PriceChangesView({ ranking, meta }: { ranking: ChangeRanking; me
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, [query, ranking]);
+
+  // The button that opens the list goes away, so a keyboard carries on from the first area it brought in.
+  useEffect(() => {
+    if (all) list.current?.children[ENDS]?.querySelector("button")?.focus();
+  }, [all]);
 
   const rows = useMemo(() => rankChanges(ranking.places, choice), [ranking, choice]);
   const choose = (next: Partial<ChangeChoice>) => { setChoice({ ...choice, ...next }); setOpen(null); setAll(false); };
@@ -130,7 +137,7 @@ export function PriceChangesView({ ranking, meta }: { ranking: ChangeRanking; me
           </dl>
           {rows.length === 0 ? <p className="mt-4 text-sm text-ink-300">{t("No area has enough alike sales in both years for this home.")}</p> : <>
             <p className="mt-4 text-xs text-ink-500">{t("Choose an area to see how its figure is worked out.")}</p>
-            <ol className="mt-1 divide-y divide-line/[0.06]">
+            <ol ref={list} className="mt-1 divide-y divide-line/[0.06]">
               {hidden ? <>
                 {rows.slice(0, ENDS).map(item)}
                 <li className="py-3"><button type="button" onClick={() => setAll(true)} className={LINK}>{t("Show the {count} areas in between", { count: num(hidden) })}</button></li>
