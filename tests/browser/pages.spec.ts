@@ -8,7 +8,7 @@ const BUILDING = real ? "shoreline-apartments" : "jumeirah-sample-tower-5-jvc";
 const PATHS = ["/", "/answer?q=1-bed+apartments+in+JVC", "/answer?q=Is+AED+1.2M+fair+for+a+1-bed+apartment+in+JVC%3F", "/areas", "/areas/jvc", "/areas/map", "/buildings", `/buildings/${BUILDING}`,
   "/market", "/market/price-changes", "/sales", "/compare", "/compare/buildings", "/find", "/rent-or-buy", "/about-data", "/privacy", "/terms", "/saved",
   // Only the real records have reports (playwright.config.ts adds the test ones), a page without bedroom counts, and a row for all villas.
-  ...(real ? ["/market/price-changes#home=apartment-2&status=off-plan", "/market#by=compare&show=value", "/market#homes=villas&by=year&show=value", "/reports", "/reports/november-2026", "/reports/december-2025", "/areas/the-villa", "/areas/damac-hills", "/compare#areas=the-villa,arabian-ranches&home=villa-any"] : [])];
+  ...(real ? ["/market/price-changes#home=apartment-2&status=off-plan", "/market/price-changes#period=6", "/market#by=compare&show=value", "/market#homes=villas&by=year&show=value", "/reports", "/reports/november-2026", "/reports/december-2025", "/areas/the-villa", "/areas/damac-hills", "/compare#areas=the-villa,arabian-ranches&home=villa-any"] : [])];
 
 for (const language of ["en", "ar"] as const) for (const path of PATHS) {
   const address = language === "en" ? path : path === "/" ? "/ar" : `/ar${path}`;
@@ -38,6 +38,20 @@ for (const language of ["en", "ar"] as const) for (const path of PATHS) {
     expect(errors).toEqual([]);
   });
 }
+
+if (real) test("an area shows its change over 6 and 12 months", async ({ page }) => {
+  await page.goto("/market/price-changes");
+  await page.getByRole("button", { name: "Last 6 months" }).click();
+  await expect(page).toHaveURL(/#period=6$/);
+  await expect(page.locator("#ranking-heading")).toContainText("change in 6 months");
+  const row = page.locator("ol button[aria-expanded]").first();
+  const shown = /[+−]?[\d.]+%/.exec(await row.innerText())![0];
+  await row.click();
+  await expect(page.locator("ol dl > div").first()).toContainText(shown);
+  await expect(page.locator("ol dl > div")).toHaveCount(2);
+  // The sales it opens are those of the same months.
+  await expect(page.getByRole("link", { name: "See all sales of this home here" })).toHaveAttribute("href", /&from=\d{4}-\d{2}$/);
+});
 
 // The sample data has too few areas for the button.
 if (real) test("the full list of price changes keeps the keyboard's place", async ({ page }) => {

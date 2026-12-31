@@ -7,7 +7,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { percentile } from "./aggregate";
-import { MIN_PROJECT_SALES, MIN_YEAR_SALES } from "./changeRules";
+import { CHANGE_PERIODS, MIN_PROJECT_SALES, MIN_YEAR_SALES } from "./changeRules";
 import { COMMUNITY_DEFINITIONS } from "./communities";
 import { query } from "./database";
 import { DATA_INFO, DATA_MODE } from "./dataMode";
@@ -96,6 +96,8 @@ export const changeOf = (latest: ChangeSale[], earlier: ChangeSale[]): PriceChan
 export interface ProjectChange { name: string; psf: number; psfBefore: number; change: number; sales: number; before: number }
 /** Projects listed with a change, those that count most first. */
 export const PROJECT_ROWS = 5;
+export const PERIODS = CHANGE_PERIODS;
+export type Period = (typeof PERIODS)[number];
 export type Status = "ready" | "off-plan";
 export interface StatusChange extends PriceChange { rows: ProjectChange[] }
 /** Place -> home -> ready and off-plan apart. For the page that ranks areas (server/changeRanking.ts). */
@@ -112,9 +114,9 @@ export function statusChangeOf(latest: ChangeSale[], earlier: ChangeSale[], stat
   return { ...found.result, rows: rows.slice(0, PROJECT_ROWS) };
 }
 
-/** Each place's sales of each kind of home, in the 12 months that start with `from` and the 12 before. */
-function twoYears(all: ChangeSale[], from: string): Map<string, Map<string, [ChangeSale[], ChangeSale[]]>> {
-  const start = `${from}-01`, end = `${addMonths(from, 12)}-01`, previous = `${addMonths(from, -12)}-01`;
+/** Each place's sales of each kind of home, in the `months` that start with `from` and as many before. */
+function twoPeriods(all: ChangeSale[], from: string, months: number): Map<string, Map<string, [ChangeSale[], ChangeSale[]]>> {
+  const start = `${from}-01`, end = `${addMonths(from, months)}-01`, previous = `${addMonths(from, -months)}-01`;
   const homes = new Set(MAP_HOMES.map(([type, rooms]) => `${type}:${rooms}`));
   const places = new Map<string, Map<string, [ChangeSale[], ChangeSale[]]>>();
   for (const sale of all) {
@@ -133,30 +135,34 @@ function twoYears(all: ChangeSale[], from: string): Map<string, Map<string, [Cha
 }
 
 /** One figure for every place and home that has one. */
-const each = <T,>(all: ChangeSale[], from: string, figure: (latest: ChangeSale[], earlier: ChangeSale[]) => T | null): Record<string, Record<string, T>> =>
-  Object.fromEntries([...twoYears(all, from)].flatMap(([key, place]) => {
+const each = <T,>(all: ChangeSale[], from: string, months: number, figure: (latest: ChangeSale[], earlier: ChangeSale[]) => T | null): Record<string, Record<string, T>> =>
+  Object.fromEntries([...twoPeriods(all, from, months)].flatMap(([key, place]) => {
     const found = [...place].flatMap(([home, [latest, earlier]]): [string, T][] => { const change = figure(latest, earlier); return change ? [[home, change]] : []; });
     return found.length ? [[key, Object.fromEntries(found)]] : [];
   }));
 
 /** Changes from the 12 months before `from` to the 12 months that start there. */
-export const buildPriceChanges = (all: ChangeSale[], from: string): PriceChanges => each(all, from, changeOf);
+export const buildPriceChanges = (all: ChangeSale[], from: string): PriceChanges => each(all, from, 12, changeOf);
 
-export const buildStatusChanges = (all: ChangeSale[], from: string): StatusChanges => each(all, from, (latest, earlier) => {
+/** From the months before `from` to the `months` that start there. */
+export const buildStatusChanges = (all: ChangeSale[], from: string, months: Period = 12): StatusChanges => each(all, from, months, (latest, earlier) => {
   const [ready, offPlan] = [statusChangeOf(latest, earlier, "ready"), statusChangeOf(latest, earlier, "off-plan")];
   return ready || offPlan ? { ...(ready && { ready }), ...(offPlan && { "off-plan": offPlan }) } : null;
 });
 
-async function load<T>(name: string, build: (all: ChangeSale[], from: string) => Record<string, T>): Promise<Record<string, T>> {
+/** The file with the changes over this many months, without ".json". */
+export const statusFile = (months: Period): string => (months === 12 ? "statusChanges" : `statusChanges${months}`);
+
+async function load<T>(name: string, build: (all: ChangeSale[]) => Record<string, T>): Promise<Record<string, T>> {
   if (DATA_MODE === "dld") {
     const file = new URL(`../data/processed/${name}.json`, import.meta.url);
     return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) as Record<string, T> : {};
   }
   const sales = await query<ChangeSale>("SELECT instance_date, area_name_en, master_project, project_name, property_type, rooms, registration, size_sqft, price_per_sqft\nFROM sales");
-  return build(sales, addMonths(DATA_INFO.to, -11));
+  return build(sales);
 }
 
 /** Empty until data/priceChanges.ts has run. The map then doesn't offer this view. */
-export const loadPriceChanges = (): Promise<PriceChanges> => load("priceChanges", buildPriceChanges);
+export const loadPriceChanges = (): Promise<PriceChanges> => load("priceChanges", (all) => buildPriceChanges(all, addMonths(DATA_INFO.to, -11)));
 /** Empty until then too, and the page says so. */
-export const loadStatusChanges = (): Promise<StatusChanges> => load("statusChanges", buildStatusChanges);
+export const loadStatusChanges = (months: Period): Promise<StatusChanges> => load(statusFile(months), (all) => buildStatusChanges(all, addMonths(DATA_INFO.to, 1 - months), months));

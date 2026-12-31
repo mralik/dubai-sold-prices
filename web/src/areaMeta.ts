@@ -72,7 +72,7 @@ export const marketMeta = (): { title: string; description: string } => ({
 
 export const priceChangesMeta = (): { title: string; description: string } => ({
   title: `${t("Dubai property price changes by area")} · ${t("Sold in Dubai")}`,
-  description: t("How sold prices per sq ft changed in a year in each Dubai area, for ready and off-plan homes, comparing each project only with itself."),
+  description: t("How sold prices per sq ft changed over 6 and 12 months in each Dubai area, for ready and off-plan homes, comparing each project only with itself."),
 });
 
 export const reportMeta = (report: Report): { title: string; description: string } => ({

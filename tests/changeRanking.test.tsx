@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { priceChangesData, withoutDoubles } from "../server/changeRanking";
-import { PROJECT_ROWS, statusChangeOf, type ChangeSale, type StatusChange } from "../server/priceChange";
+import { markDoubles, priceChangesData } from "../server/changeRanking";
+import { buildStatusChanges, PROJECT_ROWS, statusChangeOf, type ChangeSale, type StatusChange } from "../server/priceChange";
 import type { PageMeta } from "../web/src/api";
 import { priceChangesMeta } from "../web/src/areaMeta";
 import { priceChangesPath, readAreaRoute } from "../web/src/areaRoute";
@@ -39,24 +39,34 @@ describe("a change for ready or off-plan homes alone", () => {
 });
 
 describe("the ranking", () => {
-  it("lists two places with the same sales once, under the first", () => {
+  it("ranks only the first of two places with the same sales, but still knows the other's figure", () => {
     const changes = { "area:Al Thanyah Fifth": { "apartment:1": { ready: figure(3), "off-plan": figure(4) } }, "community:JLT": { "apartment:1": { ready: figure(3), "off-plan": figure(5) } } };
-    expect(withoutDoubles(changes, ["community:JLT", "area:Al Thanyah Fifth"])).toEqual({ "community:JLT": changes["community:JLT"], "area:Al Thanyah Fifth": { "apartment:1": { "off-plan": figure(4) } } });
-    // Without a page, a community isn't listed, so the area stays.
-    expect(withoutDoubles(changes, ["area:Al Thanyah Fifth"])).toEqual({ "area:Al Thanyah Fifth": changes["area:Al Thanyah Fifth"] });
+    expect(markDoubles(changes, ["community:JLT", "area:Al Thanyah Fifth"])).toEqual({ "community:JLT": changes["community:JLT"], "area:Al Thanyah Fifth": { "apartment:1": { ready: { ...figure(3), double: true }, "off-plan": figure(4) } } });
+    // Without a page, a community isn't listed, so the area is ranked.
+    expect(markDoubles(changes, ["area:Al Thanyah Fifth"])).toEqual({ "area:Al Thanyah Fifth": changes["area:Al Thanyah Fifth"] });
+    const place = (slug: string, change: StatusChange & { double?: true }) => ({ slug, name: slug, subtitle: null, changes: { 12: { "apartment:1": { ready: change } } } });
+    expect(rankChanges([place("a", { ...figure(3), double: true }), place("b", figure(3))], { home: "apartment:1", status: "ready", period: 12 }).map((row) => row.place.slug)).toEqual(["b"]);
+  });
+  it("compares the last 6 months with the 6 before, and nothing older or newer", () => {
+    const at = (instance_date: string, psf: number) => sales(20, psf, { instance_date });
+    const all = [...at("2026-06-01", 1100), ...at("2026-11-30", 1100), ...at("2025-12-01", 1000), ...at("2026-05-31", 1000), ...at("2025-11-30", 9000), ...at("2026-12-01", 9000)];
+    expect(buildStatusChanges(all, "2026-06", 6)["area:Marsa Dubai"]!["apartment:1"]).toEqual({ ready: expect.objectContaining({ change: 10, sales: 40, before: 40 }) });
   });
   it("puts the highest first and counts what is about the same apart", () => {
-    const place = (slug: string, change: number) => ({ slug, name: slug, subtitle: null, homes: { "apartment:1": { ready: figure(change) } } });
-    const rows = rankChanges([place("a", -2), place("b", 2), place("c", -1.9), place("d", 9)], { home: "apartment:1", status: "ready" });
+    const place = (slug: string, change: number) => ({ slug, name: slug, subtitle: null, changes: { 12: { "apartment:1": { ready: figure(change) } } } });
+    const rows = rankChanges([place("a", -2), place("b", 2), place("c", -1.9), place("d", 9)], { home: "apartment:1", status: "ready", period: 12 });
     expect(rows.map((row) => row.place.slug)).toEqual(["d", "b", "c", "a"]);
     expect(countChanges(rows)).toEqual({ up: 2, same: 1, down: 1 });
-    expect(rankChanges([place("a", 1)], { home: "apartment:1", status: "off-plan" })).toEqual([]);
+    expect(rankChanges([place("a", 1)], { home: "apartment:1", status: "off-plan", period: 12 })).toEqual([]);
+    expect(rankChanges([place("a", 1)], { home: "apartment:1", status: "ready", period: 6 })).toEqual([]);
   });
   it("keeps the choice in the address", () => {
     const homes = [{ key: "apartment:1", label: "" }, { key: "villa:3", label: "" }];
-    expect(changeHash({ home: "apartment:1", status: "ready" })).toBe("");
-    for (const choice of [{ home: "villa:3", status: "off-plan" }, { home: "villa:3", status: "ready" }, { home: "apartment:1", status: "off-plan" }] as const) expect(readChangeChoice(changeHash(choice), homes)).toEqual(choice);
-    expect(readChangeChoice("#home=castle-9&status=maybe", homes)).toEqual({ home: "apartment:1", status: "ready" });
+    expect(changeHash({ home: "apartment:1", status: "ready", period: 12 })).toBe("");
+    // Links shared before there was a choice of period.
+    expect(readChangeChoice("#home=villa-3&status=off-plan", homes)).toEqual({ home: "villa:3", status: "off-plan", period: 12 });
+    for (const choice of [{ home: "villa:3", status: "off-plan", period: 6 }, { home: "villa:3", status: "ready", period: 12 }, { home: "apartment:1", status: "off-plan", period: 12 }, { home: "apartment:1", status: "ready", period: 6 }] as const) expect(readChangeChoice(changeHash(choice), homes)).toEqual(choice);
+    expect(readChangeChoice("#home=castle-9&status=maybe&period=3", homes)).toEqual({ home: "apartment:1", status: "ready", period: 12 });
   });
 });
 
@@ -64,7 +74,7 @@ describe("the page", () => {
   const show = async (language: "en" | "ar", change: StatusChange | null) => {
     setLanguage(language);
     const { meta, priceChanges } = await priceChangesData(language);
-    return renderToStaticMarkup(<PriceChangesView ranking={{ ...priceChanges, places: change ? [{ slug: "jvc", name: "JVC", subtitle: null, homes: { "apartment:1": { ready: change } } }] : [] }} meta={meta as unknown as PageMeta} />);
+    return renderToStaticMarkup(<PriceChangesView ranking={{ ...priceChanges, places: change ? [{ slug: "jvc", name: "JVC", subtitle: null, changes: { 12: { "apartment:1": { ready: change } } } }] : [] }} meta={meta as unknown as PageMeta} />);
   };
 
   it("has its own address, in both languages", () => {
@@ -81,6 +91,13 @@ describe("the page", () => {
     expect(html).toContain("not a forecast");
     expect(await show("en", figure(3.2))).not.toContain("One project only");
     expect(await show("en", null)).toContain("There are no price changes to show yet.");
+  });
+  it("names the months of each period", async () => {
+    const { priceChanges: { periods } } = await priceChangesData("en");
+    const months = (range: { from: string; to: string }) => (Number(range.to.slice(0, 4)) - Number(range.from.slice(0, 4))) * 12 + Number(range.to.slice(5)) - Number(range.from.slice(5)) + 1;
+    for (const length of [6, 12] as const) expect([months(periods[length].now), months(periods[length].before)]).toEqual([length, length]);
+    expect(periods[6].now.to).toBe(periods[12].now.to);
+    expect(periods[6].before.from).toBe(periods[12].now.from);
   });
   it("is in Arabic too", async () => {
     const text = (await show("ar", figure(-3.2, { projects: 1 }))).replace(/<header[\s\S]*?<\/header>|<footer[\s\S]*?<\/footer>/g, "").replace(/<[^>]+>/g, " ").replace("JVC", "");

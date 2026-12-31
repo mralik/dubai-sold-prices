@@ -291,19 +291,21 @@ async function main() {
     comparisons.push({ question: `Price change, ${home.join(" ")}, ${place}`, expected_count: direct?.sales, app_count: found?.sales, ok });
     if (!ok) throw new Error(`Price change validation failed for ${place}: ${JSON.stringify(found)}, SQL says ${JSON.stringify(direct)}. Run npm run data:history.`);
   }
-  // The page that ranks areas: every official area's figure for every home, ready and off-plan apart, counted again in SQL.
-  const { loadStatusChanges, MIN_YEAR_SALES } = await import("../server/priceChange");
-  const byStatus = await loadStatusChanges();
-  const oneYear = (name: string, from: string, to: string) => `${name} AS (SELECT area_name_en AS area, property_type AS type, rooms, registration, lower(trim(project_name)) AS project, count(*) AS n, median(price_per_sqft) AS psf, median(size_sqft) AS size
+  // The page that ranks areas: every official area's figure for every home, ready and off-plan apart, counted again in SQL for each period.
+  const { loadStatusChanges, MIN_YEAR_SALES, PERIODS } = await import("../server/priceChange");
+  const onePeriod = (name: string, from: string, to: string) => `${name} AS (SELECT area_name_en AS area, property_type AS type, rooms, registration, lower(trim(project_name)) AS project, count(*) AS n, median(price_per_sqft) AS psf, median(size_sqft) AS size
     FROM ${yearly} WHERE ${between(from, to)} AND trim(project_name) NOT IN ('', '-') AND project_name NOT ILIKE 'unspecified%' GROUP BY ALL HAVING count(*) >= ${MIN_PROJECT_SALES})`;
-  const direct = await withDuckDb((db) => rows(db, `WITH ${oneYear("a", earliest, latest)}, ${oneYear("b", addMonths(earliest, -12), addMonths(earliest, -1))}
-    SELECT area, type, rooms, registration, count(*)::INT AS projects, sum(a.n)::INT AS sales, sum(b.n)::INT AS before, (sum(least(a.n, b.n) * (a.psf / b.psf - 1)) / sum(least(a.n, b.n)) * 100)::DOUBLE AS change
-    FROM a JOIN b USING (area, type, rooms, registration, project) WHERE greatest(a.size, b.size) / least(a.size, b.size) <= ${1 + MAX_SIZE_GAP} GROUP BY ALL HAVING sum(a.n) >= ${MIN_YEAR_SALES} AND sum(b.n) >= ${MIN_YEAR_SALES}`));
-  const inSql = new Map(direct.map((row) => [`area:${row.area}|${row.type}:${row.rooms}|${row.registration}`, row]));
-  const ranked = Object.entries(byStatus).filter(([place]) => place.startsWith("area:")).flatMap(([place, homes]) => Object.entries(homes).flatMap(([home, found]) => Object.entries(found).map(([status, figure]) => ({ key: `${place}|${home}|${status}`, figure }))));
-  const wrongChanges = ranked.filter(({ key, figure }) => { const row = inSql.get(key); return !row || figure.sales !== Number(row.sales) || figure.before !== Number(row.before) || figure.projects !== Number(row.projects) || Math.abs(figure.change - Number(row.change)) > 0.051; });
-  if (!ranked.length || wrongChanges.length) throw new Error(`Price ranking validation failed: ${JSON.stringify(wrongChanges.slice(0, 3))}. Run npm run data:history.`);
-  console.log(`Price ranking: ${ranked.length} yearly changes of ready or off-plan homes match the records.`);
+  for (const months of PERIODS) {
+    const byStatus = await loadStatusChanges(months);
+    const direct = await withDuckDb((db) => rows(db, `WITH ${onePeriod("a", addMonths(latest, 1 - months), latest)}, ${onePeriod("b", addMonths(latest, 1 - 2 * months), addMonths(latest, -months))}
+      SELECT area, type, rooms, registration, count(*)::INT AS projects, sum(a.n)::INT AS sales, sum(b.n)::INT AS before, (sum(least(a.n, b.n) * (a.psf / b.psf - 1)) / sum(least(a.n, b.n)) * 100)::DOUBLE AS change
+      FROM a JOIN b USING (area, type, rooms, registration, project) WHERE greatest(a.size, b.size) / least(a.size, b.size) <= ${1 + MAX_SIZE_GAP} GROUP BY ALL HAVING sum(a.n) >= ${MIN_YEAR_SALES} AND sum(b.n) >= ${MIN_YEAR_SALES}`));
+    const inSql = new Map(direct.map((row) => [`area:${row.area}|${row.type}:${row.rooms}|${row.registration}`, row]));
+    const ranked = Object.entries(byStatus).filter(([place]) => place.startsWith("area:")).flatMap(([place, homes]) => Object.entries(homes).flatMap(([home, found]) => Object.entries(found).map(([status, figure]) => ({ key: `${place}|${home}|${status}`, figure }))));
+    const wrongChanges = ranked.filter(({ key, figure }) => { const row = inSql.get(key); return !row || figure.sales !== Number(row.sales) || figure.before !== Number(row.before) || figure.projects !== Number(row.projects) || Math.abs(figure.change - Number(row.change)) > 0.051; });
+    if (!ranked.length || wrongChanges.length) throw new Error(`Price ranking validation failed: ${JSON.stringify(wrongChanges.slice(0, 3))}. Run npm run data:history.`);
+    console.log(`Price ranking: ${ranked.length} changes over ${months} months of ready or off-plan homes match the records.`);
+  }
   // Off-plan history on the Find page: the rule in server/offPlanHistory.ts, written out again in SQL.
   const { HANDOVER_SALE, loadOffPlanHistory, MIN_HALF, MIN_OFF_PLAN, MIN_PROJECTS, MIN_SIDE, MIN_WAIT } = await import("../server/offPlanHistory");
   const offPlanHistory = loadOffPlanHistory();

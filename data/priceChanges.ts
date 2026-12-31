@@ -1,13 +1,14 @@
 // Works out yearly price changes for the map (see server/priceChange.ts):
 //   data/processed/priceChanges.json
-//   data/processed/statusChanges.json   ready and off-plan apart, for the page that ranks areas
+//   data/processed/statusChanges.json and statusChanges6.json   ready and off-plan apart, over 12 and 6 months, for the page that ranks areas
 //
 //   tsx data/priceChanges.ts     (npm run data:history and data:update run this too)
 
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { buildPriceChanges, buildStatusChanges, type ChangeSale } from "../server/priceChange";
+import { addMonths } from "../server/plan";
+import { buildPriceChanges, buildStatusChanges, PERIODS, statusFile, type ChangeSale } from "../server/priceChange";
 import type { SaleRecord } from "../server/sampleData";
 import { findUnusualSales } from "../server/unusual";
 import { rows, sqlString, withDuckDb } from "./duckdb";
@@ -15,7 +16,7 @@ import { rows, sqlString, withDuckDb } from "./duckdb";
 /** `sales` go back at least a year before `from`, without the unusually low prices. */
 export async function writePriceChanges(sales: ChangeSale[], from: string): Promise<void> {
   const changes = buildPriceChanges(sales, from);
-  for (const [name, figures] of [["priceChanges", changes], ["statusChanges", buildStatusChanges(sales, from)]] as const) {
+  for (const [name, figures] of [["priceChanges", changes], ...PERIODS.map((months) => [statusFile(months), buildStatusChanges(sales, addMonths(from, 12 - months), months)] as const)] as const) {
     const out = resolve(`data/processed/${name}.json`);
     await writeFile(`${out}.tmp`, JSON.stringify(figures), "utf8");
     await rename(`${out}.tmp`, out);
