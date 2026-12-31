@@ -11,7 +11,7 @@ import { formatAed, formatNumber, subject, type Answer } from "./answer";
 import { buildingKey, buildingName, buildingSlugIsShared, canonicalBuilding } from "./buildings";
 import { periodLabel, type QueryPlan } from "./plan";
 import { positionOf, positionText, type Position } from "./position";
-import { SIZE_BAND, SIZE_STEP } from "./sizeBand";
+import { SIZE_BAND, SIZE_STEP, similarSizes } from "./sizeBand";
 import type { SaleRecord } from "./sampleData";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 
@@ -74,7 +74,8 @@ interface Similar { rows: SaleRecord[]; basis: "price" | "psf"; sized: boolean; 
 function similarSales(rows: SaleRecord[], { price, perSqft, sizeSqft }: Asking): Similar {
   if (perSqft) return { rows, basis: "psf", sized: false, value: price };
   if (!sizeSqft) return { rows, basis: "price", sized: false, value: price };
-  const near = rows.filter((row) => Math.abs(row.size_sqft / sizeSqft - 1) <= SIZE_BAND);
+  const [from, to] = similarSizes(sizeSqft);
+  const near = rows.filter((row) => row.size_sqft >= from && row.size_sqft <= to);
   if (near.length >= LOW_SAMPLE_THRESHOLD) return { rows: near, basis: "price", sized: true, value: price };
   // Too few of that size: price per sq ft still allows for the size.
   return { rows, basis: "psf", sized: false, value: price / sizeSqft };

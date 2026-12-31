@@ -9,6 +9,7 @@ import { asksAboutPrice, demoPlan } from "../server/demoPlanner";
 import { validatePlan } from "../server/plan";
 import { checkPrice, closestInSize, formatAsking } from "../server/priceCheck";
 import type { SaleRecord } from "../server/sampleData";
+import { salesBehind } from "../web/src/sales";
 import { AnswerCard } from "../web/src/components/AnswerCard";
 
 const asking = (question: string) => demoPlan(question).asking;
@@ -146,6 +147,20 @@ describe("the whole answer", () => {
     const words = renderToStaticMarkup(createElement(AnswerCard, { result })).replace(/<[^>]+>/g, " ");
     for (const text of ["the median", "Usual range", `${result.priceCheck!.main.lowerPct}% of ${result.priceCheck!.main.count} similar sales were lower`, "Ready only"]) expect(words.split(text), text).toHaveLength(2);
     expect(words).not.toContain(result.answer!.headline);
+  });
+});
+
+describe("homes of a similar size", () => {
+  const plan = demoPlan("Is AED 1.2M fair for a 1-bed apartment in JVC?");
+  const homes = (sizes: number[]) => sizes.map((size_sqft, i) => ({ transaction_id: `s${i}`, size_sqft, price_aed: 1_000_000 + i, price_per_sqft: 1000, registration: "ready", property_type: "apartment", rooms: "1", instance_date: "2026-10-01", project_name: "P", area_name_en: "A" }) as SaleRecord);
+  // At least 10 sales have to be close in size, so eight more are the same size.
+  it.each([[1000, 850, 1150], [750, 637.5, 862.5], [861, 731.85, 990.15], [807.4, 686.29, 928.51]])("for %s sq ft, go from %s to %s, both included", (size, from, to) => {
+    const sizes = [...Array<number>(8).fill(size), from, to, from - 0.01, to + 0.01];
+    const found = checkPrice(homes(sizes), { ...plan, asking: { price: 1_200_000, perSqft: false, sizeSqft: size } }, ["JVC"])!;
+    expect(found.check.sized).toBe(true);
+    expect(found.rows.map((row) => row.size_sqft)).toEqual(sizes.slice(0, 10));
+    const link = salesBehind({ plan: { ...found.plan, areas: ["JVC"], communities: [] }, summary: {} as never, priceCheck: found.check }, { areaPages: [{ places: ["area:JVC"], slug: "jvc" }], dataFrom: "", dataTo: "" } as never)!;
+    expect([link.sizeFrom, link.sizeTo], "the page with every sale").toEqual([from, to]);
   });
 });
 

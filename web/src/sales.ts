@@ -3,7 +3,7 @@
 
 import { SALE_ROOMS, SALE_TYPES, type SaleRow, type SalesFile } from "../../server/saleRows";
 import { LOW_SAMPLE_THRESHOLD } from "../../server/thresholds";
-import { SIZE_BAND } from "../../server/sizeBand";
+import { similarSizes } from "../../server/sizeBand";
 import type { AskResult, Meta } from "./api";
 import { getLanguage, type Language } from "./language";
 
@@ -155,14 +155,13 @@ export function salesBehind({ plan, summary, priceCheck, buildingPage }: Pick<As
   // The first name is the page's own. The others only lead to it, and can have other sales.
   const area = buildings.length ? buildingPage?.salesAt?.[0] : meta.areaPages?.find((page) => page.places[0] === places[0])?.slug;
   if (!area) return null;
-  const near = priceCheck?.sized && priceCheck.sizeSqft ? priceCheck.sizeSqft : null;
-  const twoPlaces = (value: number) => Math.round(value * 100) / 100;
+  const [sizeFrom, sizeTo] = priceCheck?.sized && priceCheck.sizeSqft ? similarSizes(priceCheck.sizeSqft) : [plan.size?.from ?? null, plan.size?.to ?? null];
   return {
     area, building: buildingPage?.salesAt && buildings.length ? buildingPage.salesAt[1] : null,
     type: plan.propertyType === "any" ? "any" : plan.propertyType === "apartment" ? "apartment" : "villa",
     beds: plan.rooms, status: plan.registration,
     priceFrom: plan.priceFrom ?? null, priceTo: plan.budget ?? null,
-    sizeFrom: near ? twoPlaces(near * (1 - SIZE_BAND)) : plan.size?.from ?? null, sizeTo: near ? twoPlaces(near * (1 + SIZE_BAND)) : plan.size?.to ?? null,
+    sizeFrom, sizeTo,
     from: plan.dateFrom === meta.dataFrom ? null : plan.dateFrom, to: plan.dateTo === meta.dataTo ? null : plan.dateTo,
   };
 }
