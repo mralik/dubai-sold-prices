@@ -7,7 +7,7 @@ import { query } from "../server/database";
 import "../server/db";
 import { asksAboutPrice, demoPlan } from "../server/demoPlanner";
 import { validatePlan } from "../server/plan";
-import { checkPrice, formatAsking } from "../server/priceCheck";
+import { checkPrice, closestInSize, formatAsking } from "../server/priceCheck";
 import type { SaleRecord } from "../server/sampleData";
 import { AnswerCard } from "../web/src/components/AnswerCard";
 
@@ -146,5 +146,21 @@ describe("the whole answer", () => {
     const words = renderToStaticMarkup(createElement(AnswerCard, { result })).replace(/<[^>]+>/g, " ");
     for (const text of ["the median", "Usual range", `${result.priceCheck!.main.lowerPct}% of ${result.priceCheck!.main.count} similar sales were lower`, "Ready only"]) expect(words.split(text), text).toHaveLength(2);
     expect(words).not.toContain(result.answer!.headline);
+  });
+});
+
+describe("the sales listed under a price check", () => {
+  const sale = (transaction_id: string, size_sqft: number, instance_date: string, price_aed = 1_000_000) => ({ transaction_id, size_sqft, instance_date, price_aed }) as SaleRecord;
+  it("puts the closest in size first, then the newest, whatever the price", () => {
+    const rows = [sale("far", 1140, "2026-11-20"), sale("old", 1000, "2026-01-05"), sale("smaller", 930, "2026-11-10"), sale("new", 960, "2026-10-01", 9_000_000)];
+    expect(closestInSize(rows, 1000).map((row) => row.transaction_id)).toEqual(["new", "old", "smaller", "far"]);
+  });
+  it("does so only when the question has a size", async () => {
+    const gaps = (records: SaleRecord[]) => records.map((row) => Math.floor(Math.abs(row.size_sqft / 750 - 1) / 0.05));
+    const sized = await ask("Is AED 1.2M fair for a 750 sq ft 1-bed apartment in JVC?");
+    expect(sized.records.length).toBeGreaterThan(5);
+    expect(gaps(sized.records)).toEqual([...gaps(sized.records)].sort((a, b) => a - b));
+    const dates = (await ask("Is AED 1.2M fair for a 1-bed apartment in JVC?")).records.map((row) => row.instance_date);
+    expect(dates).toEqual([...dates].sort().reverse());
   });
 });

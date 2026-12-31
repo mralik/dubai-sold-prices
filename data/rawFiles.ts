@@ -20,6 +20,19 @@ export function newestExportGlob(dir: string, fileNames: string[]): string {
   return resolve(dir, `transactions_${stamp}_*.csv`);
 }
 
+/** The month a sales export was made in, from its file name. Null for a file with another name. */
+export const exportMonth = (file: string): string | null => /transactions_(\d{4}-\d{2})-\d{2}_/.exec(file)?.[1] ?? null;
+
+/**
+ * The last month a sales export covers in full, as YYYY-MM. `latest` is its newest sale.
+ * A file made on the last day of a month misses what is registered later that day, so that month waits for the next file.
+ */
+export function lastFullMonth(latest: string, file: string): string {
+  const [year, month, day] = latest.split("-").map(Number) as [number, number, number];
+  const reachesEnd = day === new Date(Date.UTC(year, month, 0)).getUTCDate() && exportMonth(file) !== latest.slice(0, 7);
+  return new Date(Date.UTC(year, month - (reachesEnd ? 1 : 2), 1)).toISOString().slice(0, 7);
+}
+
 const RENT_FILE = /^rent_contracts_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})_\d+\.csv$/;
 
 /** Every part of the newest rent-contract export, or null when there is none. */

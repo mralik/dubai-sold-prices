@@ -194,6 +194,8 @@ export const ARABIC: Record<string, string> = {
   // Sales list
   "Sales behind this answer": "الصفقات التي بُنيت عليها الإجابة",
   "Show {count} more": "عرض {count} أخرى",
+  "{shown} of {total}, closest in size first": "{shown} من أصل {total}، الأقرب مساحةً أولًا",
+  "Up to ten matching sales, closest in size first.": "حتى عشر صفقات مطابقة، الأقرب مساحةً أولًا.",
   "Latest {shown} of {total}": "أحدث {shown} من أصل {total}",
   "Not counted": "غير محتسبة",
   "Date": "التاريخ",

@@ -4,6 +4,7 @@ import { DLD_MAPPING as m } from "./dldMapping";
 import { rows, sqlIdentifier as q, sqlString as s, withDuckDb } from "./duckdb";
 import { PROJECT_GROUPS } from "../server/projectGroups";
 import { inspectCsv } from "./inspect";
+import { lastFullMonth } from "./rawFiles";
 
 export interface ImportResult {
   from: string;
@@ -50,10 +51,7 @@ export async function importDldCsv(inputFile: string, outputFile: string, reques
     const latest = String(range[0]?.latest ?? "");
     if (!latest) throw new Error("No valid transaction dates were found.");
     const latestDate = latest.slice(0, 10);
-    const last = new Date(`${latestDate}T00:00:00Z`);
-    const isMonthEnd = last.getUTCDate() === new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 0)).getUTCDate();
-    if (!isMonthEnd) last.setUTCMonth(last.getUTCMonth() - 1);
-    const latestComplete = `${last.getUTCFullYear()}-${String(last.getUTCMonth() + 1).padStart(2, "0")}`;
+    const latestComplete = lastFullMonth(latestDate, input);
     const requestedRange = typeof requested === "string" ? { from: requested, to: requested } : requested;
     const to = requestedRange.to ?? latestComplete;
     const from = requestedRange.from ?? addMonths(to, -11);

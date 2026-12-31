@@ -5,6 +5,7 @@ import type { AskResult } from "../api";
 import { buildingPath } from "../areaRoute";
 import { dateShort, dirhams, num, roomsLabel, typeLabel } from "../format";
 import { getLanguage, t } from "../language";
+import { closestFirst } from "../priceCheck";
 
 type Sale = AskResult["records"][number];
 
@@ -94,8 +95,8 @@ function Sales({ sales, all, onAll, notCounted = false }: { sales: Sale[]; /** W
 }
 
 /** How many of the sales are listed, which is fewer on phones at first. */
-function Shown({ listed, all, total }: { listed: number; all: boolean; total: number }) {
-  const text = (shown: number) => t("Latest {shown} of {total}", { shown, total: num(total) });
+function Shown({ listed, all, total, closest = false }: { listed: number; all: boolean; total: number; /** Closest in size first, not newest first. */ closest?: boolean }) {
+  const text = (shown: number) => t(closest ? "{shown} of {total}, closest in size first" : "Latest {shown} of {total}", { shown, total: num(total) });
   return <p className="text-xs text-ink-400"><span className="sm:hidden">{text(all ? listed : Math.min(listed, PHONE_FIRST))}</span><span className="hidden sm:inline">{text(listed)}</span></p>;
 }
 
@@ -114,7 +115,7 @@ export function RecordsTable({ result, allHref = null }: { result: AskResult; /*
           <Receipt className="size-4 text-ink-500" aria-hidden />
           {title}
         </h2>
-        <Shown listed={records.length} all={all} total={total} />
+        <Shown listed={records.length} all={all} total={total} closest={closestFirst(result)} />
       </div>}
       {records.length > 0 && <Sales sales={records} all={all} onAll={() => setOpened((now) => ({ ...now, sales: result }))} />}
       {allHref && total > records.length && (

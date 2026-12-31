@@ -11,7 +11,7 @@ import { formatAed, formatNumber, subject, type Answer } from "./answer";
 import { buildingKey, buildingName, buildingSlugIsShared, canonicalBuilding } from "./buildings";
 import { periodLabel, type QueryPlan } from "./plan";
 import { positionOf, positionText, type Position } from "./position";
-import { SIZE_BAND } from "./sizeBand";
+import { SIZE_BAND, SIZE_STEP } from "./sizeBand";
 import type { SaleRecord } from "./sampleData";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 
@@ -79,6 +79,16 @@ function similarSales(rows: SaleRecord[], { price, perSqft, sizeSqft }: Asking):
   // Too few of that size: price per sq ft still allows for the size.
   return { rows, basis: "psf", sized: false, value: price / sizeSqft };
 }
+
+/**
+ * Puts the sales closest in size first, in steps, and the newest first in each step.
+ * Never by price: that would pick the sales that agree with the price being checked.
+ */
+export function closestInSize(rows: SaleRecord[], sizeSqft: number): SaleRecord[] {
+  const step = (row: SaleRecord) => Math.floor(Math.abs(row.size_sqft / sizeSqft - 1) / SIZE_STEP);
+  return [...rows].sort((a, b) => step(a) - step(b) || newestFirst(a, b));
+}
+export const newestFirst = (a: SaleRecord, b: SaleRecord): number => b.instance_date.localeCompare(a.instance_date) || b.transaction_id.localeCompare(a.transaction_id);
 
 const valuesOf = ({ rows, basis }: Similar) => rows.map((row) => (basis === "psf" ? row.price_per_sqft : row.price_aed)).sort((a, b) => a - b);
 

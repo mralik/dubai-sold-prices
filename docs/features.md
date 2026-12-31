@@ -83,7 +83,7 @@ Name the place, the price, and the bedrooms or the size. You can also give a pri
 
 These rules came from measuring 5,943 real sales. The typical gap between a home's price and the median of its group was 11.6% with off-plan and ready mixed, 9.6% with them apart, and 7.7% with a similar size as well.
 
-The list under an answer has the latest 25 sales. Phones start with 8. Each sale shows its project, exact price and size, and links to the project's page if it has one. About 6% of sales have no project name, so those show the area instead.
+The list under an answer has the latest 25 sales. When a price check has a size, the sales closest to that size come first, in steps of 5%, with the newest first in each step (`closestInSize`). It never sorts by closeness to the asking price, because that would pick the sales that agree with it. The client report follows the same order. Phones start with 8. Each sale shows its project, exact price and size, and links to the project's page if it has one. About 6% of sales have no project name, so those show the area instead.
 
 It isn't a valuation. The records don't show the floor, view or condition, and two similar homes can fairly sell for different prices.
 

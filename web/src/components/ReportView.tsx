@@ -5,7 +5,7 @@ import { aed, dateShort, dirhams, keepAmounts, monthLong, num, perSqft, roomsLab
 import { isArabic, t } from "../language";
 import { buildReportTitle, buildWhatsAppSummary, forClient, hasYears, initialSalesLines, reportDetails, reportKind, reportSources, selectComparables, type AgentDetails } from "../report";
 import { withinLabel } from "../budget";
-import { fewSalesNote, yieldLines } from "../priceCheck";
+import { closestFirst, fewSalesNote, yieldLines } from "../priceCheck";
 import { comparedGroups, SPLIT_TOGETHER } from "../compared";
 import { isDldData } from "../dataSource";
 import { SourceCredit } from "./Footer";
@@ -40,7 +40,7 @@ export default function ReportView({ result, agent, link, onClose }: Props) {
   const comparing = result.areas.length > 1;
   const title = buildReportTitle(result.plan, result.placeLabels);
   const text = buildWhatsAppSummary(result, agent, link);
-  const comparables = selectComparables(result.records);
+  const comparables = closestFirst(result) ? result.records.slice(0, 10) : selectComparables(result.records);
   const [yieldText, yieldNote] = yieldLines(result);
   const few = fewSalesNote(result);
   const date = today();
@@ -173,7 +173,7 @@ export default function ReportView({ result, agent, link, onClose }: Props) {
 
         {summary && <section className="mt-7">
           <h2 className="text-lg font-bold">{t("Comparable sales")}</h2>
-          <p className="mt-1 text-sm text-slate-500">{result.budget ? (result.budget.from === null ? t("The ten most recent sales within the budget.") : t("The ten most recent sales in this price range.")) : t("The ten most recent matching records available to this report.")}{result.unusual ? ` ${result.unusual.count === 1 ? t("1 matching sale registered at an unusually low price isn't counted in this report.") : t("{count} matching sales registered at an unusually low price aren't counted in this report.", { count: num(result.unusual.count) })}` : ""}</p>
+          <p className="mt-1 text-sm text-slate-500">{result.budget ? (result.budget.from === null ? t("The ten most recent sales within the budget.") : t("The ten most recent sales in this price range.")) : closestFirst(result) ? t("Up to ten matching sales, closest in size first.") : t("The ten most recent matching records available to this report.")}{result.unusual ? ` ${result.unusual.count === 1 ? t("1 matching sale registered at an unusually low price isn't counted in this report.") : t("{count} matching sales registered at an unusually low price aren't counted in this report.", { count: num(result.unusual.count) })}` : ""}</p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[680px] text-start text-xs">
               <thead className="border-y border-slate-200 bg-slate-50 text-slate-500">

@@ -15,6 +15,9 @@ export const verdictFor = (rank: number): string =>
 
 export const checkVerdict = ({ main }: PriceCheck): string => verdictFor(main.rank);
 
+/** Whether the sales are listed closest in size first (closestInSize in server/priceCheck.ts), not newest first. */
+export const closestFirst = ({ priceCheck }: Pick<AskResult, "priceCheck">): boolean => Boolean(priceCheck?.sizeSqft);
+
 /** The same question with the home's size added, in the language it was asked in. */
 export const withSize = (question: string, size: number): string => {
   const start = question.trim().replace(/[?؟.\s]+$/, "");

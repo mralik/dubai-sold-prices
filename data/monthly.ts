@@ -15,8 +15,9 @@ import { diffImports } from "./d1Diff";
 import { writeHistorySql } from "./d1History";
 import { writeRentSql } from "./d1Rents";
 import { rows, sqlString, withDuckDb } from "./duckdb";
+import { addMonths } from "../server/plan";
 import { D1, fingerprint, LIVE, PROCESSED, READY, replaceFolder, type Ready, type Totals } from "./liveCopy";
-import { newestRentGlob, newestTransactionCsvs, newestUnitsCsvs } from "./rawFiles";
+import { exportMonth, newestRentGlob, newestTransactionCsvs, newestUnitsCsvs } from "./rawFiles";
 
 /** D1's free plan allows 100,000 written rows a day. */
 const MAX_WRITES = 95_000;
@@ -67,11 +68,9 @@ function checkRawFiles(): boolean {
   if (problems.length) throw new Stop(problems.join("\n"));
   say(`Newest files: ${sales.length} for sales (${sales[0]!.slice(13, 23)}), ${rents.length} for rents (${rentStamp?.slice(0, 10) ?? "none"}), ${others.found}.`);
 
-  // An export made in a month can complete the month before it at the latest, or its own on its last day.
+  // An export made in a month can complete the month before it at the latest (see lastFullMonth).
   const live = salesMeta(LIVE);
-  const [year, month] = sales[0]!.slice(13, 20).split("-").map(Number) as [number, number];
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate() === Number(sales[0]!.slice(21, 23));
-  const complete = new Date(Date.UTC(year, month - (lastDay ? 1 : 2), 1)).toISOString().slice(0, 7);
+  const complete = addMonths(exportMonth(sales[0]!)!, -1);
   const rentMeta = join(LIVE, "rents.parquet.meta.json");
   const liveRents = existsSync(rentMeta) ? (JSON.parse(readFileSync(rentMeta, "utf8")) as { exportedOn: string }).exportedOn : "";
   return complete > live.to || (rentStamp?.slice(0, 10) ?? "") > liveRents || others.newer;

@@ -10,7 +10,7 @@ The data isn't included in this repository. To use it:
 2. Put all the files from the newest export in `data/raw/`.
 3. Run `npm run data:update`, then `DATA_MODE=dld npm run dev`.
 
-The importer keeps the latest 12 complete months of residential sales and leaves out the current, incomplete month. It converts sizes from square metres to square feet, removes duplicate transactions and reports every row it drops, with the reason. Only the fields the app needs are kept, and none of them identify a person. The import stops if the CSV columns don't match `data/dldMapping.ts`.
+The importer keeps the latest 12 complete months of residential sales and leaves out the current, incomplete month. A file made on the last day of a month doesn't complete it, because sales can still be registered that day (`lastFullMonth` in `data/rawFiles.ts`). It converts sizes from square metres to square feet, removes duplicate transactions and reports every row it drops, with the reason. Only the fields the app needs are kept, and none of them identify a person. The import stops if the CSV columns don't match `data/dldMapping.ts`.
 
 The same export also gives the **yearly history**. `data/history.ts` runs every sale since 2015 through the same importer, then works out the yearly count and medians for each place, property type, bedroom count and registration. Medians can't be added together, so they're worked out in advance and stored as one row per place.
 

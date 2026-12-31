@@ -22,7 +22,7 @@ import { assist, ASSIST_MODEL, assistantReady, isUnsure } from "./assist";
 import { clarify, correctionNote, similarPlaces } from "./wording";
 import { initialSalesNote } from "./initialSales";
 import { loadHistory, writeHistoryAnswer, type History } from "./history";
-import { buildingsToCheck, checkPrice, formatAsking, tooFewToCheck, type PriceCheck } from "./priceCheck";
+import { buildingsToCheck, checkPrice, closestInSize, formatAsking, newestFirst, tooFewToCheck, type PriceCheck } from "./priceCheck";
 import { addMonths, describePlan, monthLabel, priceLimits, validatePlan, type QueryPlan } from "./plan";
 import { DATA_INFO } from "./dataMode";
 import type { SaleRecord } from "./sampleData";
@@ -367,9 +367,8 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
   const noBedrooms = (await withoutBedrooms(rows, plan, resolvedPlaces)).map(noBedroomsIn);
   if (noBedrooms.length > 0 && noBedrooms.length === resolvedPlaces.length) return refuseBedrooms(noBedrooms[0]!);
   warnings.push(...noBedrooms);
-  // The latest sales for the table, from the rows already loaded (newest first).
-  const latest = (sales: SaleRecord[]): Promise<AnswerSale[]> => Promise.all([...sales]
-    .sort((a, b) => b.instance_date.localeCompare(a.instance_date) || b.transaction_id.localeCompare(a.transaction_id))
+  // The first sales for the table, from the rows already loaded.
+  const listed = (sales: SaleRecord[]): Promise<AnswerSale[]> => Promise.all(sales
     .slice(0, ROW_LIMIT)
     .map(async ({ building_keys: _found, ...sale }) => {
       if (isBlankPlaceName(sale.project_name)) return sale;
@@ -389,7 +388,9 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     yearly = await loadYearly();
   }
   // With a price limit, the figures cover every matching sale but the table lists only those within it.
-  const records = await latest(limits ? rows.filter((sale) => isWithin(sale.price_aed, limits)) : rows);
+  // With a size to check, the sales closest to it come first.
+  const shown = limits ? rows.filter((sale) => isWithin(sale.price_aed, limits)) : rows;
+  const records = await listed(checked?.check.sizeSqft ? closestInSize(shown, checked.check.sizeSqft) : [...shown].sort(newestFirst));
 
   const summary = summarize(rows);
   const labels = resolvedPlaces.map((place) => placeLabel(place, rows));
@@ -447,7 +448,7 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
     seriesKeys: keys,
     seriesCounts: counts,
     records,
-    ...(unusual.length > 0 && !checked ? { unusual: { count: unusual.length, records: await latest(unusual) } } : {}),
+    ...(unusual.length > 0 && !checked ? { unusual: { count: unusual.length, records: await listed([...unusual].sort(newestFirst)) } } : {}),
     truncated: (budget ? budget.budget.rows.reduce((sum, row) => sum + row.within, 0) : rows.length) > ROW_LIMIT,
     timingMs: Date.now() - started,
   };
