@@ -32,6 +32,24 @@ test("saves areas and buildings from the results", async ({ page }) => {
   await expect(page.locator("main li")).toHaveCount(3);
 });
 
+test("a place saved from its own page is marked for the home it's shown with", async ({ page }) => {
+  await page.goto("/areas/jvc");
+  await expect(page.getByRole("heading", { name: "Most sold here: 1-bed apartments" })).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const jvc = page.getByRole("button", { name: "Save JVC", exact: true });
+  for (const [search, pressed] of [["home=apartment-1", "true"], ["home=apartment-2", "false"], ["home=apartment-1&prices=off-plan", "false"]] as const) {
+    await page.goto("about:blank");
+    await page.goto(`/find#goal=live&budget=9000000&sort=choice&${search}`);
+    await expect(jvc).toHaveAttribute("aria-pressed", pressed);
+  }
+  // Pressing it takes the place off the list.
+  await page.goto("about:blank");
+  await page.goto("/find#goal=live&budget=9000000&sort=choice&home=apartment-1");
+  await jvc.click();
+  await expect(jvc).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("link", { name: "See your list" })).toHaveCount(0);
+});
+
 test("a saved place keeps the home searched for", async ({ page }) => {
   await page.goto("/find#goal=live&home=apartment-2&budget=9000000&sort=choice");
   const save = page.getByRole("button", { name: /^Save / });

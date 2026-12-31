@@ -23,7 +23,7 @@ const building = (slug: string, prices: number[], more: { yearly?: number | null
   const sorted = [...prices].sort((a, b) => a - b);
   const area = more.area ?? "jvc";
   return {
-    slug, name: slug.toUpperCase(), arabicName: slug, ask: slug, sales: prices.length, service: null, areas: [{ place: `area:${area}`, slug: area, name: area.toUpperCase(), arabicName: area }],
+    slug, name: slug.toUpperCase(), arabicName: slug, ask: slug, sales: prices.length, service: null, main: "apartment-1", areas: [{ place: `area:${area}`, slug: area, name: area.toUpperCase(), arabicName: area }],
     homes: [{ id: "apartment-1", ready: { count: prices.length, median: sorted[Math.floor(sorted.length / 2)]!, size: more.size ?? 700, prices: countPrices(prices) }, offPlan: null, yield: more.yearly ?? null }],
   };
 };

@@ -6,6 +6,9 @@ import { buildingData } from "../server/buildingData";
 import { compareData } from "../server/compareAreas";
 import { getAreaPages } from "../server/areaPages";
 import { getBuildingPages } from "../server/buildingPages";
+import { packedFits } from "../server/buildingFitData";
+import { unpackFits } from "../server/buildingFitRows";
+import { findData } from "../server/findArea";
 import { savedPlaces, type SavedRow } from "../server/savedPlaces";
 import { readAreaRoute, savedPath } from "../web/src/areaRoute";
 import { PlaceCells } from "../web/src/components/PlaceRow";
@@ -186,5 +189,16 @@ describe("the page of saved places", () => {
 
   it("stays out of search engines", () => {
     expect(readFileSync("data/cfPages.tsx", "utf8")).toMatch(/savedHtml = fillPage\(.*listed: false/);
+  });
+});
+
+describe("the finder's bookmark", () => {
+  it("knows the home each place is shown with in the list", async () => {
+    const { areas, buildings, names } = await savedPlaces("en");
+    const { find } = await findData("en"), fits = unpackFits(await packedFits());
+    for (const row of areas) expect(names[find.find((place) => place.slug === row.slug)!.main!], row.name).toBe(row.home);
+    const known = fits.filter((building) => building.main);
+    expect(known.length).toBeGreaterThan(0);
+    for (const building of known) expect(names[building.main!], building.name).toBe(buildings.find((row) => row.slug === building.slug)!.home);
   });
 });

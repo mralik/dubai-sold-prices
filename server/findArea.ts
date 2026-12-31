@@ -44,7 +44,7 @@ export interface FindHome {
   change: number | null;
 }
 
-export interface FindPlace { slug: string; name: string; /** The long form of a short name, or what an official area mostly holds. */ detail: string | null; sales: number; offPlan: number; /** Off-plan sales not handed over yet, and yearly rent contracts for scale. */ onTheWay: Pick<OnTheWay, "sales" | "rented"> | null; /** Smaller places whose sales are mostly in here, or that hold most of the sales here. */ inside: string[]; /** False for a place too small or too mixed to have its own page. Its sales are still on the sales page. */ page: boolean; homes: FindHome[] }
+export interface FindPlace { slug: string; /** The home its own page and the saved places show it with, such as "apartment-1". Null without a page. */ main: string | null; name: string; /** The long form of a short name, or what an official area mostly holds. */ detail: string | null; sales: number; offPlan: number; /** Off-plan sales not handed over yet, and yearly rent contracts for scale. */ onTheWay: Pick<OnTheWay, "sales" | "rented"> | null; /** Smaller places whose sales are mostly in here, or that hold most of the sales here. */ inside: string[]; /** False for a place too small or too mixed to have its own page. Its sales are still on the sales page. */ page: boolean; homes: FindHome[] }
 
 type FindSale = Pick<SaleRecord, "transaction_id" | "area_name_en" | "master_project" | "project_name" | "property_type" | "rooms" | "registration" | "price_aed" | "size_sqft">;
 
@@ -91,7 +91,7 @@ function anyVillas(sales: FindSale[], inside: Inside): FindHome[] {
 function placeFrom(page: AreaPage, sales: FindSale[], rents: RentPlace | undefined, changes: PriceChanges, waiting: HomesOnTheWay, inside: Inside): FindPlace {
   const found = waiting[placeKey({ kind: page.kind, name: page.place })];
   return {
-    slug: page.slug, name: page.name, detail: page.fullName ?? page.subtitle, sales: page.sales, offPlan: page.offPlan, onTheWay: found ? { sales: found.sales, rented: found.rented } : null, inside: [...inside.keys()], page: true,
+    slug: page.slug, main: page.main ? `${page.main.type}-${page.main.rooms}` : page.villas && ANY_VILLA, name: page.name, detail: page.fullName ?? page.subtitle, sales: page.sales, offPlan: page.offPlan, onTheWay: found ? { sales: found.sales, rented: found.rented } : null, inside: [...inside.keys()], page: true,
     homes: [...page.homes.flatMap(({ type, rooms, home }) => {
       const alike = sales.filter((sale) => sale.property_type === type && sale.rooms === rooms);
       const offPlan = alike.filter((sale) => sale.registration === "off-plan");
@@ -136,7 +136,7 @@ async function build() {
     if (place.page) return [placeFrom(place.page, place.sales, rents.get(placeKey({ kind: place.kind, name: place.page.place })), changes, waiting, inside)];
     // Sales with no bedroom count don't make a page, but enough villas can still be found by price.
     const homes = anyVillas(place.sales, inside);
-    return homes.length ? [{ slug: place.slug, name: place.name, detail: null, sales: place.sales.length, offPlan: place.sales.filter((sale) => sale.registration === "off-plan").length, onTheWay: null, inside: [...inside.keys()], page: false, homes }] : [];
+    return homes.length ? [{ slug: place.slug, main: null, name: place.name, detail: null, sales: place.sales.length, offPlan: place.sales.filter((sale) => sale.registration === "off-plan").length, onTheWay: null, inside: [...inside.keys()], page: false, homes }] : [];
   });
   const prices: FindPrices = Object.fromEntries(places.map((place) => {
     const own = listed.find((item) => item.slug === place.slug)!.sales;

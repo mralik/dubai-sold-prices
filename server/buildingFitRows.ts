@@ -63,10 +63,12 @@ export interface FitBuilding {
   /** The approved service charge per sq ft a year, and the kind of home it covers. */
   service: { rate: number; year: number; type: string } | null;
   homes: FitHome[];
+  /** The home its own page shows it with, when it's one of these. */
+  main: string | null;
 }
 
 type SideRow = [count: number, median: number, size: number, ...prices: number[]] | 0;
-type Row = [slug: string, name: string, arabicName: string | 0, ask: string | 0, sales: number, areas: number[], service: [rate: number, year: number, type: string] | 0, homes: [home: number, ready: SideRow, offPlan: SideRow, yearly: number | 0][]];
+type Row = [slug: string, name: string, arabicName: string | 0, ask: string | 0, sales: number, areas: number[], service: [rate: number, year: number, type: string] | 0, homes: [home: number, ready: SideRow, offPlan: SideRow, yearly: number | 0][], main: number];
 export interface PackedFits { areas: FitArea[]; homes: string[]; rows: Row[] }
 
 export function packFits(buildings: FitBuilding[]): PackedFits {
@@ -76,16 +78,17 @@ export function packFits(buildings: FitBuilding[]): PackedFits {
   const homeAt = (id: string) => (homes.includes(id) ? homes.indexOf(id) : homes.push(id) - 1);
   const side = (item: FitSide | null): SideRow => (item ? [item.count, item.median, item.size, ...packPrices(item.prices)] : 0);
   const rows = buildings.map((item): Row => [item.slug, item.name, item.arabicName === item.name ? 0 : item.arabicName, item.ask === item.name ? 0 : item.ask, item.sales, item.areas.map(areaAt),
-    item.service ? [item.service.rate, item.service.year, item.service.type] : 0, item.homes.map((home) => [homeAt(home.id), side(home.ready), side(home.offPlan), home.yield ?? 0])]);
+    item.service ? [item.service.rate, item.service.year, item.service.type] : 0, item.homes.map((home) => [homeAt(home.id), side(home.ready), side(home.offPlan), home.yield ?? 0]), item.homes.findIndex((home) => home.id === item.main)]);
   return { areas, homes, rows };
 }
 
 export function unpackFits({ areas, homes, rows }: PackedFits): FitBuilding[] {
   const side = (row: SideRow): FitSide | null => { if (!row) return null; const [count, median, size, ...prices] = row; return { count, median, size, prices: unpackPrices(prices) }; };
-  return rows.map(([slug, name, arabicName, ask, sales, at, service, own]) => ({
+  return rows.map(([slug, name, arabicName, ask, sales, at, service, own, main]) => ({
     slug, name, arabicName: arabicName || name, ask: ask || name, sales, areas: at.map((i) => areas[i]!),
     service: service ? { rate: service[0], year: service[1], type: service[2] } : null,
     homes: own.map(([home, ready, offPlan, yearly]) => ({ id: homes[home]!, ready: side(ready), offPlan: side(offPlan), yield: yearly || null })),
+    main: own[main] ? homes[own[main][0]]! : null,
   }));
 }
 

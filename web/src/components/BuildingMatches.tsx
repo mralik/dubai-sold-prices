@@ -34,7 +34,7 @@ function BuildingCard({ match, rank, wish }: { match: FitMatch; rank: number; wi
           <h3 className="text-lg leading-snug font-bold text-ink-100"><a href={buildingPath(building.slug, language)} className="focus-ring inline-flex items-center gap-1 rounded hover:text-gulf-300"><bdi>{name(building)}</bdi><ChevronRight className="size-4 shrink-0 text-ink-500 rtl:-scale-x-100" aria-hidden /></a></h3>
           <p className="text-xs text-ink-500"><bdi>{name(building.areas[0]!)}</bdi></p>
         </div>
-        <SaveIcon kind="buildings" slug={building.slug} name={name(building)} home={home.id} offPlan={wish.status === "offPlan"} />
+        <SaveIcon kind="buildings" slug={building.slug} name={name(building)} home={home.id} main={building.main} offPlan={wish.status === "offPlan"} />
       </div>
       <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
         {figures.map(([label, value]) => <div key={label}><dt className="text-xs text-ink-400">{label}</dt><dd className="mt-0.5 text-lg font-bold text-ink-100 tabular-nums"><bdi>{value.split(" – ").map((part, i) => <Fragment key={part}>{i > 0 && " – "}<span className="whitespace-nowrap">{part}</span></Fragment>)}</bdi></dd></div>)}

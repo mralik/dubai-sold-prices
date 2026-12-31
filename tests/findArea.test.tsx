@@ -15,7 +15,7 @@ afterEach(() => setLanguage("en"));
 const id = "apartment-1";
 const side = (median: number, count = 100, size = 700) => ({ count, median, size, points: spreadOf([median * 0.5, median, median * 1.5]) });
 const place = (slug: string, home: Partial<FindHome>, more: Partial<FindPlace> = {}): FindPlace => ({
-  slug, name: slug.toUpperCase(), detail: null, sales: 1000, offPlan: 100, onTheWay: null, inside: [], page: true,
+  slug, main: id, name: slug.toUpperCase(), detail: null, sales: 1000, offPlan: 100, onTheWay: null, inside: [], page: true,
   homes: [{ id, home: "1-bed apartments", ready: null, offPlan: null, rent: null, yield: null, offPlanYield: null, change: null, ...home }], ...more,
 });
 const wish = (more: Partial<Wish> = {}): Wish => ({ goal: "live", home: id, budget: 1_000_000, order: "choice", status: "ready", ...more });

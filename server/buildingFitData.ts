@@ -47,7 +47,7 @@ export async function findFits(): Promise<FitBuilding[]> {
     if (homes.length === 0) return [];
     const communities = COMMUNITIES.filter(({ name }) => place.sales.filter((sale) => inCommunity.get(sale.transaction_id) === name).length > place.sales.length / 2);
     const areas = [areaOf("area", place.area) ?? { place: `area:${place.area}`, slug: "", name: page.areaName, arabicName: page.arabicAreaName }, ...communities.flatMap(({ name }) => areaOf("community", name) ?? [])];
-    return [{ slug: page.slug, name: page.name, arabicName: page.arabicName, ask, sales: page.sales, areas, service: page.service && { rate: page.service.rate, year: page.service.year, type: page.service.type }, homes }];
+    return [{ slug: page.slug, name: page.name, arabicName: page.arabicName, ask, sales: page.sales, areas, service: page.service && { rate: page.service.rate, year: page.service.year, type: page.service.type }, homes, main: homes.find((home) => home.id === `${page.main?.type}-${page.main?.rooms}`)?.id ?? null }];
   });
 }
 

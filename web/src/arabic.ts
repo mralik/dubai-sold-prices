@@ -140,7 +140,7 @@ export const ARABIC: Record<string, string> = {
   "Rent for similar ready homes": "الإيجار لمنازل جاهزة مشابهة",
   "Villa prices and rents in {place}": "أسعار الفلل وإيجاراتها في {place}",
   "What villas in {place} sold for from {from} to {to}, from {sales}. The usual price range, yearly prices and rents, from official records.": "بكم بيعت الفلل في {place} من {from} إلى {to}، بناءً على {sales}. النطاق المعتاد للأسعار والأسعار السنوية والإيجارات من السجلات الرسمية.",
-  "Median of new contracts for {home}": "وسيط العقود الجديدة، {home}",
+  "Annual rent · {home}": "الإيجار السنوي · {home}",
   "Needs the bedrooms of the villas sold": "يتطلب عدد غرف نوم الفلل المبيعة",
   "Villas sold here": "الفلل المبيعة هنا",
   "“Villas, any bedrooms” counts every villa sold here. {sales} are in no other villa row, mostly because the records give no bedroom count. It mixes small and large villas, so it has no yield.": "يشمل صف «فلل بأي عدد من غرف النوم» كل فيلا بيعت هنا. منها {sales} ليست في أي صف آخر للفلل، وغالبًا لأن السجلات لا تذكر عدد غرف نومها. ويجمع الصف فللًا صغيرة وكبيرة، لذا لا يظهر له عائد.",
