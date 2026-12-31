@@ -315,6 +315,7 @@ const SENTENCES: [RegExp, Write][] = [
   rule("For earlier years, ask about a whole year, .*", () => "للسنوات الأقدم، اسأل عن سنة كاملة، مثل «في 2022» أو «منذ 2020»."),
   rule("Trends need more than one month of data\\. The current data covers (.+)\\.", (m) => `تحتاج الاتجاهات إلى أكثر من شهر من البيانات. تغطي البيانات الحالية ${arabicPeriod(m[1]!)}.`),
   rule("DLD records townhouses as villas, so this includes both\\.", () => "تسجل دائرة الأراضي والأملاك منازل التاون هاوس ضمن الفلل، لذلك تشمل الإجابة النوعين."),
+  rule("The records don't give the number of bedrooms for sales in (.+?)\\.(?: (Give the size in sq ft instead|Leave out the bedrooms to see them)\\.)?", (m) => `لا تذكر السجلات عدد غرف النوم لصفقات البيع في ${place(m[1]!)}.${m[2] ? (m[2].startsWith("Give") ? " اذكر المساحة بالقدم المربعة بدلًا من ذلك." : " احذف عدد الغرف لعرضها.") : ""}`),
   rule("Yearly prices aren't available right now\\. .*", () => "الأسعار السنوية غير متاحة الآن. اسأل عن آخر 12 شهرًا بدلًا منها."),
   rule("Monthly figures start in (.+), so this shows yearly figures\\.", (m) => `تبدأ الأرقام الشهرية من ${arabicPeriod(m[1]!)}، لذلك تُعرض هنا أرقام سنوية.`),
   rule("Not enough sales in some months to calculate a reliable month-on-month change\\.", () => "عدد الصفقات في بعض الأشهر لا يكفي لحساب تغير شهري موثوق."),

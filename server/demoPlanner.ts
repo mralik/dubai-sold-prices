@@ -3,7 +3,7 @@
 // With a Claude API key set, Claude reads most questions instead (claudePlanner.ts).
 
 import { AREAS, AREA_PATTERNS, EVERYDAY_NAMES, isRentOnlyArea } from "./areas";
-import { COMMUNITIES, COMMUNITY_PATTERNS } from "./communities";
+import { COMMUNITIES, COMMUNITY_PATTERNS, THE_VILLA } from "./communities";
 import { addMonths, defaultDateRange, monthLongLabel, type QueryPlan } from "./plan";
 import { DATA_INFO } from "./dataMode";
 import { MAX_SIDES, type Limits } from "./limits";
@@ -136,14 +136,45 @@ interface Located {
 
 const blank = (text: string) => " ".repeat(text.length);
 
+/**
+ * Where a question means the community called The Villa, rather than a villa.
+ * "Prices in the villa" and "the villa vs JVC" do. "The villa price in JVC" and "the villa market" don't.
+ */
+function findTheVilla(text: string, otherPlaces: number): number | null {
+  if (!THE_VILLA) return null;
+  for (const match of text.matchAll(/(?<![a-z0-9'’-])the villa(?![a-z0-9'’-])/g)) {
+    const before = text.slice(0, match.index).trimEnd();
+    const after = text.slice(match.index + match[0].length).trimStart();
+    // "Compare the villa and the apartment in JVC" is about two homes.
+    if (/^(?:and|or|vs\.?|versus|with|to|against) (?:the |an? )?(?:apartments?|flats?|town\s?houses?|studios?|villas?)\b/.test(after)) continue;
+    // A thing said about one villa, a kind of home, or a numbered project such as The Villa 3.
+    if (/^(?:(?:i|we|you|he|she|they|my|that|which|is|was|has|costs?|market|segment|sector|category|type)\b|(?:[a-z]+ ){0,3}(?:in|across|of|for) (?:all of )?dubai\b)/.test(after)) continue;
+    if (/^\d{1,2}\b(?!\s*[- ]?\s*(?:beds?|bedrooms?|br|b\/r|bhk|bd)\b)/.test(after)) continue;
+    const joins = /(?:^|\s)(?:and|vs\.?|versus|with|against|to)$/.test(before);
+    const named = otherPlaces === 0
+      ? before === "" || /(?:^|\s)(?:in|at|inside|within)$/.test(before)
+      : COMPARISON.test(text) && (joins || /^(?:and|vs\.?|versus|with|against|to|,)(?:\s|$)/.test(after));
+    if (named) return match.index;
+  }
+  return null;
+}
+
 /** Communities first, so a precise master-project filter wins over a broader DLD area alias. */
 function findAreasAndCommunities(q: string) {
   const community = findPlaces(q, COMMUNITY_PATTERNS);
   const area = findPlaces(community.masked, AREA_PATTERNS);
   // Each search pads the text with a space, so positions are off by one, then two.
-  const matches = [...community.matches.map((m) => ({ ...m, index: m.index - 1 })), ...area.matches.map((m) => ({ ...m, index: m.index - 2 }))]
-    .sort((a, b) => a.index - b.index);
-  return { communities: community.names, areas: area.names, matches, masked: area.masked };
+  const matches = [...community.matches.map((m) => ({ ...m, index: m.index - 1 })), ...area.matches.map((m) => ({ ...m, index: m.index - 2 }))];
+  const communities = [...community.names];
+  let { masked } = area;
+  const villa = communities.includes("The Villa") ? null : findTheVilla(masked.slice(2, -2), matches.length);
+  if (THE_VILLA && villa !== null) {
+    const { length } = THE_VILLA;
+    matches.push({ name: THE_VILLA, index: villa, length });
+    communities.push(THE_VILLA);
+    masked = masked.slice(0, villa + 2) + " ".repeat(length) + masked.slice(villa + 2 + length);
+  }
+  return { communities, areas: area.names, matches: matches.sort((a, b) => a.index - b.index), masked };
 }
 
 const isCommonWord = (word: string) => FILLER.has(word) || MONTHS.includes(word)

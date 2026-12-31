@@ -148,6 +148,20 @@ async function loadSales(plan: QueryPlan): Promise<{ rows: SaleRecord[]; sql: st
   return buildings ? { rows: mergeSales([...rows, ...buildings.sales]), sql: `${buildings.sql}\n\n${sql}` } : { rows, sql };
 }
 
+/** Places asked about by bedrooms where the records give no bedroom count for any sale, as in The Villa. */
+async function withoutBedrooms(rows: SaleRecord[], plan: QueryPlan, places: ResolvedPlace[]): Promise<ResolvedPlace[]> {
+  // Only villas lack them, so a question about apartments never costs a second read.
+  if ((plan.rooms === "any" && !plan.compareRooms) || plan.rooms === "studio" || plan.propertyType === "apartment") return [];
+  const empty = places.filter((place) => !rows.some((sale) => saleMatchesPlace(sale, place)));
+  if (empty.length === 0) return [];
+  const { compareRooms: _dropped, ...rest } = plan;
+  const every = (await loadSales({ ...rest, rooms: "any" })).rows.filter((sale) => !isUnusual(sale.transaction_id));
+  return empty.filter((place) => {
+    const sales = every.filter((sale) => saleMatchesPlace(sale, place));
+    return sales.length > 0 && sales.every((sale) => sale.rooms === "unknown");
+  });
+}
+
 /** The same price in the area around a building with too few sales. */
 function askInstead(plan: QueryPlan, area: string): string {
   const { price, perSqft, sizeSqft } = plan.asking!;
@@ -318,8 +332,18 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
   });
   // A price check first has to choose which homes to compare.
   let yearly = plan.asking || plan.size ? null : await loadYearly();
+  const noBedroomsIn = (place: ResolvedPlace) => `The records don't give the number of bedrooms for sales in ${place.label}.`;
+  // No yield is offered, because it needs sales and rents with the same bedrooms.
+  const refuseBedrooms = (reason: string): AskResult => ({
+    ...refuse(`${reason} ${plan.asking ? "Give the size in sq ft instead" : "Leave out the bedrooms to see them"}.`),
+    suggestions: relatedQuestions(`villas in ${resolvedPlaces[0]!.label}`).slice(0, 2), suggestionsRelated: true,
+  });
   if (plan.groupBy === "year") {
     if (!yearly) return refuse("Yearly prices aren't available right now. Ask about the last 12 months instead.");
+    if (resolvedPlaces.length === 1 && yearly.history.lines.every((line) => line.points.every((point) => point.value === null))) {
+      const [place] = await withoutBedrooms([], { ...plan, dateFrom: DATA_INFO.from, dateTo: DATA_INFO.to }, resolvedPlaces);
+      if (place) return refuseBedrooms(noBedroomsIn(place));
+    }
     if (monthWords) warnings.push(`Monthly figures start in ${monthLabel(DATA_INFO.from)}, so this shows yearly figures.`);
     return {
       ...base,
@@ -340,6 +364,9 @@ async function answerQuestion(original: string, typed: string, filters: Filters)
   // Everything below uses `rows`. The unusual sales are only listed.
   let rows = matching.filter((sale) => !isUnusual(sale.transaction_id));
   const unusual = matching.filter((sale) => isUnusual(sale.transaction_id));
+  const noBedrooms = (await withoutBedrooms(rows, plan, resolvedPlaces)).map(noBedroomsIn);
+  if (noBedrooms.length > 0 && noBedrooms.length === resolvedPlaces.length) return refuseBedrooms(noBedrooms[0]!);
+  warnings.push(...noBedrooms);
   // The latest sales for the table, from the rows already loaded (newest first).
   const latest = (sales: SaleRecord[]): Promise<AnswerSale[]> => Promise.all([...sales]
     .sort((a, b) => b.instance_date.localeCompare(a.instance_date) || b.transaction_id.localeCompare(a.transaction_id))

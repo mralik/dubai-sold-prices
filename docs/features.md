@@ -4,7 +4,7 @@ What each part of the site does, and the rules behind its figures. The [README](
 
 ## All features
 
-- **Plain-English questions.** "What did 1-bed apartments in JVC sell for?", "Compare JLT and JVC", "Villas in Arabian Ranches 3 last year". Nicknames like JVC, JLT and Downtown map to the official DLD area or community.
+- **Plain-English questions.** "What did 1-bed apartments in JVC sell for?", "Compare JLT and JVC", "Villas in Arabian Ranches 3 last year". Nicknames like JVC, JLT and Downtown map to the official DLD area or community. Where the records give no bedrooms for a place's sales, as in The Villa, a question about bedrooms says so and offers the prices without them.
 - **Evidence, not guesses.** The headline, median, middle half and sale count are calculated in code from matching sales, and each sale is listed below the answer.
 - **The official dirham symbol.** English pages show prices with the UAE dirham symbol. The text underneath stays "AED", so copying, screen readers and search engines still get the currency code. Arabic pages write درهم.
 - **Off-plan and ready shown separately,** so one median doesn't mix two different markets.

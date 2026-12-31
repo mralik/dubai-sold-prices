@@ -35,9 +35,12 @@ export function communityProjects(names: string[]): string[] {
   return [...new Set(names.flatMap((name) => COMMUNITY_DEFINITIONS.find((community) => community.name === name)?.projects ?? []))];
 }
 
+/** Also everyday English: "the villa price in JVC" isn't about The Villa. The reader decides from the words around it (demoPlanner.ts). */
+export const THE_VILLA = COMMUNITIES.some((community) => community.name === "The Villa") ? "The Villa" : null;
+
 export const COMMUNITY_PATTERNS = COMMUNITIES.flatMap((community) =>
   [community.name, ...community.aliases].map((pattern) => ({ pattern: pattern.toLowerCase(), name: community.name })),
-).sort((a, b) => b.pattern.length - a.pattern.length);
+).filter(({ pattern }) => pattern !== THE_VILLA?.toLowerCase()).sort((a, b) => b.pattern.length - a.pattern.length);
 
 /**
  * The areas each community's sales fall in, worked out from the data when the

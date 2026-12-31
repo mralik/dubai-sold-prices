@@ -147,6 +147,7 @@
     "community:Sobha Hartland": {"lat": 25.1769, "lon": 55.3077, "osm": "node/4897784185"},
     "community:Sobha Sanctuary": {"lat": 25.0029, "lon": 55.4325, "osm": "relation/17281435", "near": true},
     "community:The Valley": {"lat": 24.9999, "lon": 55.4306, "osm": "way/1191736311"},
+    "community:The Villa": {"lat": 25.0817, "lon": 55.3514, "osm": "way/538768915", "near": true},
     "community:Tilal Al Ghaf": {"lat": 25.0244, "lon": 55.2282, "osm": "node/6138979536"},
     "community:Villanova": {"lat": 25.075, "lon": 55.3595, "osm": "way/1012464390"},
     "community:Wasl Gate": {"lat": 25.0249, "lon": 55.1109, "osm": "way/545696367"}
