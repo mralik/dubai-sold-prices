@@ -88,6 +88,11 @@ export function CopyLink({ query = "" }: { query?: string }) {
   );
 }
 
+/** Under a page's introduction: the same subject for homes, or for offices and shops. */
+export function NearLink({ href, children }: { href: string; children: ReactNode }) {
+  return <p className="mt-3"><a href={href} className="focus-ring tap inline-flex items-center gap-1 rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400">{children}<ChevronRight className="size-4 shrink-0 rtl:-scale-x-100" aria-hidden /></a></p>;
+}
+
 export function ToolLink({ icon: Icon, href, children }: { icon: LucideIcon; href: string; children: ReactNode }) {
   return (
     <a href={href} className="card focus-ring flex items-center justify-between gap-3 px-5 py-4 text-sm font-semibold text-gulf-300 hover:border-gulf-400/40 sm:px-7">

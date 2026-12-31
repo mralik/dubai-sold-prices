@@ -15,7 +15,7 @@ import type { Report, ReportRow } from "../../server/reports";
 import type { CommercialKind, KindSlug } from "../../server/commercial";
 import type { CommercialSummary } from "../../server/commercialData";
 import type { CommercialArea, CommercialOverview } from "../../server/commercialPages";
-import type { SalesPlace } from "../../server/saleRows";
+import type { AreaName, SalesPlace } from "../../server/saleRows";
 import type { ChangeRanking } from "../../server/changeRanking";
 import type { Completions, OnTheWayFigures } from "../../server/homesOnTheWay";
 import type { OffPlanHistory } from "../../server/offPlanHistory";
@@ -45,7 +45,7 @@ import { AreaShell, AreaView, Crumbs } from "./components/AreaView";
 import type { AreaHomesFigures } from "../../server/homeCounts";
 import { ErrorState } from "./components/States";
 
-export type AreaData = { meta: PageMeta } & ({ page: AreaPage; spot: AreaSpot | null; mortgages: MortgageFigures | null; homes: AreaHomesFigures | null; /** The pages of offices and shops in the same place. */ commercial: KindSlug[]; onTheWay: OnTheWayFigures | null; /** The usual time from first sale to handover, in years. */ wait: number | null; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { aboutData: true } | { legal: "privacy" | "terms" } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; /** The area and building on the sales page, if it lists exactly the same sales. */ sales: [area: string, building: string] | null; standing: HomeStanding[]; /** The buildings to compare with, for each kind of home. */ closest: Record<string, string[]> } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[]; offPlanHistory: OffPlanHistory | null } | { market: MarketFigures | null; completions: Completions | null; /** The newest report. */ newestReport: { month: string; slug: string } | null } | { priceChanges: ChangeRanking } | { reports: ReportRow[] } | { report: Report } | { salesPlaces: SalesPlace[] } | { commercialHome: { period: { from: string; to: string }; summaries: CommercialSummary[] } } | { commercialKind: CommercialOverview } | { commercialArea: CommercialArea } | { commercialSales: Record<CommercialKind, SalesPlace[]> } | { saved: true } | { notFound: true });
+export type AreaData = { meta: PageMeta } & ({ page: AreaPage; spot: AreaSpot | null; mortgages: MortgageFigures | null; homes: AreaHomesFigures | null; /** The pages of offices and shops in the same place. */ commercial: KindSlug[]; onTheWay: OnTheWayFigures | null; /** The usual time from first sale to handover, in years. */ wait: number | null; /** The home the rent-or-buy calculator opens with, if it has this place. */ rentBuy: string | null; standing: HomeStanding[] } | { aboutData: true } | { legal: "privacy" | "terms" } | { rows: AreaListRow[] } | { map: AreaMap } | { building: BuildingPage; rentBuy: string | null; /** The area and building on the sales page, if it lists exactly the same sales. */ sales: [area: string, building: string] | null; standing: HomeStanding[]; /** The buildings to compare with, for each kind of home. */ closest: Record<string, string[]> } | { buildings: PlaceRow[] } | { calculator: RentBuyPlace[] } | { compare: AreaComparison } | { find: FindPlace[]; offPlanHistory: OffPlanHistory | null } | { market: MarketFigures | null; completions: Completions | null; /** The newest report. */ newestReport: { month: string; slug: string } | null } | { priceChanges: ChangeRanking } | { reports: ReportRow[] } | { report: Report } | { salesPlaces: SalesPlace[]; elsewhere: AreaName[] } | { commercialHome: { period: { from: string; to: string }; summaries: CommercialSummary[] } } | { commercialKind: CommercialOverview } | { commercialArea: CommercialArea } | { commercialSales: Record<CommercialKind, SalesPlace[]>; elsewhere: AreaName[] } | { saved: true } | { notFound: true });
 
 /** The figures written into the page, if there are any. */
 export function embeddedAreaData(): AreaData | null {
@@ -68,8 +68,8 @@ export function AreaContent({ data }: { data: AreaData }) {
   if ("aboutData" in data) return <AboutDataView meta={data.meta} />;
   if ("legal" in data) return data.legal === "privacy" ? <PrivacyView meta={data.meta} /> : <TermsView meta={data.meta} />;
   if ("saved" in data) return <SavedView meta={data.meta} />;
-  if ("salesPlaces" in data) return <SalesView places={data.salesPlaces} meta={data.meta} />;
-  if ("commercialSales" in data) return <CommercialSalesView places={data.commercialSales} meta={data.meta} />;
+  if ("salesPlaces" in data) return <SalesView places={data.salesPlaces} elsewhere={data.elsewhere} meta={data.meta} />;
+  if ("commercialSales" in data) return <CommercialSalesView places={data.commercialSales} elsewhere={data.elsewhere} meta={data.meta} />;
   if ("commercialArea" in data) return <CommercialAreaView page={data.commercialArea} meta={data.meta} />;
   if ("commercialKind" in data) return <CommercialKindView overview={data.commercialKind} meta={data.meta} />;
   if ("commercialHome" in data) return <CommercialView period={data.commercialHome.period} summaries={data.commercialHome.summaries} meta={data.meta} />;

@@ -1442,7 +1442,17 @@ export const ARABIC: Record<string, string> = {
 
   // Offices and shops
   "Offices and shops": "المكاتب والمحلات",
-  "Offices or shops": "مكاتب أو محلات",
+  "Homes": "المساكن",
+  "Homes, offices or shops": "مساكن أو مكاتب أو محلات",
+  "Homes are listed one area at a time, starting with the area with the most sales.": "تُعرض المساكن لمنطقة واحدة في كل مرة، بدءًا بالمنطقة الأكثر صفقات.",
+  "Homes only, without offices and shops.": "المساكن فقط، دون المكاتب والمحلات التجارية.",
+  "There are no home sales in {place} in these records.": "لا توجد في هذه السجلات صفقات بيع مساكن في {place}.",
+  "There are no office sales in {place} in these records.": "لا توجد في هذه السجلات صفقات بيع مكاتب في {place}.",
+  "There are no shop sales in {place} in these records.": "لا توجد في هذه السجلات صفقات بيع محلات تجارية في {place}.",
+  "See office sales across Dubai": "عرض صفقات المكاتب في كل دبي",
+  "See shop sales across Dubai": "عرض صفقات المحلات التجارية في كل دبي",
+  "Explore office and shop prices": "استكشف أسعار المكاتب والمحلات التجارية",
+  "Explore the home market": "استكشف سوق المساكن",
   "Offices": "المكاتب",
   "Shops": "المحلات التجارية",
   "Office": "مكتب",

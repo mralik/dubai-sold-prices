@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { fillPage } from "../data/pageFile";
 import { areaData } from "../server/areaData";
-import { commercialData, commercialKindData, commercialRecords, commercialSalesData, commercialSlugs, getCommercial } from "../server/commercialData";
+import { commercialData, commercialKindData, commercialRecords, commercialSlugs, getCommercial } from "../server/commercialData";
 import { ask } from "../server/ask";
 import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import type { PageMeta } from "../web/src/api";
@@ -16,6 +16,7 @@ import { sortAreas } from "../web/src/components/CommercialViews";
 import { matchSales, NO_CHOICE, salesByArea } from "../web/src/sales";
 import { placesFor } from "../server/commercialPages";
 import type { SaleRow, SalesFile } from "../server/saleRows";
+import { commercialSalesData, salesData } from "../server/salesRecords";
 import { CommercialSalesView } from "../web/src/components/CommercialSalesView";
 import { SalesByArea } from "../web/src/components/SalesByArea";
 import { UnsupportedState } from "../web/src/components/States";
@@ -149,6 +150,24 @@ describe("matching sales by area", () => {
     expect(page("commercial-offices-all", { status: "ready" })).toContain("These are past sales, not units for sale.");
     expect(page("commercial-offices-all", { unusual: true })).not.toContain("Areas with matching sales");
     expect(page("commercial-offices-business-bay", { area: "business-bay" })).not.toContain("Areas with matching sales");
+  });
+
+  it("say when an area has none, and show no other area instead", async () => {
+    const { meta, commercialSales } = await commercialSalesData("en"), file = (await commercialRecords()).get("commercial-offices-all")!;
+    const at = (kind: "office" | "shop") => renderToStaticMarkup(<CommercialSalesView places={{ ...commercialSales, shop: [{ id: "only-shops", name: "Only Shops", within: null, sales: 3, page: false }] }} elsewhere={[{ id: "only-homes", name: "Only Homes" }]} meta={meta as unknown as PageMeta} initialFile={file} start={{ kind, area: kind === "office" ? "only-shops" : "only-homes", priceTo: 2_000_000 }} />);
+    expect(text(at("office"))).toContain("There are no office sales in Only Shops in these records.");
+    expect(text(at("shop"))).toContain("There are no shop sales in Only Homes in these records.");
+    for (const html of [at("office"), at("shop")]) expect(html).not.toMatch(/Matching sales|couldn&#x27;t find/);
+    // The area stays in the links, for the kind that has it.
+    expect(at("office")).toContain('href="/commercial/sales#kind=shops&amp;area=only-shops&amp;price-to=2000000"');
+    expect(at("shop")).toContain('href="/sales#area=only-homes&amp;price-to=2000000"');
+  });
+
+  it("know the names of all the areas of homes, and the other way round", async () => {
+    const homes = await salesData("en"), commercial = await commercialSalesData("en");
+    const ids = (list: { id: string }[]) => list.map(({ id }) => id);
+    const both = [...ids(commercial.commercialSales.office), ...ids(commercial.commercialSales.shop)];
+    expect(new Set([...both, ...ids(commercial.elsewhere)])).toEqual(new Set([...ids(homes.salesPlaces), ...ids(homes.elsewhere)]));
   });
 
   it("have no English place names on the Arabic page", async () => {

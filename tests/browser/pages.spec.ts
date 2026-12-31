@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./visitor";
 
 // Every kind of page, in English and Arabic, on a computer and a phone.
@@ -147,7 +148,7 @@ for (const path of ["/sales", "/commercial/sales"]) test(`${path} shows no figur
 test("the list of office and shop sales keeps its filters in the address", async ({ page }) => {
   await page.goto("/commercial/sales");
   await expect(page.getByRole("status")).toContainText(/Matching sales: \d/);
-  await page.getByRole("button", { name: "Shops", exact: true }).click();
+  await page.getByRole("link", { name: "Shops", exact: true }).click();
   await expect(page).toHaveURL(/#kind=shops$/);
   await page.getByLabel("Ready or off-plan").selectOption("ready");
   await expect(page).toHaveURL(/#kind=shops&status=ready$/);
@@ -158,6 +159,59 @@ test("the list of office and shop sales keeps its filters in the address", async
   await expect(page.getByRole("status")).toHaveText(count);
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/#kind=shops$/);
+});
+
+const switchTo = (page: Page, index: number) => page.locator("main nav a.tap.rounded-full").nth(index);
+for (const language of ["", "/ar"]) test(`${language}/sales switches between homes, offices and shops with its filters`, async ({ page }) => {
+  await page.goto(`${language}/sales#area=business-bay&type=apartment&beds=1&status=ready&price-to=3000000&size-from=500&sort=price-low`);
+  const kept = "area=business-bay&status=ready&price-to=3000000&size-from=500&sort=price-low", status = page.locator("#sales-heading [role=status]");
+  await expect(status).toContainText(/\d/);
+  await expect(switchTo(page, 0)).toHaveAttribute("aria-current", "page");
+  await switchTo(page, 1).click();
+  await expect(page).toHaveURL(new RegExp(`${language}/commercial/sales#${kept}$`));
+  await expect(status).toContainText(/\d/);
+  const offices = await status.innerText();
+  await switchTo(page, 2).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/commercial/sales#kind=shops&${kept}$`));
+  await expect(switchTo(page, 2)).toHaveAttribute("aria-current", "page");
+  await expect(status).toContainText(/\d/);
+  await page.goBack();
+  await expect(switchTo(page, 1)).toHaveAttribute("aria-current", "page");
+  await expect(status).toHaveText(offices);
+  await page.goBack();
+  await expect(page).toHaveURL(/beds=1/);
+  await expect(switchTo(page, 0)).toHaveAttribute("aria-current", "page");
+});
+
+test("the area that opens first isn't taken to offices, as nobody chose it", async ({ page }) => {
+  await page.goto("/sales");
+  await expect(page.locator("#sales-heading [role=status]")).toContainText(/Matching sales: \d/);
+  await switchTo(page, 1).click();
+  await expect(page).toHaveURL(/\/commercial\/sales$/);
+  await expect(page.locator("#sales-heading [role=status]")).toContainText(/Matching sales: \d/);
+});
+
+if (real) test("an area without offices says so, and keeps its place for shops and homes", async ({ page }) => {
+  await page.goto("/sales#area=dubai-south&price-to=2000000");
+  await switchTo(page, 1).click();
+  await expect(page.getByRole("status")).toHaveText("There are no office sales in Dubai South in these records.");
+  await expect(page.getByRole("status")).toBeInViewport();
+  await expect(page.locator("#sales-heading")).toHaveCount(0);
+  await expect(page).toHaveURL(/#area=dubai-south&price-to=2000000$/);
+  await page.reload();
+  await expect(page.getByRole("status")).toHaveText("There are no office sales in Dubai South in these records.");
+  await switchTo(page, 2).click();
+  await expect(page.locator("#sales-heading [role=status]")).toContainText(/Matching sales: \d/);
+  await expect(page).toHaveURL(/#kind=shops&area=dubai-south&price-to=2000000$/);
+  await page.goBack();
+  await page.getByRole("button", { name: "See office sales across Dubai" }).click();
+  await expect(page.locator("#sales-heading [role=status]")).toContainText(/Matching sales: \d/);
+  await expect(page).toHaveURL(/\/commercial\/sales#price-to=2000000$/);
+  // And the one area with offices but no homes.
+  await page.goto("/sales#area=port-saeed");
+  await expect(page.getByRole("status")).toHaveText("There are no home sales in Port Saeed in these records.");
+  await expect(page.locator("#sales-heading")).toHaveCount(0);
 });
 
 if (real) test("an area shows its change over 6 and 12 months", async ({ page }) => {

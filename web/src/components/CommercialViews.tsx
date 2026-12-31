@@ -6,12 +6,12 @@ import type { CommercialArea, CommercialAreaRow, CommercialOverview, CommercialS
 import { matchKey } from "../../../server/arabic/letters";
 import { FEW_SALES, LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import type { PageMeta } from "../api";
-import { aboutDataPath, areaPath, commercialPath } from "../areaRoute";
+import { aboutDataPath, areaPath, commercialPath, marketPath } from "../areaRoute";
 import { commercialSalesPath, kindName, pricesIn } from "../commercial";
 import { aed, dateShort, dirhams, keepAmounts, monthLong, monthShort, moneyRange, num, salesCount } from "../format";
 import { getLanguage, t } from "../language";
 import { billions } from "../market";
-import { AreaShell, chip, CopyLink, ProjectPrices, salesSummary, TITLE_ROW, ToolLink, Trail } from "./AreaView";
+import { NearLink, AreaShell, chip, CopyLink, ProjectPrices, salesSummary, TITLE_ROW, ToolLink, Trail } from "./AreaView";
 import { CommercialBudget } from "./CommercialBudget";
 import { FIELD } from "./PlacePicker";
 import { Select } from "./SalesView";
@@ -135,6 +135,7 @@ export function CommercialView({ period, summaries, meta }: { period: { from: st
         <div className="min-w-0">
           <h1 className={H1}>{t("Office and shop prices in Dubai")}</h1>
           <p className={INTRO}>{t("What offices and shops really sold for from {from} to {to}, from official records.", { from: monthLong(period.from), to: monthLong(period.to) })}</p>
+          <NearLink href={marketPath(language)}>{t("Explore the home market")}</NearLink>
         </div>
         <CopyLink />
       </div>

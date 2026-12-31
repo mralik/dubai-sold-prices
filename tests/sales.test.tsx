@@ -141,6 +141,29 @@ describe("the page", () => {
   const places = [{ id: "jvc", name: "JVC", within: null, sales: 4, page: true }];
   const draw = (start: Partial<SalesChoice> = {}) => renderToStaticMarkup(<SalesView places={places} meta={null} start={start} initialFile={file} />);
 
+  it("switches to offices and shops with the area and filters, but not with what they don't have", () => {
+    const html = draw({ area: "jvc", building: "tower-a", type: "apartment", beds: "1", status: "ready", priceTo: 2_000_000, sizeFrom: 500, from: "2026-01", sort: "price-low", page: 2 });
+    const rest = "area=jvc&amp;status=ready&amp;price-to=2000000&amp;size-from=500&amp;from=2026-01&amp;sort=price-low";
+    expect(html).toContain(`href="/commercial/sales#${rest}"`);
+    expect(html).toContain(`href="/commercial/sales#kind=shops&amp;${rest}"`);
+    expect(html).toMatch(/aria-current="page"[^>]*>Homes</);
+  });
+
+  it("doesn't take along an area nobody chose", () => {
+    const html = draw({ priceTo: 2_000_000 });
+    expect(html).toContain('href="/commercial/sales#price-to=2000000"');
+    expect(html).toContain("one area at a time");
+    expect(draw({ area: "jvc" })).not.toContain("one area at a time");
+  });
+
+  it("says when an area has no homes, and shows no others", () => {
+    const html = renderToStaticMarkup(<SalesView places={places} elsewhere={[{ id: "port-saeed", name: "Port Saeed" }]} meta={null} start={{ area: "port-saeed" }} initialFile={file} />);
+    expect(html).toContain("There are no home sales in Port Saeed in these records.");
+    expect(html).not.toContain("Matching sales");
+    expect(html).not.toContain("Tower A");
+    expect(html).toContain('href="/commercial/sales#area=port-saeed"');
+  });
+
   it("lists the matching sales with exact prices and what was left out", () => {
     const html = draw();
     for (const part of ["Matching sales: 4", "AED 1,000,000", "Tower A", "No project name", "1 sale registered far below", 'href="/buildings/tower-a"', "Transaction number"]) expect(html, part).toContain(part);

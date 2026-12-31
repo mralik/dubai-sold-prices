@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import type { Completions } from "../../../server/homesOnTheWay";
 import type { MarketFigures, MarketMonth } from "../../../server/market";
 import type { PageMeta } from "../api";
-import { mapPath, marketPath, priceChangesPath, reportsPath } from "../areaRoute";
+import { commercialPath, mapPath, marketPath, priceChangesPath, reportsPath } from "../areaRoute";
 import { monthLong, monthName, monthShort, num } from "../format";
 import { getLanguage, t } from "../language";
 import { against, billions, byYear, changes, HOMES, leftOutLine, marketHash, monthsFor, mortgageShare, offPlanShare, readHomes, readMeasure, readSpan, recentMonths, sameMonthLastYear, yearLine, yearPairs, type Homes, type MarketSpan, type Measure } from "../market";
@@ -12,7 +12,7 @@ import { CompletionsCard } from "./CompletionsCard";
 import { MortgageBandsCard } from "./MortgageCards";
 import { PriceRangesCard } from "./PriceRangesCard";
 import { PriceTrendCard } from "./PriceTrendCard";
-import { AreaShell, CopyLink, Crumbs, TITLE_ROW, ToolLink } from "./AreaView";
+import { AreaShell, CopyLink, Crumbs, NearLink, TITLE_ROW, ToolLink } from "./AreaView";
 
 const MarketChart = lazy(() => import("./MarketCharts").then((module) => ({ default: module.MarketChart })));
 const TotalChart = lazy(() => import("./MarketCharts").then((module) => ({ default: module.TotalChart })));
@@ -79,9 +79,10 @@ export function MarketView({ market: figures, completions = null, report = null,
     <AreaShell path={(to) => marketPath(to) + query} meta={meta}>
       <Crumbs section="market" />
       <div className={TITLE_ROW}>
-        <div>
+        <div className="min-w-0 sm:flex-1">
           {heading}
-          <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{yearSoFar ?? t("Home sales across Dubai, from official records.")}</p>
+          <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{yearSoFar ?? t("Home sales across Dubai, from official records.")} {t("Homes only, without offices and shops.")}</p>
+          <NearLink href={commercialPath(null, getLanguage())}>{t("Explore office and shop prices")}</NearLink>
         </div>
         <CopyLink query={query} />
       </div>

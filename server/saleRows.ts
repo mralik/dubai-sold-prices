@@ -22,3 +22,6 @@ export interface SalesFile {
 }
 
 export interface SalesPlace { /** Its name in the address. */ id: string; name: string; within: string | null; /** `within` in Arabic, for Arabic pages. `within` itself stays English there, so both can be searched. */ arabicWithin?: string | null; /** Without the unusually low ones. */ sales: number; /** Whether the place has a page of its own. */ page: boolean }
+
+/** An area with sales of another kind, such as homes but no offices. */
+export interface AreaName { id: string; name: string }

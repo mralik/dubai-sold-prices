@@ -259,6 +259,7 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 `/sales` (`/ar/sales` in Arabic) lists every registered home sale of the last 12 months, one area at a time, 25 to a page.
 
 - **Filters.** Area, building, type, bedrooms, ready or off-plan, price, size and months, sorted by date, price, size or price per sq ft. The address keeps every choice (`/sales#area=jvc&type=apartment&beds=1&status=ready`), so a link opens the same list.
+- **Homes, offices and shops.** A switch under the heading opens the same list for each. The area, price, size, dates, ready or off-plan and sorting go along. A building, a kind of home and bedrooms don't. An area without such sales says so and shows nothing else. `/sales` opens the area with the most sales, and that area isn't taken along until the visitor chooses it.
 - **Usual figures.** Above the list are the median price, price per sq ft and size of every matching sale, not just the page shown. Ready and off-plan are kept apart, groups under 10 sales show none, and a note says when different kinds of homes are mixed.
 - **Details.** A sale opens to show its size and price in both units, its official area and its transaction number. The records have no unit number, floor or view.
 - **Links that no longer fit.** If the area or building in a link isn't in the records, the page says what it shows instead. Limits given the wrong way round are swapped.
@@ -275,7 +276,7 @@ What offices and shops sold for, on pages of their own (`/commercial`). They nev
 - **An area's page** (`/commercial/offices/business-bay`) adds every building or project, most sales first, and the latest sales. It needs at least 20 sales in 3 projects. Smaller places open their list of sales instead.
 - **When one project makes up half or more of an area's sales,** the page says so first.
 - **`/commercial/sales`** lists every sale, with filters for area, building, price, size and date. It shows which areas the matching sales are in, with a median price, size and price per sq ft for each. The choices stay after the `#`, so they never reach the server.
-- **Links go both ways** between an area's homes, offices and shops.
+- **Links go both ways** between an area's homes, offices and shops, and between `/commercial` and `/market`, which counts homes only.
 - **Questions about offices or shops** are still refused by the search box, which only knows homes. The answer links to these pages.
 - **Rents and yields aren't shown.** Most registered office rents are for virtual offices and shared desks. Shop contracts often cover several units, and their rents vary widely within an area.
 

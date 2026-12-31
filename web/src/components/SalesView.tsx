@@ -1,8 +1,8 @@
 import { Building2, ChevronDown, ChevronLeft, ChevronRight, ReceiptText, RotateCcw, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { SALE_ROOMS, SALE_TYPES, type SaleRow, type SalesFile, type SalesPlace } from "../../../server/saleRows";
+import { SALE_ROOMS, SALE_TYPES, type AreaName, type SaleRow, type SalesFile, type SalesPlace } from "../../../server/saleRows";
 import type { PageMeta } from "../api";
-import { buildingPath, commercialPath } from "../areaRoute";
+import { areaPath, buildingPath } from "../areaRoute";
 import { parseBudget } from "../findArea";
 import { dateShort, dirhams, monthLong, monthMedium, num, roomsLabel, salesCount, typeLabel } from "../format";
 import { getLanguage, isArabic, t } from "../language";
@@ -10,6 +10,7 @@ import { readExactSize } from "../priceCheck";
 import { BEDS, buildingsIn, choiceHash, dateOf, inOrder, matchSales, monthsBetween, NO_CHOICE, PAGE_SIZE, pageNumbers, readChoice, SORTS, salesPath, summarise, type SalesChoice, type SalesSummary, type Sort } from "../sales";
 import { AreaShell, CopyLink, Crumbs, TITLE_ROW } from "./AreaView";
 import { FIELD, PlacePicker } from "./PlacePicker";
+import { NoSalesHere, SalesSwitch } from "./SalesSwitch";
 import { ErrorState } from "./States";
 
 const SQFT_IN_SQM = 10.7639;
@@ -165,7 +166,7 @@ export function loadSales(slug: string): Promise<SalesFile> {
   return file;
 }
 
-export function SalesView({ places, meta, start, initialFile = null }: { places: SalesPlace[]; meta: PageMeta | null; /** For tests. */ start?: Partial<SalesChoice>; initialFile?: SalesFile | null }) {
+export function SalesView({ places, elsewhere = [], meta, start, initialFile = null }: { places: SalesPlace[]; /** Areas with offices or shops, but no homes. */ elsewhere?: AreaName[]; meta: PageMeta | null; /** For tests. */ start?: Partial<SalesChoice>; initialFile?: SalesFile | null }) {
   const [choice, setChoice] = useState<SalesChoice>(() => ({ ...readChoice(typeof window === "undefined" ? "" : window.location.hash), ...start }));
   const [file, setFile] = useState(initialFile);
   const [failed, setFailed] = useState(false);
@@ -177,12 +178,17 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
   const countWrong = (change: 1 | -1) => setWrong((count) => count + change);
   const results = useRef<HTMLElement>(null);
 
-  const place = places.find((item) => item.id === choice.area) ?? places[0]!;
+  const known = places.find((item) => item.id === choice.area);
+  /** An area with sales of offices or shops only. The page says so, and never shows another area's homes instead. */
+  const nowhere = known ? undefined : elsewhere.find((item) => item.id === choice.area);
+  const place = known ?? nowhere ?? places[0]!;
   const ready = file?.slug === place.id ? file : null;
   const buildings = useMemo(() => (ready ? buildingsIn(ready) : []), [ready]);
   const listed = ready && choice.building !== null ? ready.projects.find((project) => project.slug === choice.building) : undefined;
   // A building this place doesn't have is left out, and the address then says so too.
   const wish: SalesChoice = { ...choice, area: place.id, building: place.id === choice.area && (!ready || listed) ? choice.building : null };
+  /** Without an area nobody chose, so offices and shops don't open with it. */
+  const own: SalesChoice = { ...wish, area: (known ?? nowhere)?.id ?? null };
   const { sales, unusual } = useMemo(() => (ready ? matchSales(ready, wish) : { sales: [], unusual: 0 }), [ready, choiceHash({ ...wish, page: 1 })]);
   /** What a link asked for that isn't here. It goes once the visitor chooses something. */
   const missing = choice.area !== null && place.id !== choice.area ? t("We couldn't find this area. Showing {area} instead.", { area: place.name })
@@ -192,9 +198,9 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
   const pages = Math.max(1, Math.ceil(sales.length / PAGE_SIZE));
   const page = ready ? Math.min(choice.page, pages) : choice.page;
   const shown = sales.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const query = choiceHash({ ...wish, page });
+  const query = choiceHash({ ...own, page });
   // Keeps the choice when the visitor opens a building and comes back. It never reaches the server.
-  useEffect(() => { window.history.replaceState(null, "", query); }, [query]);
+  useEffect(() => { window.history.replaceState(null, "", query || window.location.pathname + window.location.search); }, [query]);
   useEffect(() => {
     const read = () => { setChoice(readChoice(window.location.hash)); setResets((count) => count + 1); };
     window.addEventListener("hashchange", read);
@@ -203,16 +209,17 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
   useEffect(() => {
     let current = true;
     setFailed(false);
+    if (nowhere) return;
     loadSales(place.id).then((next) => { if (current) setFile(next); }).catch(() => { if (current) setFailed(true); });
     return () => { current = false; };
   }, [place.id, tries]);
 
-  const change = (next: Partial<SalesChoice>) => setChoice({ ...wish, ...next, page: 1, unusual: next.unusual ?? false });
+  const change = (next: Partial<SalesChoice>) => setChoice({ ...own, ...(next.building && { area: place.id }), ...next, page: 1, unusual: next.unusual ?? false });
   // Not while typing: the first digits of a higher price are always lower.
   const tidy = () => setChoice(inOrder);
-  const reset = () => { setChoice({ ...NO_CHOICE, area: place.id }); setResets((count) => count + 1); };
+  const reset = () => { setChoice({ ...NO_CHOICE, area: own.area }); setResets((count) => count + 1); };
   const toPage = (next: number) => {
-    setChoice({ ...wish, page: next });
+    setChoice({ ...own, page: next });
     results.current?.scrollIntoView({ block: "start" });
     results.current?.focus({ preventScroll: true });
   };
@@ -227,15 +234,23 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
   const badSize = t("Enter a size, such as {example}.", { example: "1,050" });
 
   return (
-    <AreaShell path={(to) => salesPath(to, { ...wish, page })} meta={meta}>
+    <AreaShell path={(to) => salesPath(to, { ...own, page })} meta={meta}>
       <Crumbs section="sales" />
       <div className={TITLE_ROW}>
         <div className="min-w-0">
           <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("Sales records")}</h1>
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("Every registered home sale, one by one. Choose an area, then filter by building, home, price, size or date.")}{meta && ` ${t("Sales from {from} to {to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) })}`}</p>
         </div>
-        <CopyLink query={query} />
+        {/* With the area, as another one may have the most sales later. */}
+        <CopyLink query={choiceHash({ ...wish, page })} />
       </div>
+      <SalesSwitch at="home" choice={{ ...own, page }} />
+      {/* First, so it is seen before the filters on a phone. */}
+      {nowhere && (
+        <NoSalesHere message={t("There are no home sales in {place} in these records.", { place: nowhere.name })}>
+          <a href={areaPath(null, getLanguage())} className="focus-ring tap rounded hover:text-gulf-400">{t("Home prices by area")}</a>
+        </NoSalesHere>
+      )}
 
       {/* Above the list, so the names to pick from aren't covered by it. */}
       <section className="card relative z-10 px-5 py-5 sm:px-7" aria-label={t("Your choices")}>
@@ -243,6 +258,7 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
           <PlacePicker places={places} value={place.name} label={t("Area")} placeholder={t("Find an area")} nothing={t("Nothing by that name")} onPick={({ id }) => change({ area: id, building: null })} />
           <PlacePicker places={pickable} value={listed ? (isArabic() ? listed.arabicName : listed.name) : everyBuilding.name} label={t("Building or project")} placeholder={t("Type a building's name")} nothing={t("Nothing by that name")} onPick={({ id }) => change({ building: id || null })} />
         </div>
+        {own.area === null && <p className="mt-2 text-xs leading-relaxed text-ink-400">{t("Homes are listed one area at a time, starting with the area with the most sales.")}</p>}
         <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <Select wide label={t("Type")} value={wish.type} onChange={(type) => change({ type })} options={[{ key: "any", label: t("All homes") }, { key: "apartment", label: t("Apartments") }, { key: "villa", label: t("Villas and townhouses") }]} />
           <Select label={t("Bedrooms")} value={wish.beds} onChange={(beds) => change({ beds })} options={[{ key: "any", label: t("Any") }, ...BEDS.map((key) => ({ key: key as string, label: roomsLabel(key) }))]} />
@@ -267,7 +283,7 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
 
       {missing && <p role="alert" className="card flex items-start gap-2.5 border-gold-400/40 px-5 py-4 text-sm text-ink-200 sm:px-7"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-gold-300" aria-hidden />{missing}</p>}
 
-      {failed && !ready ? <ErrorState message={t("The sales couldn't be loaded. Check your connection and try again.")} onRetry={() => setTries((count) => count + 1)} /> : (
+      {nowhere ? null : failed && !ready ? <ErrorState message={t("The sales couldn't be loaded. Check your connection and try again.")} onRetry={() => setTries((count) => count + 1)} /> : (
         <section ref={results} tabIndex={-1} className="card scroll-mt-20 overflow-hidden outline-none" aria-labelledby="sales-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 pb-4 sm:px-7">
             <h2 id="sales-heading" className="flex items-center gap-2 section-title"><ReceiptText className="size-4 shrink-0 text-ink-500" aria-hidden />
@@ -293,7 +309,7 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
           )}
         </section>
       )}
-      <p className="text-xs leading-relaxed text-ink-500">{t("Homes only. The records don't include the unit number, floor or view. Prices are as registered with the Dubai Land Department.")} <a href={commercialPath("sales", getLanguage())} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Office and shop sales records")}</a></p>
+      <p className="text-xs leading-relaxed text-ink-500">{t("Homes only. The records don't include the unit number, floor or view. Prices are as registered with the Dubai Land Department.")}</p>
     </AreaShell>
   );
 }

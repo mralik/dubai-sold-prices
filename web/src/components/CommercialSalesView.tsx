@@ -1,10 +1,10 @@
 import { ChevronDown, ReceiptText, RotateCcw, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { COMMERCIAL_KINDS, KIND_SLUGS, type CommercialKind } from "../../../server/commercial";
-import type { SalesFile, SalesPlace } from "../../../server/saleRows";
+import { KIND_SLUGS, type CommercialKind } from "../../../server/commercial";
+import type { AreaName, SalesFile, SalesPlace } from "../../../server/saleRows";
 import type { PageMeta } from "../api";
 import { commercialPath } from "../areaRoute";
-import { commercialHash, commercialSalesPath, kindName, oneOf, opensAtAreas, readCommercialChoice, readKind } from "../commercial";
+import { commercialHash, commercialSalesPath, oneOf, opensAtAreas, readCommercialChoice, readKind } from "../commercial";
 import { parseBudget } from "../findArea";
 import { monthLong, monthMedium, num, salesCount } from "../format";
 import { getLanguage, isArabic, t } from "../language";
@@ -14,13 +14,14 @@ import { AreaShell, CopyLink, TITLE_ROW, Trail } from "./AreaView";
 import { PlacePicker } from "./PlacePicker";
 import { Amount, COLUMNS, loadSales, Pages, Sale, Select, sortName, Summary } from "./SalesView";
 import { SalesByArea } from "./SalesByArea";
+import { NoSalesHere, SalesSwitch } from "./SalesSwitch";
 import { ErrorState } from "./States";
 
 /** The file with every area (server/commercialPages.ts). */
 const ALL = "all";
 
 /** Every office or shop sale, one by one. The page of homes (SalesView) works the same way, with bedrooms. */
-export function CommercialSalesView({ places, meta, start, initialFile = null }: { places: Record<CommercialKind, SalesPlace[]>; meta: PageMeta | null; /** For tests. */ start?: Partial<SalesChoice> & { kind?: CommercialKind }; initialFile?: SalesFile | null }) {
+export function CommercialSalesView({ places, elsewhere = [], meta, start, initialFile = null }: { places: Record<CommercialKind, SalesPlace[]>; /** Areas with homes, but no offices or shops. */ elsewhere?: AreaName[]; meta: PageMeta | null; /** For tests. */ start?: Partial<SalesChoice> & { kind?: CommercialKind }; initialFile?: SalesFile | null }) {
   const hash = () => (typeof window === "undefined" ? "" : window.location.hash);
   const [kind, setKind] = useState<CommercialKind>(() => start?.kind ?? readKind(hash()));
   /** From the budget box: straight to the results, once they are there. */
@@ -37,7 +38,10 @@ export function CommercialSalesView({ places, meta, start, initialFile = null }:
   const results = useRef<HTMLElement>(null);
 
   const everywhere: SalesPlace = { id: ALL, name: t("All areas"), within: null, sales: 0, page: false };
-  const place = places[kind].find((item) => item.id === choice.area) ?? everywhere;
+  const known = places[kind].find((item) => item.id === choice.area);
+  /** An area with sales of another kind only. The page says so, and never shows other areas instead. */
+  const nowhere = known ? undefined : [...places[kind === "office" ? "shop" : "office"], ...elsewhere].find((item) => item.id === choice.area);
+  const place = known ?? nowhere ?? everywhere;
   const area = place.id === ALL ? null : place.id;
   const name = `${KIND_SLUGS[kind]}-${place.id}`;
   const file = loaded?.name === name ? loaded.file : null;
@@ -62,15 +66,12 @@ export function CommercialSalesView({ places, meta, start, initialFile = null }:
   useEffect(() => {
     let current = true;
     setFailed(false);
+    if (nowhere) return;
     loadSales(`commercial-${name}`).then((next) => { if (current) setLoaded({ name, file: next }); }).catch(() => { if (current) setFailed(true); });
     return () => { current = false; };
   }, [name, tries]);
 
   const change = (next: Partial<SalesChoice>) => setChoice({ ...wish, ...next, page: 1, unusual: next.unusual ?? false });
-  const changeKind = (next: CommercialKind) => {
-    setKind(next);
-    change({ building: null, area: places[next].some((item) => item.id === area) ? area : null });
-  };
   // Not while typing: the first digits of a higher price are always lower.
   const tidy = () => setChoice(inOrder);
   const reset = () => { setChoice(NO_CHOICE); setResets((count) => count + 1); };
@@ -95,12 +96,16 @@ export function CommercialSalesView({ places, meta, start, initialFile = null }:
         </div>
         <CopyLink query={query} />
       </div>
+      <SalesSwitch at={kind} choice={{ ...wish, page }} />
+      {/* First, so it is seen before the filters on a phone. */}
+      {nowhere && (
+        <NoSalesHere message={kind === "office" ? t("There are no office sales in {place} in these records.", { place: nowhere.name }) : t("There are no shop sales in {place} in these records.", { place: nowhere.name })}>
+          <button type="button" onClick={() => change({ area: null })} className="focus-ring tap rounded hover:text-gulf-400">{kind === "office" ? t("See office sales across Dubai") : t("See shop sales across Dubai")}</button>
+        </NoSalesHere>
+      )}
 
       {/* Above the list, so the names to pick from aren't covered by it. */}
       <section className="card relative z-10 px-5 py-5 sm:px-7" aria-label={t("Your choices")}>
-        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={t("Offices or shops")}>
-          {COMMERCIAL_KINDS.map((item) => <button key={item} type="button" aria-pressed={item === kind} onClick={() => changeKind(item)} className={`focus-ring tap rounded-full border px-3.5 py-1.5 text-sm transition ${item === kind ? "border-gulf-400/50 bg-gulf-400/15 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`}>{kindName(item)}</button>)}
-        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <PlacePicker places={[everywhere, ...places[kind]]} value={place.name} label={t("Area")} placeholder={t("Find an area")} nothing={t("Nothing by that name")} onPick={({ id }) => change({ area: id === ALL ? null : id, building: null })} />
           <PlacePicker places={pickable} value={listed ? (isArabic() ? listed.arabicName : listed.name) : everyBuilding.name} label={t("Building or project")} placeholder={t("Type a building's name")} nothing={t("Nothing by that name")} onPick={({ id }) => change({ building: id || null })} />
@@ -127,7 +132,7 @@ export function CommercialSalesView({ places, meta, start, initialFile = null }:
 
       {missing && <p role="alert" className="card flex items-start gap-2.5 border-gold-400/40 px-5 py-4 text-sm text-ink-200 sm:px-7"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-gold-300" aria-hidden />{missing}</p>}
 
-      {failed && !file ? <ErrorState message={t("The sales couldn't be loaded. Check your connection and try again.")} onRetry={() => setTries((count) => count + 1)} /> : (
+      {nowhere ? null : failed && !file ? <ErrorState message={t("The sales couldn't be loaded. Check your connection and try again.")} onRetry={() => setTries((count) => count + 1)} /> : (
         <section ref={results} tabIndex={-1} className="card scroll-mt-20 overflow-hidden outline-none" aria-labelledby="sales-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 pb-4 sm:px-7">
             <h2 id="sales-heading" className="flex items-center gap-2 section-title"><ReceiptText className="size-4 shrink-0 text-ink-500" aria-hidden />

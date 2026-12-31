@@ -8,10 +8,13 @@ import { findPlaces, getAreaPages } from "./areaPages";
 import { arabicPlace } from "./arabic/names";
 import { buildingPageFor, getBuildings } from "./buildingDirectory";
 import { buildingKey, buildingName, canonicalBuilding, tidyName } from "./buildings";
+import type { CommercialKind } from "./commercial";
+import { getCommercial } from "./commercialData";
+import { alsoInArabic } from "./commercialPages";
 import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
 import { isBlankPlaceName } from "./projectLabel";
-import { SALE_ROOMS, SALE_TYPES, type SalesFile, type SalesPlace } from "./saleRows";
+import { SALE_ROOMS, SALE_TYPES, type AreaName, type SalesFile, type SalesPlace } from "./saleRows";
 import type { SaleRecord } from "./sampleData";
 import { slugFor } from "./slug";
 import { isUnusual } from "./unusual";
@@ -89,10 +92,27 @@ export async function salesFile(slug: string): Promise<SalesFile | null> {
   return files.get(slug)!;
 }
 
+type Named = { id: string; name: string; arabicName: string };
+/** The areas of `all` that aren't in `here`, so a page can name an area it has no sales in. */
+const missingFrom = (here: Named[], all: Named[], language: "en" | "ar"): AreaName[] => {
+  const ids = new Set(here.map(({ id }) => id));
+  return [...new Map(all.filter(({ id }) => !ids.has(id)).map(({ id, name, arabicName }) => [id, { id, name: language === "ar" ? arabicName : name }])).values()];
+};
+
 /** The page itself: the places to choose from, most sales first. */
 export async function salesData(language: "en" | "ar") {
-  const { places } = await getBuilt();
-  return { meta: await pageMeta(), salesPlaces: places.map(({ arabicName, ...place }): SalesPlace => ({ ...place, name: language === "ar" ? arabicName : place.name })) };
+  const { places } = await getBuilt(), commercial = (await getCommercial()).places;
+  return {
+    meta: await pageMeta(), salesPlaces: places.map(({ arabicName, ...place }): SalesPlace => ({ ...place, name: language === "ar" ? arabicName : place.name })),
+    elsewhere: missingFrom(places, [...commercial.office, ...commercial.shop], language),
+  };
+}
+
+/** /commercial/sales: the places to choose from, most sales first. */
+export async function commercialSalesData(language: "en" | "ar") {
+  const { places } = await getCommercial();
+  const inLanguage = (kind: CommercialKind): SalesPlace[] => places[kind].map(({ arabicName, ...place }) => ({ ...place, name: language === "ar" ? arabicName : place.name, ...(language === "ar" && { arabicWithin: alsoInArabic({ name: arabicName, fullName: place.within, subtitle: null }).fullName }) }));
+  return { meta: await pageMeta(), commercialSales: { office: inLanguage("office"), shop: inLanguage("shop") }, elsewhere: missingFrom([...places.office, ...places.shop], (await getBuilt()).places, language) };
 }
 
 let links: Promise<Map<string, [area: string, building: string]>> | null = null;
