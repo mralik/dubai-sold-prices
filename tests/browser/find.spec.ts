@@ -64,6 +64,8 @@ test("places saved while looking at off-plan homes are compared off-plan", async
   // Both are there to choose from, so off-plan isn't open only because ready prices are missing.
   await expect(prices.getByRole("button", { name: "Ready", exact: true })).toHaveAttribute("aria-pressed", "false");
   await expect(prices.getByRole("button", { name: "Off-plan", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // The figures start with off-plan as well.
+  await expect(page.locator("section[aria-labelledby=figures-heading] h3").first()).toHaveText("Off-plan price");
   // The same areas aren't marked as saved for ready homes.
   await page.goto("/find#goal=live&home=apartment-2&budget=9000000&sort=choice");
   await expect(save.first()).toBeVisible();

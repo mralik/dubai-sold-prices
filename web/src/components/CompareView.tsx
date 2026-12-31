@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Building2, ChevronDown, ChevronRight, Coins, Construction, DoorOpen, KeyRound, Percent, Repeat, Ruler, Table2, X, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Building2, CalendarCheck, ChevronDown, ChevronRight, Coins, ConciergeBell, Construction, DoorOpen, KeyRound, Percent, Repeat, Ruler, Table2, X, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { AreaComparison, CompareHome, CompareKind, ComparePlace, CompareStock } from "../../../server/compareAreas";
 import { MIN_AREA_HOMES } from "../../../server/homeCounts";
@@ -6,7 +6,7 @@ import type { History } from "../../../server/history";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import type { PageMeta } from "../api";
 import { areaPath, buildingPath, compareBuildingsPath, comparePath, findPath } from "../areaRoute";
-import { aed, contractsCount, dirhams, monthLong, num, salesCount } from "../format";
+import { aed, contractsCount, dateShort, dirhams, dirhamsExact, moneyRange, monthLong, num, salesCount } from "../format";
 import { getLanguage, t } from "../language";
 import { useTheme } from "../theme";
 import { AreaShell, chip, CopyLink, TITLE_ROW, Crumbs } from "./AreaView";
@@ -59,24 +59,25 @@ const wordsFor = (kind: CompareKind) => (kind === "areas" ? {
   note: t("Age, size, view and finish differ between buildings, so a lower price doesn't mean a better deal."), more: t("More about each building"), all: t("All buildings"),
 });
 
-interface Row { place: ComparePlace; slot: number; value: number | null; text: string; hint: string }
+interface Row { place: ComparePlace; slot: number; value: number | null; text: string; hint: string; /** Under the hint, each on its own line. */ more?: string[] }
 
-function Measure({ icon: Icon, title, rows, colors, wide = false }: { icon: LucideIcon; title: string; rows: Row[]; colors: readonly string[]; /** Fills the last line of the grid. */ wide?: boolean }) {
+function Measure({ icon: Icon, title, rows, colors, span = "", bars = true }: { icon: LucideIcon; title: string; rows: Row[]; colors: readonly string[]; /** Classes that make the last card fill its line of the grid. */ span?: string; /** Off for a date, which has no length. */ bars?: boolean }) {
   const most = Math.max(...rows.map((row) => row.value ?? 0), 0);
   return (
-    <section className={`card px-5 py-5 ${wide ? "sm:col-span-2 lg:col-span-3" : ""}`} aria-label={title}>
+    <section className={`card px-5 py-5 ${span}`} aria-label={title}>
       <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-100"><Icon className="size-4 text-ink-500" aria-hidden />{title}</h3>
       <ul className="mt-4 space-y-4">
-        {rows.map(({ place, slot, value, text, hint }) => (
+        {rows.map(({ place, slot, value, text, hint, more = [] }) => (
           <li key={place.slug} className="text-sm">
             <div className="flex items-baseline justify-between gap-3">
               <span className="min-w-0 text-ink-300"><bdi>{place.name}</bdi></span>
               <span className="font-semibold whitespace-nowrap text-ink-100 tabular-nums"><bdi>{value === null ? "–" : text}</bdi></span>
             </div>
-            <div className="mt-1.5 h-2 rounded-full bg-line/[0.06]" aria-hidden>
+            {bars && <div className="mt-1.5 h-2 rounded-full bg-line/[0.06]" aria-hidden>
               {value !== null && most > 0 && <div className="h-2 rounded-full" style={{ width: `${(value / most) * 100}%`, background: colors[slot] }} />}
-            </div>
+            </div>}
             <p className="mt-1 text-xs text-ink-500">{hint}</p>
+            {more.map((line) => <p key={line} className="mt-0.5 text-xs text-ink-300 tabular-nums">{line}</p>)}
           </li>
         ))}
       </ul>
@@ -84,13 +85,20 @@ function Measure({ icon: Icon, title, rows, colors, wide = false }: { icon: Luci
   );
 }
 
+/** The kind of price to put first: the one asked for, unless only the other has any. */
+export function leadingStatus(places: ComparePlace[], id: string, asked: Status): Status {
+  const other = asked === "ready" ? "offPlan" : "ready";
+  const has = (status: Status) => places.some((place) => (homeIn(place, id)?.[status].median ?? null) !== null);
+  return !has(asked) && has(other) ? other : asked;
+}
+
 /** Where the home costs least and most, and where the yield is highest. */
-export function findings(places: ComparePlace[], id: string): string[] {
+export function findings(places: ComparePlace[], id: string, first: Status = "ready"): string[] {
   const priced = (status: Status) => places.flatMap((place) => {
     const median = homeIn(place, id)?.[status].median ?? null;
     return median === null ? [] : [{ name: place.name, median }];
   }).sort((a, b) => a.median - b.median);
-  const status: Status = priced("ready").length > 1 ? "ready" : "offPlan";
+  const status: Status = priced(first).length > 1 ? first : first === "ready" ? "offPlan" : "ready";
   const list = priced(status);
   const low = list[0];
   const high = list.at(-1);
@@ -104,6 +112,17 @@ export function findings(places: ComparePlace[], id: string): string[] {
   }).sort((a, b) => Number(b.percent) - Number(a.percent));
   const clear = yields.length > 1 && yields[0]!.percent !== yields[1]!.percent;
   return [...prices, ...(clear ? [t("The highest gross yield is in {place}, at {percent}%.", { place: yields[0]!.name, percent: yields[0]!.percent })] : [])];
+}
+
+/** When a building was finished, or is planned to be. */
+export function completion(project: ComparePlace["project"]): Pick<Row, "value" | "text" | "hint" | "more"> {
+  if (!project) return { value: null, text: "", hint: t("No clear official record") };
+  if (project.state === "finished") return { value: 1, text: project.finished ? monthLong(project.finished) : t("Finished"), hint: project.finished ? t("Finished") : t("No date given") };
+  const { planned, past, progress } = project;
+  return {
+    value: 1, text: planned ? monthLong(planned) : t("Not finished"), hint: !planned ? t("No date given") : past ? t("Planned date, which has passed") : t("Planned date"),
+    ...(progress !== null ? { more: [progress < 1 ? t("Less than 1% complete") : t("{percent}% complete", { percent: progress })] } : {}),
+  };
 }
 
 /** What the unfinished homes would add to the ones there now. */
@@ -159,10 +178,11 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
     return () => window.removeEventListener("hashchange", reload);
   }, []);
 
-  const rows = (read: (home: CompareHome | undefined, place: ComparePlace) => Pick<Row, "value" | "text" | "hint">): Row[] => chosen.map(({ place, slot }) => ({ place, slot, ...read(homeIn(place, id), place) }));
+  const rows = (read: (home: CompareHome | undefined, place: ComparePlace) => Pick<Row, "value" | "text" | "hint" | "more">): Row[] => chosen.map(({ place, slot }) => ({ place, slot, ...read(homeIn(place, id), place) }));
   const price = (status: Status) => rows((home) => {
     const side = home?.[status];
-    return { value: side?.median ?? null, text: aed(side?.median), hint: !side?.count ? t("Too few sales") : side.median === null ? `${t("Too few sales")} · ${salesCount(side.count)}` : t("Median, {sales}", { sales: salesCount(side.count) }) };
+    return { value: side?.median ?? null, text: aed(side?.median), hint: !side?.count ? t("Too few sales") : side.median === null ? `${t("Too few sales")} · ${salesCount(side.count)}` : t("Median, {sales}", { sales: salesCount(side.count) }),
+      more: [...(side?.range ? [t("Usual range: {range}", { range: moneyRange(side.range) })] : []), ...(side?.size ? [t("Usual size: {size} sq ft", { size: num(side.size) })] : [])] };
   });
   const perFoot = (status: Status) => rows((home) => {
     const side = home?.[status];
@@ -178,7 +198,11 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
   const lines = { ready: yearly(compare, places, id, "ready"), offPlan: yearly(compare, places, id, "offPlan") };
   const available = (["ready", "offPlan"] as const).filter((status) => hasLine(lines[status]));
   const status = available.includes(chosenStatus) ? chosenStatus : available[0];
-  const notes = findings(places, id);
+  const lead = leadingStatus(places, id, chosenStatus);
+  const notes = findings(places, id, lead);
+  const chargeOf = (place: ComparePlace) => (place.service && id.startsWith(`${place.service.type}-`) ? place.service : null);
+  const charged = places.some(chargeOf), dated = places.some((place) => place.project), after = places.some((place) => homeIn(place, id)?.afterCharges !== undefined);
+  const sides = lead === "ready" ? (["ready", "offPlan"] as const) : (["offPlan", "ready"] as const);
   const others = compare.places.filter((place) => !places.includes(place)).map((place) => ({ id: place.slug, name: place.name, within: place.detail, place }));
 
   return (
@@ -236,15 +260,24 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
       <section aria-labelledby="figures-heading">
         <h2 id="figures-heading" className="section-title"><span className="inline-block first-letter:uppercase">{homeName}</span></h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
-          <Measure icon={Building2} title={t("Ready price")} rows={price("ready")} colors={colors} />
-          <Measure icon={Coins} title={t("Off-plan price")} rows={price("offPlan")} colors={colors} />
-          <Measure icon={Ruler} title={t("Ready price per sq ft")} rows={perFoot("ready")} colors={colors} />
-          <Measure icon={Ruler} title={t("Off-plan price per sq ft")} rows={perFoot("offPlan")} colors={colors} />
+          {sides.map((side) => <Measure key={side} icon={side === "ready" ? Building2 : Coins} title={side === "ready" ? t("Ready price") : t("Off-plan price")} rows={price(side)} colors={colors} />)}
+          {sides.map((side) => <Measure key={`${side}-psf`} icon={Ruler} title={side === "ready" ? t("Ready price per sq ft") : t("Off-plan price per sq ft")} rows={perFoot(side)} colors={colors} />)}
           <Measure icon={KeyRound} title={t("New rent a year")} colors={colors} rows={rows((home) => ({ value: home?.rent?.median ?? null, text: dirhams(home?.rent?.median), hint: home?.rent ? t("Median, {contracts}", { contracts: contractsCount(home.rent.count) }) : t("Too few contracts") }))} />
-          <Measure icon={Percent} title={t("Gross yield")} colors={colors} rows={rows((home) => ({ value: home?.yield ?? null, text: `${home?.yield?.toFixed(1)}%`, hint: home?.yield ? t("Before charges and tax") : t("Not enough similar homes") }))} />
-          <Measure wide icon={Table2} title={t("All home sales")} colors={colors} rows={rows((_home, place) => ({ value: place.sales, text: salesCount(place.sales), hint: offPlanShare(place) }))} />
+          <Measure icon={Percent} title={t("Gross yield")} colors={colors} rows={rows((home) => ({ value: home?.yield ?? null, text: `${home?.yield?.toFixed(1)}%`, hint: home?.yield ? t("Before charges and tax") : t("Not enough similar homes"),
+            ...(home?.afterCharges !== undefined ? { more: [t("{percent}% after service charges", { percent: home.afterCharges.toFixed(1) })] } : {}) }))} />
+          {charged && <Measure icon={ConciergeBell} title={t("Service charge")} colors={colors} rows={rows((_home, place) => {
+            const service = chargeOf(place);
+            return { value: service?.rate ?? null, text: service ? dirhamsExact(service.rate) : "", hint: service ? t("Per sq ft a year, {year}", { year: service.year }) : t("No clear official figure") };
+          })} />}
+          {dated && <Measure icon={CalendarCheck} title={t("Completion")} bars={false} colors={colors} rows={rows((_home, place) => completion(place.project))} />}
+          <Measure span={charged && dated ? "sm:col-span-2 lg:col-span-1" : charged || dated ? "lg:col-span-2" : "sm:col-span-2 lg:col-span-3"} icon={Table2} title={t("All home sales")} colors={colors} rows={rows((_home, place) => ({ value: place.sales, text: salesCount(place.sales), hint: offPlanShare(place) }))} />
         </div>
-        <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("Half sold for more and half for less. A price needs at least {count} sales.", { count: LOW_SAMPLE_THRESHOLD })} {words.note}</p>
+        <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("Half sold for more and half for less. A price needs at least {count} sales.", { count: LOW_SAMPLE_THRESHOLD })} {t("The usual range is the middle half of sales.")} {words.note}</p>
+        {(charged || dated) && <p className="mt-2 text-xs leading-relaxed text-ink-500">{[
+          charged && compare.listed?.charges && t("Service charges are the approved yearly budgets in the Dubai Land Department's list of {date}.", { date: dateShort(compare.listed.charges) }),
+          after && t("The yield after service charges takes each building's approved charge off the rent. Repairs, empty months, other fees and tax still aren't counted."),
+          dated && compare.listed?.projects && t("Completion dates are from the Dubai Land Department's project register of {date}. Planned dates often change.", { date: dateShort(compare.listed.projects) }),
+        ].filter(Boolean).join(" ")}</p>}
       </section>
 
       {dubai !== undefined && (

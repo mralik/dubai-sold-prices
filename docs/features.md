@@ -195,6 +195,9 @@ The search uses the same figures, rule and order (`matchBuildings` in `server/bu
 - **Links.** The areas, home and chart choice follow a `#`, as in `/compare#areas=jvc,dubai-marina&home=apartment-1`. Area pages link to a comparison with the two places closest in price.
 - **Homes and sales activity.** Homes now, homes being built and sales per 100 apartments for each area, whichever kind of home is chosen. They're the figures from the area's own page, with a dash where that page doesn't show them.
 - **Buildings.** `/compare/buildings` (`/ar/compare/buildings`) works the same way for every building or project that has a page, with links such as `/compare/buildings#buildings=princess-tower,torch-tower&home=apartment-1`. A building page links to a comparison with the two buildings in its area whose price per sq ft is closest for the same kind of home.
+- **Range and size.** Each price has its usual range under it, the one on the place's own page. For apartments in buildings, the median size is there too, because a cheaper home may only be smaller. Villas have no size, as the recorded one can be the plot.
+- **Service charge, yield after it, and completion.** A comparison of buildings shows them when at least one of the buildings has them, and says so for the others. The year is always beside a charge, as buildings can have different ones. Many buildings have no clear official figure.
+- **Ready or off-plan first.** The figures start with off-plan prices when the visitor chose them, or when only off-plan has prices.
 
 ## Saved places
 

@@ -4,7 +4,7 @@ import type { AskResult } from "../api";
 import { RENT_SOURCE_URL, isDldData } from "../dataSource";
 import { aed, contractsCount, dirhams, num, salesCount } from "../format";
 import { t } from "../language";
-import { yieldAfterCharges, type ChargeFor } from "../yields";
+import { yieldAfterCharges, type ChargeFor } from "../../../server/yields";
 
 type RentRow = NonNullable<AskResult["rent"]>["rows"][number];
 

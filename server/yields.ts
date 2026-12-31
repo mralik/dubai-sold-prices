@@ -1,8 +1,8 @@
 // The yield once a building's service charge is paid. Repairs, empty months, other fees and
 // tax still aren't in it, so it's never called a net yield.
 
-import type { ServiceCharge } from "../../server/serviceCharges";
-import type { RentRow } from "../../server/rents";
+import type { ServiceCharge } from "./serviceCharges";
+import type { RentRow } from "./rents";
 
 export type ChargeFor = ServiceCharge & { /** The kind of home the charge is for. */ type: string };
 

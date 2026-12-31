@@ -4,7 +4,7 @@ import { buildingData } from "../server/buildingData";
 import { getBuildingPages } from "../server/buildingPages";
 import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import { setLanguage } from "../web/src/language";
-import { yieldAfterCharges } from "../web/src/yields";
+import { yieldAfterCharges } from "../server/yields";
 
 afterEach(() => setLanguage("en"));
 

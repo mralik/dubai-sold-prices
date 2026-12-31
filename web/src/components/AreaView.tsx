@@ -8,7 +8,7 @@ import { areaPath, askPath, buildingPath, rentBuyPath } from "../areaRoute";
 import type { AreaRoute } from "../areaRoute";
 import { aed, dirhams, keepAmounts, moneyRange, monthLong, num, salesCount } from "../format";
 import { getLanguage, t, type Language } from "../language";
-import { yieldAfterCharges, type ChargeFor } from "../yields";
+import { yieldAfterCharges, type ChargeFor } from "../../../server/yields";
 import { salesPath } from "../sales";
 import { priceStartPath } from "../shareLink";
 import { FEW_SALES, LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
