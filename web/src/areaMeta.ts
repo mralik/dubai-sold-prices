@@ -8,7 +8,13 @@ import { t } from "./language";
 
 export const areaTitle = (page: Pick<AreaPage, "name" | "fullName">): string => (page.fullName ? `${page.name} (${page.fullName})` : page.name);
 
-export const areaPageMeta = (page: AreaPage): { title: string; description: string } => ({
+/** A page without bedroom counts has villas of all sizes, and no yields. */
+export const areaPageMeta = (page: AreaPage): { title: string; description: string } => (page.main === null && page.villas ? {
+  title: `${t("Villa prices and rents in {place}", { place: areaTitle(page) })} · ${t("Sold in Dubai")}`,
+  description: t("What villas in {place} sold for from {from} to {to}, from {sales}. The usual price range, yearly prices and rents, from official records.", {
+    place: areaTitle(page), from: monthLong(page.period.from), to: monthLong(page.period.to), sales: salesCount(page.sales),
+  }),
+} : {
   title: `${t("{place} property prices, rents and yields", { place: areaTitle(page) })} · ${t("Sold in Dubai")}`,
   description: t("What homes in {place} sold for from {from} to {to}, from {sales}. Prices by bedroom, yearly trends, rents and gross yields from official records.", {
     place: areaTitle(page), from: monthLong(page.period.from), to: monthLong(page.period.to), sales: salesCount(page.sales),

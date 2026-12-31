@@ -133,15 +133,14 @@ describe("the page of saved places", () => {
     }
   });
 
-  it("keeps villas with any bedrooms, and never opens the comparison for another home", () => {
+  it("keeps villas with any bedrooms, and compares them, not another home", () => {
     const saved = parseSaved('{"areas":["a:villa-any","b:villa-any:off-plan","c:villa-any-x"]}');
     expect(saved.areas).toEqual([place("a", "villa-any"), { ...place("b", "villa-any"), offPlan: true }]);
     const row = (slug: string): SavedRow => ({ slug, name: slug, fullName: null, subtitle: null, sales: 900, home: "1-bed apartments", ready: 1_000_000, offPlan: null, yield: 7, homes: { "apartment-1": [1_000_000, null, 7, 800, 0], "villa-any": [11_000_000, null, null, 81, 0] } }) as unknown as SavedRow;
     const names = { "apartment-1": "1-bed apartments", "villa-any": "villas, any bedrooms" };
     const list = (homes: string[]) => renderToStaticMarkup(<SavedList kind="areas" rows={homes.map((home, i) => savedRow(place("ab"[i]!, home), [row("a"), row("b")], names)!)} missing={[]} onRemove={() => undefined} />);
     expect(savedRow(place("a", "villa-any"), [row("a")], names)).toMatchObject({ home: "villas, any bedrooms", ready: 11_000_000, yield: null, readySales: 81 });
-    expect(list(["villa-any", "villa-any"])).not.toContain("/compare");
-    expect(list(["villa-any", "villa-any"])).toContain("can&#x27;t be compared side by side");
+    expect(list(["villa-any", "villa-any"])).toContain("&amp;home=villa-any");
     expect(list(["apartment-1", "apartment-1"])).toContain("&amp;home=apartment-1");
   });
 

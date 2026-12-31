@@ -152,7 +152,8 @@ function findTheVilla(text: string, otherPlaces: number): number | null {
     if (/^\d{1,2}\b(?!\s*[- ]?\s*(?:beds?|bedrooms?|br|b\/r|bhk|bd)\b)/.test(after)) continue;
     const joins = /(?:^|\s)(?:and|vs\.?|versus|with|against|to)$/.test(before);
     const named = otherPlaces === 0
-      ? before === "" || /(?:^|\s)(?:in|at|inside|within)$/.test(before)
+      // "The Villa villas" says the word twice, so the first is the name.
+      ? before === "" || /^villas?\b/.test(after) || /(?:^|\s)(?:in|at|inside|within)$/.test(before)
       : COMPARISON.test(text) && (joins || /^(?:and|vs\.?|versus|with|against|to|,)(?:\s|$)/.test(after));
     if (named) return match.index;
   }

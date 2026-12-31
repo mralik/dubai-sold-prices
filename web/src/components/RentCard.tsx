@@ -35,12 +35,12 @@ function AfterCharges({ row, service }: { row: RentRow; service: ChargeFor | nul
 const yieldText = (row: RentRow) => (row.yield === null ? <span className="text-xs text-ink-500">{t(GAP_LABEL[row.gap!])}</span> : <span className="font-display text-base font-bold text-gold-200">{row.yield.toFixed(1)}%</span>);
 
 /** Rents and gross yields by home type and bedrooms. */
-export function RentCard({ result, service = null }: { result: Pick<AskResult, "rent" | "dataAttribution"> & Partial<Pick<AskResult, "priceCheck">>; /** The building's own charge, on its page. */ service?: ChargeFor | null }) {
+export function RentCard({ result, service = null, villasWithoutBedrooms }: { result: Pick<AskResult, "rent" | "dataAttribution"> & Partial<Pick<AskResult, "priceCheck">>; /** The building's own charge, on its page. */ service?: ChargeFor | null; /** On an area's page: the records leave out the bedrooms of some or all villas sold, so sales can't be matched to rents. */ villasWithoutBedrooms?: "some" | "all" }) {
   const rent = result.rent;
   if (!rent || rent.rows.length === 0) return null;
   const places = [...new Set(rent.rows.map((row) => row.place))];
-  const showYield = rent.rows.some((row) => row.gap !== "citywide");
-  const heading = rent.role === "extra"
+  const showYield = villasWithoutBedrooms !== "all" && rent.rows.some((row) => row.gap !== "citywide");
+  const heading = rent.role === "extra" && villasWithoutBedrooms !== "all"
     ? (showYield ? t("Rent and gross yield for similar ready homes") : t("Rent for similar ready homes"))
     : (showYield ? t("Rent and gross yield by home") : t("Rent by home"));
   const head = "py-2 pe-4 text-start font-medium";
@@ -103,6 +103,8 @@ export function RentCard({ result, service = null }: { result: Pick<AskResult, "
         ))}
       </div>
 
+      {villasWithoutBedrooms === "all" ? <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-400">{t("There's no yield: the sale records here give no bedroom count, so sale prices can't be matched to these rents.")}</p>
+        : villasWithoutBedrooms === "some" && rent.rows.some((row) => row.type === "villa" && row.gap === "few_sales") && <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-400">{t("Villas sold with no bedroom count in the records can't be matched to a rent, so their yields may be missing here.")}</p>}
       {!rent.noted && rent.rows.map(({ place, home, initial, yield: shown }) => initial && (
         <p key={`${place}-${home}`} className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-400">
           {t(initial.yield === null

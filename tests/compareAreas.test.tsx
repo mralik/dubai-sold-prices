@@ -24,8 +24,9 @@ describe("the figures", () => {
     const pages = await getAreaPages();
     expect(places.map((item) => item.slug)).toEqual(pages.map((page) => page.slug));
     for (const [i, page] of pages.entries()) {
-      expect(places[i]!.homes).toHaveLength(page.homes.length);
-      for (const home of page.homes) {
+      const own = [...page.homes, ...(page.villas ? [page.villas] : [])];
+      expect(places[i]!.homes).toHaveLength(own.length);
+      for (const home of own) {
         const row = page.rent?.rows.find((item) => item.type === home.type && item.rooms === home.rooms);
         expect(places[i]!.homes.find((item) => item.id === `${home.type}-${home.rooms}`)).toMatchObject({ sales: home.all.count, ready: home.ready, offPlan: home.offPlan, yield: row?.yield ?? null, rent: row?.new.rent ? { median: row.new.rent } : null });
       }
@@ -144,5 +145,16 @@ describe("homes and sales activity", () => {
     const section = html.slice(html.indexOf('id="supply-heading"'), html.indexOf('id="pages-heading"')).replace(/^[^>]*>/, "").replace(/<[^>]*(>|$)/g, " ").replace(/Big|New|Old/g, "");
     expect(section).toContain("56,125");
     expect(section).not.toMatch(/[A-Za-z]/);
+  });
+});
+
+describe("villas with any bedrooms", () => {
+  const villas = (slug: string, more: { id: string; ready: number }[] = []): ComparePlace => place(slug, [{ id: "villa-any", ready: 7_000_000, sales: 500 }, ...more]);
+  it("can be compared, but are never chosen over a home with a bedroom count", () => {
+    const [a, b] = [villas("a", [{ id: "apartment-1", ready: 1_000_000 }]), villas("b", [{ id: "apartment-1", ready: 1_000_000 }])];
+    expect(readCompareAddress("#areas=a,b&home=villa-any", [a, b]).home).toBe("villa-any");
+    expect(commonHome([a, b])).toBe("apartment-1");
+    // Unless it's what the most places have.
+    expect(commonHome([a, villas("c")])).toBe("villa-any");
   });
 });

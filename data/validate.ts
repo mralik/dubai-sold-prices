@@ -493,6 +493,21 @@ async function main() {
       recounted++;
     }
   }
+  // The all-villas row on area pages, and how many of those villas are in no other row.
+  const allVillas = await withDuckDb((db) => rows(db, `WITH s AS (SELECT * FROM ${counted(file)} WHERE property_type = 'villa'),
+      placed AS (SELECT 'area:' || area_name_en AS place, * FROM s ${COMMUNITIES.map((item) => `UNION ALL SELECT ${sqlString(`community:${item.name}`)}, * FROM s WHERE (master_project IN (${inList(item.values)}) AND master_project <> '') OR (project_name IN (${inList(item.projects ?? [])}) AND project_name <> '')`).join(" ")}),
+      sized AS (SELECT place, rooms, count(*) AS n FROM placed GROUP BY ALL)
+    SELECT place, count(*)::INT AS n, median(price_aed) FILTER (WHERE registration = 'ready') AS ready, quantile_cont(price_aed, 0.25) FILTER (WHERE registration = 'ready') AS q1, quantile_cont(price_aed, 0.75) FILTER (WHERE registration = 'ready') AS q3,
+      count(*) FILTER (WHERE rooms = 'unknown' OR (SELECT n FROM sized WHERE sized.place = placed.place AND sized.rooms = placed.rooms) < 10)::INT AS left_out
+    FROM placed GROUP BY place HAVING count(*) >= 10`));
+  const villaRows = new Map(allVillas.map((row) => [String(row.place), row]));
+  const villaPages = (await getAreaPages()).filter((page) => page.villas);
+  for (const { kind, place, name, villas, villasLeftOut } of villaPages) {
+    const row = villaRows.get(`${kind}:${place}`), range = villas!.ranges.ready?.price;
+    const near = (value: number | null | undefined, sql: unknown) => value == null || Math.abs(value - Number(sql)) <= 0.5;
+    if (Number(row?.n) !== villas!.all.count || Number(row?.left_out) !== villasLeftOut || !near(villas!.ready.median, row?.ready) || !near(range?.[0], row?.q1) || !near(range?.[1], row?.q3)) throw new Error(`All-villas validation failed: ${name}: ${JSON.stringify({ villas, villasLeftOut })}, SQL says ${JSON.stringify(row)}.`);
+  }
+  console.log(`Area pages: the villas of ${villaPages.length} places match SQL, ${villaPages.filter((page) => page.villasLeftOut >= 10).length} of them with a row for all villas.`);
   if (!recounted) throw new Error("Finder validation failed: nothing to count.");
   console.log(`Area finder: ${recounted.toLocaleString("en")} counts in price ranges match SQL, with their medians and middle halves.`);
   console.table(comparisons);

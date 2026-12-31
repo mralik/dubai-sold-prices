@@ -117,7 +117,7 @@ async function build(kind: CompareKind): Promise<AreaComparison & { arabic: Name
     const pages = await getAreaPages();
     return {
       ...common, arabic: new Map(pages.map((page) => [page.slug, { name: page.arabicName, detail: null }])),
-      places: pages.map((page) => placeFrom({ ...page, detail: page.fullName }, history.get(placeKey({ kind: page.kind, name: page.place })), years, { stock: stockIn(placeKey({ kind: page.kind, name: page.place })) })),
+      places: pages.map((page) => placeFrom({ ...page, homes: [...page.homes, ...(page.villas ? [page.villas] : [])], detail: page.fullName }, history.get(placeKey({ kind: page.kind, name: page.place })), years, { stock: stockIn(placeKey({ kind: page.kind, name: page.place })) })),
     };
   }
   const pages = await getBuildingPages();

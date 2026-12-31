@@ -9,7 +9,7 @@ What the site can't do, and what the records leave out.
 - It compares up to four places, bedroom counts or both together in one question, but not property types.
 - Parking, metro and freehold filters are left out on purpose. The records list parking for almost every apartment and never for villas, more than half have no metro station, and only the rent files say whether a home is freehold.
 - The public demo answers one area or community at a time, to stay within Cloudflare's free plan.
-- Some villa sales have no bedroom count in the records. In a few places, such as The Villa, none of them do. A question about bedrooms there gets a note saying so, and prices can still be checked by size. A place like that has no page of its own, because pages compare homes by bedrooms.
+- Some villa sales have no bedroom count in the records. In a few places, such as The Villa, none of them do. A question about bedrooms there gets a note saying so, and prices can still be checked by size. Area pages show those villas in one row for every size, and The Villa's page has only that row. It mixes sizes, so it has no rental yield.
 - "The villa" is everyday English as well as the name of a community. It means the community at the start of a question or after "in", when no other place is named, and in a comparison.
 - Yearly medians cover whatever sold that year, so part of a change can come from different buildings selling. They aren't a like-for-like price index.
 - Unusually low prices can only be spotted in buildings with at least 10 similar sales in the period. A few may remain elsewhere.

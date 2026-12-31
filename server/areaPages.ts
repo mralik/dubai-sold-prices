@@ -32,13 +32,16 @@ import { projectSubtitle, isBlankPlaceName } from "./projectLabel";
 import { homeName, rentsForSales, type RentResult } from "./rents";
 import type { SaleRecord } from "./sampleData";
 import { slugFor } from "./slug";
-import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
+import { ANY_VILLA_NAME } from "./buildingFitRows";
+import { LOW_SAMPLE_THRESHOLD, MIN_LEFT_OUT } from "./thresholds";
 import { isUnusual } from "./unusual";
 
 /** A community holding at least this share of an area's sales gets the one page for both. */
 const SAME_PLACE_SHARE = 0.95;
 const MAX_PROJECTS = 8;
 const MAX_SIMILAR = 6;
+/** Without bedroom counts, this many villas sold still make a page: enough for a price, a range and a trend. */
+export const MIN_VILLA_PAGE = 50;
 /** Homes offered in the yearly chart. */
 const MAX_TRENDS = 4;
 const TYPES = ["apartment", "townhouse", "villa"] as const;
@@ -108,9 +111,13 @@ export interface AreaPage {
   offPlan: number;
   ready: number;
   homes: AreaHome[];
+  /** Every villa together, with 10 or more. It mixes sizes, so it has no rent or yield. */
+  villas: AreaHome | null;
+  /** Villas in no other row of the table: too few alike, or no bedroom count in the records. */
+  villasLeftOut: number;
   /** Sales that are in no row: too few alike, or no bedroom count in the records. */
   otherSales: number;
-  /** The home with the most sales. */
+  /** The home with the most sales. Null when no home with a bedroom count has 10, and the page is about villas of all sizes. */
   main: AreaHome | null;
   mainYield: number | null;
   trends: { home: string; history: History }[];
@@ -182,6 +189,21 @@ function isAbout(place: Place, text: string): boolean {
 
 const homesOf = (place: Place) => homesFrom(place.sales, (home) => `${home} in ${place.name}`, { name: place.name, fits: (text) => isAbout(place, text) });
 
+/** Every villa here. Null with fewer than 10. */
+function villasOf(place: Place): AreaHome | null {
+  const sales = place.sales.filter((sale) => sale.property_type === "villa");
+  if (sales.length < LOW_SAMPLE_THRESHOLD) return null;
+  const ready = sales.filter((sale) => sale.registration === "ready"), offPlan = sales.filter((sale) => sale.registration === "off-plan");
+  const question = `villas in ${place.name}`, plan = demoPlan(question);
+  return {
+    home: ANY_VILLA_NAME, type: "villa", rooms: "any", all: sideOf(sales), ready: sideOf(ready), offPlan: sideOf(offPlan),
+    // A price check needs the bedrooms.
+    ranges: { ready: rangeOf(ready, { type: "villa", rooms: "any" }, "ready", null), offPlan: rangeOf(offPlan, { type: "villa", rooms: "any" }, "off-plan", null) },
+    question: plan.propertyType === "villa" && plan.rooms === "any" && isAbout(place, question) ? question : null,
+  };
+}
+const hasPage = (place: Place) => homesOf(place).length > 0 || (villasOf(place)?.all.count ?? 0) >= MIN_VILLA_PAGE;
+
 function rangeOf(sales: HomeSale[], { type, rooms }: Pick<AreaHome, "type" | "rooms">, registration: "ready" | "off-plan", place: AskablePlace | null): HomeRange | null {
   if (sales.length < LOW_SAMPLE_THRESHOLD) return null;
   const middleHalf = (field: "price_aed" | "price_per_sqft"): [number, number] => {
@@ -251,8 +273,15 @@ async function projectsOf(place: Place): Promise<AreaProject[]> {
 }
 
 /** Questions to go on with, about the home that sells most here. */
-function questionsFor(place: Place, main: AreaHome | null, hasYield: boolean, newRent: number | null): string[] {
-  if (!main) return [];
+function questionsFor(place: Place, main: AreaHome | null, hasYield: boolean, newRent: number | null, rent: RentResult | null): string[] {
+  if (!main) {
+    const mostRented = [...rent?.rows ?? []].sort((a, b) => b.new.count - a.new.count)[0];
+    return [
+      `Median price of villas in ${place.name}`,
+      ...(mostRented ? [`Rent for ${mostRented.home} in ${place.name}`] : []),
+      ...(DATA_INFO.historyFrom ? [`How have ${place.name} villa prices changed since ${Math.max(2020, Number(DATA_INFO.historyFrom))}?`] : []),
+    ].filter((text) => isAbout(place, text));
+  }
   const one = main.home.replace(/s$/, "");
   const price = main.ready.median ?? main.offPlan.median ?? main.all.median!;
   const asking = asShown(price);
@@ -268,7 +297,8 @@ function questionsFor(place: Place, main: AreaHome | null, hasYield: boolean, ne
 export async function buildAreaPages(): Promise<AreaPage[]> {
   const sales = (await query<PageSale>("SELECT transaction_id, area_name_en, master_project, project_name, property_type, rooms, registration, price_aed, price_per_sqft\nFROM sales")).filter((sale) => !isUnusual(sale.transaction_id));
   // A place needs 10 sales of at least one kind of home. A handful of unlike sales isn't worth a page.
-  const places = findPlaces(sales).filter((place) => homesOf(place).length > 0);
+  // Many villas are, even with no bedroom counts.
+  const places = findPlaces(sales).filter(hasPage);
   // A community and the area around it can have the same Arabic name, as Dubai Maritime City does.
   const arabicName = (place: Place): string => {
     const name = arabicPlace(place.name);
@@ -281,7 +311,10 @@ export async function buildAreaPages(): Promise<AreaPage[]> {
     const [main = null] = [...homes].sort((a, b) => b.all.count - a.all.count);
     const rent = await rentsForSales(planFor(place, "any", "any"), [place.resolved]);
     const mainYield = rent?.rows.find((row) => row.type === main?.type && row.rooms === main.rooms)?.yield ?? null;
-    const trends = await trendsFor(homes, (home) => planFor(place, home.type, home.rooms), place.resolved);
+    const villas = villasOf(place);
+    const villasLeftOut = villas ? villas.all.count - homes.filter((home) => home.type === "villa").reduce((sum, home) => sum + home.all.count, 0) : 0;
+    const planOf = (home: AreaHome) => planFor(place, home.type, home.rooms);
+    const trends = [...await trendsFor(homes, planOf, place.resolved), ...(villas && villasLeftOut >= MIN_LEFT_OUT ? await trendsFor([villas], planOf, place.resolved) : [])];
     const areas = [...new Set(place.sales.map((sale) => sale.area_name_en))];
     const parent = place.kind === "community" ? places.find((other) => other.kind === "area" && areas.length === 1 && other.place === areas[0]) : undefined;
     const inside = place.kind === "area" ? places.filter((other) => other.kind === "community" && other.sales.some((sale) => sale.area_name_en === place.place)) : [];
@@ -298,8 +331,8 @@ export async function buildAreaPages(): Promise<AreaPage[]> {
       parent: parent ? link(parent) : null, inside: inside.map(link), similar: [],
       period: { from: DATA_INFO.from, to: DATA_INFO.to },
       sales: place.sales.length, offPlan, ready: place.sales.length - offPlan,
-      homes, otherSales: place.sales.length - homes.reduce((sum, home) => sum + home.all.count, 0),
-      main, mainYield, trends, rent, projects: await projectsOf(place), questions: questionsFor(place, main, mainYield !== null, rent?.rows.find((row) => row.type === main?.type && row.rooms === main?.rooms)?.new.rent ?? null),
+      homes, villas, villasLeftOut, otherSales: place.sales.length - homes.reduce((sum, home) => sum + home.all.count, 0) - (villasLeftOut >= MIN_LEFT_OUT ? villasLeftOut : 0),
+      main, mainYield, trends, rent, projects: (await projectsOf(place)).filter((project, _i, all) => all.length > 1 || project.name !== place.name), questions: questionsFor(place, main, mainYield !== null, rent?.rows.find((row) => row.type === main?.type && row.rooms === main?.rooms)?.new.rent ?? null, rent),
     });
   }
   for (const page of pages) {
@@ -325,8 +358,10 @@ export function getAreaPages(): Promise<AreaPage[]> {
   return built;
 }
 
-export const areaList = (pages: AreaPage[]): AreaListRow[] => pages.map(({ slug, name, arabicName, fullName, subtitle, sales, main, mainYield }) =>
-  ({ slug, name, arabicName, fullName, subtitle, sales, home: main?.home ?? null, ready: main?.ready.median ?? null, offPlan: main?.offPlan.median ?? null, yield: mainYield }));
+export const areaList = (pages: AreaPage[]): AreaListRow[] => pages.map(({ slug, name, arabicName, fullName, subtitle, sales, main, villas, mainYield }) => {
+  const shown = main ?? villas;
+  return { slug, name, arabicName, fullName, subtitle, sales, home: shown?.home ?? null, ready: shown?.ready.median ?? null, offPlan: shown?.offPlan.median ?? null, yield: mainYield };
+});
 
 /** For links to the pages. A community that shares its page with an area is found under both names. */
 /** The small map on the home page shows this kind of home, which the most areas have. Ready homes only: off-plan ones cost more per sq ft, so a mix would rank areas by how much is being built. */
@@ -382,7 +417,7 @@ export function arabicAreaPage(page: AreaPage): AreaPage {
     ...page,
     name: page.arabicName, fullName: null, subtitle: page.subtitle && arabicPlace(page.subtitle), official: page.official.map(arabicPlace),
     parent: page.parent && arabicLink(page.parent), inside: page.inside.map(arabicLink), similar: page.similar.map(arabicLink),
-    homes: page.homes.map(arabicHome), main: page.main && arabicHome(page.main),
+    homes: page.homes.map(arabicHome), villas: page.villas && arabicHome(page.villas), main: page.main && arabicHome(page.main),
     trends: arabicTrends(page.trends), rent: arabicRent(page.rent),
     projects: page.projects.map((project) => ({ ...project, name: arabicPlace(project.name), question: project.question && arabicQuestion(project.question) })),
     questions: page.questions.map(arabicQuestion).filter(hasArabic),

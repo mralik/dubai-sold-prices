@@ -38,6 +38,7 @@ describe("The Villa as a community", () => {
     ["The Villa Dubailand", {}],
     ["Villas in The Villa, Wadi Al Safa 5", { areas: [] }],
     ["The Villa project", {}],
+    ["How have The Villa villa prices changed since 2020?", { propertyType: "villa" }],
     ["Rent in The Villa", { rentals: "rent" }],
     ["The Villa vs JVC", { areas: [JVC], groupBy: "area" }],
     ["Compare JVC and The Villa", { areas: [JVC], groupBy: "area" }],
@@ -108,5 +109,31 @@ describe("sales with no bedroom count", () => {
     seen.length = 0;
     await ask("4-bed apartments in The Villa");
     expect(seen).toHaveLength(1);
+  });
+});
+
+describe("an area page without bedroom counts", () => {
+  const build = async (sales: SaleRecord[]) => {
+    const { useDatabase } = await import("../server/database");
+    useDatabase({ all: async (sql) => (/FROM sales\b/.test(sql) ? sales : []) as never });
+    return (await import("../server/areaPages")).buildAreaPages();
+  };
+  const villas = (count: number, over: Partial<SaleRecord> = {}, from = 0) => Array.from({ length: count }, (_, i) => sale(from + i, over));
+
+  it("needs 50 villas, and has one row for all of them", async () => {
+    expect((await build(villas(49))).map((page) => page.slug)).not.toContain("the-villa");
+    const page = (await build(villas(51))).find((item) => item.slug === "the-villa")!;
+    expect(page).toMatchObject({ main: null, mainYield: null, homes: [], otherSales: 0, villasLeftOut: 51, sales: 51 });
+    // 7.0M to 12.0M in steps of 100K.
+    expect(page.villas).toMatchObject({ rooms: "any", ready: { count: 51, median: 9_500_000 }, ranges: { ready: { price: [8_250_000, 10_750_000], check: null } } });
+    const { areaList } = await import("../server/areaPages");
+    expect(areaList([page])[0]).toMatchObject({ home: "villas, any bedrooms", ready: 9_500_000, yield: null });
+  });
+
+  it("counts the villas that are in no other row", async () => {
+    const jvc = { area_name_en: JVC, master_project: "Jumeirah Village Circle", project_name: "" };
+    const page = (await build([...villas(20, { ...jvc, rooms: "4" }), ...villas(12, jvc, 100), ...villas(3, { ...jvc, rooms: "2" }, 200)])).find((item) => item.sales === 35)!;
+    expect(page.homes.map((home) => [home.rooms, home.all.count])).toEqual([["4", 20]]);
+    expect(page).toMatchObject({ villasLeftOut: 15, otherSales: 0, villas: { all: { count: 35 } }, main: { rooms: "4" } });
   });
 });

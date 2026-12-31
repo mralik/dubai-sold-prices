@@ -1,6 +1,7 @@
 import { ArrowLeftRight, Building2, CalendarCheck, ChevronDown, ChevronRight, Coins, ConciergeBell, Construction, DoorOpen, KeyRound, Percent, Repeat, Ruler, Table2, X, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { AreaComparison, CompareHome, CompareKind, ComparePlace, CompareStock } from "../../../server/compareAreas";
+import { ANY_VILLA } from "../../../server/buildingFitRows";
 import { MIN_AREA_HOMES } from "../../../server/homeCounts";
 import type { History } from "../../../server/history";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
@@ -18,7 +19,7 @@ const HistoryChart = lazy(() => import("./HistoryChart").then((module) => ({ def
 export const MAX_PLACES = 4;
 /** Shown until the visitor chooses. */
 const FIRST: Record<CompareKind, string[]> = { areas: ["jvc", "business-bay", "dubai-marina"], buildings: ["princess-tower", "torch-tower", "elite-residence"] };
-const HOME_ORDER = ["apartment", "townhouse", "villa"].flatMap((type) => ["studio", "1", "2", "3", "4", "5+"].map((rooms) => `${type}-${rooms}`));
+const HOME_ORDER = ["apartment", "townhouse", "villa"].flatMap((type) => ["studio", "1", "2", "3", "4", "5+"].map((rooms) => `${type}-${rooms}`)).concat(ANY_VILLA);
 
 type Status = "ready" | "offPlan";
 /** A place keeps its spot in the list, and so its colour, when another is removed. */
@@ -26,14 +27,14 @@ type Slots = (ComparePlace | null)[];
 
 const homeIn = (place: ComparePlace, id: string): CompareHome | undefined => place.homes.find((home) => home.id === id);
 
-/** The home that the most of these places have, then the one with the most sales where it sells least. */
+/** The home that the most of these places have, one with a bedroom count if possible, then the one with the most sales where it sells least. */
 export function commonHome(places: ComparePlace[]): string {
   const ids = HOME_ORDER.filter((id) => places.some((place) => homeIn(place, id)));
   const score = (id: string) => {
     const sales = places.flatMap((place) => homeIn(place, id)?.sales ?? []);
     return [sales.length, Math.min(...sales)] as const;
   };
-  return ids.sort((a, b) => score(b)[0] - score(a)[0] || score(b)[1] - score(a)[1])[0] ?? "apartment-1";
+  return ids.sort((a, b) => score(b)[0] - score(a)[0] || Number(a === ANY_VILLA) - Number(b === ANY_VILLA) || score(b)[1] - score(a)[1])[0] ?? "apartment-1";
 }
 
 /** What the address asks for: #areas=jvc,dubai-marina&home=apartment-1&prices=off-plan, or #buildings=… */
@@ -251,9 +252,10 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
             </div>
           </div>
         </div>
+        {id === ANY_VILLA && <p className="mt-3 max-w-2xl text-xs leading-relaxed text-ink-400">{t("This puts every villa together, small and large. Areas with larger villas can look more expensive only because of that.")}</p>}
         <div role="status">
           {chosen.length < 2 ? <p className="mt-4 border-t border-line/[0.06] pt-4 text-sm text-ink-300">{words.another}</p>
-            : notes.length > 0 && <p className="mt-4 border-t border-line/[0.06] pt-4 text-sm leading-relaxed text-ink-300"><strong className="font-semibold text-ink-100 first-letter:uppercase">{homeName}:</strong> {notes.join(" ")}</p>}
+            : notes.length > 0 && <p className="mt-4 border-t border-line/[0.06] pt-4 text-sm leading-relaxed text-ink-300"><strong className="inline-block font-semibold text-ink-100 first-letter:uppercase">{homeName}:</strong> {notes.join(" ")}</p>}
         </div>
       </section>
 
@@ -262,8 +264,8 @@ export function CompareView({ compare, meta }: { compare: AreaComparison; meta: 
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
           {sides.map((side) => <Measure key={side} icon={side === "ready" ? Building2 : Coins} title={side === "ready" ? t("Ready price") : t("Off-plan price")} rows={price(side)} colors={colors} />)}
           {sides.map((side) => <Measure key={`${side}-psf`} icon={Ruler} title={side === "ready" ? t("Ready price per sq ft") : t("Off-plan price per sq ft")} rows={perFoot(side)} colors={colors} />)}
-          <Measure icon={KeyRound} title={t("New rent a year")} colors={colors} rows={rows((home) => ({ value: home?.rent?.median ?? null, text: dirhams(home?.rent?.median), hint: home?.rent ? t("Median, {contracts}", { contracts: contractsCount(home.rent.count) }) : t("Too few contracts") }))} />
-          <Measure icon={Percent} title={t("Gross yield")} colors={colors} rows={rows((home) => ({ value: home?.yield ?? null, text: `${home?.yield?.toFixed(1)}%`, hint: home?.yield ? t("Before charges and tax") : t("Not enough similar homes"),
+          <Measure icon={KeyRound} title={t("New rent a year")} colors={colors} rows={rows((home) => ({ value: home?.rent?.median ?? null, text: dirhams(home?.rent?.median), hint: home?.rent ? t("Median, {contracts}", { contracts: contractsCount(home.rent.count) }) : id === ANY_VILLA ? t("Not for all villas together") : t("Too few contracts") }))} />
+          <Measure icon={Percent} title={t("Gross yield")} colors={colors} rows={rows((home) => ({ value: home?.yield ?? null, text: `${home?.yield?.toFixed(1)}%`, hint: home?.yield ? t("Before charges and tax") : id === ANY_VILLA ? t("Not for all villas together") : t("Not enough similar homes"),
             ...(home?.afterCharges !== undefined ? { more: [t("{percent}% after service charges", { percent: home.afterCharges.toFixed(1) })] } : {}) }))} />
           {charged && <Measure icon={ConciergeBell} title={t("Service charge")} colors={colors} rows={rows((_home, place) => {
             const service = chargeOf(place);

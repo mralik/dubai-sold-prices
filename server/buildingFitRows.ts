@@ -5,6 +5,7 @@ import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 
 /** Every villa together. In some areas the records give no bedrooms for most of them, so they're in no other group. */
 export const ANY_VILLA = "villa-any";
+export const ANY_VILLA_NAME = "villas, any bedrooms";
 
 /** The table of areas (budget.ts) counts prices in steps of AED 10,000. */
 export const PRICE_STEP = 10_000;

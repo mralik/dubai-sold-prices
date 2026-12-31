@@ -8,3 +8,6 @@ export const VERY_LOW_SAMPLE_WARNING = "Too few sales for a reliable median.";
 export const MIN_READY_SALES = 100;
 /** Where each price band of the mortgage share starts, in AED. A band ends where the next one starts. */
 export const PRICE_BANDS = [0, 1_000_000, 2_000_000, 3_000_000, 5_000_000, 10_000_000];
+
+/** With at least this many villas in no row of the table, a row of all villas joins it. The records leave out the bedrooms of many. */
+export const MIN_LEFT_OUT = 10;

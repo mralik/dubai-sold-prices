@@ -5,7 +5,6 @@ import type { PageMeta } from "../api";
 import { areaPath, buildingPath, compareBuildingsPath, comparePath, savedPath } from "../areaRoute";
 import { monthLong } from "../format";
 import { getLanguage, t } from "../language";
-import { ANY_VILLA } from "../findArea";
 import { loadSavedPlaces, setSaved, useSaved, type SavedKind, type SavedPlace } from "../saved";
 import { AreaShell, Crumbs } from "./AreaView";
 import { MAX_PLACES } from "./CompareView";
@@ -39,8 +38,6 @@ export function SavedList({ kind, rows, missing, onRemove }: { kind: SavedKind; 
   const chosenSlugs = chosen.map(({ slug }) => slug);
   // Places saved for the same home are compared for it. Otherwise that page picks the home most of them have.
   const homes = [...new Set(chosen.flatMap((row) => row.chosen ?? []))];
-  // That page has no figures for all villas together, and would show another home.
-  const onlyVillas = homes.length === 1 && homes[0] === ANY_VILLA;
   // The same for off-plan. That page starts with ready prices.
   const searched = chosen.filter((row) => row.chosen);
   const offPlan = searched.length > 0 && searched.every((row) => row.chosenOffPlan);
@@ -49,10 +46,9 @@ export function SavedList({ kind, rows, missing, onRemove }: { kind: SavedKind; 
     <section className="card px-5 py-5 sm:px-7" aria-labelledby={`saved-${kind}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id={`saved-${kind}`} className="section-title">{areas ? t("Areas") : t("Buildings")}</h2>
-        {chosen.length > 1 && !onlyVillas && <a href={compare} className={BUTTON}><ArrowLeftRight className="size-4" aria-hidden />{areas ? t("Compare saved areas") : t("Compare saved buildings")}</a>}
+        {chosen.length > 1 && <a href={compare} className={BUTTON}><ArrowLeftRight className="size-4" aria-hidden />{areas ? t("Compare saved areas") : t("Compare saved buildings")}</a>}
       </div>
       {rows.length > 0 && chosen.length < 2 && <p className="mt-2 text-sm text-ink-400">{choosing ? t("Choose at least two to compare.") : areas ? t("Save another area to compare them.") : t("Save another building to compare them.")}</p>}
-      {chosen.length > 1 && onlyVillas && <p className="mt-2 text-sm text-ink-400">{t("Villas with any bedrooms can't be compared side by side. Search for a number of bedrooms to compare areas.")}</p>}
       {choosing && chosen.length > 1 && <p className="mt-2 text-sm text-ink-400">{t("Choose up to four to compare.")}</p>}
       <ul className="mt-3 divide-y divide-line/[0.06] border-t border-line/[0.06]">
         {rows.map((row) => {

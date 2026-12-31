@@ -11,7 +11,7 @@ import { getLanguage, t, type Language } from "../language";
 import { yieldAfterCharges, type ChargeFor } from "../../../server/yields";
 import { salesPath } from "../sales";
 import { priceStartPath } from "../shareLink";
-import { FEW_SALES, LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
+import { FEW_SALES, LOW_SAMPLE_THRESHOLD, MIN_LEFT_OUT } from "../../../server/thresholds";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
 import type { AreaSpot } from "../../../server/areaSpot";
@@ -101,10 +101,12 @@ export function RentBuyLink({ place, home }: { place: string; home: string }) {
   return <ToolLink icon={Scale} href={rentBuyPath(getLanguage(), place, home)}>{t("Rent or buy here? Compare the costs")}</ToolLink>;
 }
 
-export function Tiles({ page }: { page: Pick<AreaPage, "main" | "mainYield" | "rent"> & { service?: ChargeFor | null } }) {
-  const { main } = page;
+export function Tiles({ page }: { page: Pick<AreaPage, "main" | "mainYield" | "rent"> & Partial<Pick<AreaPage, "villas">> & { service?: ChargeFor | null } }) {
+  // Without bedroom counts, the page is about every villa together, and the rent is the most common one.
+  const mixed = page.main === null;
+  const main = page.main ?? page.villas;
   if (!main) return null;
-  const rentRow = page.rent?.rows.find((row) => row.type === main.type && row.rooms === main.rooms);
+  const rentRow = mixed ? [...page.rent?.rows ?? []].sort((a, b) => b.new.count - a.new.count)[0] : page.rent?.rows.find((row) => row.type === main.type && row.rooms === main.rooms);
   const after = rentRow ? yieldAfterCharges(rentRow, page.service) : null;
   const price = (side: AreaSide, range: HomeRange | null) => ({
     value: aed(side.median),
@@ -120,13 +122,13 @@ export function Tiles({ page }: { page: Pick<AreaPage, "main" | "mainYield" | "r
     { icon: Coins, label: t("Off-plan"), ...price(main.offPlan, main.ranges.offPlan) },
     { icon: KeyRound, label: t("Annual rent"), ...(() => {
       const rent = rentRow?.new;
-      return { value: dirhams(rent?.rent), hint: rent?.rent ? t("Median of new contracts") : t("Too few contracts") };
+      return { value: dirhams(rent?.rent), hint: !rent?.rent ? t("Too few contracts") : mixed ? t("Median of new contracts for {home}", { home: rentRow!.home }) : t("Median of new contracts") };
     })() },
-    { icon: Percent, label: t("Gross yield"), value: page.mainYield === null ? "–" : `${page.mainYield.toFixed(1)}%`, hint: page.mainYield === null ? t("Not enough similar homes") : after === null ? t("Before charges and tax") : t("{percent}% after service charges", { percent: after.toFixed(1) }) },
+    { icon: Percent, label: t("Gross yield"), value: page.mainYield === null ? "–" : `${page.mainYield.toFixed(1)}%`, hint: mixed ? t("Needs the bedrooms of the villas sold") : page.mainYield === null ? t("Not enough similar homes") : after === null ? t("Before charges and tax") : t("{percent}% after service charges", { percent: after.toFixed(1) }) },
   ];
   return (
     <section aria-labelledby="main-heading">
-      <h2 id="main-heading" className="section-title">{t("Most sold here: {home}", { home: main.home })}</h2>
+      <h2 id="main-heading" className="section-title">{mixed ? t("Villas sold here") : t("Most sold here: {home}", { home: main.home })}</h2>
       <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map(({ icon: Icon, label, value, hint }) => (
           <div key={label} className="card row-span-3 grid grid-rows-subgrid gap-0 px-4 py-4 sm:px-5">
@@ -201,16 +203,21 @@ function HomeChecks({ homes }: { homes: AreaHome[] }) {
 }
 
 /** `building`: the page is about one building, so "often in newer buildings" would say nothing. */
-export function Homes({ page, building = false }: { page: Pick<AreaPage, "homes" | "otherSales">; building?: boolean }) {
-  const ranged = page.homes.some(({ ranges }) => ranges.ready ?? ranges.offPlan);
+export function Homes({ page, building = false }: { page: Pick<AreaPage, "homes" | "otherSales"> & Partial<Pick<AreaPage, "villas" | "villasLeftOut">>; building?: boolean }) {
+  const villas = page.villas && (page.villasLeftOut ?? 0) >= MIN_LEFT_OUT ? page.villas : null;
+  const rows = [...page.homes, ...(villas ? [villas] : [])];
+  const ranged = rows.some(({ ranges }) => ranges.ready ?? ranges.offPlan);
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="homes-heading">
       <h2 id="homes-heading" className="flex items-center gap-2 section-title"><Table2 className="size-4 text-ink-500" aria-hidden />{t("Median prices by home")}</h2>
       <p className="mt-1 text-xs leading-relaxed text-ink-500">{ranged && `${t("The median price, with the usual range under it.")} `}{t("Choose one to see the sales behind it.")}</p>
       <div className={`mt-4 hidden gap-x-4 pb-2 text-xs text-ink-500 sm:grid ${HOME_COLUMNS}`} aria-hidden><span>{t("Home")}</span><span>{t("Ready")}</span><span>{t("Off-plan")}</span></div>
       <ul className="mt-3 divide-y divide-line/[0.06] border-t border-line/[0.06] sm:mt-0">
-        {page.homes.map((home) => <li key={`${home.type}-${home.rooms}`}><HomeRow home={home} /></li>)}
+        {rows.map((home) => <li key={`${home.type}-${home.rooms}`}><HomeRow home={home} /></li>)}
       </ul>
+      {villas && <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-400">{page.homes.some((home) => home.type === "villa")
+        ? t("“Villas, any bedrooms” counts every villa sold here. {sales} are in no other villa row, mostly because the records give no bedroom count. It mixes small and large villas, so it has no yield.", { sales: salesCount(page.villasLeftOut!) })
+        : t("The records give no bedroom count for most villas sold here, so they are shown together. That mixes small and large villas, so there is no yield.")}</p>}
       <HomeChecks homes={page.homes} />
       {page.homes.map(({ home, initial }) => initial && (
         <p key={home} className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-400">
@@ -311,7 +318,7 @@ export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing,
         </div>
         {spot && <AreaSpotMap spot={spot} name={page.name} />}
       </div>
-      <SectionNav items={[page.main !== null && ["main-heading", t("Overview")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], page.trends.length > 0 && ["trends", t("By year")],
+      <SectionNav items={[(page.main ?? page.villas) !== null && ["main-heading", t("Overview")], standing.length > 0 && ["standing-heading", t("Comparison")], ["homes-heading", t("Prices")], page.trends.length > 0 && ["trends", t("By year")],
         page.rent !== null && page.rent.rows.length > 0 && ["rent-heading", t("Rents")], mortgages !== null && ["mortgage-heading", t("Mortgages")], homes !== null && ["stock-heading", t("Number of homes")], onTheWay !== null && ["on-the-way-heading", t("Being built")], page.projects.length > 0 && ["projects-heading", t("Projects")]]} />
       <Tiles page={page} />
       {priceQuestion && <ToolLink icon={Tag} href={priceStartPath(priceQuestion, language)}>{t("Check an asking price in {place}", { place: page.name })}</ToolLink>}
@@ -319,7 +326,7 @@ export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing,
       <Homes page={page} />
       <SalesLink area={page.slug} />
       <Trends key={page.slug} page={page} />
-      <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} />
+      <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} villasWithoutBedrooms={page.villasLeftOut >= MIN_LEFT_OUT ? (page.main ? "some" : "all") : undefined} />
       {rentBuy && <RentBuyLink place={`area:${page.slug}`} home={rentBuy} />}
       {mortgages && <AreaMortgageCard figures={mortgages} from={page.period.from} to={page.period.to} />}
       {homes && <AreaHomesCard homes={homes} selling={onTheWay?.projects ?? null} />}

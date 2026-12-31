@@ -236,8 +236,8 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
 
   const matches = invalid || waiting ? [] : findMatches(places, wish, prices);
   const few = invalid || waiting ? [] : findFew(places, wish, prices);
-  // The comparison has no figures for all villas together, and would show another home.
-  const comparable = home === ANY_VILLA ? [] : matches;
+  // Only places with a page of their own can be compared.
+  const comparable = matches.filter(({ place }) => place.page);
   const usual = goal === "let" ? usualYield(places, home, status) : null;
   const lowest = matches.length || invalid || from !== null ? null : lowestBudget(places, wish);
   const shown = all ? matches : matches.slice(0, FIRST_ROWS);

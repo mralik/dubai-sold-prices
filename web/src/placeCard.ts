@@ -20,7 +20,8 @@ export interface PlaceCardText {
 
 /** Null when the page has no home with enough sales. */
 export function placeCard(page: AreaPage | BuildingPage): PlaceCardText | null {
-  const { main, mainYield } = page;
+  const { mainYield } = page;
+  const main = page.main ?? ("villas" in page ? page.villas : null);
   if (!main) return null;
   const rent = page.rent?.rows.find((row) => row.type === main.type && row.rooms === main.rooms)?.new.rent ?? null;
   // The yield is worked out from ready homes, so the price next to it has to be theirs.
