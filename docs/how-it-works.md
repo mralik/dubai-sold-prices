@@ -88,6 +88,7 @@ server/
   budget.ts            finds the areas where past sales fit a budget
   areaPages.ts         the figures on each area page, in both languages
   priceChange.ts       yearly price changes for the map, each project against itself
+  changeRanking.ts     the same, ready and off-plan apart, for the page that ranks areas
   offPlanHistory.ts    off-plan prices against those after handover, by year
   market.ts            the whole market by month, for its own page (counted in data/market.ts)
   reports.ts           the monthly reports, with names and links (worked out in data/reports.ts)

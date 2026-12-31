@@ -21,6 +21,7 @@ import { buildingNames } from "../server/buildingNames";
 import { packedFits } from "../server/buildingFitData";
 import { suggestions } from "../server/suggestions";
 import { salesData, salesFile, salesSlugs } from "../server/salesRecords";
+import { priceChangesData } from "../server/changeRanking";
 import { loadMarket, marketData } from "../server/market";
 import { reportMonths, reportsData, reportSlug } from "../server/reports";
 import { rentBuyData } from "../server/rentOrBuy";
@@ -34,7 +35,7 @@ import { PlaceCard } from "../web/src/components/PlaceCard";
 import { placeCard } from "../web/src/placeCard";
 import { reportCard } from "../web/src/marketReport";
 import { homeMeta, metaFor } from "../web/src/areaMeta";
-import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, privacyPath, rentBuyPath, reportsPath, savedPath, termsPath } from "../web/src/areaRoute";
+import { aboutDataPath, areaPath, buildingPath, compareBuildingsPath, comparePath, findPath, marketPath, priceChangesPath, privacyPath, rentBuyPath, reportsPath, savedPath, termsPath } from "../web/src/areaRoute";
 import { salesPath } from "../web/src/sales";
 import { setLanguage, type Language } from "../web/src/language";
 import { savedData, savedPlaces } from "../server/savedPlaces";
@@ -68,6 +69,7 @@ const sets = [
   { slugs: [null, "buildings"], path: (slug: string | null, language: Language) => (slug ? compareBuildingsPath : comparePath)(language), load: (slug: string | null, language: Language) => compareData(language, slug ? "buildings" : "areas") },
   { slugs: [null], path: (_slug: string | null, language: Language) => findPath(language), load: (_slug: string | null, language: Language) => findData(language) },
   { slugs: [null], path: (_slug: string | null, language: Language) => marketPath(language), load: () => marketData() },
+  { slugs: [null], path: (_slug: string | null, language: Language) => priceChangesPath(language), load: (_slug: string | null, language: Language) => priceChangesData(language) },
   ...(reports.length ? [{ slugs: [null, ...reports], path: reportsPath, load: reportData }] : []),
   { slugs: [null], path: (_slug: string | null, language: Language) => salesPath(language), load: (_slug: string | null, language: Language) => salesData(language) },
   { slugs: [null], path: (_slug: string | null, language: Language) => aboutDataPath(language), load: () => aboutData() },

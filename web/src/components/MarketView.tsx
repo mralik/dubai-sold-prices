@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import type { Completions } from "../../../server/homesOnTheWay";
 import type { MarketFigures, MarketMonth } from "../../../server/market";
 import type { PageMeta } from "../api";
-import { mapPath, marketPath, reportsPath } from "../areaRoute";
+import { mapPath, marketPath, priceChangesPath, reportsPath } from "../areaRoute";
 import { monthLong, monthName, monthShort, num } from "../format";
 import { getLanguage, t } from "../language";
 import { against, billions, byYear, changes, HOMES, leftOutLine, marketHash, monthsFor, mortgageShare, offPlanShare, readHomes, readMeasure, readSpan, recentMonths, sameMonthLastYear, yearLine, yearPairs, type Homes, type MarketSpan, type Measure } from "../market";
@@ -170,6 +170,7 @@ export function MarketView({ market: figures, completions = null, report = null,
       </section>
 
       <PriceTrendCard prices={figures.prices} homes={homes} lastMonth={last.month} />
+      <ToolLink icon={ArrowUpDown} href={priceChangesPath(getLanguage())}>{t("See yearly price changes by area")}</ToolLink>
       {figures.ranges && <PriceRangesCard ranges={figures.ranges} homes={homes} title={named(t("Sales by price"))} from={market.at(-12)!.month} to={last.month} />}
       <MortgageBandsCard bands={figures.bands} homes={homes} title={named(t("Estimated mortgage share by price"))} from={market.at(-12)!.month} to={last.month} />
       {completions && completions[homes].sales > 0 && <CompletionsCard figures={completions[homes]} title={named(t("Upcoming completions"))} />}

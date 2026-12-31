@@ -1,6 +1,7 @@
 // Builds the yearly price history from the full DLD export:
 //   data/processed/history.json   one entry per place (see server/history.ts)
 //   data/processed/priceChanges.json   yearly price changes for the map (see data/priceChanges.ts)
+//   data/processed/statusChanges.json  the same, ready and off-plan apart, for /market/price-changes
 //   data/processed/offPlanHistory.json   off-plan prices against those after handover (see data/offPlanHistory.ts)
 //   data/processed/market.json   the whole market by month (see data/market.ts)
 //   data/processed/unusual.json   ids of recent sales left out of every figure (see server/unusual.ts)

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode
 import type { AreaMap, MapFigures, MapPlace } from "../../../server/areaMap";
 import { MAP_HEIGHT, MAP_WIDTH } from "../../../server/mapFrame";
 import type { PageMeta } from "../api";
-import { areaPath, mapPath } from "../areaRoute";
+import { areaPath, mapPath, priceChangesPath } from "../areaRoute";
 import { dirhams, monthLong, num, perSqft, salesCount, signedPercent } from "../format";
 import { chartText, getLanguage, t } from "../language";
 import { bandOf, fitLabels, limitsFor, radiusFor, spread, type MapMetric } from "../mapLayout";
@@ -309,7 +309,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
         <div className="mt-4 space-y-1.5 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">
           <p>{t("Each circle marks roughly where a place is, not its boundary. Circles that would cover each other are moved slightly apart.")}</p>
           <p>{t("Medians, from at least 10 sales or contracts.")} {t("Ready and off-plan prices are kept apart, because off-plan homes often cost more per sq ft. Rent is what new contracts cost a year.")} {t("Yield is the gross rental yield of ready homes, before charges, empty months, fees and tax.")}</p>
-          {changes && <p>{t("Price change is in price per sq ft, from the 12 months before to the latest 12. Each project is compared only with itself, ready and off-plan apart, so a change in which buildings sold doesn't count. New launches have no earlier price to compare. Figures that could be off by more than 5 points are left out. It describes past sales and isn't a forecast.")}</p>}
+          {changes && <p>{t("Price change is in price per sq ft, from the 12 months before to the latest 12. Each project is compared only with itself, ready and off-plan apart, so a change in which buildings sold doesn't count. New launches have no earlier price to compare. Figures that could be off by more than 5 points are left out. It describes past sales and isn't a forecast.")} <a href={priceChangesPath(language)} className={OSM_LINK}>{t("See yearly price changes by area")}</a></p>}
           {without > 0 && <p>{t("Places with too few to show: {count}.", { count: without })}</p>}
           {map.missing.length > 0 && <p>{t("Not on the map yet:")} {map.missing.map((place, i) => <span key={place.slug}>{i > 0 && " · "}<a href={areaPath(place.slug, language)} className={OSM_LINK}>{place.name}</a></span>)}</p>}
         </div>

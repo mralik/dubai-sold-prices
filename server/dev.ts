@@ -14,6 +14,7 @@ import { salesData, salesFile } from "./salesRecords";
 import { aboutData, legalData } from "./aboutData";
 import { savedData, savedPlaces } from "./savedPlaces";
 import { marketData } from "./market";
+import { priceChangesData } from "./changeRanking";
 import { reportsData } from "./reports";
 import { rentBuyData } from "./rentOrBuy";
 import { getDb } from "./db";
@@ -63,6 +64,7 @@ app.get("/api/reports/:slug?", async (c) => {
   const data = await reportsData(c.req.param("slug") ?? null, c.req.query("lang") === "ar" ? "ar" : "en");
   return data ? c.json(data) : c.json({ error: "There's no report for this month." }, 404);
 });
+app.get("/api/market/price-changes", async (c) => c.json(await priceChangesData(c.req.query("lang") === "ar" ? "ar" : "en")));
 app.get("/api/market", async (c) => c.json(await marketData()));
 
 app.get("/api/find", async (c) => c.json(await findData(c.req.query("lang") === "ar" ? "ar" : "en")));

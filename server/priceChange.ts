@@ -7,6 +7,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { percentile } from "./aggregate";
+import { MIN_PROJECT_SALES, MIN_YEAR_SALES } from "./changeRules";
 import { COMMUNITY_DEFINITIONS } from "./communities";
 import { query } from "./database";
 import { DATA_INFO, DATA_MODE } from "./dataMode";
@@ -16,10 +17,7 @@ import { addMonths } from "./plan";
 import { isBlankPlaceName } from "./projectLabel";
 import type { SaleRecord } from "./sampleData";
 
-/** Sales a project needs in each of the two years. */
-export const MIN_PROJECT_SALES = 5;
-/** Sales a place needs in each year, over the projects compared. */
-export const MIN_YEAR_SALES = 20;
+export { MIN_PROJECT_SALES, MIN_YEAR_SALES };
 /** A project counts only if its homes were of a similar size in both years: medians within 15%. */
 export const MAX_SIZE_GAP = 0.15;
 /** Figures that could be off by more than this many points are left out. */
@@ -64,8 +62,8 @@ function marginOf(pairs: Pair[]): number {
   return (percentile(changes, 0.95)! - percentile(changes, 0.05)!) / 2;
 }
 
-/** The change for sales of one kind of home in one place. Null without enough alike sales for a reliable figure. */
-export function changeOf(latest: ChangeSale[], earlier: ChangeSale[]): PriceChange | null {
+/** The projects to compare, with their sales in the two years. Null without enough alike sales for a reliable figure. */
+function comparedProjects(latest: ChangeSale[], earlier: ChangeSale[]): { compared: [ChangeSale[], ChangeSale[]][]; result: PriceChange } | null {
   const projects = new Map<string, [ChangeSale[], ChangeSale[]]>();
   for (const [year, sales] of [latest, earlier].entries()) for (const sale of sales) {
     // Sales without a project name can be of any building.
@@ -88,11 +86,34 @@ export function changeOf(latest: ChangeSale[], earlier: ChangeSale[]): PriceChan
   const pairs = compared.map(([now, old]): Pair => ({ now: sorted(now, "price_per_sqft"), before: sorted(old, "price_per_sqft") }));
   if (marginOf(pairs) > MAX_MARGIN) return null;
   // Adding 0 turns -0 into 0.
-  return { change: Math.round(averageChange(pairs) * 10) / 10 + 0, sales, before, projects: new Set(compared.map(([now]) => now[0]!.project_name.trim().toLowerCase())).size };
+  return { compared, result: { change: Math.round(averageChange(pairs) * 10) / 10 + 0, sales, before, projects: new Set(compared.map(([now]) => now[0]!.project_name.trim().toLowerCase())).size } };
 }
 
-/** Changes from the 12 months before `from` to the 12 months that start there. */
-export function buildPriceChanges(all: ChangeSale[], from: string): PriceChanges {
+/** The change for sales of one kind of home in one place. */
+export const changeOf = (latest: ChangeSale[], earlier: ChangeSale[]): PriceChange | null => comparedProjects(latest, earlier)?.result ?? null;
+
+/** One project behind a change: its median price per sq ft and sales in the latest 12 months and the 12 before. */
+export interface ProjectChange { name: string; psf: number; psfBefore: number; change: number; sales: number; before: number }
+/** Projects listed with a change, those that count most first. */
+export const PROJECT_ROWS = 5;
+export type Status = "ready" | "off-plan";
+export interface StatusChange extends PriceChange { rows: ProjectChange[] }
+/** Place -> home -> ready and off-plan apart. For the page that ranks areas (server/changeRanking.ts). */
+export type StatusChanges = Record<string, Record<string, Partial<Record<Status, StatusChange>>>>;
+
+/** The same change for ready or off-plan sales alone, with the projects behind it. */
+export function statusChangeOf(latest: ChangeSale[], earlier: ChangeSale[], status: Status): StatusChange | null {
+  const found = comparedProjects(latest.filter((sale) => sale.registration === status), earlier.filter((sale) => sale.registration === status));
+  if (!found) return null;
+  const rows = found.compared.map(([now, old]): ProjectChange => {
+    const [psf, psfBefore] = [now, old].map((sales) => percentile(sorted(sales, "price_per_sqft"), 0.5)!) as [number, number];
+    return { name: now[0]!.project_name.trim(), psf: Math.round(psf), psfBefore: Math.round(psfBefore), change: Math.round((psf / psfBefore - 1) * 1000) / 10 + 0, sales: now.length, before: old.length };
+  }).sort((a, b) => Math.min(b.sales, b.before) - Math.min(a.sales, a.before) || b.sales - a.sales || (a.name < b.name ? -1 : 1));
+  return { ...found.result, rows: rows.slice(0, PROJECT_ROWS) };
+}
+
+/** Each place's sales of each kind of home, in the 12 months that start with `from` and the 12 before. */
+function twoYears(all: ChangeSale[], from: string): Map<string, Map<string, [ChangeSale[], ChangeSale[]]>> {
   const start = `${from}-01`, end = `${addMonths(from, 12)}-01`, previous = `${addMonths(from, -12)}-01`;
   const homes = new Set(MAP_HOMES.map(([type, rooms]) => `${type}:${rooms}`));
   const places = new Map<string, Map<string, [ChangeSale[], ChangeSale[]]>>();
@@ -108,18 +129,34 @@ export function buildPriceChanges(all: ChangeSale[], from: string): PriceChanges
       years[sale.instance_date >= start ? 0 : 1].push(sale);
     }
   }
-  return Object.fromEntries([...places].flatMap(([key, place]) => {
-    const found = [...place].flatMap(([home, [latest, earlier]]): [string, PriceChange][] => { const change = changeOf(latest, earlier); return change ? [[home, change]] : []; });
+  return places;
+}
+
+/** One figure for every place and home that has one. */
+const each = <T,>(all: ChangeSale[], from: string, figure: (latest: ChangeSale[], earlier: ChangeSale[]) => T | null): Record<string, Record<string, T>> =>
+  Object.fromEntries([...twoYears(all, from)].flatMap(([key, place]) => {
+    const found = [...place].flatMap(([home, [latest, earlier]]): [string, T][] => { const change = figure(latest, earlier); return change ? [[home, change]] : []; });
     return found.length ? [[key, Object.fromEntries(found)]] : [];
   }));
+
+/** Changes from the 12 months before `from` to the 12 months that start there. */
+export const buildPriceChanges = (all: ChangeSale[], from: string): PriceChanges => each(all, from, changeOf);
+
+export const buildStatusChanges = (all: ChangeSale[], from: string): StatusChanges => each(all, from, (latest, earlier) => {
+  const [ready, offPlan] = [statusChangeOf(latest, earlier, "ready"), statusChangeOf(latest, earlier, "off-plan")];
+  return ready || offPlan ? { ...(ready && { ready }), ...(offPlan && { "off-plan": offPlan }) } : null;
+});
+
+async function load<T>(name: string, build: (all: ChangeSale[], from: string) => Record<string, T>): Promise<Record<string, T>> {
+  if (DATA_MODE === "dld") {
+    const file = new URL(`../data/processed/${name}.json`, import.meta.url);
+    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) as Record<string, T> : {};
+  }
+  const sales = await query<ChangeSale>("SELECT instance_date, area_name_en, master_project, project_name, property_type, rooms, registration, size_sqft, price_per_sqft\nFROM sales");
+  return build(sales, addMonths(DATA_INFO.to, -11));
 }
 
 /** Empty until data/priceChanges.ts has run. The map then doesn't offer this view. */
-export async function loadPriceChanges(): Promise<PriceChanges> {
-  if (DATA_MODE === "dld") {
-    const file = new URL("../data/processed/priceChanges.json", import.meta.url);
-    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) as PriceChanges : {};
-  }
-  const sales = await query<ChangeSale>("SELECT instance_date, area_name_en, master_project, project_name, property_type, rooms, registration, size_sqft, price_per_sqft\nFROM sales");
-  return buildPriceChanges(sales, addMonths(DATA_INFO.to, -11));
-}
+export const loadPriceChanges = (): Promise<PriceChanges> => load("priceChanges", buildPriceChanges);
+/** Empty until then too, and the page says so. */
+export const loadStatusChanges = (): Promise<StatusChanges> => load("statusChanges", buildStatusChanges);

@@ -1,7 +1,7 @@
 import { AskLink } from "./AskLink";
 import { Suspense, useEffect, useState } from "react";
 import { getSnapshot, type Snapshot } from "../api";
-import { marketPath } from "../areaRoute";
+import { marketPath, priceChangesPath } from "../areaRoute";
 import { aed, salesCount } from "../format";
 import type { HomeData } from "../homeData";
 import { lazyPart } from "../lazyPart";
@@ -126,6 +126,7 @@ export default function HomeSnapshot({ onAsk, initial }: Props) {
             <ChangeList title={t("Up")} places={snapshot.rising} onAsk={onAsk} />
             <ChangeList title={t("Down")} places={snapshot.falling} onAsk={onAsk} />
           </div>
+          <a href={priceChangesPath(language)} className="focus-ring tap mt-4 inline-block rounded text-sm font-semibold text-gulf-300 hover:text-gulf-400">{t("See yearly price changes by area")}</a>
         </section>
 
         <section className="card min-w-0 px-4 py-4 sm:px-5 lg:col-span-2" aria-labelledby="surges-heading">

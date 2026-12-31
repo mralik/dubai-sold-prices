@@ -4,7 +4,7 @@ import type { AreaHome, AreaPage, AreaSide, HomeRange } from "../../../server/ar
 import type { OnTheWayFigures } from "../../../server/homesOnTheWay";
 import type { HomeStanding } from "../../../server/areaStanding";
 import type { PageMeta } from "../api";
-import { areaPath, askPath, buildingPath, rentBuyPath, reportsPath } from "../areaRoute";
+import { areaPath, askPath, buildingPath, marketPath, rentBuyPath, reportsPath } from "../areaRoute";
 import type { AreaRoute } from "../areaRoute";
 import { aed, dirhams, keepAmounts, moneyRange, monthLong, num, salesCount } from "../format";
 import { getLanguage, t, type Language } from "../language";
@@ -45,7 +45,7 @@ export function AreaShell({ path, meta, children }: { /** This page's address in
 
 export function Crumbs({ name, section = "areas" }: { name?: string; section?: AreaRoute["section"] | "compare-buildings" }) {
   const list = section === "areas" ? t("Areas") : section === "buildings" ? t("Buildings") : section === "compare" ? t("Compare areas") : section === "compare-buildings" ? t("Compare buildings") : section === "find" ? t("Find by budget") : section === "market" ? t("Market") : section === "reports" ? t("Market reports") : section === "sales" ? t("Sales records") : section === "about-data" ? t("About the data") : section === "privacy" ? t("Privacy policy") : section === "terms" ? t("Terms of use") : section === "saved" ? t("Saved places") : t("Rent or buy");
-  const listPath = section === "areas" ? areaPath : section === "reports" ? reportsPath : buildingPath;
+  const listPath = section === "areas" ? areaPath : section === "reports" ? reportsPath : section === "market" ? (_slug: string | null, to: Language) => marketPath(to) : buildingPath;
   const language = getLanguage();
   const link = "focus-ring tap rounded hover:text-gulf-300";
   const arrow = <ChevronRight className="size-3 text-ink-500 rtl:-scale-x-100" aria-hidden />;
