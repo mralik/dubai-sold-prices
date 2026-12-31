@@ -1,5 +1,5 @@
 // Counts Dubai's home sales by month since 2015, apartments and villas apart, for the market page (see server/market.ts):
-//   data/processed/market.json          (with the last 12 months' mortgages by price)
+//   data/processed/market.json          (with the last 12 months' sales and mortgages by price)
 //   data/processed/areaMortgages.json   the last 12 months' mortgages by area, for the area pages
 //   data/processed/reports.json         the monthly reports (see data/reports.ts)
 //
@@ -13,11 +13,12 @@
 import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { MarketCounts, MarketFigures } from "../server/market";
+import type { MarketCounts, MarketFigures, PriceRanges } from "../server/market";
 import { countAreas, countBands, type ReadySale } from "../server/mortgages";
 import { addMonths } from "../server/plan";
 import { buildPriceTrend } from "../server/priceTrend";
 import type { SaleRecord } from "../server/sampleData";
+import { PRICE_BANDS } from "../server/thresholds";
 import { findUnusualSales } from "../server/unusual";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 import { newestExportGlob } from "./rawFiles";
@@ -59,12 +60,22 @@ export async function countMarket(input: string, history: string, unusual: Itera
   });
 }
 
+/** Sales since `from`, off-plan and ready apart, in the price bands the mortgage shares use. */
+export function countRanges(sales: Pick<SaleRecord, "instance_date" | "property_type" | "registration" | "price_aed">[], from: string): PriceRanges {
+  const ranges: PriceRanges = { apartments: PRICE_BANDS.map(() => ({ offPlan: 0, ready: 0 })), villas: PRICE_BANDS.map(() => ({ offPlan: 0, ready: 0 })) };
+  for (const sale of sales) {
+    if (sale.instance_date.slice(0, 7) < from) continue;
+    ranges[sale.property_type === "apartment" ? "apartments" : "villas"][PRICE_BANDS.findLastIndex((start) => sale.price_aed >= start)]![sale.registration === "off-plan" ? "offPlan" : "ready"]++;
+  }
+  return ranges;
+}
+
 /** `sales` are all sales since 2015 without the unusually low prices, and `unusual` the ids of those. */
-export async function writeMarket(input: string, sales: ReportSale[], unusual: Iterable<string>): Promise<void> {
+export async function writeMarket(input: string, sales: (ReportSale & Pick<SaleRecord, "price_aed">)[], unusual: Iterable<string>): Promise<void> {
   const { ready, ...counts } = await countMarket(input, resolve("data/processed/sales.history.parquet"), unusual);
   const to = counts.apartments.at(-1)!.month;
   const prices = (apartments: boolean) => buildPriceTrend(sales.filter((sale) => (sale.property_type === "apartment") === apartments), to);
-  const figures: MarketFigures = { ...counts, prices: { apartments: prices(true), villas: prices(false) }, bands: countBands(ready) };
+  const figures: MarketFigures = { ...counts, prices: { apartments: prices(true), villas: prices(false) }, bands: countBands(ready), ranges: countRanges(sales, addMonths(to, -11)) };
   const areas = countAreas(ready);
   for (const [name, data] of [["market.json", figures], ["areaMortgages.json", areas]] as const) {
     const out = resolve("data/processed", name);

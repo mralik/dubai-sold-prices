@@ -8,7 +8,7 @@ const BUILDING = real ? "shoreline-apartments" : "jumeirah-sample-tower-5-jvc";
 const PATHS = ["/", "/answer?q=1-bed+apartments+in+JVC", "/answer?q=Is+AED+1.2M+fair+for+a+1-bed+apartment+in+JVC%3F", "/areas", "/areas/jvc", "/areas/map", "/buildings", `/buildings/${BUILDING}`,
   "/market", "/sales", "/compare", "/compare/buildings", "/find", "/rent-or-buy", "/about-data", "/privacy", "/terms", "/saved",
   // Only the real records have reports (playwright.config.ts adds the test ones), a page without bedroom counts, and a row for all villas.
-  ...(real ? ["/reports", "/reports/november-2026", "/reports/december-2025", "/areas/the-villa", "/areas/damac-hills", "/compare#areas=the-villa,arabian-ranches&home=villa-any"] : [])];
+  ...(real ? ["/market#by=compare&show=value", "/market#homes=villas&by=year&show=value", "/reports", "/reports/november-2026", "/reports/december-2025", "/areas/the-villa", "/areas/damac-hills", "/compare#areas=the-villa,arabian-ranches&home=villa-any"] : [])];
 
 for (const language of ["en", "ar"] as const) for (const path of PATHS) {
   const address = language === "en" ? path : path === "/" ? "/ar" : `/ar${path}`;

@@ -227,8 +227,11 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 
 ## Market
 
-`/market` (`/ar/market` in Arabic) covers all of Dubai: the newest month beside the same month a year earlier, the last 24 months, and every year since 2015. The figures are in the page, so it reads no database rows.
+`/market` (`/ar/market` in Arabic) covers all of Dubai: the newest month beside the same month a year earlier, the last 24 months, this year beside last year, and every year since 2015. The figures are in the page, so it reads no database rows.
 
+- **What changed.** Up to five sentences under the headline figures, written by code (`changes` in `web/src/market.ts`): off-plan and ready sales against a year earlier, which of the two moved the total most (beside its usual weight), the number and share of ready homes with an estimated mortgage, and how many months it has gone on. It says where sales changed, never why.
+- **Sales or value.** The sales chart shows the number of sales, split into off-plan and ready, or their total value (`show=value` in the link). "This year and last" draws January to December as two lines (`by=compare`), with nothing for months still to come.
+- **Sales by price.** The last 12 months in the same price bands as the mortgage shares. Off-plan and ready are each a share of their own sales, and need at least 100.
 - **Unfinished periods.** A year that isn't over is drawn as a lighter bar labelled "2026 so far", and an unfinished year or quarter as a hollow dot.
 - **Apartments or villas.** A filter changes every figure and chart on the page, and the link keeps the choice (`/market#homes=villas`). `by=year` in the link opens the yearly charts.
 - **Same sales as everywhere else.** Apartments, villas and townhouses, without the unusually low prices. A part year is compared only with the same months of the year before.

@@ -444,6 +444,14 @@ async function main() {
   const kindOf = (row: Record<string, unknown>) => (row.flat ? "apartments" : "villas");
   const wrongShares = [...byPrice.filter((row) => !agrees(figures!.bands[kindOf(row)][Number(row.part)], row)), ...byArea.filter((row) => !agrees(areaMortgages.places[`area:${row.part}`]?.[kindOf(row)], row))];
   if (!byArea.length || wrongShares.length) throw new Error(`Mortgage validation failed. Different: ${JSON.stringify(wrongShares.slice(0, 3))}. Run npm run data:market.`);
+  // All sales of the same 12 months by price, off-plan and ready apart.
+  const { ranges } = figures!;
+  const byRange = await withDuckDb((db) => rows(db, `SELECT property_type = 'apartment' AS flat, CASE ${PRICE_BANDS.slice(1).map((end, i) => `WHEN price_aed < ${end} THEN ${i}`).join(" ")} ELSE ${PRICE_BANDS.length - 1} END AS part, count(*) FILTER (WHERE registration = 'off-plan')::INT AS off_plan, count(*) FILTER (WHERE registration = 'ready')::INT AS ready
+    FROM read_parquet(${sqlString(historyFile)}) WHERE substr(instance_date, 1, 7) >= '${since}' AND transaction_id NOT IN (${leftOut}) GROUP BY 1, 2`));
+  const wrongRanges = byRange.filter((row) => { const own = ranges?.[kindOf(row)][Number(row.part)]; return !own || own.offPlan !== Number(row.off_plan) || own.ready !== Number(row.ready); });
+  const inRanges = ranges ? [...ranges.apartments, ...ranges.villas].reduce((sum, row) => sum + row.offPlan + row.ready, 0) : 0;
+  if (!byRange.length || wrongRanges.length || inRanges !== market.filter((row) => row.month >= since).reduce((sum, row) => sum + row.sales, 0)) throw new Error(`Price range validation failed. Different: ${JSON.stringify(wrongRanges.slice(0, 3))}. Run npm run data:market.`);
+  console.log(`Price ranges: ${inRanges} sales of the last 12 months match the records.`);
   console.log(`Mortgage shares: ${byPrice.length} price bands and ${Object.keys(areaMortgages.places).length} places match the raw files.`);
   console.log(`Market page: ${market.length / 2} months of apartments and of villas match the raw files.`);
   // The unusually low prices of every year, not just the last 12 months.

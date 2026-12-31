@@ -4,7 +4,7 @@ import type { Report } from "../../server/reports";
 import type { MarketCounts } from "../../server/market";
 import { monthLong, num, salesCount } from "./format";
 import { t } from "./language";
-import { addUp, against, billions, monthsFor, offPlanShare, sameMonthLastYear, type MarketPeriod } from "./market";
+import { addUp, against, billions, inSentence, monthsFor, offPlanShare, sameMonthLastYear, type MarketPeriod } from "./market";
 import type { PlaceCardText } from "./placeCard";
 
 /** The month, the one before it and the same one a year earlier. */
@@ -21,7 +21,6 @@ export function headline(market: MarketCounts): string {
   const [year, month] = [part(yearAgo), part(before)];
   return year && month ? `${first} ${t("That's {year}, and {month}.", { year, month })}` : first;
 }
-const inSentence = (text: string) => text.replace(/^A/, "a");
 
 /** Both years in full, for December. Null in other months. */
 export function yearTotals(market: MarketCounts): { now: MarketPeriod; before: MarketPeriod } | null {

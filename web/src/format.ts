@@ -61,6 +61,9 @@ export const monthShort = (ym: string): string => (isArabic() ? arabicMonth(ym) 
 export const monthMedium = (ym: string): string => (isArabic() ? arabicMonth(ym) : inEnglish(ym, { month: "short", year: "numeric" }));
 export const monthLong = (ym: string): string => (isArabic() ? arabicMonth(ym) : inEnglish(ym, { month: "long", year: "numeric" }));
 
+/** "Nov", for a chart of one year. */
+export const monthName = (ym: string): string => (isArabic() ? ARABIC_MONTHS[Number(ym.slice(5, 7)) - 1]! : inEnglish(ym, { month: "short" }));
+
 /** "30 November 2026", the last day of a month. */
 export const monthEnd = (ym: string): string => {
   const date = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0));

@@ -21,7 +21,10 @@ export interface MarketMonth {
 
 /** The same months in both lists, oldest first. */
 export interface MarketCounts { apartments: MarketMonth[]; villas: MarketMonth[] }
-export interface MarketFigures extends MarketCounts { /** Ready homes only, by quarter (see server/priceTrend.ts). */ prices: { apartments: QuarterPrice[]; villas: QuarterPrice[] }; /** The last 12 months, by price (see server/mortgages.ts). */ bands: MortgageBands }
+/** Sales in one of PRICE_BANDS. */
+export interface RangeCount { offPlan: number; ready: number }
+export interface PriceRanges { apartments: RangeCount[]; villas: RangeCount[] }
+export interface MarketFigures extends MarketCounts { /** Ready homes only, by quarter (see server/priceTrend.ts). */ prices: { apartments: QuarterPrice[]; villas: QuarterPrice[] }; /** The last 12 months, by price (see server/mortgages.ts). */ bands: MortgageBands; /** All sales of the last 12 months, by price. Missing from data built before this was counted. */ ranges?: PriceRanges }
 
 /** Null until data/market.ts has run, and with the sample data, which has no mortgages. */
 export function loadMarket(): MarketFigures | null {

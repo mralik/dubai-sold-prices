@@ -1,7 +1,8 @@
 // The sums and sentences on the market page. Every sentence is worked out from the figures.
 
-import type { MarketCounts, MarketMonth } from "../../server/market";
+import type { MarketCounts, MarketMonth, PriceRanges, RangeCount } from "../../server/market";
 import type { QuarterPrice } from "../../server/priceTrend";
+import { MIN_READY_SALES } from "../../server/thresholds";
 import { monthLong, num } from "./format";
 import { isArabic, t } from "./language";
 
@@ -22,11 +23,16 @@ export const HOMES: Homes[] = ["all", "apartments", "villas"];
 /** What the address asks for: #homes=villas */
 export const readHomes = (hash: string): Homes => HOMES.find((item) => item === new URLSearchParams(hash.replace(/^#/, "")).get("homes")) ?? "all";
 
-export type MarketSpan = "months" | "years";
-/** #by=year opens the yearly charts. */
-export const readSpan = (hash: string): MarketSpan => (new URLSearchParams(hash.replace(/^#/, "")).get("by") === "year" ? "years" : "months");
-export const marketHash = (homes: Homes, span: MarketSpan): string => {
-  const parts = [homes !== "all" && `homes=${homes}`, span === "years" && "by=year"].filter(Boolean);
+/** The last 24 months, this year beside last year, or every year. */
+export type MarketSpan = "months" | "compare" | "years";
+/** #by=year opens the yearly charts, and #by=compare the two years side by side. */
+export const readSpan = (hash: string): MarketSpan => ({ year: "years", compare: "compare" } as const)[new URLSearchParams(hash.replace(/^#/, "")).get("by") as "year"] ?? "months";
+/** What the sales chart counts. */
+export type Measure = "sales" | "value";
+/** #show=value opens the total value. */
+export const readMeasure = (hash: string): Measure => (new URLSearchParams(hash.replace(/^#/, "")).get("show") === "value" ? "value" : "sales");
+export const marketHash = (homes: Homes, span: MarketSpan, measure: Measure = "sales"): string => {
+  const parts = [homes !== "all" && `homes=${homes}`, span !== "months" && `by=${span === "years" ? "year" : span}`, measure === "value" && "show=value"].filter(Boolean);
   return parts.length ? `#${parts.join("&")}` : "";
 };
 
@@ -59,6 +65,62 @@ export function against(now: number, before: number, month: string, words: "coun
   if (words === "value") return percent < 0 ? t("{percent}% less than in {month}", values) : t("{percent}% more than in {month}", values);
   return percent < 0 ? t("{percent}% fewer than in {month}", values) : t("{percent}% more than in {month}", values);
 }
+
+/** The same words after a colon or a comma. */
+export const inSentence = (text: string): string => text.replace(/^A/, "a");
+
+/** January to December, this year beside last year. A month that isn't in yet has no figure. */
+export function yearPairs(months: MarketMonth[], measure: Measure): { years: [now: string, before: string]; rows: { month: string; now: number | null; before: number | null }[] } {
+  const year = months.at(-1)!.month.slice(0, 4), last = String(Number(year) - 1);
+  const at = (month: string) => months.find((item) => item.month === month)?.[measure] ?? null;
+  return { years: [year, last], rows: Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map((month) => ({ month: `${year}-${month}`, now: at(`${year}-${month}`), before: at(`${last}-${month}`) })) };
+}
+
+/** What moved since the same month a year earlier. It says where, never why. Empty without that month. */
+export function changes(months: MarketMonth[]): string[] {
+  const now = months.at(-1)!, before = sameMonthLastYear(months);
+  if (!before) return [];
+  const ready = (month: MarketMonth) => month.sales - month.offPlan;
+  const month = monthLong(before.month);
+  const moved = (own: number, old: number) => ({ change: inSentence(against(own, old, before.month, "count")), now: num(own), before: num(old) });
+  const lines: string[] = [];
+  if (before.offPlan > 0) lines.push(t("Off-plan sales: {change} ({now}, from {before}).", moved(now.offPlan, before.offPlan)));
+  if (ready(before) > 0) lines.push(t("Ready sales: {change} ({now}, from {before}).", moved(ready(now), ready(before))));
+
+  // Which of the two moved the total most. Its usual weight is beside it, because the larger part always moves the total more.
+  const total = now.sales - before.sales, parts = [now.offPlan - before.offPlan, ready(now) - ready(before)] as const;
+  if (Math.abs(total) >= before.sales * 0.05 && parts.every((part) => part * total > 0)) {
+    const offPlan = Math.abs(parts[0]) >= Math.abs(parts[1]);
+    const values = { share: Math.round(((offPlan ? parts[0] : parts[1]) / total) * 100), usual: Math.round(((offPlan ? before.offPlan : ready(before)) / before.sales) * 100), month };
+    lines.push(offPlan
+      ? total < 0 ? t("Off-plan made up {share}% of the fall. It was {usual}% of all sales in {month}.", values) : t("Off-plan made up {share}% of the rise. It was {usual}% of all sales in {month}.", values)
+      : total < 0 ? t("Ready homes made up {share}% of the fall. They were {usual}% of all sales in {month}.", values) : t("Ready homes made up {share}% of the rise. They were {usual}% of all sales in {month}.", values));
+  }
+
+  if (Math.min(ready(now), ready(before)) >= MIN_READY_SALES && before.mortgaged > 0) {
+    const [from, to] = [Math.round(mortgageShare(before)), Math.round(mortgageShare(now))];
+    const text = t("Ready homes with a mortgage (estimated): {change} ({now}, from {before}).", moved(now.mortgaged, before.mortgaged));
+    const share = from === to ? t("Their share of ready sales stayed at {to}%.", { to }) : t("Their share of ready sales went from {from}% to {to}%.", { from, to });
+    // A share can rise while the number falls, which reads as good news when it isn't.
+    const twist = to > from && now.mortgaged < before.mortgaged ? t("The share rose because other ready sales fell by more.") : to < from && now.mortgaged > before.mortgaged ? t("The share fell because other ready sales rose by more.") : "";
+    lines.push([text, share, twist].filter(Boolean).join(" "));
+  }
+
+  // One month can be odd, so say how long it has gone on.
+  const way = Math.sign(total);
+  let first = "";
+  for (const item of [...months].reverse()) {
+    const old = months.find((other) => other.month === yearBefore(item.month));
+    if (!old || !way || Math.sign(item.sales - old.sales) !== way) break;
+    first = item.month;
+  }
+  if (first && first <= (months.at(-3)?.month ?? "")) lines.push(way < 0 ? t("Total sales have been lower than a year earlier in every month since {month}.", { month: monthLong(first) }) : t("Total sales have been higher than a year earlier in every month since {month}.", { month: monthLong(first) }));
+  return lines;
+}
+
+/** Sales by price for the chosen homes. */
+export const rangesFor = ({ apartments, villas }: PriceRanges, homes: Homes): RangeCount[] =>
+  homes === "all" ? apartments.map((count, i) => ({ offPlan: count.offPlan + villas[i]!.offPlan, ready: count.ready + villas[i]!.ready })) : homes === "villas" ? villas : apartments;
 
 /** This year so far against the same months of last year. Null in January, when the month says it all. */
 export function yearLine(months: MarketMonth[], homes: Homes = "all"): string | null {

@@ -1,30 +1,33 @@
-import { BarChart3, Building2, ChevronDown, Coins, FileText, Info, Landmark, Map as MapIcon, Percent } from "lucide-react";
+import { ArrowUpDown, BarChart3, Building2, ChevronDown, Coins, FileText, Info, Landmark, Map as MapIcon, Percent } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { Completions } from "../../../server/homesOnTheWay";
 import type { MarketFigures, MarketMonth } from "../../../server/market";
 import type { PageMeta } from "../api";
 import { mapPath, marketPath, reportsPath } from "../areaRoute";
-import { monthLong, monthShort, num } from "../format";
+import { monthLong, monthName, monthShort, num } from "../format";
 import { getLanguage, t } from "../language";
-import { against, billions, byYear, HOMES, marketHash, monthsFor, mortgageShare, offPlanShare, readHomes, readSpan, recentMonths, sameMonthLastYear, yearLine, type Homes, type MarketSpan } from "../market";
+import { against, billions, byYear, changes, HOMES, marketHash, monthsFor, mortgageShare, offPlanShare, readHomes, readMeasure, readSpan, recentMonths, sameMonthLastYear, yearLine, yearPairs, type Homes, type MarketSpan, type Measure } from "../market";
 import { BusinessCard } from "./BusinessCard";
 import { CompletionsCard } from "./CompletionsCard";
 import { MortgageBandsCard } from "./MortgageCards";
+import { PriceRangesCard } from "./PriceRangesCard";
 import { PriceTrendCard } from "./PriceTrendCard";
 import { AreaShell, CopyLink, Crumbs, TITLE_ROW, ToolLink } from "./AreaView";
 
 const MarketChart = lazy(() => import("./MarketCharts").then((module) => ({ default: module.MarketChart })));
+const TotalChart = lazy(() => import("./MarketCharts").then((module) => ({ default: module.TotalChart })));
 
 /** The whole of Dubai by month and by year: sales, the off-plan share and the mortgage share. */
 export function MarketView({ market: figures, completions = null, report = null, meta }: { market: MarketFigures | null; completions?: Completions | null; /** The newest monthly report. */ report?: { month: string; slug: string } | null; meta: PageMeta | null }) {
   const [homes, setHomes] = useState<Homes>(() => (typeof window === "undefined" ? "all" : readHomes(window.location.hash)));
   const [view, setView] = useState<MarketSpan>(() => (typeof window === "undefined" ? "months" : readSpan(window.location.hash)));
+  const [measure, setMeasure] = useState<Measure>(() => (typeof window === "undefined" ? "sales" : readMeasure(window.location.hash)));
   const [tableOpen, setTableOpen] = useState(false);
-  const query = marketHash(homes, view);
+  const query = marketHash(homes, view, measure);
   // Keeps the choice when the visitor opens another page and comes back.
   useEffect(() => { window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${query}`); }, [query]);
   useEffect(() => {
-    const read = () => { setHomes(readHomes(window.location.hash)); setView(readSpan(window.location.hash)); };
+    const read = () => { setHomes(readHomes(window.location.hash)); setView(readSpan(window.location.hash)); setMeasure(readMeasure(window.location.hash)); };
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, []);
@@ -44,9 +47,11 @@ export function MarketView({ market: figures, completions = null, report = null,
   const before = sameMonthLastYear(market);
   const lastYear = last.month.slice(0, 4);
   const partYear = last.month.endsWith("-12") ? null : lastYear;
-  const periods = view === "months" ? recentMonths(market) : byYear(market);
-  const axisName = (key: string) => (view === "months" ? monthShort(key) : key === partYear ? t("{year} so far", { year: key }) : key);
-  const fullName = (key: string) => (view === "months" ? monthLong(key) : key === partYear ? t("{year} so far", { year: key }) : key);
+  // Beside each other, the two years are the months since January of last year.
+  const pairs = yearPairs(market, measure);
+  const periods = view === "years" ? byYear(market) : view === "compare" ? recentMonths(market, 12 + Number(last.month.slice(5))) : recentMonths(market);
+  const axisName = (key: string) => (view !== "years" ? monthShort(key) : key === partYear ? t("{year} so far", { year: key }) : key);
+  const fullName = (key: string) => (view !== "years" ? monthLong(key) : key === partYear ? t("{year} so far", { year: key }) : key);
   const range = { from: fullName(periods[0]!.key), to: fullName(periods.at(-1)!.key) };
   const percent = (value: number) => `${Math.round(value)}%`;
   const was = (value: (month: MarketMonth) => number) => (before ? t("{value} in {month}", { value: percent(value(before)), month: monthLong(before.month) }) : "");
@@ -61,10 +66,12 @@ export function MarketView({ market: figures, completions = null, report = null,
     { icon: Landmark, label: t("Est. mortgage share"), value: percent(mortgageShare(last)), hint: [t("Ready homes only"), was(mortgageShare)].filter(Boolean).join(" · ") },
   ];
   const choice = (on: boolean) => `focus-ring tap rounded-full border px-3.5 py-1.5 text-sm transition ${on ? "border-gulf-400/50 bg-gulf-400/15 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`;
-  const charts = [
-    { kind: "sales", icon: BarChart3, title: named(view === "months" ? t("Home sales by month") : t("Home sales by year")), note: "" },
-    { kind: "shares", icon: Percent, title: named(t("Off-plan and mortgage shares")), note: t("Off-plan is a share of all sales. The mortgage share is an estimate, of ready homes only.") },
-  ] as const;
+  const value = measure === "value";
+  const salesTitle = named(view === "compare" ? t(value ? "Total value, {year} and {before}" : "Home sales, {year} and {before}", { year: pairs.years[0], before: pairs.years[1] })
+    : view === "years" ? t(value ? "Total value by year" : "Home sales by year") : t(value ? "Total value by month" : "Home sales by month"));
+  const lighter = view === "years" && partYear ? t("{period} is not a full year, so its bar is lighter.", { period: partYear }) : "";
+  const chartLabel = (title: string) => t("{title}, {from} to {to}. The figures are in the table below.", { title, ...range });
+  const moved = changes(market);
   const cell = "py-1.5 pe-4 whitespace-nowrap";
 
   return (
@@ -96,27 +103,49 @@ export function MarketView({ market: figures, completions = null, report = null,
         <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("Sales counts for recent months may rise as late registrations are added.")}</p>
       </section>
 
+      {moved.length > 0 && (
+        <section className="card px-5 py-5 sm:px-7" aria-labelledby="changes-heading">
+          <h2 id="changes-heading" className="flex items-center gap-2 section-title"><ArrowUpDown className="size-4 shrink-0 text-ink-500" aria-hidden />{named(t("What changed since {month}", { month: monthLong(before!.month) }))}</h2>
+          <ul className="mt-3 max-w-3xl list-disc space-y-2 ps-5 text-sm leading-relaxed text-ink-300">{moved.map((line) => <li key={line}>{line}</li>)}</ul>
+          <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("The records show where sales changed, not why.")}</p>
+        </section>
+      )}
       {report && <ToolLink icon={FileText} href={reportsPath(report.slug, getLanguage())}>{t("Read the report on {month}", { month: monthLong(report.month) })}</ToolLink>}
-      <PriceTrendCard prices={figures.prices} homes={homes} lastMonth={last.month} />
-      <MortgageBandsCard bands={figures.bands} homes={homes} title={named(t("Estimated mortgage share by price"))} from={market.at(-12)!.month} to={last.month} />
-      {completions && completions[homes].sales > 0 && <CompletionsCard figures={completions[homes]} title={named(t("Upcoming completions"))} />}
 
       <div className="flex flex-wrap gap-2" role="group" aria-label={t("Period")}>
         <button type="button" aria-pressed={view === "months"} onClick={() => setView("months")} className={choice(view === "months")}>{t("Last 24 months")}</button>
+        {before && <button type="button" aria-pressed={view === "compare"} onClick={() => setView("compare")} className={choice(view === "compare")}>{t("{year} and {before}", { year: pairs.years[0], before: pairs.years[1] })}</button>}
         <button type="button" aria-pressed={view === "years"} onClick={() => setView("years")} className={choice(view === "years")}>{t("Every year since {year}", { year: market[0]!.month.slice(0, 4) })}</button>
       </div>
 
-      {charts.map(({ kind, icon: Icon, title, note }) => (
-        <section key={kind} className="card px-3 pt-5 pb-4 sm:px-6" aria-labelledby={`${kind}-heading`}>
-          <div className="px-2">
-            <h2 id={`${kind}-heading`} className="flex items-center gap-2 section-title"><Icon className="size-4 text-ink-500" aria-hidden />{title}</h2>
-            <p className="mt-0.5 text-xs leading-relaxed text-ink-500">{[note, view === "years" && partYear ? t(kind === "sales" ? "{period} is not a full year, so its bar is lighter." : "{period} is not a full year, so its dots are hollow.", { period: partYear }) : ""].filter(Boolean).join(" ")}</p>
+      <section className="card px-3 pt-5 pb-4 sm:px-6" aria-labelledby="sales-heading">
+        <div className="flex flex-wrap items-start justify-between gap-3 px-2">
+          <div>
+            <h2 id="sales-heading" className="flex items-center gap-2 section-title"><BarChart3 className="size-4 shrink-0 text-ink-500" aria-hidden />{salesTitle}</h2>
+            <p className="mt-0.5 text-xs leading-relaxed text-ink-500">{[value ? t("In billions of dirhams.") : "", lighter].filter(Boolean).join(" ")}</p>
           </div>
-          <div className="mt-4 min-h-72">
-            <Suspense fallback={<div className="h-72" />}><MarketChart kind={kind} partial={view === "years" ? partYear : null} periods={periods} name={axisName} label={t("{title}, {from} to {to}. The figures are in the table below.", { title, ...range })} /></Suspense>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("Show")}>
+            {(["sales", "value"] as const).map((item) => <button key={item} type="button" aria-pressed={measure === item} onClick={() => setMeasure(item)} className={choice(measure === item)}>{item === "sales" ? t("Number of sales") : t("Total value")}</button>)}
           </div>
-        </section>
-      ))}
+        </div>
+        <div className="mt-4 min-h-72">
+          <Suspense fallback={<div className="h-72" />}>
+            {view === "compare" ? <TotalChart rows={pairs.rows.map((row) => ({ name: monthName(row.month), now: row.now, before: row.before }))} measure={{ value, names: [...pairs.years] }} label={chartLabel(salesTitle)} />
+              : value ? <TotalChart rows={periods.map((period) => ({ name: axisName(period.key), now: period.value, partial: view === "years" && period.key === partYear }))} measure={{ value, names: [t("Total value")] }} label={chartLabel(salesTitle)} />
+                : <MarketChart kind="sales" partial={view === "years" ? partYear : null} periods={periods} name={axisName} label={chartLabel(salesTitle)} />}
+          </Suspense>
+        </div>
+      </section>
+
+      <section className="card px-3 pt-5 pb-4 sm:px-6" aria-labelledby="shares-heading">
+        <div className="px-2">
+          <h2 id="shares-heading" className="flex items-center gap-2 section-title"><Percent className="size-4 shrink-0 text-ink-500" aria-hidden />{named(t("Off-plan and mortgage shares"))}</h2>
+          <p className="mt-0.5 text-xs leading-relaxed text-ink-500">{[t("Off-plan is a share of all sales. The mortgage share is an estimate, of ready homes only."), view === "years" && partYear ? t("{period} is not a full year, so its dots are hollow.", { period: partYear }) : ""].filter(Boolean).join(" ")}</p>
+        </div>
+        <div className="mt-4 min-h-72">
+          <Suspense fallback={<div className="h-72" />}><MarketChart kind="shares" partial={view === "years" ? partYear : null} periods={periods} name={axisName} label={chartLabel(named(t("Off-plan and mortgage shares")))} /></Suspense>
+        </div>
+      </section>
 
       <section className="card px-5 py-4 sm:px-7" aria-label={t("All figures")}>
         <button type="button" onClick={() => setTableOpen(!tableOpen)} aria-expanded={tableOpen} className="focus-ring tap inline-flex items-center gap-1.5 rounded-md text-sm font-semibold text-gulf-300 hover:text-gulf-400">
@@ -125,7 +154,7 @@ export function MarketView({ market: figures, completions = null, report = null,
         {tableOpen && (
           <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label={t("All figures")}>
             <table className="w-full text-start text-sm text-ink-300 tabular-nums">
-              <thead className="text-xs text-ink-500"><tr>{[view === "months" ? t("Month") : t("Year"), t("Homes sold"), t("Total value"), t("Off-plan"), t("Mortgaged (estimate)")].map((label) => <th key={label} scope="col" className="py-1.5 pe-4 text-start font-medium whitespace-nowrap">{label}</th>)}</tr></thead>
+              <thead className="text-xs text-ink-500"><tr>{[view !== "years" ? t("Month") : t("Year"), t("Homes sold"), t("Total value"), t("Off-plan"), t("Mortgaged (estimate)")].map((label) => <th key={label} scope="col" className="py-1.5 pe-4 text-start font-medium whitespace-nowrap">{label}</th>)}</tr></thead>
               <tbody>
                 {[...periods].reverse().map((period) => (
                   <tr key={period.key} className="border-t border-line/[0.06]">
@@ -138,6 +167,12 @@ export function MarketView({ market: figures, completions = null, report = null,
           </div>
         )}
       </section>
+
+      <PriceTrendCard prices={figures.prices} homes={homes} lastMonth={last.month} />
+      {figures.ranges && <PriceRangesCard ranges={figures.ranges} homes={homes} title={named(t("Sales by price"))} from={market.at(-12)!.month} to={last.month} />}
+      <MortgageBandsCard bands={figures.bands} homes={homes} title={named(t("Estimated mortgage share by price"))} from={market.at(-12)!.month} to={last.month} />
+      {completions && completions[homes].sales > 0 && <CompletionsCard figures={completions[homes]} title={named(t("Upcoming completions"))} />}
+
 
       <section className="card px-5 py-5 sm:px-7" aria-labelledby="how-heading">
         <h2 id="how-heading" className="flex items-center gap-2 section-title"><Info className="size-4 text-ink-500" aria-hidden />{t("How these are counted")}</h2>

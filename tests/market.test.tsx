@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { withDuckDb } from "../data/duckdb";
-import { countMarket } from "../data/market";
+import { countMarket, countRanges } from "../data/market";
 import { renderPage } from "../data/renderPage";
 import type { MarketFigures, MarketMonth } from "../server/market";
 import { buildPriceTrend, type TrendSale } from "../server/priceTrend";
@@ -13,7 +13,7 @@ import { MarketView } from "../web/src/components/MarketView";
 import { AreaMortgageCard, bandName, bandsFor } from "../web/src/components/MortgageCards";
 import { countAreas, countBands, mortgagesIn, type ReadySale } from "../server/mortgages";
 import { setLanguage } from "../web/src/language";
-import { against, billions, byYear, monthsFor, mortgageShare, offPlanShare, priceLine, readHomes, readSpan, marketHash, yearLine } from "../web/src/market";
+import { against, billions, byYear, changes, monthsFor, mortgageShare, offPlanShare, priceLine, readHomes, readMeasure, readSpan, marketHash, yearLine, yearPairs } from "../web/src/market";
 
 afterEach(() => setLanguage("en"));
 
@@ -30,6 +30,7 @@ function trend(changes: number[]) { return ["2020-1", "2025-3", "2025-4", "2026-
 const villas = market.map((month) => ({ ...month, sales: month.sales / 10, offPlan: month.offPlan / 10, value: month.value / 10, mortgaged: month.offPlan / 10 }));
 const figures: MarketFigures = { apartments: market.map((month, i) => ({ month: month.month, sales: month.sales - villas[i]!.sales, offPlan: month.offPlan - villas[i]!.offPlan, value: month.value - villas[i]!.value, mortgaged: month.mortgaged - villas[i]!.mortgaged })), villas,
   prices: { apartments: trend([0, 30, 50, 60, 52]), villas: trend([0, 60, 100, 140, 132]) },
+  ranges: { apartments: [50, 100, 30, 10, 5, 1].map((offPlan) => ({ offPlan, ready: offPlan * 2 })), villas: [0, 4, 0, 0, 0, 0].map((offPlan) => ({ offPlan, ready: 0 })) },
   bands: { apartments: [300, 200, 150, 120, 100, 40].map((ready, i) => ({ ready, mortgaged: ready * [0.3, 0.5, 0.4, 0.4, 0.2, 0.1][i]! })), villas: [10, 100, 200, 400, 100, 60].map((ready, i) => ({ ready, mortgaged: ready * [0, 0.3, 0.7, 0.8, 0.6, 0.4][i]! })) } };
 
 describe("counting the market", () => {
@@ -122,7 +123,9 @@ describe("the sums on the market page", () => {
   });
 
   it("reads the kind of home from the address", () => {
-    expect(["", "#by=year", "#homes=villas&by=year", "#by=week"].map(readSpan)).toEqual(["months", "years", "years", "months"]);
+    expect(["", "#by=year", "#homes=villas&by=year", "#by=week", "#by=compare"].map(readSpan)).toEqual(["months", "years", "years", "months", "compare"]);
+    expect(["", "#show=value", "#show=all"].map(readMeasure)).toEqual(["sales", "value", "sales"]);
+    expect(marketHash("apartments", "compare", "value")).toBe("#homes=apartments&by=compare&show=value");
     expect([marketHash("all", "months"), marketHash("all", "years"), marketHash("villas", "years")]).toEqual(["", "#by=year", "#homes=villas&by=year"]);
     expect(["", "#homes=villas", "#homes=apartments", "#homes=castles"].map(readHomes)).toEqual(["all", "villas", "apartments", "all"]);
   });
@@ -145,6 +148,71 @@ describe("the sums on the market page", () => {
     expect(against(1100, 1000, "2025-11", "count")).toBe("10% more than in November 2025");
     expect(against(1001, 1000, "2025-11", "count")).toBe("About the same as in November 2025");
     expect(billions(18_000_000_000)).toBe("AED 18B");
+  });
+});
+
+describe("what changed", () => {
+  const month = (key: string, offPlan: number, ready: number, mortgaged: number): MarketMonth => ({ month: key, sales: offPlan + ready, offPlan, value: 1, mortgaged });
+  const pair = (before: [number, number, number], now: [number, number, number]) => changes([month("2025-11", ...before), month("2026-11", ...now)]);
+
+  it("says where sales moved, with the usual weight of the part that moved most", () => {
+    expect(pair([800, 200, 80], [400, 150, 75])).toEqual([
+      "Off-plan sales: 50% fewer than in November 2025 (400, from 800).",
+      "Ready sales: 25% fewer than in November 2025 (150, from 200).",
+      "Off-plan made up 89% of the fall. It was 80% of all sales in November 2025.",
+      "Ready homes with a mortgage (estimated): 6% fewer than in November 2025 (75, from 80). Their share of ready sales went from 40% to 50%. The share rose because other ready sales fell by more.",
+    ]);
+    expect(pair([200, 200, 80], [210, 400, 160])[2]).toBe("Ready homes made up 95% of the rise. They were 50% of all sales in November 2025.");
+  });
+  it("names no part when the two moved in different ways or the total hardly did", () => {
+    expect(pair([500, 500, 200], [700, 400, 160]).join(" ")).not.toContain("made up");
+    expect(pair([500, 500, 200], [490, 490, 200]).join(" ")).not.toContain("made up");
+  });
+  it("leaves out the mortgages of a few ready sales, and everything without the year before", () => {
+    expect(pair([500, 99, 40], [400, 120, 60]).join(" ")).not.toContain("mortgage");
+    expect(changes([month("2026-10", 5, 5, 1), month("2026-11", 5, 5, 1)])).toEqual([]);
+  });
+  it("says how long it has gone on, from three months", () => {
+    const run = (totals: number[]) => changes([...totals.map((_, i) => month(`2025-0${i + 1}`, 500, 500, 200)), ...totals.map((total, i) => month(`2026-0${i + 1}`, total / 2, total / 2, 100))]).at(-1);
+    expect(run([1100, 900, 900, 900])).toBe("Total sales have been lower than a year earlier in every month since February 2026.");
+    expect(run([900, 1100, 1100, 1100])).toBe("Total sales have been higher than a year earlier in every month since February 2026.");
+    expect(run([1100, 1100, 900, 900])).not.toContain("every month");
+  });
+  it("is in Arabic", () => {
+    setLanguage("ar");
+    expect(pair([800, 200, 80], [400, 150, 75]).join(" ")).not.toMatch(/[A-Za-z]/);
+  });
+});
+
+describe("the sales charts", () => {
+  it("puts this year beside last year, with nothing for months to come", () => {
+    const { years, rows } = yearPairs(market, "sales");
+    expect(years).toEqual(["2026", "2025"]);
+    expect(rows).toHaveLength(12);
+    expect(rows[10]).toEqual({ month: "2026-11", now: 600, before: 1000 });
+    expect(rows[11]).toEqual({ month: "2026-12", now: null, before: 1000 });
+    expect(yearPairs(market, "value").rows[0]!.now).toBe(1_200_000_000);
+  });
+  it("counts the last 12 months by price, off-plan and ready apart", () => {
+    const sale = (instance_date: string, price_aed: number, registration = "ready", property_type = "apartment") => ({ instance_date, price_aed, registration, property_type }) as Parameters<typeof countRanges>[0][number];
+    const { apartments, villas } = countRanges([sale("2025-12-01", 999_999), sale("2026-01-01", 1_000_000, "off-plan"), sale("2025-11-30", 1_000_000), sale("2026-02-01", 10_000_000, "ready", "townhouse")], "2025-12");
+    expect(apartments.slice(0, 3)).toEqual([{ offPlan: 0, ready: 1 }, { offPlan: 1, ready: 0 }, { offPlan: 0, ready: 0 }]);
+    expect(villas.at(-1)).toEqual({ offPlan: 0, ready: 1 });
+  });
+  it("shows the price ranges, but no shares of a few sales", () => {
+    const html = renderToStaticMarkup(<MarketView market={figures} meta={null} />);
+    expect(html).toContain("Most common: AED 1M to AED 2M, with 51% of all sales.");
+    expect(html).toContain("Ready: a share of 392 sales.");
+    const few = renderToStaticMarkup(<MarketView market={{ ...figures, ranges: { ...figures.ranges!, apartments: figures.ranges!.villas } }} meta={null} />);
+    expect(few).not.toContain("Most common");
+    // Data built before the ranges were counted.
+    expect(renderToStaticMarkup(<MarketView market={{ ...figures, ranges: undefined }} meta={null} />)).not.toContain("Most common");
+  });
+  it("leads with what changed and the sales, before prices, mortgages and completions", () => {
+    const html = renderToStaticMarkup(<MarketView market={figures} meta={null} />);
+    const places = ["latest-heading", "changes-heading", "sales-heading", "shares-heading", "price-ranges-heading", "mortgage-price-heading", "how-heading"].map((id) => html.indexOf(`id="${id}"`));
+    expect(places.every((at) => at > 0)).toBe(true);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
   });
 });
 

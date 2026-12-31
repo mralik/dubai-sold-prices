@@ -3,7 +3,7 @@ import type { QuarterPrice } from "../../../server/priceTrend";
 import { num, salesCount, signedPercent } from "../format";
 import { chartText, isArabic, t } from "../language";
 import { LINE_COLORS } from "../lineColors";
-import { mortgageShare, offPlanShare, quarterName, type MarketPeriod } from "../market";
+import { billions, mortgageShare, offPlanShare, quarterName, type MarketPeriod } from "../market";
 import { useTheme } from "../theme";
 import { PALETTE } from "./TrendChart";
 
@@ -52,6 +52,53 @@ export function MarketChart({ kind, periods, name, label, partial = null }: { ki
             <Line type="linear" dataKey="offPlanShare" name={t("Off-plan, of all sales")} stroke={teal} strokeWidth={2} dot={dotFor(teal, c.tipBg, partial)} isAnimationActive={false} />
             <Line type="linear" dataKey="mortgageShare" name={t("Estimated mortgage share, ready homes")} stroke={gold} strokeWidth={2} strokeDasharray="6 4" dot={dotFor(gold, c.tipBg, partial)} isAnimationActive={false} />
           </LineChart>
+        )}
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** The total value in bars, or this year beside last year in lines. */
+export function TotalChart({ rows, measure, label }: { rows: { name: string; now: number | null; before?: number | null; /** Not over yet. */ partial?: boolean }[]; /** With two names, lines for the two years. */ measure: { value: boolean; names: string[] }; label: string }) {
+  const { theme } = useTheme();
+  const c = PALETTE[theme];
+  const color = LINE_COLORS[theme][2];
+  const axis = { fontSize: 12, fill: c.axis };
+  // Drawn in billions, so the scale has round steps.
+  const unit = measure.value ? 1e9 : 1;
+  const inUnits = (value: number | null | undefined) => (value == null ? value : value / unit);
+  const text = (value: number) => (measure.value ? billions(value * unit) : num(value));
+  const lines = measure.names.length > 1;
+  const data = rows.map((row) => ({ ...row, now: inUnits(row.now), before: inUnits(row.before), name: chartText(row.name) }));
+  const shared = (
+    <>
+      <CartesianGrid strokeDasharray="3 6" vertical={false} stroke={c.grid} />
+      <XAxis dataKey="name" tickLine={false} axisLine={false} tick={axis} minTickGap={lines ? 8 : 18} />
+      <YAxis tickLine={false} axisLine={false} width={measure.value ? 40 : 60} tick={axis} tickFormatter={(value: number) => chartText(num(value))} allowDecimals={false} domain={[0, "auto"]} />
+      <Tooltip
+        formatter={(value, series) => [text(Number(value)), series]}
+        contentStyle={{ direction: isArabic() ? "rtl" : "ltr", background: c.tipBg, borderRadius: 12, border: "1px solid rgba(201,151,60,0.35)", color: c.tipText, fontSize: 13, boxShadow: "0 10px 30px -12px rgba(0,0,0,0.35)" }}
+        itemStyle={{ color: c.tipText }}
+        labelStyle={{ color: c.tipLabel, fontWeight: 600 }}
+        cursor={lines ? { stroke: "rgba(201,151,60,0.45)" } : { fill: "rgba(201,151,60,0.08)" }}
+      />
+      {lines && <Legend itemSorter={null} formatter={(value) => <span style={{ color: c.legend }}>{String(value)}</span>} wrapperStyle={{ fontSize: 13 }} />}
+    </>
+  );
+  return (
+    <div className="h-72 w-full" dir="ltr" role="img" aria-label={label}>
+      <ResponsiveContainer width="100%" height="100%">
+        {lines ? (
+          <LineChart data={data} margin={{ top: 8, right: 18, left: 0, bottom: 0 }}>
+            {shared}
+            <Line type="linear" dataKey="now" name={measure.names[0]} stroke={color} strokeWidth={2.5} dot={dotFor(color, c.tipBg, null)} isAnimationActive={false} />
+            <Line type="linear" dataKey="before" name={measure.names[1]} stroke={c.axis} strokeWidth={2} strokeDasharray="6 4" dot={dotFor(c.axis, c.tipBg, null)} isAnimationActive={false} />
+          </LineChart>
+        ) : (
+          <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            {shared}
+            <Bar dataKey="now" name={measure.names[0]} fill={color} radius={[5, 5, 0, 0]} maxBarSize={34} isAnimationActive={false}>{data.map((item) => <Cell key={item.name} fillOpacity={item.partial ? PALE : 1} />)}</Bar>
+          </BarChart>
         )}
       </ResponsiveContainer>
     </div>
