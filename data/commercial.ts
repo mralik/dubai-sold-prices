@@ -8,7 +8,7 @@ import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { COMMERCIAL_KINDS, packCommercial } from "../server/commercial";
-import { importCommercial, REJECTIONS, type Rejection } from "./commercialImporter";
+import { emptyMonths, importCommercial, REJECTIONS, type Rejection } from "./commercialImporter";
 import { HISTORY_FROM } from "./history";
 import { newestExportGlob } from "./rawFiles";
 
@@ -20,6 +20,9 @@ export async function buildCommercialFiles(): Promise<void> {
   const { from, to } = JSON.parse(await readFile(resolve("data/processed/sales.parquet.meta.json"), "utf8")) as { from: string; to: string };
   const range = { from, to, historyFrom: HISTORY_FROM };
   const { sales, arabic, report } = await importCommercial(newestExportGlob(dir, await readdir(dir)), range);
+  // Stops before anything is written, so neither the monthly update nor a build can go on.
+  const empty = emptyMonths(report);
+  if (empty.length) throw new Error(`No sales in ${empty.join(", ")}. Part of the export is probably missing, or an official name changed (see server/propertyClassification.ts). Nothing was saved.`);
   const save = async (name: string, data: string) => {
     const out = resolve("data/processed", name);
     await writeFile(`${out}.tmp`, data, "utf8");

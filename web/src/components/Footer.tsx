@@ -52,8 +52,8 @@ export function Footer({ meta }: { meta: PageMeta | null }) {
                   : <p className="font-arabic text-xs text-ink-500" lang="ar" dir="rtl">{ARABIC_NAME}</p>}
               </div>
             </div>
-            <p className="mt-5 max-w-xs leading-relaxed text-ink-300">{t("What Dubai homes really sold for, from official records.")}</p>
-            {meta && !meta.sampleData && <p className="mt-3 text-xs leading-relaxed">{t("Data to {month}", { month: monthLong(meta.dataTo) })} · {salesCount(meta.totalSales)}</p>}
+            <p className="mt-5 max-w-xs leading-relaxed text-ink-300">{t("What Dubai homes, offices and shops really sold for, from official records.")}</p>
+            {meta && !meta.sampleData && <p className="mt-3 text-xs leading-relaxed">{t("Data to {month}", { month: monthLong(meta.dataTo) })} · {t("{sales} of homes", { sales: salesCount(meta.totalSales) })}</p>}
           </div>
           {groups.map(({ title, items }, i) => (
             // On phones the third group has a row of its own, so its links share the two columns.

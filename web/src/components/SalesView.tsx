@@ -36,10 +36,12 @@ export function Select<T extends string>({ label, value, options, onChange, wide
 }
 
 /** A number to filter by. It's used as soon as it can be read, and only complained about once the visitor has left the box. */
-export function Amount({ label, value, placeholder, read, error, onChange, onLeave }: { label: string; value: number | null; placeholder: string; read: (text: string) => number | null; error: string; onChange: (next: number | null) => void; /** The visitor has finished with the box. */ onLeave: () => void }) {
+export function Amount({ label, value, placeholder, read, error, onChange, onLeave, onWrong }: { label: string; value: number | null; placeholder: string; read: (text: string) => number | null; error: string; onChange: (next: number | null) => void; /** The visitor has finished with the box. */ onLeave: () => void; /** 1 when what was typed can't be read, and -1 when that's over. */ onWrong: (change: 1 | -1) => void }) {
   const [typed, setTyped] = useState<string | null>(null);
   const [left, setLeft] = useState(false);
   const wrong = left && typed !== null;
+  // Also over when the box is emptied for another place.
+  useEffect(() => { if (!wrong) return; onWrong(1); return () => onWrong(-1); }, [wrong]);
   return (
     <label className="block min-w-0">
       <span className="text-xs font-medium text-ink-400">{label}</span>
@@ -51,7 +53,7 @@ export function Amount({ label, value, placeholder, read, error, onChange, onLea
           const next = read(text);
           if (next !== null || text.trim() === "") onChange(next);
         }}
-        onBlur={() => { if (typed !== null && (typed.trim() === "" || read(typed) !== null)) setTyped(null); else setLeft(true); onLeave(); }}
+        onBlur={() => { if (typed !== null && (typed.trim() === "" || read(typed) !== null)) setTyped(null); else { setLeft(true); onChange(null); } onLeave(); }}
         onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
         className={`${FIELD} mt-1 ${wrong ? "border-red-400" : "border-line/10"}`} />
       {wrong && <span role="alert" className="mt-1 block text-xs text-ink-300">{error}</span>}
@@ -165,6 +167,9 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
   const [tries, setTries] = useState(0);
   /** Empties the boxes that hold what was typed. */
   const [resets, setResets] = useState(0);
+  /** Boxes with an amount that can't be read. The list waits for them, so old figures never look like the new answer. */
+  const [wrong, setWrong] = useState(0);
+  const countWrong = (change: 1 | -1) => setWrong((count) => count + change);
   const results = useRef<HTMLElement>(null);
 
   const place = places.find((item) => item.id === choice.area) ?? places[0]!;
@@ -244,15 +249,15 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
             <SlidersHorizontal className="size-4" aria-hidden />{t("Price, size and dates")}{more > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-gulf-400/15 px-1.5 text-xs tabular-nums">{more}</span>}<ChevronDown className="size-4 transition group-open:rotate-180" aria-hidden />
           </summary>
           <div key={`${resets}-${place.id}`} className="mt-4 grid grid-cols-2 gap-4 max-[359px]:grid-cols-1 lg:grid-cols-4">
-            <Amount label={t("Lowest price (AED)")} value={wish.priceFrom} placeholder={t("Any")} read={parseBudget} error={badPrice} onChange={(priceFrom) => change({ priceFrom })} onLeave={tidy} />
-            <Amount label={t("Highest price (AED)")} value={wish.priceTo} placeholder={t("Any")} read={parseBudget} error={badPrice} onChange={(priceTo) => change({ priceTo })} onLeave={tidy} />
-            <Amount label={t("Smallest size (sq ft)")} value={wish.sizeFrom} placeholder={t("Any")} read={readExactSize} error={badSize} onChange={(sizeFrom) => change({ sizeFrom })} onLeave={tidy} />
-            <Amount label={t("Largest size (sq ft)")} value={wish.sizeTo} placeholder={t("Any")} read={readExactSize} error={badSize} onChange={(sizeTo) => change({ sizeTo })} onLeave={tidy} />
+            <Amount label={t("Lowest price (AED)")} value={wish.priceFrom} placeholder={t("Any")} read={parseBudget} error={badPrice} onChange={(priceFrom) => change({ priceFrom })} onLeave={tidy} onWrong={countWrong} />
+            <Amount label={t("Highest price (AED)")} value={wish.priceTo} placeholder={t("Any")} read={parseBudget} error={badPrice} onChange={(priceTo) => change({ priceTo })} onLeave={tidy} onWrong={countWrong} />
+            <Amount label={t("Smallest size (sq ft)")} value={wish.sizeFrom} placeholder={t("Any")} read={readExactSize} error={badSize} onChange={(sizeFrom) => change({ sizeFrom })} onLeave={tidy} onWrong={countWrong} />
+            <Amount label={t("Largest size (sq ft)")} value={wish.sizeTo} placeholder={t("Any")} read={readExactSize} error={badSize} onChange={(sizeTo) => change({ sizeTo })} onLeave={tidy} onWrong={countWrong} />
             <Select label={t("From month")} value={wish.from ?? ""} onChange={(from) => change({ ...inOrder({ ...wish, from: from || null }), unusual: false })} options={monthOptions(t("The start"))} />
             <Select label={t("To month")} value={wish.to ?? ""} onChange={(to) => change({ ...inOrder({ ...wish, to: to || null }), unusual: false })} options={monthOptions(t("The latest"))} />
           </div>
         </details>
-        {changed && <button type="button" onClick={reset} className="focus-ring tap mt-4 inline-flex items-center gap-1.5 rounded text-sm font-semibold text-ink-300 hover:text-gulf-300"><RotateCcw className="size-4" aria-hidden />{t("Clear filters")}</button>}
+        {(changed || wrong > 0) && <button type="button" onClick={reset} className="focus-ring tap mt-4 inline-flex items-center gap-1.5 rounded text-sm font-semibold text-ink-300 hover:text-gulf-300"><RotateCcw className="size-4" aria-hidden />{t("Clear filters")}</button>}
       </section>
 
       {missing && <p role="alert" className="card flex items-start gap-2.5 border-gold-400/40 px-5 py-4 text-sm text-ink-200 sm:px-7"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-gold-300" aria-hidden />{missing}</p>}
@@ -261,12 +266,12 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
         <section ref={results} tabIndex={-1} className="card scroll-mt-20 overflow-hidden outline-none" aria-labelledby="sales-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 pb-4 sm:px-7">
             <h2 id="sales-heading" className="flex items-center gap-2 section-title"><ReceiptText className="size-4 shrink-0 text-ink-500" aria-hidden />
-              <span role="status">{!ready ? t("Loading sales…") : wish.unusual ? t("Unusually low prices: {count}", { count: num(sales.length) }) : t("Matching sales: {count}", { count: num(sales.length) })}</span></h2>
-            {shown.length > 0 && <p className="text-xs text-ink-400 tabular-nums">{t("Showing {from} to {to}", { from: num((page - 1) * PAGE_SIZE + 1), to: num((page - 1) * PAGE_SIZE + shown.length) })}</p>}
+              <span role="status">{wrong > 0 ? t("Waiting for a correct amount") : !ready ? t("Loading sales…") : wish.unusual ? t("Unusually low prices: {count}", { count: num(sales.length) }) : t("Matching sales: {count}", { count: num(sales.length) })}</span></h2>
+            {!wrong && shown.length > 0 && <p className="text-xs text-ink-400 tabular-nums">{t("Showing {from} to {to}", { from: num((page - 1) * PAGE_SIZE + 1), to: num((page - 1) * PAGE_SIZE + shown.length) })}</p>}
           </div>
-          {wish.unusual && ready && <div className="border-t border-line/[0.06] px-5 py-3 text-sm leading-relaxed text-ink-300 sm:px-7">{t("These were registered far below similar homes in the same building or project. Some look like a sale of only a share in a home. The records don't say why, so no figure on this site counts them.")} <button type="button" onClick={() => change({})} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Back to the other sales")}</button></div>}
-          {summary.length > 0 && <Summary groups={summary} mixed={mixed} />}
-          {!ready ? <div className="h-96 animate-pulse border-t border-line/[0.06] bg-line/[0.02]" /> : shown.length > 0 ? (
+          {!wrong && wish.unusual && ready && <div className="border-t border-line/[0.06] px-5 py-3 text-sm leading-relaxed text-ink-300 sm:px-7">{t("These were registered far below similar homes in the same building or project. Some look like a sale of only a share in a home. The records don't say why, so no figure on this site counts them.")} <button type="button" onClick={() => change({})} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Back to the other sales")}</button></div>}
+          {!wrong && summary.length > 0 && <Summary groups={summary} mixed={mixed} />}
+          {wrong > 0 ? <div className="border-t border-line/[0.06] px-5 py-8 text-sm text-ink-300 sm:px-7">{t("One of the amounts above can't be read, so no sales are shown. Correct it or empty the box.")}</div> : !ready ? <div className="h-96 animate-pulse border-t border-line/[0.06] bg-line/[0.02]" /> : shown.length > 0 ? (
             <>
               <div className={`hidden gap-x-4 border-t border-line/[0.06] bg-line/[0.02] px-7 py-2.5 text-xs font-medium text-ink-400 lg:grid ${COLUMNS}`} aria-hidden>
                 <span>{t("Date")}</span><span>{t("Building or project")}</span><span>{t("Home")}</span><span className="text-end">{t("Size (sq ft)")}</span><span className="text-end">{t("Price")}</span><span className="text-end">{t("Per sq ft")}</span><span />
@@ -277,7 +282,7 @@ export function SalesView({ places, meta, start, initialFile = null }: { places:
               {pages > 1 && <Pages page={page} pages={pages} onPage={toPage} />}
             </>
           ) : <div className="border-t border-line/[0.06] px-5 py-8 text-sm text-ink-300 sm:px-7">{t("No sales match all of these choices. Try a wider price, size or period.")}</div>}
-          {ready && !wish.unusual && unusual > 0 && (
+          {!wrong && ready && !wish.unusual && unusual > 0 && (
             <p className="flex gap-2 border-t border-line/[0.06] px-5 py-4 text-sm leading-relaxed text-ink-400 sm:px-7"><TriangleAlert className="mt-1 size-4 shrink-0 text-gold-300" aria-hidden /><span>
               {t("Left out: {sales} registered far below similar homes in the same building or project. The records don't say why.", { sales: salesCount(unusual) })} <button type="button" onClick={() => change({ unusual: true })} className="focus-ring rounded font-semibold text-gulf-300 hover:text-gulf-400">{t("Show them")}</button></span></p>
           )}

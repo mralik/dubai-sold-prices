@@ -1,7 +1,8 @@
 // Reads office and shop sales from the same official export as the homes, with its own rules.
 // The homes' import (data/importer.ts) isn't used or changed.
 
-import { COMMERCIAL_KINDS, LEFT_OUT_REASONS, type CommercialKind, type CommercialSale, type LeftOutReason } from "../server/commercial";
+import { addMonths } from "../server/plan";
+import { COMMERCIAL_KINDS, KIND_SLUGS, LEFT_OUT_REASONS, type CommercialKind, type CommercialSale, type LeftOutReason } from "../server/commercial";
 import { findLeftOut } from "../server/commercialLeftOut";
 import { classify, type MarketCategory, type PropertyKind } from "../server/propertyClassification";
 import { usableArabicName } from "./arabicNames";
@@ -37,6 +38,12 @@ export interface CommercialReport {
   classes: ClassCount[];
   warnings: string[];
 }
+
+/** Months without a single office sale, or without a shop sale: "2026-03 (offices and shops)". Even the quieter kind sells dozens a month, so data is missing. */
+export const emptyMonths = ({ byMonth }: Pick<CommercialReport, "byMonth">): string[] => Object.entries(byMonth).flatMap(([month, counts]) => {
+  const none = COMMERCIAL_KINDS.filter((kind) => !counts[kind]);
+  return none.length ? [`${month} (${none.map((kind) => KIND_SLUGS[kind]).join(" and ")})`] : [];
+});
 
 const COLUMNS = { ...m, type: "property_type_en", building: "building_name_en", buildingArabic: "building_name_ar", projectArabic: "project_name_ar" } as const;
 /** No office or shop has sold for this much per sq ft. One that does needs a look before it's published. */
@@ -101,8 +108,10 @@ export async function importCommercial(input: string, range: { from: string; to:
       const ready = counted.filter((sale) => sale.registration === "ready").length;
       return [kind, { counted: counted.length, ready, offPlan: counted.length - ready, leftOut: Object.fromEntries(LEFT_OUT_REASONS.map((reason) => [reason, all.filter((sale) => sale.leftOut === reason).length]).filter(([, count]) => count)) }];
     })) as CommercialReport["recent"];
+    // Every month is listed, so that one without a sale is noticed too.
     const byMonth: CommercialReport["byMonth"] = {};
-    for (const sale of recentSales) if (!sale.leftOut) (byMonth[sale.instance_date.slice(0, 7)] ??= { office: 0, shop: 0 })[sale.kind] += 1;
+    for (let month = range.from; month <= range.to; month = addMonths(month, 1)) byMonth[month] = { office: 0, shop: 0 };
+    for (const sale of recentSales) if (!sale.leftOut) byMonth[sale.instance_date.slice(0, 7)]![sale.kind] += 1;
     const procedures = (await rows(db, `SELECT procedure, count(*) AS n FROM found WHERE rejected IS NULL AND strftime(date, '%Y-%m') >= ${s(range.from)} GROUP BY 1 ORDER BY 2 DESC, 1`)).map((row) => ({ name: String(row.procedure), sales: Number(row.n) }));
 
     const warnings: string[] = [];

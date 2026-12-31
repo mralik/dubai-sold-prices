@@ -44,6 +44,13 @@ async function problems(month: Partial<Month>, places?: string[]) {
   return { stop: of("stop"), warn: of("warn"), info: of("info") };
 }
 
+describe("a month with no home sales", () => {
+  it("stops the update", async () => {
+    expect((await problems({ sales: "SELECT * FROM base WHERE month(instance_date::DATE) <> 3" })).stop).toContain("There isn't a single home sale in 2026-03.");
+    expect((await problems({})).stop).not.toContain("single home sale");
+  });
+});
+
 describe("offices and shops", () => {
   const report = (to: string, office: number, warnings: string[] = []) => ({ to, warnings, recent: { office: { counted: office, ready: office, offPlan: 0, leftOut: { part: 2 } }, shop: { counted: 100, ready: 60, offPlan: 40, leftOut: {} } } });
   const compare = async (before: object | null, after: object | null) => {

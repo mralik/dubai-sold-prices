@@ -109,7 +109,7 @@ function Notes({ page, area }: { page: Pick<Figures, "kind" | "leftOut">; area?:
         <li>{t("The usual range is the middle half of sales: a quarter sold for less and a quarter for more.")}</li>
         <li>{t("Ready and off-plan sales are always apart. Off-plan prices are mostly set by developers.")}</li>
         {leftOut > 0 && <li>{t("Listed but not counted: {sales} smaller than {size} sq ft or registered far below others in the same building. The records don't say why.", { sales: salesCount(leftOut), size: COMMERCIAL_RULES.minSqft })} <a href={commercialSalesPath(getLanguage(), kind, { area: area ?? null, unusual: true })} className={LINK}>{t("Show them")}</a></li>}
-        <li>{t("The records don't show the floor, fit-out, parking or whether a tenant was in place, and these can change a price a lot. This isn't a valuation.")}</li>
+        <li>{t("The records don't show the floor, the fit-out, how many parking spaces come with a unit or whether a tenant was in place, and these can change a price a lot. This isn't a valuation.")}</li>
         <li>{t("Rents and yields aren't shown. Most registered office rents are for virtual offices and shared desks, so a typical rent would mislead.")}</li>
       </ul>
       <p className="mt-3 text-sm"><a href={aboutDataPath(getLanguage())} className={LINK}>{t("About the data")}</a></p>

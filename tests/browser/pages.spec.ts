@@ -39,6 +39,34 @@ for (const language of ["en", "ar"] as const) for (const path of PATHS) {
   });
 }
 
+for (const path of ["/sales", "/commercial/sales"]) test(`${path} shows no figures while an amount can't be read`, async ({ page }) => {
+  await page.goto(path);
+  const status = page.locator("#sales-heading [role=status]"), rows = page.locator("section[aria-labelledby=sales-heading] li"), box = page.getByLabel("Highest price (AED)");
+  await expect(status).toContainText(/Matching sales: \d/);
+  await page.getByText("Price, size and dates").click();
+  await box.fill("2,000,000");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/2000000/);
+  const before = await status.innerText();
+  await box.fill("3MM");
+  await box.press("Enter");
+  await expect(status).toHaveText("Waiting for a correct amount");
+  await expect(rows).toHaveCount(0);
+  await expect(page.locator("section[aria-labelledby=sales-heading]")).not.toContainText("Median");
+  await expect(page).not.toHaveURL(/2000000|3000000/);
+  // Still hidden after another choice, and back once it's right.
+  await page.getByLabel("Ready or off-plan").selectOption("ready");
+  await expect(rows).toHaveCount(0);
+  await page.getByLabel("Ready or off-plan").selectOption("any");
+  await box.fill("2,000,000");
+  await expect(status).toHaveText(before);
+  await box.fill("abc");
+  await box.press("Enter");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(status).toContainText(/Matching sales: \d/);
+  await expect(box).toHaveValue("");
+});
+
 test("the list of office and shop sales keeps its filters in the address", async ({ page }) => {
   await page.goto("/commercial/sales");
   await expect(page.getByRole("status")).toContainText(/Matching sales: \d/);

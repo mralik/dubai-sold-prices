@@ -12,6 +12,7 @@ import type { BuildingHomes } from "../server/buildingHomes";
 import type { ServiceCharges } from "../server/serviceCharges";
 import type { MarketFigures, MarketMonth } from "../server/market";
 import type { AreaMortgages } from "../server/mortgages";
+import { addMonths } from "../server/plan";
 import { COMMERCIAL_KINDS } from "../server/commercial";
 import type { CommercialReport } from "./commercialImporter";
 import { rows, sqlString, withDuckDb } from "./duckdb";
@@ -26,6 +27,8 @@ const change = (ratio: number) => `${ratio >= 1 ? "+" : ""}${((ratio - 1) * 100)
 const json = <T>(dir: string, file: string): T => JSON.parse(readFileSync(join(dir, file), "utf8")) as T;
 const total = (meta: { kept: number; dropped: Record<string, number> }) => meta.kept + Object.values(meta.dropped).reduce((sum, count) => sum + count, 0);
 const monthNumber = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7));
+
+const monthsFrom = (from: string, to: string): string[] => { const months: string[] = []; for (let month = from; month <= to; month = addMonths(month, 1)) months.push(month); return months; };
 
 /** Files of one export must be numbered 1, 2, 3... with none missing or empty. */
 export function missingParts(files: { name: string; size: number }[]): string[] {
@@ -90,6 +93,10 @@ export async function compareWithLive(live: string, next: string, places: string
       limit(gone, [0, 0, 0.005, 0.02], `${n(Number(shared!.gone))} of ${n(Number(shared!.total))} sales in the shared months are gone (${pct(gone)}).`);
       limit(changed, [0, 0, 0.01, 0.05], `${n(Number(shared!.changed))} sales in the shared months have new details (${pct(changed)}).`);
     }
+
+    const found = new Set((await rows(db, `SELECT DISTINCT substr(instance_date::VARCHAR, 1, 7) AS month FROM ${now}`)).map((row) => String(row.month)));
+    const empty = monthsFrom(after.from, after.to).filter((month) => !found.has(month));
+    if (empty.length) add("stop", `There isn't a single home sale in ${empty.join(", ")}. Part of the export is probably missing.`);
 
     // Each new month against the usual month in the live data.
     const byMonth = (source: string, where: string) => `SELECT substr(instance_date::VARCHAR, 1, 7) AS month, count(*) AS sales, median(price_per_sqft)::DOUBLE AS psf, avg((registration = 'off-plan')::INT) AS off_plan FROM ${source} WHERE ${where} GROUP BY 1`;

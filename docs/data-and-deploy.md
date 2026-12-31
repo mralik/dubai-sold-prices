@@ -112,7 +112,7 @@ npm run data:publish -- --confirm   # loads the live database, deploys and check
 
 **`data:monthly`** takes about a minute. It builds everything from the newest files, then compares it with `data/live/`, a copy of the data that is live now. It also runs `data:validate`, the tests and the website build, and writes `data/monthly-report.md`.
 
-- **It stops** when the data looks broken: a missing file, an export that shrank, a month with under 40% of the usual sales, prices far from normal, shared sales that vanished or changed, a renamed area, or more database writes than the free plan allows in a day. The live data is then put back in `data/processed/`.
+- **It stops** when the data looks broken: a missing file, an export that shrank, a month without home, office or shop sales, a month with under 40% of the usual sales, prices far from normal, shared sales that vanished or changed, a renamed area, or more database writes than the free plan allows in a day. The live data is then put back in `data/processed/`.
 - **It warns** about smaller things to look at, such as rents that end a month before sales, or a median that moved by more than 25%.
 - **Offices and shops** are part of it: it stops when their sales vanish or cover other months, and warns about a new official class. After an undo or a stopped update, the files are those of the live data.
 - **The limits** are in `data/monthlyChecks.ts`. They come from how much real months have differed since 2021.

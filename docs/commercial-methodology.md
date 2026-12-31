@@ -26,6 +26,25 @@ A sale in the 12 months is compared with those 12 months, and an older one with 
 
 Records that can't be used at all (no date, price or size, or a repeated number) are counted by reason in `data/processed/commercial.report.json`.
 
+## Which registrations count as a sale
+
+Every record in the official "Sales" group is counted, as for homes. The group holds several procedures. DLD publishes no definitions, so these names are translated from the Arabic, and nothing is left out because of its name alone.
+
+| Procedure in the English files | Arabic name | In words | How common |
+|---|---|---|---|
+| Sell - Pre registration | بيع - تسجيل مبدئي | Off-plan sale | Nearly all off-plan sales |
+| Sell | بيع | Sale | Most ready sales |
+| Sell Development, Development Registration | بيع حق منفعة، تسجيل حق منفعة | A right to use the unit for a period (usufruct), not full ownership | A few in a hundred ready offices, fewer shops |
+| Delayed Sell | بيع مبدئي | Initial sale | About 1 in 8 ready shops, few offices |
+| Sale On Payment Plan | بيع مقيد بسنوات الدفع | Sale tied to a payment period | Few |
+| Lease to Own Registration | تسجيل إيجارة تنتهي بالتملك | A bank's lease that ends in ownership | Few |
+
+What this does to the figures, checked in December 2026:
+
+- **Rights of use** are nearly all in Dubai Silicon Oasis and Dubai Investment Park 1, where they are the normal way to buy. In the towers that have both, they sold at much the same price per sq ft as the other sales. Without them, the median for ready offices in all of Dubai would be about 4% higher, because those two areas cost less than most. No area with a page would move by more than 1%.
+- **The rest** can move a small area. Ready offices in Al Thanyah First (Barsha Heights) would be about 5% higher without five payment-plan sales in one tower, and ready shops in Al Merkadh about 5% lower without 30 initial sales, which are in newer buildings.
+- Those are real differences between buildings, so leaving these sales out would hide part of the market. The counts are in `data/processed/commercial.report.json` after each import.
+
 ## When a place has a page
 
 - **A page** needs at least 20 counted sales in at least 3 buildings or projects. The rest are rows in the table that open their list of sales.
@@ -50,14 +69,14 @@ These are classified and counted at each import ([Property classification](prope
 
 ## Known gaps
 
-- The records don't show the floor, fit-out, parking, service charges or whether a tenant was in place.
+- The records don't show the floor, the fit-out, the service charge or whether a tenant was in place. A parking field marks nearly every office and most shops, but not how many spaces come with a unit, so it isn't used.
 - About a third of ready shops have no project name. They use the building's name, which every record has.
 - Yearly medians cover whatever sold that year, so part of a change can come from different buildings.
-- All registered sales are counted, including "initial sales", as for homes.
 - Off-plan prices are mostly set by developers, and a few large launches can lead a place's figures.
 
 ## Checks
 
 - `npm run data:commercial` rebuilds the files. `data:update` and `data:monthly` include it.
 - `npm run data:validate` also counts the offices and shops again with separate SQL on the raw export, with the rules written a second time, and compares every place: counts, medians, ranges and values (`data/commercialValidate.ts`).
+- The import stops, and saves nothing, when any of the 12 months has no office sales or no shop sales.
 - The monthly report compares the new counts with the live ones, and warns about a new official class or a month with few sales.

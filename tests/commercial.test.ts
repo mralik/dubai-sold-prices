@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { importCommercial } from "../data/commercialImporter";
+import { emptyMonths, importCommercial } from "../data/commercialImporter";
 import { packCommercial, unpackCommercial, type CommercialKind, type CommercialSale } from "../server/commercial";
 import { findLeftOut } from "../server/commercialLeftOut";
 import { buildCommercial } from "../server/commercialPages";
@@ -97,6 +97,19 @@ describe("reading the official export", () => {
     const { report } = await read("b.csv", [line("1"), line("2", { property_sub_type_en: "Kiosk" })]);
     expect(report.warnings.join("\n")).toContain("Commercial / Unit / Kiosk (1 sales in the 12 months)");
     await expect(read("c.csv", [line("1", { property_sub_type_en: "Bureau" })])).rejects.toThrow("no offices or shops");
+  });
+
+  it("notices a month with no sales at all, and one with only offices or only shops", async () => {
+    const months = ["2025-12", ...Array.from({ length: 11 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`)];
+    const all = (skip: (month: string, kind: string) => boolean) => months.flatMap((month) => ["Office", "Shop"].filter((kind) => !skip(month, kind)).map((kind) => line(`${month}-${kind}`, { instance_date: `${month}-10`, property_sub_type_en: kind })));
+    expect(emptyMonths((await read("full.csv", all(() => false))).report)).toEqual([]);
+    const { report } = await read("gap.csv", all((month, kind) => month === "2026-03" || (month === "2026-07" && kind === "Shop")));
+    expect(Object.keys(report.byMonth)).toEqual(months);
+    expect(report.byMonth["2026-03"]).toEqual({ office: 0, shop: 0 });
+    expect(emptyMonths(report)).toEqual(["2026-03 (offices and shops)", "2026-07 (shops)"]);
+    expect(report.warnings.join("\n")).toContain("2026-03 (0)");
+    // The first and the last month count too.
+    expect(emptyMonths((await read("ends.csv", all((month) => month === "2025-12" || month === "2026-11"))).report)).toEqual(["2025-12 (offices and shops)", "2026-11 (offices and shops)"]);
   });
 
   it("packs and unpacks without a change", () => {
