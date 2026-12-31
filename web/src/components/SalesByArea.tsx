@@ -14,6 +14,7 @@ export function SalesByArea({ file, sales, places, onPick }: { file: SalesFile; 
   const [all, setAll] = useState(false);
   const rows = salesByArea(file, sales, places);
   if (rows.length < 2) return null;
+  const overlap = rows.reduce((sum, row) => sum + row.count, 0) > sales.length;
   return (
     <div className="border-t border-line/[0.06] px-5 py-4 sm:px-7" role="group" aria-labelledby="by-area-heading">
       <h3 id="by-area-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-200"><MapPin className="size-4 shrink-0 text-ink-500" aria-hidden />{t("Areas with matching sales")}<span className="font-normal text-ink-500 tabular-nums">{num(rows.length)}</span></h3>
@@ -43,7 +44,7 @@ export function SalesByArea({ file, sales, places, onPick }: { file: SalesFile; 
         })}
       </ul>
       {rows.length > FIRST_AREAS && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="focus-ring mt-1 rounded py-2 text-sm font-semibold text-gulf-300 hover:text-gulf-400">{all ? t("Show fewer") : t("Show all {count}", { count: rows.length })}</button>}
-      <p className="mt-2 text-xs leading-relaxed text-ink-500">{t("These are past sales, not units for sale. A median needs at least {count} matching sales.", { count: LOW_SAMPLE_THRESHOLD })}</p>
+      <p className="mt-2 text-xs leading-relaxed text-ink-500">{t("These are past sales, not units for sale. A median needs at least {count} matching sales.", { count: LOW_SAMPLE_THRESHOLD })}{overlap && ` ${t("Some communities overlap official areas, so the areas can add up to more than the total.")}`}</p>
     </div>
   );
 }

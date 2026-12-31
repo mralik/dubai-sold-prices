@@ -17,6 +17,7 @@ import { matchSales, NO_CHOICE, salesByArea } from "../web/src/sales";
 import { placesFor } from "../server/commercialPages";
 import type { SaleRow, SalesFile } from "../server/saleRows";
 import { CommercialSalesView } from "../web/src/components/CommercialSalesView";
+import { SalesByArea } from "../web/src/components/SalesByArea";
 import { UnsupportedState } from "../web/src/components/States";
 import { setLanguage, type Language } from "../web/src/language";
 
@@ -157,6 +158,17 @@ describe("matching sales by area", () => {
     const areas = text(/aria-labelledby="by-area-heading">(.*?)<\/ul>/s.exec(html)![1]!);
     expect(areas).toMatch(/\d/);
     expect(areas).not.toMatch(/[A-Za-z]{2,}/);
+  });
+
+  it("say when the areas add up to more than the total, and only then", () => {
+    const row = (id: string, area: number): SaleRow => [id, 1, area, -1, 0, 0, 0, 1000, 1_000_000, 1000, 0];
+    const file: SalesFile = { slug: "all", from: "2025-12-01", projects: [], areas: [{ name: "Al Thanyah Fifth", arabicName: "", places: ["jlt"] }, { name: "Jabal Ali First", arabicName: "", places: ["jabal"] }, { name: "Jabal Ali First", arabicName: "", places: ["jabal", "jlt"] }], sales: [] };
+    const places = [["jlt", "JLT"], ["jabal", "Jabal Ali First"]].map(([id, name]) => ({ id: id!, name: name!, within: null, sales: 1, page: false }));
+    const words = (sales: SaleRow[]) => text(renderToStaticMarkup(<SalesByArea file={file} sales={sales} places={places} onPick={() => undefined} />));
+    expect(words([row("1", 0), row("2", 1)])).not.toMatch(/overlap/);
+    expect(words([row("1", 0), row("2", 1), row("3", 2)])).toContain("Some communities overlap official areas");
+    setLanguage("ar");
+    expect(words([row("1", 0), row("3", 2)])).toContain("تتداخل بعض المجمعات");
   });
 
   it("open from the budget box, and the page's own address stays the same", () => {

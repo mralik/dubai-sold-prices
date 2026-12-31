@@ -62,7 +62,7 @@ The limits are `COMMERCIAL_PAGE` in `server/commercial.ts` and `server/threshold
 The list of sales shows which areas the matching sales are in, with medians for ready and off-plan apart. A median needs 10 matching sales.
 
 - A sale counts in its official area. Where a community stands for the area, as JLT does for Al Thanyah Fifth, it counts in the community.
-- A row always has the same sales as the list it opens. `npm run data:validate` checks this. A few sales outside the community are listed under the official name, and a sale of the community in another area counts in both.
+- A row always has the same sales as the list it opens. `npm run data:validate` checks this. A few sales outside the community are listed under the official name, and a sale of the community in another area counts in both. The page says so when that makes the areas add up to more than the total.
 
 ## What isn't shown, and why
 

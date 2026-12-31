@@ -1482,6 +1482,7 @@ export const ARABIC: Record<string, string> = {
   "See matching areas": "عرض المناطق المطابقة",
   "Areas with matching sales": "المناطق التي فيها صفقات مطابقة",
   "These are past sales, not units for sale. A median needs at least {count} matching sales.": "هذه صفقات سابقة وليست وحدات معروضة للبيع. ويتطلب السعر الوسيط {count} صفقات مطابقة على الأقل.",
+  "Some communities overlap official areas, so the areas can add up to more than the total.": "تتداخل بعض المجمعات مع المناطق الرسمية، لذلك قد يزيد مجموع المناطق على العدد الإجمالي.",
   "Most sales": "الأكثر مبيعًا",
   "Ready: lowest price": "الجاهز: الأقل سعرًا",
   "Ready: highest price": "الجاهز: الأعلى سعرًا",
