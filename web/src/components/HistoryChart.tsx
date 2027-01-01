@@ -13,7 +13,7 @@ import { PALETTE } from "./TrendChart";
 const DASHES = [undefined, "6 4", "2 4", "10 4 2 4"];
 
 /** Yearly prices or sales for the same places and filters as the answer. */
-export function HistoryChart({ result, slots, note, printMode = false }: { result: Pick<AskResult, "history">; /** The colour of each line, when a line must keep its own as others come and go. */ slots?: number[]; note?: string; /** On paper: light colours, with the figures always shown. */ printMode?: boolean }) {
+export function HistoryChart({ result, slots, note, id = "history-heading", printMode = false }: { result: Pick<AskResult, "history">; /** The colour of each line, when a line must keep its own as others come and go. */ slots?: number[]; note?: string; /** Its heading's id, when a page has two. */ id?: string; /** On paper: light colours, with the figures always shown. */ printMode?: boolean }) {
   const { theme: pageTheme } = useTheme();
   const theme = printMode ? "light" : pageTheme;
   const [tableOpen, setTableOpen] = useState(false);
@@ -51,10 +51,10 @@ export function HistoryChart({ result, slots, note, printMode = false }: { resul
   const axis = { fontSize: 12, fill: c.axis };
 
   return (
-    <section className="card px-3 pt-5 pb-4 sm:px-6" aria-labelledby="history-heading">
+    <section className="card px-3 pt-5 pb-4 sm:px-6" aria-labelledby={id}>
       <div className="report-block">
         <div className="px-2">
-          <h2 id="history-heading" className="flex items-center gap-2 section-title">
+          <h2 id={id} className="flex items-center gap-2 section-title">
             <HistoryIcon className="size-4 text-ink-500" aria-hidden />
             {title}
           </h2>

@@ -12,7 +12,7 @@ export const PALETTE = {
   light: { gold: "#8d6b35", teal: "#0e8c7f", axis: "#5b6479", grid: "rgba(42,34,20,0.08)", tipBg: "#ffffff", tipText: "#121827", tipLabel: "#76551f", legend: "#3b4459" },
 };
 
-export function TrendChart({ result, printMode = false }: { result: AskResult; /** On paper: light colours, and no animation that a print could catch half-drawn. */ printMode?: boolean }) {
+export function TrendChart({ result, compact = false, printMode = false }: { result: AskResult; /** Shorter, when another chart comes first. */ compact?: boolean; /** On paper: light colours, and no animation that a print could catch half-drawn. */ printMode?: boolean }) {
   const { theme } = useTheme();
   const c = PALETTE[printMode ? "light" : theme];
   const GOLD = c.gold;
@@ -54,7 +54,7 @@ export function TrendChart({ result, printMode = false }: { result: AskResult; /
         </h2>
         <p className="mt-0.5 text-xs text-ink-500">{result.comparedSplit?.ready ? `${t("Ready homes only.")} ` : ""}{t("Gaps mean no matching sales that month.")}</p>
       </div>
-      <div className="mt-4 h-72 w-full" dir="ltr" role="img" aria-label={`${title}, ${monthShort(String(series[0]!.month))} – ${monthShort(String(series.at(-1)!.month))}`}>
+      <div className={`mt-4 ${compact ? "h-48" : "h-72"} w-full`} dir="ltr" role="img" aria-label={`${title}, ${monthShort(String(series[0]!.month))} – ${monthShort(String(series.at(-1)!.month))}`}>
         <ResponsiveContainer width="100%" height="100%">
           {metric === "count" ? (
             <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>

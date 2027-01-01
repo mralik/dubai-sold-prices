@@ -11,6 +11,7 @@ import { isDldData } from "../dataSource";
 import { SourceCredit } from "./Footer";
 import { Logo } from "./Header";
 import { HistoryChart } from "./HistoryChart";
+import { PriceBars } from "./PriceBars";
 import { RentCard } from "./RentCard";
 import { RentCheckCard } from "./RentCheckCard";
 import { ShareCardButton } from "./ShareCardButton";
@@ -50,6 +51,13 @@ export default function ReportView({ result, agent, link, onClose }: Props) {
     ? summary.psfP25 !== null && summary.psfP75 !== null ? `${dirhams(summary.psfP25)} – ${perSqft(summary.psfP75)}` : "–"
     : summary.priceP25 !== null && summary.priceP75 !== null ? `${aed(summary.priceP25)} – ${aed(summary.priceP75)}` : "–";
 
+  // A price check has its own chart, so the sales come right after it and the months last. It then fits two pages.
+  const monthly = result.series.length >= 2 && (
+    <div className={`report-chart border-y border-slate-200 ${result.priceCheck ? "mt-7 py-2" : "py-5"}`}>
+      <TrendChart result={result} compact={Boolean(result.priceCheck)} printMode />
+    </div>
+  );
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
@@ -84,7 +92,7 @@ export default function ReportView({ result, agent, link, onClose }: Props) {
         {copyState === "copied" ? t("Summary copied.") : copyState === "failed" ? t("Could not copy. Check browser clipboard permission.") : ""}
       </p>
 
-      <article className="report-paper mx-auto max-w-[210mm] bg-white px-5 py-7 text-slate-900 shadow-2xl sm:px-10 sm:py-10">
+      <article className={`report-paper ${result.priceCheck ? "report-check" : ""} mx-auto max-w-[210mm] bg-white px-5 py-7 text-slate-900 shadow-2xl sm:px-10 sm:py-10`}>
         <header className="report-block flex flex-wrap items-start justify-between gap-5 border-b border-slate-200 pb-6">
           <div>
             <p className="flex items-center gap-2.5 font-display text-[15px] font-bold"><Logo />{t("Sold in Dubai")}</p>
@@ -157,11 +165,9 @@ export default function ReportView({ result, agent, link, onClose }: Props) {
           ))}
         </section>
 
-        {result.series.length >= 2 && (
-          <div className="report-chart border-y border-slate-200 py-5">
-            <TrendChart result={result} printMode />
-          </div>
-        )}
+        {result.priceCheck && <PriceBars check={result.priceCheck} className="report-block pb-7" />}
+
+        {!result.priceCheck && monthly}
 
         {kind === "rents" && (
           <div className="report-figures">
@@ -188,7 +194,7 @@ export default function ReportView({ result, agent, link, onClose }: Props) {
                     <td className="px-2 py-2"><span className="font-semibold">{record.area_name_en}</span><span className="block text-slate-500">{record.project_name}</span></td>
                     <td className="px-2 py-2 whitespace-nowrap">{typeLabel(record.property_type)} · {roomsLabel(record.rooms)}</td>
                     <td className="px-2 py-2 text-end whitespace-nowrap">{num(record.size_sqft)} {t("sq ft")}</td>
-                    <td className="px-2 py-2 text-end font-semibold whitespace-nowrap">{aed(record.price_aed)}</td>
+                    <td className="px-2 py-2 text-end font-semibold whitespace-nowrap">{dirhams(record.price_aed)}</td>
                     <td className="px-2 py-2 text-end whitespace-nowrap">{dirhams(record.price_per_sqft)}</td>
                   </tr>
                 ))}
@@ -196,6 +202,7 @@ export default function ReportView({ result, agent, link, onClose }: Props) {
             </table>
           </div>
         </section>}
+        {result.priceCheck && monthly}
 
         <section className="report-block mt-7 rounded-xl border border-slate-200 bg-slate-50 p-4">
           <h2 className="font-bold">{t("How this was calculated")}</h2>

@@ -29,7 +29,7 @@ import type { QueryPlan } from "./plan";
 import { toMap } from "./mapFrame";
 import { pointFor } from "./mapPoint";
 import { projectSubtitle, isBlankPlaceName } from "./projectLabel";
-import { homeName, rentsForSales, type RentResult } from "./rents";
+import { homeName, loadRentPlaces, rentHistory, rentsForSales, type RentResult } from "./rents";
 import type { SaleRecord } from "./sampleData";
 import { slugFor } from "./slug";
 import { ANY_VILLA_NAME } from "./buildingFitRows";
@@ -122,6 +122,8 @@ export interface AreaPage {
   mainYield: number | null;
   trends: { home: string; history: History }[];
   rent: RentResult | null;
+  /** Yearly rents of the homes that rent most, new and renewed contracts apart. */
+  rentTrends: { home: string; history: History }[];
   projects: AreaProject[];
   questions: string[];
 }
@@ -244,9 +246,21 @@ export async function trendsFor(homes: AreaHome[], planOf: (home: AreaHome) => Q
   const trends: AreaPage["trends"] = [];
   for (const home of [...homes].sort((a, b) => b.all.count - a.all.count).slice(0, MAX_TRENDS)) {
     const found = await loadHistory(planOf(home), [place]);
-    if (found && found.history.lines.some((line) => line.points.filter((point) => point.value !== null).length >= 2)) trends.push({ home: home.home, history: found.history });
+    if (found && hasTrend(found.history)) trends.push({ home: home.home, history: found.history });
   }
   return trends;
+}
+
+const hasTrend = (history: History) => history.lines.some((line) => line.points.filter((point) => point.value !== null).length >= 2);
+
+/** Yearly rents of the homes with the most contracts now, where at least two years have a figure. */
+async function rentTrendsFor(rent: RentResult | null, planOf: (home: Pick<AreaHome, "type" | "rooms">) => QueryPlan, place: ResolvedPlace): Promise<AreaPage["rentTrends"]> {
+  if (!rent) return [];
+  const { places } = await loadRentPlaces([place]);
+  return [...rent.rows].sort((a, b) => b.new.count + b.renewed.count - a.new.count - a.renewed.count).slice(0, MAX_TRENDS).flatMap((row) => {
+    const history = rentHistory(places, planOf({ type: row.type as AreaHome["type"], rooms: row.rooms as AreaHome["rooms"] }), null);
+    return history && hasTrend(history) ? [{ home: row.home, history }] : [];
+  });
 }
 
 async function projectsOf(place: Place): Promise<AreaProject[]> {
@@ -313,7 +327,7 @@ export async function buildAreaPages(): Promise<AreaPage[]> {
     const mainYield = rent?.rows.find((row) => row.type === main?.type && row.rooms === main.rooms)?.yield ?? null;
     const villas = villasOf(place);
     const villasLeftOut = villas ? villas.all.count - homes.filter((home) => home.type === "villa").reduce((sum, home) => sum + home.all.count, 0) : 0;
-    const planOf = (home: AreaHome) => planFor(place, home.type, home.rooms);
+    const planOf = (home: Pick<AreaHome, "type" | "rooms">) => planFor(place, home.type, home.rooms);
     const trends = [...await trendsFor(homes, planOf, place.resolved), ...(villas && villasLeftOut >= MIN_LEFT_OUT ? await trendsFor([villas], planOf, place.resolved) : [])];
     const areas = [...new Set(place.sales.map((sale) => sale.area_name_en))];
     const parent = place.kind === "community" ? places.find((other) => other.kind === "area" && areas.length === 1 && other.place === areas[0]) : undefined;
@@ -332,7 +346,7 @@ export async function buildAreaPages(): Promise<AreaPage[]> {
       period: { from: DATA_INFO.from, to: DATA_INFO.to },
       sales: place.sales.length, offPlan, ready: place.sales.length - offPlan,
       homes, villas, villasLeftOut, otherSales: place.sales.length - homes.reduce((sum, home) => sum + home.all.count, 0) - (villasLeftOut >= MIN_LEFT_OUT ? villasLeftOut : 0),
-      main, mainYield, trends, rent, projects: (await projectsOf(place)).filter((project, _i, all) => all.length > 1 || project.name !== place.name), questions: questionsFor(place, main, mainYield !== null, rent?.rows.find((row) => row.type === main?.type && row.rooms === main?.rooms)?.new.rent ?? null, rent),
+      main, mainYield, trends, rent, rentTrends: await rentTrendsFor(rent, planOf, place.resolved), projects: (await projectsOf(place)).filter((project, _i, all) => all.length > 1 || project.name !== place.name), questions: questionsFor(place, main, mainYield !== null, rent?.rows.find((row) => row.type === main?.type && row.rooms === main?.rooms)?.new.rent ?? null, rent),
     });
   }
   for (const page of pages) {
@@ -400,7 +414,7 @@ const arabicRange = (range: HomeRange | null): HomeRange | null => {
   return range && { ...range, check: check && hasArabic(check) ? check : null };
 };
 export const arabicHome = (item: AreaHome): AreaHome => ({ ...item, home: arabicLabel(item.home), question: item.question && arabicQuestion(item.question), ranges: { ready: arabicRange(item.ranges.ready), offPlan: arabicRange(item.ranges.offPlan) } });
-const LINE_NAMES: Record<string, string> = { Ready: "جاهز", "Off-plan": "على الخارطة" };
+const LINE_NAMES: Record<string, string> = { Ready: "جاهز", "Off-plan": "على الخارطة", "New contracts": "عقود جديدة", "Renewed contracts": "عقود مجددة" };
 export const arabicTrends = (trends: AreaPage["trends"]): AreaPage["trends"] => trends.map((trend) => ({
   home: arabicLabel(trend.home),
   history: {
@@ -418,7 +432,7 @@ export function arabicAreaPage(page: AreaPage): AreaPage {
     name: page.arabicName, fullName: null, subtitle: page.subtitle && arabicPlace(page.subtitle), official: page.official.map(arabicPlace),
     parent: page.parent && arabicLink(page.parent), inside: page.inside.map(arabicLink), similar: page.similar.map(arabicLink),
     homes: page.homes.map(arabicHome), villas: page.villas && arabicHome(page.villas), main: page.main && arabicHome(page.main),
-    trends: arabicTrends(page.trends), rent: arabicRent(page.rent),
+    trends: arabicTrends(page.trends), rent: arabicRent(page.rent), rentTrends: arabicTrends(page.rentTrends),
     projects: page.projects.map((project) => ({ ...project, name: arabicPlace(project.name), question: project.question && arabicQuestion(project.question) })),
     questions: page.questions.map(arabicQuestion).filter(hasArabic),
   };

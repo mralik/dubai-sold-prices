@@ -38,6 +38,20 @@ describe("area page figures", () => {
     expect(page.mainYield).toBe(rent.yield);
   });
 
+  it("charts the same yearly rents as the answer, new and renewed contracts apart", async () => {
+    const page = await pageOf("jvc");
+    expect(page.rentTrends.length).toBeGreaterThan(1);
+    for (const { home, history } of page.rentTrends) {
+      expect(history.lines.map((line) => line.label)).toEqual(["New contracts", "Renewed contracts"]);
+      expect(history).toEqual((await ask(`rents for ${home} in JVC year by year`)).history);
+      // A year with too few contracts is a gap, never a zero.
+      for (const point of history.lines.flatMap((line) => line.points)) expect(point.value === null).toBe(point.count < 10);
+    }
+    expect(arabicAreaPage(page).rentTrends[0]!.history.lines.map((line) => line.label)).toEqual(["عقود جديدة", "عقود مجددة"]);
+    const data = (await areaData("jvc", "en")) as AreaData;
+    expect(renderToStaticMarkup(<AreaContent data={data} />)).toContain('id="rent-trends"');
+  });
+
   it("hides a median from fewer than 10 sales", async () => {
     for (const { homes } of await getAreaPages()) for (const home of homes) for (const side of [home.ready, home.offPlan]) expect(side.median === null).toBe(side.count < 10);
   });

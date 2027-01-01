@@ -244,24 +244,29 @@ export function Homes({ page, building = false }: { page: Pick<AreaPage, "homes"
   );
 }
 
-export function Trends({ page }: { page: Pick<AreaPage, "trends"> }) {
+/** A yearly chart for each kind of home, one at a time. */
+function YearlyCharts({ trends, id, label, headingId, note }: { trends: AreaPage["trends"]; id: string; label: string; headingId?: string; note?: string }) {
   const [chosen, setChosen] = useState(0);
-  const trend = page.trends[chosen];
+  const trend = trends[chosen];
   if (!trend) return null;
   return (
-    <section id="trends" className="scroll-mt-32" aria-label={t("Prices by year")}>
+    <section id={id} className="scroll-mt-32" aria-label={label}>
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t("Home")}>
-        {page.trends.map(({ home }, index) => (
+        {trends.map(({ home }, index) => (
           <button key={home} type="button" aria-pressed={index === chosen} onClick={() => setChosen(index)}
             className={`focus-ring tap rounded-full border px-3.5 py-1.5 text-sm first-letter:uppercase ${index === chosen ? "border-gulf-400/40 bg-gulf-400/10 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40"}`}>
             {home}
           </button>
         ))}
       </div>
-      <Suspense fallback={<div className="card h-96 animate-pulse bg-line/[0.03]" aria-label={t("Loading chart")} />}><HistoryChart result={{ history: trend.history }} /></Suspense>
+      <Suspense fallback={<div className="card h-96 animate-pulse bg-line/[0.03]" aria-label={t("Loading chart")} />}><HistoryChart result={{ history: trend.history }} id={headingId} note={note} /></Suspense>
     </section>
   );
 }
+
+export const Trends = ({ page }: { page: Pick<AreaPage, "trends"> }) => <YearlyCharts trends={page.trends} id="trends" label={t("Prices by year")} />;
+
+const RentTrends = ({ page }: { page: Pick<AreaPage, "rentTrends"> }) => <YearlyCharts trends={page.rentTrends} id="rent-trends" headingId="rent-history-heading" label={t("Rents by year")} note={t("One-year contracts. Different homes are rented each year, so part of a change can come from that.")} />;
 
 /** Price per sq ft, with ready and off-plan sales apart when a project has both. */
 export function ProjectPrices({ project }: { project: Pick<AreaPage["projects"][number], "count" | "offPlan" | "readyPsf" | "offPlanPsf"> }) {
@@ -356,6 +361,7 @@ export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing,
       <SalesLink area={page.slug} />
       <Trends key={page.slug} page={page} />
       <RentCard result={{ rent: page.rent, dataAttribution: meta?.dataAttribution }} villasWithoutBedrooms={page.villasLeftOut >= MIN_LEFT_OUT ? (page.main ? "some" : "all") : undefined} />
+      <RentTrends key={`rents-${page.slug}`} page={page} />
       {rentBuy && <RentBuyLink place={`area:${page.slug}`} home={rentBuy} />}
       {mortgages && <AreaMortgageCard figures={mortgages} from={page.period.from} to={page.period.to} />}
       {homes && <AreaHomesCard homes={homes} selling={onTheWay?.projects ?? null} />}

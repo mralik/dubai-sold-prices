@@ -59,6 +59,15 @@ describe("reports for rents, yields and yearly figures", () => {
     expect(await links("JVC 1-bed prices year by year")).toEqual([[false, true], [false, true]]);
   });
 
+  it("shows a price check's chart and the exact registered prices", async () => {
+    const check = await ask("is 1.2M a fair price for a 1-bed apartment in JVC");
+    const html = report(check);
+    expect(html.match(/Similar sales by price/g)).toHaveLength(1);
+    expect(html).toContain("Middle half of sales");
+    for (const record of check.records.slice(0, 3)) expect(html).toContain(`>${dirhams(record.price_aed)}</td>`);
+    expect(report(await ask("2-bed apartments in Dubai Marina"))).not.toContain("Similar sales by price");
+  });
+
   it("leaves out tips on what to ask next", async () => {
     expect(forClient('This compares ready homes only. Add "off-plan" to compare those instead.')).toBe("This compares ready homes only.");
     expect(forClient("Median rents in Dubai. Added value isn't counted.")).toBe("Median rents in Dubai. Added value isn't counted.");

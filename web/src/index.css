@@ -264,6 +264,12 @@ html.theme-transition, html.theme-transition * {
   .report-block, .report-card, .report-chart, .report-paper tr { break-inside: avoid; page-break-inside: avoid; }
   .report-paper table { min-width: 0 !important; }
   .report-chart { min-height: 290px; }
+  /* With a chart of its own, a price check still fits two pages. */
+  .report-check .report-chart { min-height: 0; }
+  .report-check :is(section, figure, .report-chart) { margin-top: 12px; }
+  .report-check > section:first-of-type { margin-top: 0; padding-block: 16px; }
+  .report-check > figure { padding-bottom: 8px; }
+  .report-check tbody td { padding-block: 5px; }
 }
 
 /* The rent-or-buy slider. A browser's own track turns nearly black next to a light accent colour. */

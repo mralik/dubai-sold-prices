@@ -587,6 +587,8 @@ export const ARABIC: Record<string, string> = {
   "Half sold for more and half for less. A price needs at least {count} sales.": "بيع نصف المنازل بسعر أعلى ونصفها بسعر أقل. لا يظهر السعر إلا مع {count} صفقات على الأقل.",
   "Not in the table: {sales} of homes with too few alike, or with no bedroom count in the records.": "غير مدرج في الجدول: {sales} لمنازل قليلة التكرار أو دون عدد غرف في السجلات.",
   "Prices by year": "الأسعار حسب السنة",
+  "Rents by year": "الإيجارات حسب السنة",
+  "One-year contracts. Different homes are rented each year, so part of a change can come from that.": "عقود لمدة سنة واحدة. تختلف المساكن المؤجرة من سنة إلى أخرى، وقد يعود جزء من التغيّر إلى ذلك.",
   "Projects with the most sales": "المشاريع الأكثر مبيعًا",
   "Ask more about {place}": "اسأل المزيد عن {place}",
   "{areas}, ordered by home sales from {from} to {to}.": "{areas}، مرتبة حسب عدد صفقات البيع من {from} إلى {to}.",
