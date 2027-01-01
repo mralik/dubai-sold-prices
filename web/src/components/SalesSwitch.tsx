@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { COMMERCIAL_KINDS, type CommercialKind } from "../../../server/commercial";
 import { commercialSalesPath, kindName } from "../commercial";
 import { getLanguage, t } from "../language";
@@ -20,13 +20,25 @@ function switchHere(event: MouseEvent, href: string) {
 
 /** Homes, offices or shops. Links, so that Back and a new tab work. */
 export function KindSwitch({ at, href }: { at: "home" | CommercialKind; href: (to: "home" | CommercialKind) => string }) {
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const { dataset } = document.documentElement, chosen = dataset.switch;
+    dataset.switch = "ready";
+    if (!chosen || chosen === "ready") return;
+    // Chosen before this code had loaded (index.html). Made now, once the page has read the filters in its address.
+    setTimeout(() => {
+      const link = nav.current?.querySelector<HTMLElement>(`a[data-kind="${chosen}"]`);
+      link?.focus({ preventScroll: true });
+      link?.click();
+    });
+  }, []);
   return (
-    <nav aria-label={t("Homes, offices or shops")}>
+    <nav ref={nav} aria-label={t("Homes, offices or shops")}>
       <ul className="flex w-full rounded-full border border-line/10 bg-line/[0.03] p-1 sm:inline-flex sm:w-auto">
         {(["home", ...COMMERCIAL_KINDS] as const).map((key) => (
           <li key={key} className="flex-auto">
-            <a href={href(key)} aria-current={key === at ? "page" : undefined} onClick={(event) => switchHere(event, href(key))}
-              className={`focus-ring tap block rounded-full border px-3 py-1.5 text-center text-sm whitespace-nowrap transition sm:px-6 ${key === at ? "border-gulf-400/50 bg-gulf-400/15 font-semibold text-gulf-300" : "border-transparent text-ink-300 hover:text-gulf-300"}`}>{key === "home" ? t("Homes") : kindName(key)}</a>
+            <a href={href(key)} data-kind={key} aria-current={key === at ? "page" : undefined} onClick={(event) => switchHere(event, href(key))}
+              className={`focus-ring tap block rounded-full border px-3 py-1.5 data-chosen:animate-pulse data-chosen:text-gulf-300 text-center text-sm whitespace-nowrap transition sm:px-6 ${key === at ? "border-gulf-400/50 bg-gulf-400/15 font-semibold text-gulf-300" : "border-transparent text-ink-300 hover:text-gulf-300"}`}>{key === "home" ? t("Homes") : kindName(key)}</a>
           </li>
         ))}
       </ul>

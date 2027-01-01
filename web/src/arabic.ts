@@ -1501,7 +1501,7 @@ export const ARABIC: Record<string, string> = {
   "Areas with fewer than {least} matching sales: {count}": "المناطق التي فيها أقل من {least} صفقات مطابقة: {count}",
   "Every price and size here comes only from the sales that match your choices, over the last 12 months. So the prices follow your budget, and aren't what a usual unit costs in the area. Open an area for that.": "كل سعر ومساحة هنا من الصفقات التي تطابق اختياراتك فقط، خلال آخر 12 شهرًا. لذلك تتبع الأسعار ميزانيتك، ولا تمثل السعر المعتاد للوحدة في المنطقة. افتح المنطقة لمعرفة ذلك.",
   "Ready and off-plan are always apart. The order follows only what you chose. There is no hidden score.": "يُعرض الجاهز والبيع على الخارطة منفصلين دائمًا. ويتبع الترتيب ما اخترته فقط، ولا يوجد تقييم خفي.",
-  "These are past sales, not units for sale now, and this isn't advice to buy. The records don't show the floor, fit-out, parking or a tenant, so check those before you decide.": "هذه صفقات سابقة وليست وحدات معروضة للبيع الآن، وليست نصيحة بالشراء. ولا تذكر السجلات الطابق أو التجهيزات أو المواقف أو وجود مستأجر، فتحقق منها قبل أن تقرر.",
+  "These are past sales, not units for sale now, and this isn't advice to buy. The records don't show the floor, fit-out, number of parking spaces or whether a tenant was in place, so check those before you decide.": "هذه صفقات سابقة وليست وحدات معروضة للبيع الآن، وليست نصيحة بالشراء. ولا تبيّن السجلات الطابق أو التجهيزات أو عدد المواقف أو وجود مستأجر، فتحقق منها قبل أن تقرر.",
   "Which areas fit your budget?": "أي المناطق تناسب ميزانيتك؟",
   "See where similar offices or shops have sold, and for how much.": "اطّلع على المناطق التي بيعت فيها مكاتب أو محلات بهذه المواصفات، وعلى أسعارها.",
   "See matching areas": "عرض المناطق المطابقة",

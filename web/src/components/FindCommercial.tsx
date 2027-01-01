@@ -144,7 +144,7 @@ export function FindCommercial({ onAddress, start, initialFile = null }: { onAdd
         <h2 id="how-heading" className="section-title">{t("How this works")}</h2>
         <p>{t("Every price and size here comes only from the sales that match your choices, over the last 12 months. So the prices follow your budget, and aren't what a usual unit costs in the area. Open an area for that.")}</p>
         <p>{t("Ready and off-plan are always apart. The order follows only what you chose. There is no hidden score.")}</p>
-        <p>{t("These are past sales, not units for sale now, and this isn't advice to buy. The records don't show the floor, fit-out, parking or a tenant, so check those before you decide.")}</p>
+        <p>{t("These are past sales, not units for sale now, and this isn't advice to buy. The records don't show the floor, fit-out, number of parking spaces or whether a tenant was in place, so check those before you decide.")}</p>
         <p><a href={commercialPath(KIND_SLUGS[kind], getLanguage())} className="focus-ring tap rounded font-semibold text-gulf-300 hover:text-gulf-400">{kind === "office" ? t("See office prices by area") : t("See shop prices by area")}</a></p>
       </section>
     </>

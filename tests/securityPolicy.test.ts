@@ -12,7 +12,7 @@ describe("the security policy", () => {
     expect(policy["script-src"]!.filter((value) => !value.startsWith("'sha256-"))).toEqual([
       "'self'", "https://challenges.cloudflare.com", "https://static.cloudflareinsights.com/beacon.min.js", "https://static.cloudflareinsights.com/beacon.min.js/",
     ]);
-    expect(policy["script-src"]!.filter((value) => value.startsWith("'sha256-"))).toHaveLength(2);
+    expect(policy["script-src"]!.filter((value) => value.startsWith("'sha256-"))).toHaveLength(3);
   });
 
   it("lets pages report only to the site itself", () => {

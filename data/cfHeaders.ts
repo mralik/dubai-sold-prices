@@ -1,6 +1,6 @@
 // Writes dist/_headers: security headers for the web app on Cloudflare.
-// The Content Security Policy allows the page's one inline script (the
-// theme script in index.html) by its hash, so run this after every build.
+// The Content Security Policy allows the page's own inline scripts (in
+// index.html) by their hash, so run this after every build.
 //
 //   tsx data/cfHeaders.ts
 

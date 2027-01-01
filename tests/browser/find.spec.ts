@@ -246,3 +246,50 @@ for (const [path, kind] of [["/commercial/sales", "#kind=shops&status=off-plan"]
   await expect(page).toHaveURL(new RegExp(`${kind}$`));
   await expect(page.getByText(/^Matching sales: \d/)).toBeVisible();
 });
+
+/** The local server draws nothing ahead of time, so this opens the page as the live site has it, ready-made, and holds back its code. */
+async function openSlowly(page: Page, from: string): Promise<() => void> {
+  const path = from.split("#")[0]!;
+  await page.goto(path);
+  await expect(kinds(page)).toHaveCount(3);
+  const ready = await page.locator("#root").innerHTML();
+  await page.goto("about:blank");
+  let load!: () => void;
+  const loading = new Promise<void>((resolve) => { load = resolve; });
+  await page.route("**/src/main.tsx*", async (route) => { await loading; await route.continue(); });
+  await page.route((url) => url.pathname === path, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace('<div id="root"></div>', () => `<div id="root">${ready}</div>`) });
+  });
+  await page.goto(from, { waitUntil: "commit" });
+  return load;
+}
+
+for (const [from, pick, to, filters] of [
+  ["/find#goal=live&home=apartment-1&budget=1100000", 1, /\/find#kind=offices&budget=1100000&status=ready$/, ["Highest price (AED)", "1,100,000"]],
+  ["/ar/find#goal=live&home=apartment-1&budget=1100000", 2, /\/ar\/find#kind=shops&budget=1100000&status=ready$/, null],
+  ["/find#goal=rent&home=apartment-1&budget=90000", 1, /\/find#kind=offices&status=ready$/, ["Highest price (AED)", ""]],
+  ["/sales#area=business-bay&type=apartment&beds=1&status=ready&price-to=2000000", 1, /\/commercial\/sales#area=business-bay&status=ready&price-to=2000000$/, null],
+  ["/commercial/sales#area=business-bay&status=ready&price-to=2000000", 2, /\/commercial\/sales#kind=shops&area=business-bay&status=ready&price-to=2000000$/, null],
+] as const) test(`keeps the filters when switching before the code has loaded: ${from}`, async ({ page }) => {
+  const load = await openSlowly(page, from);
+  const before = page.url();
+  // The last choice counts.
+  await kinds(page).nth(pick === 1 ? 2 : 1).click({ noWaitAfter: true });
+  await kinds(page).nth(pick).click({ noWaitAfter: true });
+  await expect(kinds(page).nth(pick)).toHaveAttribute("data-chosen");
+  expect(page.url()).toBe(before);
+  load();
+  await expect(page).toHaveURL(to);
+  await expect(kinds(page).nth(pick)).toHaveAttribute("aria-current", "page");
+  if (filters) await expect(page.getByLabel(filters[0])).toHaveValue(filters[1]);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`${from.split("#")[0]}#${from.split("#")[1]!.split("&").slice(0, 2).join("&")}`));
+});
+
+test("keeps the filters when changing language before the code has loaded", async ({ page }) => {
+  const load = await openSlowly(page, "/sales#area=business-bay&price-to=1100000");
+  await page.locator("header a[hreflang=ar]").first().click({ noWaitAfter: true });
+  await expect(page).toHaveURL(/\/ar\/sales#area=business-bay&price-to=1100000$/);
+  load();
+});

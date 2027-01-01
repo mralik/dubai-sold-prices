@@ -269,7 +269,7 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 
 ### Finding areas for an office or a shop
 
-A switch under the heading opens the same page for offices or shops (`/find#kind=offices&budget=1100000&status=ready`). It finds past purchases only: there are no rents or yields for them.
+A switch under the heading opens the same page for offices or shops (`/find#kind=offices&budget=1100000&status=ready`). It finds past purchases only: there are no rents or yields for them. A choice made while the page is still loading waits for its code, so the filters in the address aren't lost. The sales pages and the language button work the same way.
 
 - **One set of rules.** It reads the file behind `/commercial/sales` and uses the same filters, medians and areas (`web/src/sales.ts`), so an area always has the same sales as the list it opens. `web/src/findCommercial.ts` only groups and sorts them. The file (under 100 KB compressed) loads when someone chooses offices or shops.
 - **An area is listed** when any of its sales match. Prices need 10 matching sales. Areas with fewer come last, with only the count and a link.

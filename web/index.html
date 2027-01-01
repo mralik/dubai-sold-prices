@@ -98,6 +98,20 @@
         }
       })();
     </script>
+    <script>
+      // Before the page's code has loaded, the ready-made links don't know the filters in the address.
+      document.addEventListener("click", function (event) {
+        // The other language gets them as they are, as in components/Header.tsx.
+        var other = event.target.closest && event.target.closest("header a[hreflang]");
+        if (other && other.href.indexOf("#") < 0) other.href += location.hash;
+        // Homes, offices or shops: the choice waits for components/SalesSwitch.tsx. A new tab stays the browser's.
+        var link = event.target.closest && event.target.closest("a[data-kind]");
+        if (!link || document.documentElement.dataset.switch === "ready" || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        document.documentElement.dataset.switch = link.dataset.kind;
+        document.querySelectorAll("a[data-kind]").forEach(function (item) { item.toggleAttribute("data-chosen", item === link); });
+      });
+    </script>
   </head>
   <body>
     <div id="root"></div>
