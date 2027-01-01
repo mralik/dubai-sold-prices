@@ -2,8 +2,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { fillPage, sitemap } from "../data/pageFile";
 import app from "../server/app";
-import { areaData } from "../server/areaData";
+import { areaData, moreBuildingsIn } from "../server/areaData";
 import { areaList, arabicAreaPage, getAreaPages } from "../server/areaPages";
+import { getBuildingPages } from "../server/buildingPages";
 import { slugFor } from "../server/slug";
 import { ask } from "../server/ask";
 import { AreaContent, type AreaData } from "../web/src/AreaApp";
@@ -97,6 +98,30 @@ describe("the page itself", () => {
   it("leaves no English on an Arabic page or list", async () => {
     setLanguage("ar");
     for (const slug of ["jvc", "dubai-hills", null]) expect(latin(renderToStaticMarkup(<AreaContent data={await areaData(slug, "ar") as AreaData} />)), String(slug)).toEqual([]);
+  });
+
+  it("links every building page from its area's page, hidden or not", async () => {
+    const buildings = (await getBuildingPages()).filter((building) => building.areaPage);
+    expect(buildings.length).toBeGreaterThan(5);
+    for (const page of await getAreaPages()) {
+      const linked = [...page.projects.flatMap((project) => project.page ?? []), ...(await moreBuildingsIn(page, "en")).map((building) => building.slug)];
+      for (const building of buildings.filter((item) => item.areaPage!.slug === page.slug)) expect(linked, page.slug).toContain(building.slug);
+    }
+    setLanguage("ar");
+    const { slug, areaPage } = buildings[0]!;
+    expect(renderToStaticMarkup(<AreaContent data={await areaData(areaPage!.slug, "ar") as unknown as AreaData} />)).toContain(`href="/ar/buildings/${slug}"`);
+  });
+
+  it("names a building once, in the projects or in the list below them, and folds a long list", async () => {
+    const [building] = (await getBuildingPages()).filter((item) => item.areaPage);
+    const data = await areaData(building!.areaPage!.slug, "en") as unknown as Extract<AreaData, { page: unknown }>;
+    const projects = data.page.projects.map((project) => project.page);
+    expect(data.moreBuildings.filter((item) => projects.includes(item.slug))).toEqual([]);
+    const draw = (count: number) => renderToStaticMarkup(<AreaContent data={{ ...data, moreBuildings: Array.from({ length: count }, (_, i) => ({ slug: `tower-${i}`, name: `Tower ${i}` })) }} />);
+    expect(draw(12)).not.toContain("Show all 12");
+    expect(draw(15)).toContain("Show all 15");
+    expect(draw(15).match(/<li hidden=""><a href="\/buildings\/tower-/g)).toHaveLength(3);
+    expect(draw(0)).not.toContain("buildings-heading");
   });
 
   it("writes a finished file with its own title, address and figures", async () => {

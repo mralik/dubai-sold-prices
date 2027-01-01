@@ -298,6 +298,24 @@ function Projects({ page }: { page: AreaPage }) {
   );
 }
 
+/** Shown before "Show all". The rest are in the page but hidden, so search engines still find their links. */
+const FIRST_BUILDINGS = 12;
+
+function MoreBuildings({ buildings, listed }: { buildings: { slug: string; name: string }[]; /** True when the projects above are buildings too. */ listed: boolean }) {
+  const [all, setAll] = useState(false);
+  if (buildings.length === 0) return null;
+  return (
+    <section aria-labelledby="buildings-heading">
+      <h2 id="buildings-heading" className="section-title">{listed ? t("More buildings") : t("Buildings")}</h2>
+      <p className="mt-1 text-sm text-ink-400">{t("Buildings and projects with at least 30 sales in this period.")}</p>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {buildings.map(({ slug, name }, i) => <li key={slug} hidden={!all && i >= FIRST_BUILDINGS}><a href={buildingPath(slug, getLanguage())} className={chip}><bdi>{name}</bdi></a></li>)}
+      </ul>
+      {buildings.length > FIRST_BUILDINGS && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="focus-ring mt-2 rounded py-2 text-sm font-semibold text-gulf-300 hover:text-gulf-400">{all ? t("Show fewer") : t("Show all {count}", { count: buildings.length })}</button>}
+    </section>
+  );
+}
+
 /** "1,234 sales from December 2025 to November 2026, 40% of them off-plan." */
 export function salesSummary(page: Pick<AreaPage, "sales" | "offPlan" | "ready" | "period">): string {
   const dates = { sales: salesCount(page.sales), from: monthLong(page.period.from), to: monthLong(page.period.to) };
@@ -306,7 +324,7 @@ export function salesSummary(page: Pick<AreaPage, "sales" | "offPlan" | "ready" 
       : t("{sales} from {from} to {to}, {percent}% of them off-plan.", { ...dates, percent: Math.min(99, Math.max(1, Math.round((page.offPlan / page.sales) * 100))) });
 }
 
-export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing, mortgages = null, homes = null, commercial = [], meta }: { page: AreaPage; spot?: AreaSpot | null; mortgages?: MortgageFigures | null; homes?: AreaHomesFigures | null; /** The pages of offices and shops here. */ commercial?: KindSlug[]; onTheWay: OnTheWayFigures | null; wait: number | null; rentBuy: string | null; standing: HomeStanding[]; meta: PageMeta | null }) {
+export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing, mortgages = null, homes = null, commercial = [], moreBuildings = [], meta }: { page: AreaPage; spot?: AreaSpot | null; mortgages?: MortgageFigures | null; homes?: AreaHomesFigures | null; /** The pages of offices and shops here. */ commercial?: KindSlug[]; /** The buildings with a page here that the list of projects leaves out. */ moreBuildings?: { slug: string; name: string }[]; onTheWay: OnTheWayFigures | null; wait: number | null; rentBuy: string | null; standing: HomeStanding[]; meta: PageMeta | null }) {
   const language = getLanguage();
   const places = [...(page.parent ? [page.parent] : []), ...page.inside];
   const priceQuestion = page.questions.find((question) => /fair for a|سعر عادل/.test(question));
@@ -343,6 +361,7 @@ export function AreaView({ page, spot = null, onTheWay, wait, rentBuy, standing,
       {homes && <AreaHomesCard homes={homes} selling={onTheWay?.projects ?? null} />}
       {onTheWay && <OnTheWayCard figures={onTheWay} wait={wait} />}
       <Projects page={page} />
+      <MoreBuildings key={`buildings-${page.slug}`} buildings={moreBuildings} listed={page.projects.some((project) => project.page)} />
       {commercial.map((kind) => <ToolLink key={kind} icon={kind === "offices" ? BriefcaseBusiness : Store} href={commercialPath(`${kind}/${page.slug}`, language)}>{kind === "offices" ? t("Office prices in {place}", { place: page.name }) : t("Shop prices in {place}", { place: page.name })}</ToolLink>)}
       {page.questions.length > 0 && (
         <section aria-labelledby="ask-heading">
