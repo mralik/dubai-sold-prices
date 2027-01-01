@@ -4,7 +4,7 @@ import { KIND_SLUGS, type CommercialKind } from "../../../server/commercial";
 import type { AreaName, SalesFile, SalesPlace } from "../../../server/saleRows";
 import type { PageMeta } from "../api";
 import { commercialPath } from "../areaRoute";
-import { commercialHash, commercialSalesPath, oneOf, opensAtAreas, readCommercialChoice, readKind } from "../commercial";
+import { commercialHash, commercialSalesPath, oneOf, readCommercialChoice, readKind } from "../commercial";
 import { parseBudget } from "../findArea";
 import { monthLong, monthMedium, num, salesCount } from "../format";
 import { getLanguage, isArabic, t } from "../language";
@@ -24,8 +24,6 @@ const ALL = "all";
 export function CommercialSalesView({ places, elsewhere = [], meta, start, initialFile = null }: { places: Record<CommercialKind, SalesPlace[]>; /** Areas with homes, but no offices or shops. */ elsewhere?: AreaName[]; meta: PageMeta | null; /** For tests. */ start?: Partial<SalesChoice> & { kind?: CommercialKind }; initialFile?: SalesFile | null }) {
   const hash = () => (typeof window === "undefined" ? "" : window.location.hash);
   const [kind, setKind] = useState<CommercialKind>(() => start?.kind ?? readKind(hash()));
-  /** From the budget box: straight to the results, once they are there. */
-  const [toAreas, setToAreas] = useState(() => opensAtAreas(hash()));
   const [choice, setChoice] = useState<SalesChoice>(() => { const { kind: _kind, ...rest } = start ?? {}; return { ...readCommercialChoice(hash()), ...rest }; });
   const [loaded, setLoaded] = useState<{ name: string; file: SalesFile } | null>(initialFile && { name: `${KIND_SLUGS[start?.kind ?? "office"]}-${initialFile.slug}`, file: initialFile });
   const [failed, setFailed] = useState(false);
@@ -76,7 +74,6 @@ export function CommercialSalesView({ places, elsewhere = [], meta, start, initi
   const tidy = () => setChoice(inOrder);
   const reset = () => { setChoice(NO_CHOICE); setResets((count) => count + 1); };
   const toResults = () => results.current?.scrollIntoView({ block: "start" });
-  useEffect(() => { if (toAreas && file) { toResults(); results.current?.focus({ preventScroll: true }); setToAreas(false); } }, [toAreas, file]);
   const toPage = (next: number) => { setChoice({ ...wish, page: next }); toResults(); results.current?.focus({ preventScroll: true }); };
   const everyBuilding = { id: "", name: t("All buildings and projects"), within: null };
   const pickable = [everyBuilding, ...buildings.map((item) => ({ id: item.slug, name: isArabic() ? item.arabicName : item.name, within: salesCount(item.sales) }))];

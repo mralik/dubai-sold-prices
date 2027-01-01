@@ -9,6 +9,8 @@ import { readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import "../server/db";
 import { getCommercial } from "../server/commercialData";
+import { KIND_SLUGS } from "../server/commercial";
+import { findCommercial, readCommercialWish } from "../web/src/findCommercial";
 import { salesByArea } from "../web/src/sales";
 import { rows, sqlString as s, withDuckDb } from "./duckdb";
 import { newestExportGlob } from "./rawFiles";
@@ -47,6 +49,15 @@ const SQL = `
     FROM low LEFT JOIN blocks ON blocks.period = low.period AND blocks.area = low.area AND blocks.building = low.building AND blocks.status = low.status AND blocks.rounded = round(low.psf)
     WHERE low.period = 'recent' OR low.month < ${s(period.from)}
   )`;
+
+/** Choices on the page that finds areas, and the same in SQL. */
+const FINDS: [string, string][] = [
+  ["budget=1100000&status=ready", "round(price) <= 1100000"],
+  ["budget=2000000&size-from=1000&status=ready", "round(price) <= 2000000 AND round(size, 2) >= 1000"],
+  ["min=1000000&budget=5000000&size-to=1500&status=any", "round(price) BETWEEN 1000000 AND 5000000 AND round(size, 2) <= 1500"],
+  ["status=any", "true"],
+];
+const FOUND_FIGURES = "count(*) FILTER ({fits})::DOUBLE AS n, count(*)::DOUBLE AS every, median(round(price)) FILTER ({fits}) AS price, median(psf) FILTER ({fits}) AS psf, median(round(size, 2)) FILTER ({fits}) AS size, quantile_cont(round(price), 0.25) FILTER ({fits}) AS low, quantile_cont(round(price), 0.75) FILTER ({fits}) AS high".replaceAll("FILTER (", "FILTER (WHERE ");
 
 await withDuckDb(async (db) => {
   await db.run(`CREATE TEMP TABLE judged AS ${SQL} SELECT * FROM judged`);
@@ -90,6 +101,20 @@ await withDuckDb(async (db) => {
     const inAreas = new Set(byArea.flatMap((row) => (row.place ? files[kind].get(row.place.id)!.sales.filter((sale) => sale[10] === 0).map((sale) => sale[0]) : [])));
     same(`${kind}s by area, all sales`, counted.filter((sale) => !inAreas.has(sale[0])).length, byArea.filter((row) => !row.place).reduce((sum, row) => sum + row.count, 0));
     for (const row of byArea) if (row.place) same(`${kind}s by area, ${row.place.name}`, row.count, files[kind].get(row.place.id)!.sales.filter((sale) => sale[10] === 0).length);
+    // The page that finds areas for a budget: the same choices, asked of the raw file.
+    for (const [choices, where] of FINDS) for (const group of findCommercial(all, places[kind], readCommercialWish(`#kind=${KIND_SLUGS[kind]}&${choices}`))) {
+      const status = group.offPlan ? "offPlan" : "ready", name = `Finding ${kind}s, ${choices}, ${status}`;
+      const asked = `${recent} AND kind = ${s(kind)} AND status = ${s(status)}`, fits = where;
+      const [total] = await rows(db, `SELECT count(*)::DOUBLE AS n ${asked} AND ${fits}`);
+      same(`${name}, sales`, group.sales, Number(total!.n));
+      const found = await rows(db, `SELECT 'area:' || area AS key, * EXCLUDE (area) FROM (SELECT area, ${FOUND_FIGURES} ${asked} GROUP BY 1)
+        UNION ALL SELECT 'community:JLT', ${FOUND_FIGURES} ${asked} AND master = 'DMCC Master Community'`.replaceAll("{fits}", fits));
+      for (const page of pages[kind].filter(({ key }) => key.startsWith("area:") || key === "community:JLT")) {
+        const ours = [...group.areas, ...group.few].find((area) => area.place?.id === page.slug), raw = found.find((row) => row.key === page.key);
+        const n = Number(raw?.n ?? 0), figure = (field: string) => (n >= 10 ? Math.round(Number(raw![field])) : null);
+        same(`${name}, ${page.name}`, ours ? [ours.count, ours.total, ...[ours.figures.price, ours.figures.perSqft, ours.figures.size].map((value) => value && Math.round(value)), ...(ours.half ?? [null, null])] : [0], n ? [n, Number(raw!.every), figure("price"), figure("psf"), figure("size"), figure("low"), figure("high")] : [0]);
+      }
+    }
   }
 });
 

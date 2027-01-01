@@ -7,7 +7,7 @@ import { expect, test } from "./visitor";
 const real = process.env.BROWSER_DATA === "dld";
 const BUILDING = real ? "shoreline-apartments" : "jumeirah-sample-tower-5-jvc";
 const PATHS = ["/", "/answer?q=1-bed+apartments+in+JVC", "/answer?q=Is+AED+1.2M+fair+for+a+1-bed+apartment+in+JVC%3F", "/areas", "/areas/jvc", "/areas/map", "/buildings", `/buildings/${BUILDING}`,
-  "/market", "/market/price-changes", "/sales", "/commercial", "/commercial/offices", "/commercial/shops", "/commercial/offices/business-bay", "/commercial/sales", "/compare", "/compare/buildings", "/find", "/rent-or-buy", "/about-data", "/privacy", "/terms", "/saved",
+  "/market", "/market/price-changes", "/sales", "/commercial", "/commercial/offices", "/commercial/shops", "/commercial/offices/business-bay", "/commercial/sales", "/compare", "/compare/buildings", "/find", "/find#kind=offices&budget=2000000&status=any", "/rent-or-buy", "/about-data", "/privacy", "/terms", "/saved",
   // Only the real records have reports (playwright.config.ts adds the test ones), a page without bedroom counts, and a row for all villas.
   ...(real ? ["/market/price-changes#home=apartment-2&status=off-plan", "/market/price-changes#period=6", "/market#by=compare&show=value", "/market#homes=villas&by=year&show=value", "/reports", "/reports/november-2026", "/reports/december-2025", "/areas/the-villa", "/areas/damac-hills", "/compare#areas=the-villa,arabian-ranches&home=villa-any"] : [])];
 
@@ -51,17 +51,12 @@ for (const language of ["", "/ar"]) test(`${language}/commercial finds areas for
   await budget.fill("2.5m");
   await form.locator("input").nth(1).fill("500");
   await form.locator("input").nth(1).press("Enter");
-  await expect(page).toHaveURL(/\/commercial\/sales#status=ready&price-to=2500000&size-from=500$/);
-  const areas = page.locator("[aria-labelledby=by-area-heading]"), row = areas.locator("li button").first();
-  await expect(areas).toBeInViewport();
-  const count = /[\d,]+(?= )/.exec(await row.locator("span", { hasText: "·" }).last().innerText())![0];
-  await row.click();
-  await expect(page).toHaveURL(/#area=[a-z0-9-]+&status=ready&price-to=2500000&size-from=500$/);
-  await expect(page.locator("#sales-heading [role=status]")).toContainText(count);
-  await expect(areas).toHaveCount(0);
+  await expect(page).toHaveURL(/\/find#kind=offices&budget=2500000&size-from=500&status=ready$/);
+  await expect(page.locator("#matches-heading")).toBeInViewport();
+  await expect(form).toHaveCount(0);
 });
 
-for (const path of ["/commercial", "/commercial/sales#price-to=2000000", "/sales#price-to=2000000"]) for (const language of ["", "/ar"]) test(`the boxes of ${language}${path} have room on the smallest phones`, async ({ page }) => {
+for (const path of ["/commercial", "/commercial/sales#price-to=2000000", "/sales#price-to=2000000", "/find#kind=shops"]) for (const language of ["", "/ar"]) test(`the boxes of ${language}${path} have room on the smallest phones`, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(`${language}${path}`);
   const boxes = page.locator("main label").filter({ has: page.locator("input[inputmode=decimal], select") });

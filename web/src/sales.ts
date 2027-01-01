@@ -120,7 +120,7 @@ export const summarise = (sales: SaleRow[]): SalesSummary[] => [false, true].fla
   return [{ offPlan, count: group.length, price: usual(8), perSqft: usual(9), size: usual(7) }];
 });
 
-export interface AreaOfSales { /** Null when no place to choose has these sales. */ place: SalesPlace | null; name: SalesFile["areas"][number]; count: number; sides: SalesSummary[] }
+export interface AreaOfSales { /** Null when no place to choose has these sales. */ place: SalesPlace | null; name: SalesFile["areas"][number]; count: number; sides: SalesSummary[]; sales: SaleRow[] }
 
 /** The same figures for each area, most sales first. Only for a file whose areas know their places. */
 export function salesByArea(file: SalesFile, sales: SaleRow[], places: SalesPlace[]): AreaOfSales[] {
@@ -135,7 +135,7 @@ export function salesByArea(file: SalesFile, sales: SaleRow[], places: SalesPlac
       else groups.set(key, { place, name, sales: [row] });
     }
   }
-  return [...groups.values()].map(({ place, name, sales: own }) => ({ place, name, count: own.length, sides: summarise(own) }))
+  return [...groups.values()].map(({ place, name, sales: own }) => ({ place, name, count: own.length, sides: summarise(own), sales: own }))
     .sort((a, b) => b.count - a.count || (a.place?.name ?? a.name.name).localeCompare(b.place?.name ?? b.name.name));
 }
 

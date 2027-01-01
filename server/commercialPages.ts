@@ -342,7 +342,10 @@ export function buildCommercial(file: CommercialFile, homePages: HomePages = new
 
     result.places[kind] = places.map((item) => ({ id: item.link.slug, name: item.link.name, arabicName: item.link.arabicName, within: item.fullName, sales: item.own.length, page: withPage.includes(item) }));
     for (const { link, place } of places) result.files[kind].set(link.slug, salesFileOf(link.slug, place.sales, file.from, names, slugs));
-    result.files[kind].set(ALL_AREAS, salesFileOf(ALL_AREAS, recent, file.from, names, slugs, placesFor(recent, places.map(({ link, place }) => ({ id: link.slug, ...place })))));
+    result.files[kind].set(ALL_AREAS, {
+      ...salesFileOf(ALL_AREAS, recent, file.from, names, slugs, placesFor(recent, places.map(({ link, place }) => ({ id: link.slug, ...place })))),
+      places: result.places[kind].map((place) => ({ ...place, arabicWithin: alsoInArabic({ name: place.arabicName, fullName: place.within, subtitle: null }).fullName })),
+    });
   }
   for (const kind of COMMERCIAL_KINDS) for (const page of result.pages[kind]) page.other = result.pages[kind === "office" ? "shop" : "office"].find((other) => other.key === page.key)?.slug ?? null;
   return result;

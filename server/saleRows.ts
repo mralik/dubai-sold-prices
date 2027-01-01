@@ -17,6 +17,8 @@ export interface SalesFile {
   areas: { name: string; arabicName: string; places?: string[] }[];
   /** `slug` is the name in this page's address, `page` the building's own page. */
   projects: { slug: string; name: string; arabicName: string; page?: string }[];
+  /** Only in the file of every office or shop: what the places are called, so a page can name them without a list of its own. */
+  places?: (SalesPlace & { arabicName: string })[];
   /** Newest first. */
   sales: SaleRow[];
 }

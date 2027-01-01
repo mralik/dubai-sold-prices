@@ -63,7 +63,7 @@ export const compareBuildingsMeta = (): { title: string; description: string } =
 
 export const findMeta = (): { title: string; description: string } => ({
   title: `${t("Find a Dubai area for your budget")} · ${t("Sold in Dubai")}`,
-  description: t("Choose whether to buy, rent out or rent, a home and a budget, and see which Dubai areas match past deals and why, from official records."),
+  description: t("See which Dubai areas fit your budget to buy, rent out or rent a home, or to buy an office or a shop, from official records of past deals."),
 });
 
 export const marketMeta = (): { title: string; description: string } => ({

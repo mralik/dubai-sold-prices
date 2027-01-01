@@ -11,7 +11,7 @@ import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import type { PageMeta } from "../web/src/api";
 import { metaFor } from "../web/src/areaMeta";
 import { commercialPath, readAreaRoute } from "../web/src/areaRoute";
-import { commercialHash, commercialSalesPath, opensAtAreas, readCommercialChoice, readKind, withAreas } from "../web/src/commercial";
+import { commercialSalesPath, readCommercialChoice, readKind } from "../web/src/commercial";
 import { sortAreas } from "../web/src/components/CommercialViews";
 import { matchSales, NO_CHOICE, salesByArea } from "../web/src/sales";
 import { placesFor } from "../server/commercialPages";
@@ -188,15 +188,6 @@ describe("matching sales by area", () => {
     expect(words([row("1", 0), row("2", 1), row("3", 2)])).toContain("Some communities overlap official areas");
     setLanguage("ar");
     expect(words([row("1", 0), row("3", 2)])).toContain("تتداخل بعض المجمعات");
-  });
-
-  it("open from the budget box, and the page's own address stays the same", () => {
-    const address = withAreas(commercialSalesPath("en", "shop", { status: "ready", priceTo: 2_000_000 }));
-    expect(address).toBe("/commercial/sales#kind=shops&status=ready&price-to=2000000&show=areas");
-    expect(opensAtAreas(address.slice(address.indexOf("#")))).toBe(true);
-    expect(opensAtAreas("#status=ready")).toBe(false);
-    expect(opensAtAreas(withAreas(""))).toBe(true);
-    expect(commercialHash("shop", readCommercialChoice(address.slice(address.indexOf("#"))))).toBe("#kind=shops&status=ready&price-to=2000000");
   });
 });
 

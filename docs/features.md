@@ -172,7 +172,7 @@ Each area and community with at least 10 sales of one kind of home has a page, a
 
 ## Finding areas
 
-`/find` (`/ar/find` in Arabic) sorts areas for a goal, a kind of home and a budget. The page holds every area's figures, so choices need no request to the server, read no database rows and never leave the browser.
+`/find` (`/ar/find` in Arabic) sorts areas for a goal, a kind of home and a budget, or for an [office or a shop](#finding-areas-for-an-office-or-a-shop). For homes, the page holds every area's figures, so choices need no request to the server, read no database rows and never leave the browser.
 
 - **An area fits** when its median price or rent for that home is within the budget, from at least 20 deals in the last 12 months. Buying to rent out also needs a yield.
 - **Ready or off-plan**, for both kinds of buying. An off-plan home earns nothing until handover, so its yield divides today's rents for finished homes in the area by the off-plan price, with the same safeguards as any other yield. The card shows the ready price and yield beside it.
@@ -267,11 +267,22 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 - **Same sales as the answers.** "View all matching sales" under an answer opens exactly the sales behind it, and tests compare the counts. Comparisons, rents and yearly history have no such link, and neither do buildings whose sales the records list only under a larger project.
 - **No database reads.** The build writes one file for each area (`dist/records/`, from `server/salesRecords.ts`), and the browser filters it. The largest has about 15,700 sales and is under 200 KB compressed.
 
+### Finding areas for an office or a shop
+
+A switch under the heading opens the same page for offices or shops (`/find#kind=offices&budget=1100000&status=ready`). It finds past purchases only: there are no rents or yields for them.
+
+- **One set of rules.** It reads the file behind `/commercial/sales` and uses the same filters, medians and areas (`web/src/sales.ts`), so an area always has the same sales as the list it opens. `web/src/findCommercial.ts` only groups and sorts them. The file (under 100 KB compressed) loads when someone chooses offices or shops.
+- **An area is listed** when any of its sales match. Prices need 10 matching sales. Areas with fewer come last, with only the count and a link.
+- **The prices are those of the matching sales,** so they follow the budget. The card also says how many of the area's ready, or off-plan, sales match.
+- **Orders:** most matching sales, lowest median price, lowest median price per sq ft, or largest median size. With ready and off-plan together, each has its own list in that order.
+- **Switching** takes the prices to buy and ready or off-plan along, and sizes between offices and shops. A yearly rent never becomes a price, and each kind is otherwise as the visitor left it.
+- **The budget box** on `/commercial` opens this page with its choices filled in.
+
 ## Offices and shops
 
 What offices and shops sold for, on pages of their own (`/commercial`). They never mix with homes: they have their own import, rules and files.
 
-- **The first page** has both side by side, and says what isn't shown and why. A budget box opens the list of sales at the areas that match.
+- **The first page** has both side by side, and says what isn't shown and why. A budget box opens [the page that finds areas](#finding-areas-for-an-office-or-a-shop).
 - **`/commercial/offices` and `/commercial/shops`** list every area with at least 10 sales by its median price per sq ft, ready and off-plan apart, with prices by size, by year and by month. The areas can be searched, and sorted by sales or by price.
 - **An area's page** (`/commercial/offices/business-bay`) adds every building or project, most sales first, and the latest sales. It needs at least 20 sales in 3 projects. Smaller places open their list of sales instead.
 - **When one project makes up half or more of an area's sales,** the page says so first.

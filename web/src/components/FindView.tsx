@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Check, ChevronDown, ChevronRight, History, TriangleAlert } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { FitBuilding } from "../../../server/buildingFitRows";
 import type { FindPlace, FindPrices } from "../../../server/findArea";
 import type { OffPlanHistory } from "../../../server/offPlanHistory";
@@ -7,16 +7,20 @@ import type { PageMeta } from "../api";
 import { areaPath, comparePath, findPath } from "../areaRoute";
 import { budgetPrice } from "../budget";
 import { ANY_VILLA, findFew, findMatches, hasMinimum, loadFindPrices, lowestBudget, ordersFor, parseBudget, sideFor, startingMost, usualBudget, usualYield, yieldFor, type Goal, type Match, type Order, type Status, type Wish } from "../findArea";
+import { findingHash, readFinding, type Finding } from "../findCommercial";
 import { areasWithBuildings, loadBuildingFits } from "../findBuildings";
 import { aed, contractsCount, dirhams, keepAmounts, monthLong, num, salesCount, signedPercent } from "../format";
 import { getLanguage, t } from "../language";
 import { BEDS, salesPath } from "../sales";
 import { AreaShell, CopyLink, TITLE_ROW, Crumbs } from "./AreaView";
 import { BuildingMatches } from "./BuildingMatches";
+import { ChoiceButtons } from "./ChoiceButtons";
 import { FewSales } from "./FewSales";
+import { FindCommercial } from "./FindCommercial";
 import { OffPlanCard } from "./OffPlanCard";
 import { FIELD } from "./PlacePicker";
 import { SavedLink, SaveIcon } from "./SaveButton";
+import { KindSwitch } from "./SalesSwitch";
 
 const FIRST_ROWS = 6;
 /** Below this many deals, the card says the figures could shift. */
@@ -99,22 +103,6 @@ export function explain({ place, home, side, share, within, range, includes }: M
   return { reasons, history, cautions };
 }
 
-function Buttons<T extends string>({ label, options, value, onChange }: { label: string; options: { key: T; label: string }[]; value: T; onChange: (key: T) => void }) {
-  return (
-    <div>
-      <p className="text-xs font-medium text-ink-400" aria-hidden>{label}</p>
-      <div role="group" aria-label={label} className="mt-1.5 flex flex-wrap gap-2">
-        {options.map((option) => (
-          <button key={option.key} type="button" aria-pressed={option.key === value} onClick={() => onChange(option.key)}
-            className={`focus-ring tap rounded-full border px-3.5 py-1.5 text-sm transition ${option.key === value ? "border-gulf-400/50 bg-gulf-400/15 font-semibold text-gulf-300" : "border-line/10 bg-line/[0.03] text-ink-300 hover:border-gulf-400/40 hover:text-gulf-300"}`}>
-            {option.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** A price in dirhams, with its error beside it. */
 function Amount({ id, label, value, placeholder, error, onChange, onBlur }: { id: string; label: string; value: string; placeholder?: string; error: string | null; onChange: (text: string) => void; onBlur: () => void }) {
   const english = getLanguage() === "en";
@@ -194,7 +182,48 @@ function NothingInRange({ places, prices, wish, few, onRemove, onStatus, onLive,
   );
 }
 
+/** Homes, offices or shops. The kind is in the address, so Back, a reload and a shared link open the same one. */
 export function FindView({ places, history, meta }: { places: FindPlace[]; history: OffPlanHistory | null; meta: PageMeta | null }) {
+  const language = getLanguage();
+  const [at, setAt] = useState(() => ({ finding: readFinding(typeof window === "undefined" ? "" : window.location.hash), times: 0 }));
+  /** What the part below shows, as an address. */
+  const [now, setNow] = useState({ query: "", ownBudget: false });
+  /** The same, without waiting for the page to draw again. */
+  const latest = useRef(now);
+  /** How each kind was left. */
+  const last = useRef<Partial<Record<Finding, string>>>({});
+  useEffect(() => {
+    // Reads the new address from the start, with the switch still in focus.
+    const read = () => setAt(({ times }) => ({ finding: readFinding(window.location.hash), times: times + 1 }));
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  const onAddress = useCallback((query: string, ownBudget: boolean) => {
+    // Keeps the choice when the visitor opens an area and comes back. It never reaches the server.
+    window.history.replaceState(null, "", query);
+    last.current[readFinding(query)] = query;
+    latest.current = { query, ownBudget };
+    setNow(latest.current);
+  }, []);
+  const href = (to: Finding) => findPath(language) + findingHash(to, { at: at.finding, ...latest.current }, last.current);
+
+  return (
+    <AreaShell path={(to) => findPath(to) + now.query} meta={meta}>
+      <Crumbs section="find" />
+      <div className={TITLE_ROW}>
+        <div className="min-w-0">
+          <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("Find areas that fit your budget")}</h1>
+          <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("Say what you want and what you can spend. See where past deals match, and why.")}{meta && ` ${t("Sales from {from} to {to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) })}`}</p>
+        </div>
+        <CopyLink query={now.query} />
+      </div>
+      <KindSwitch at={at.finding} href={href} />
+      {at.finding === "home" ? <FindHomes key={at.times} places={places} history={history} meta={meta} onAddress={onAddress} /> : <FindCommercial key={at.times} onAddress={onAddress} />}
+    </AreaShell>
+  );
+}
+
+function FindHomes({ places, history, meta, onAddress }: { places: FindPlace[]; history: OffPlanHistory | null; meta: PageMeta | null; onAddress: (query: string, ownBudget: boolean) => void }) {
   const language = getLanguage();
   const [start] = useState(() => readFindAddress(typeof window === "undefined" ? "" : window.location.hash, places));
   const [goal, setGoal] = useState(start.goal);
@@ -242,13 +271,7 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
   const lowest = matches.length || invalid || from !== null ? null : lowestBudget(places, wish);
   const shown = all ? matches : matches.slice(0, FIRST_ROWS);
   const query = `#${new URLSearchParams({ goal, home, ...(from === null || invalid ? {} : { min: String(from) }), ...(invalid ? {} : { budget: String(budget) }), sort: order, ...(status === "offPlan" ? { prices: "off-plan" } : {}), ...(ofBuildings ? { show: "buildings", ...(area ? { area } : {}) } : {}) })}`;
-  // Keeps the choice when the visitor opens an area and comes back. It never reaches the server.
-  useEffect(() => { window.history.replaceState(null, "", query); }, [query]);
-  useEffect(() => {
-    const reload = () => window.location.reload();
-    window.addEventListener("hashchange", reload);
-    return () => window.removeEventListener("hashchange", reload);
-  }, []);
+  useEffect(() => { onAddress(query, read !== null); }, [query, read !== null]);
 
   const load = () => { setFailed(false); loadBuildingFits().then(setBuildings, () => setFailed(true)); };
   useEffect(() => { if (ofBuildings && !buildings) load(); }, [ofBuildings, buildings]);
@@ -267,20 +290,11 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
   };
 
   return (
-    <AreaShell path={(to) => findPath(to) + query} meta={meta}>
-      <Crumbs section="find" />
-      <div className={TITLE_ROW}>
-        <div className="min-w-0">
-          <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("Find areas and buildings that fit you")}</h1>
-          <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("Say what you want and what you can spend. See where past deals match, and why.")}{meta && ` ${t("Sales from {from} to {to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) })}`}</p>
-        </div>
-        <CopyLink query={query} />
-      </div>
-
+    <>
       <section className="card space-y-5 px-5 py-5 sm:px-7" aria-label={t("Your choices")}>
-        <Buttons label={t("I want to")} options={GOALS.map((key) => ({ key, label: goalName(key) }))} value={goal} onChange={chooseGoal} />
+        <ChoiceButtons label={t("I want to")} options={GOALS.map((key) => ({ key, label: goalName(key) }))} value={goal} onChange={chooseGoal} />
         {goal !== "rent" && <div className="grid gap-4 sm:grid-cols-2">
-          <Buttons label={t("Show me")} options={[{ key: "areas", label: t("Areas") }, { key: "buildings", label: t("Buildings") }]} value={chosenShow} onChange={(next) => { setShow(next); setAll(false); }} />
+          <ChoiceButtons label={t("Show me")} options={[{ key: "areas", label: t("Areas") }, { key: "buildings", label: t("Buildings") }]} value={chosenShow} onChange={(next) => { setShow(next); setAll(false); }} />
           {ofBuildings && <div>
             <label htmlFor="find-area" className="block text-xs font-medium text-ink-400">{t("Area")}</label>
             <div className="relative mt-1">
@@ -311,7 +325,7 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
         {home === ANY_VILLA && <p className="max-w-2xl text-xs leading-relaxed text-ink-400">{t("This puts every villa together, small and large, including the many with no bedroom count in the records. Prices differ a lot, so look at the sales behind a figure. There's no rent or yield, because those need homes with the same bedrooms.")}</p>}
         {ofBuildings && goal === "let" && <p className="max-w-2xl text-xs leading-relaxed text-ink-400">{t("Only ready homes, in buildings with enough sales and new rent contracts to work out a yield.")}</p>}
         {goal !== "rent" && !(ofBuildings && goal === "let") && <div>
-          <Buttons label={t("Ready or off-plan")} options={[{ key: "ready", label: t("Ready") }, { key: "offPlan", label: t("Off-plan") }]} value={status} onChange={(next) => { setStatus(next); setAll(false); }} />
+          <ChoiceButtons label={t("Ready or off-plan")} options={[{ key: "ready", label: t("Ready") }, { key: "offPlan", label: t("Off-plan") }]} value={status} onChange={(next) => { setStatus(next); setAll(false); }} />
           {goal === "let" && status === "offPlan" && <p className="mt-2 max-w-2xl text-xs leading-relaxed text-ink-400">{t("An off-plan home earns no rent until it's handed over. This yield compares today's rents for finished homes in the area with the off-plan price. Rents may differ by handover, and a new home may rent for more or less.")}</p>}
           {status === "offPlan" && history && (
             // Not a "#" link: the choices are kept there.
@@ -319,7 +333,7 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
           )}
         </div>}
         <div>
-          <Buttons label={t("What matters most")} options={orders.map((key) => ({ key, label: orderName(key, goal) }))} value={order} onChange={setOrder} />
+          <ChoiceButtons label={t("What matters most")} options={orders.map((key) => ({ key, label: orderName(key, goal) }))} value={order} onChange={setOrder} />
           <p className="mt-2 text-xs text-ink-500">{ofBuildings ? buildingHint(order) : orderHint(order, goal)}</p>
         </div>
       </section>
@@ -361,6 +375,6 @@ export function FindView({ places, history, meta }: { places: FindPlace[]; histo
         <p>{t("Yields are before service charges, empty months, fees and tax. Past price changes don't tell you what happens next, so they never affect the order.")}</p>
         <p>{ofBuildings ? t("This sorts official records. It isn't advice to buy. The records don't show building quality, schools, transport or views, and only some buildings have an approved service charge listed, so check those before you decide.") : t("This sorts official records. It isn't advice to buy or rent. The records don't show building quality, service charges, schools, transport or views, so check those before you decide.")}</p>
       </section>
-    </AreaShell>
+    </>
   );
 }
