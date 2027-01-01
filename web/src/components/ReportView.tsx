@@ -17,6 +17,7 @@ import { RentCheckCard } from "./RentCheckCard";
 import { ShareCardButton } from "./ShareCardButton";
 import { TrendChart } from "./TrendChart";
 import { LOW_SAMPLE_WARNING, VERY_LOW_SAMPLE_WARNING } from "../../../server/thresholds";
+import { SIZE_STEP } from "../../../server/sizeBand";
 
 const CALCULATED = {
   sales: "Figures use medians calculated from the registered sales matching these filters.",
@@ -179,7 +180,7 @@ export default function ReportView({ result, agent, link, onClose }: Props) {
 
         {summary && <section className="mt-7">
           <h2 className="text-lg font-bold">{t("Comparable sales")}</h2>
-          <p className="mt-1 text-sm text-slate-500">{result.budget ? (result.budget.from === null ? t("The ten most recent sales within the budget.") : t("The ten most recent sales in this price range.")) : closestFirst(result) ? t("Up to ten matching sales, closest in size first.") : t("The ten most recent matching records available to this report.")}{result.unusual ? ` ${result.unusual.count === 1 ? t("1 matching sale registered at an unusually low price isn't counted in this report.") : t("{count} matching sales registered at an unusually low price aren't counted in this report.", { count: num(result.unusual.count) })}` : ""}</p>
+          <p className="mt-1 text-sm text-slate-500">{result.budget ? (result.budget.from === null ? t("The ten most recent sales within the budget.") : t("The ten most recent sales in this price range.")) : closestFirst(result) ? t("Up to ten matching sales. Sizes within {step}% of {size} come first, then within {next}%, and so on, with the newest first in each group.", { step: SIZE_STEP * 100, next: SIZE_STEP * 200, size: t("{size} sq ft", { size: num(result.priceCheck!.sizeSqft!) }) }) : t("The ten most recent matching records available to this report.")}{result.unusual ? ` ${result.unusual.count === 1 ? t("1 matching sale registered at an unusually low price isn't counted in this report.") : t("{count} matching sales registered at an unusually low price aren't counted in this report.", { count: num(result.unusual.count) })}` : ""}</p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[680px] text-start text-xs">
               <thead className="border-y border-slate-200 bg-slate-50 text-slate-500">

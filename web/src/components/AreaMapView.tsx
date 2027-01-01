@@ -6,7 +6,7 @@ import type { PageMeta } from "../api";
 import { areaPath, mapPath, priceChangesPath } from "../areaRoute";
 import { dirhams, monthLong, num, perSqft, salesCount, signedPercent } from "../format";
 import { chartText, getLanguage, t } from "../language";
-import { bandOf, fitLabels, limitsFor, radiusFor, spread, type MapMetric } from "../mapLayout";
+import { bandOf, fitLabels, limitsFor, radiusFor, salesBehind, spread, type MapMetric } from "../mapLayout";
 import { AreaShell, Crumbs } from "./AreaView";
 
 const METRICS: { key: MapMetric; label: () => string }[] = [{ key: "readyPsf", label: () => t("Ready price per sq ft") }, { key: "offPlanPsf", label: () => t("Off-plan price per sq ft") }, { key: "rent", label: () => t("Rent") }, { key: "yield", label: () => t("Yield") }, { key: "change", label: () => t("Price change") }];
@@ -63,6 +63,9 @@ function Choice({ label, options, value, onChange }: { label: string; options: {
   );
 }
 
+const salesBehindText = (count: number, metric: MapMetric): string =>
+  metric === "readyPsf" || metric === "yield" ? t("Ready sales: {count}", { count: num(count) }) : metric === "offPlanPsf" ? t("Off-plan sales: {count}", { count: num(count) }) : salesCount(count);
+
 function Legend({ limits, metric, home }: { limits: number[]; metric: MapMetric; home: string }) {
   const title = metric === "readyPsf" ? t("Ready, AED per sq ft, {home}", { home }) : metric === "offPlanPsf" ? t("Off-plan, AED per sq ft, {home}", { home }) : metric === "rent" ? t("AED a year, {home}", { home }) : metric === "change" ? t("Price change in a year, {home}", { home }) : t("Gross yield, {home}", { home });
   const range = (text: string) => <bdi dir="ltr">{text}</bdi>;
@@ -78,7 +81,7 @@ function Legend({ limits, metric, home }: { limits: number[]; metric: MapMetric;
         {rows.map(([band, text]) => <li key={band} className="flex items-center gap-2"><span className="size-3 shrink-0 rounded-full" style={{ background: colour(band, metric) }} aria-hidden />{text}</li>)}
         <li className="flex items-center gap-2"><span className="size-3 shrink-0 rounded-full border border-dashed border-ink-500" aria-hidden />{t("Too few to show")}</li>
       </ul>
-      <p className="mt-2 text-xs leading-relaxed text-ink-500">{t("A larger circle means more sales of this home.")}</p>
+      <p className="mt-2 text-xs leading-relaxed text-ink-500">{metric === "readyPsf" || metric === "yield" ? t("A larger circle means more ready sales of this home.") : metric === "offPlanPsf" ? t("A larger circle means more off-plan sales of this home.") : t("A larger circle means more sales of this home.")}</p>
     </div>
   );
 }
@@ -90,7 +93,7 @@ function Details({ place, home, metric, changes }: { place: MapPlace | null; hom
     <div>
       <h2 className="text-lg font-bold text-ink-100">{place.name}</h2>
       {place.subtitle && <p className="text-xs text-ink-500 first-letter:uppercase">{place.subtitle}</p>}
-      <p className="mt-1 text-xs text-ink-400 first-letter:uppercase">{home.label}{figures && <> · {salesCount(figures.sales)}</>}</p>
+      <p className="mt-1 text-xs text-ink-400 first-letter:uppercase">{home.label}{figures && <> · {salesBehindText(salesBehind(figures, metric), metric)}</>}</p>
       {figures ? (
         <dl className="mt-3 space-y-1.5 text-sm">
           {([["readyPsf", t("Ready price per sq ft")], ["offPlanPsf", t("Off-plan price per sq ft")], ["rent", t("New rent a year")], ["yield", t("Gross yield")], ...(changes ? [["change", t("Price change in a year")] as const] : [])] as const).map(([key, label]) => (
@@ -137,7 +140,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
   const home = map.homes.find((item) => item.key === homeKey) ?? { key: "", label: "" };
   const valueOf = (figures: MapFigures | undefined) => figures?.[metric] ?? null;
   // Circles and the list count the sales behind the figure shown.
-  const salesOf = (home: MapFigures | undefined) => (metric === "readyPsf" ? home?.readySales : metric === "offPlanPsf" ? home?.offPlanSales : home?.sales) ?? 0;
+  const salesOf = (home: MapFigures | undefined) => salesBehind(home, metric);
   const shown = map.places.flatMap((place) => { const value = valueOf(place.homes[homeKey]); return value === null ? [] : [{ place, value, sales: salesOf(place.homes[homeKey]) }]; }).sort((a, b) => b.value - a.value || b.sales - a.sales);
   const sameAs = (place: MapPlace) => place.homes[homeKey]?.sameAs?.[metric];
   // Every place keeps its circle, but the same records are ranked once.
@@ -300,10 +303,10 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
         <ol className="mt-3 divide-y divide-line/[0.06]">
           {rows.map(({ place, value, sales }, i) => (
             <li key={place.slug}>
-              <a href={areaPath(place.slug, language)} onMouseEnter={() => setActive(place.slug)} className="focus-ring grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-baseline gap-x-3 rounded-lg py-2.5 text-sm hover:bg-line/[0.03] sm:grid-cols-[1.75rem_minmax(0,1fr)_7rem_auto]">
+              <a href={areaPath(place.slug, language)} onMouseEnter={() => setActive(place.slug)} className="focus-ring grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-baseline gap-x-3 rounded-lg py-2.5 text-sm hover:bg-line/[0.03] sm:grid-cols-[1.75rem_minmax(0,1fr)_10rem_auto]">
                 <span className="text-xs text-ink-500 tabular-nums">{i + 1}</span>
                 <span className="truncate font-medium text-ink-100">{place.name}</span>
-                <span className="hidden text-ink-400 tabular-nums sm:block">{salesCount(sales)}</span>
+                <span className="hidden text-ink-400 tabular-nums sm:block">{salesBehindText(sales, metric)}</span>
                 <span className="font-semibold whitespace-nowrap text-ink-100 tabular-nums">{show(value, metric)}</span>
               </a>
             </li>

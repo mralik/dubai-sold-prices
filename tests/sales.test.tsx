@@ -229,7 +229,7 @@ describe("the link under an answer", () => {
     const html = renderToStaticMarkup(<RecordsTable result={result} allHref={href} />);
     // Phones start with 8 of them, and say so.
     const all = total.toLocaleString("en-US");
-    const text = (shown: number) => (question.includes("fair for a 750 sq ft") ? `${shown} of ${all}, closest in size first` : `Latest ${shown} of ${all}`);
+    const text = (shown: number) => (question.includes("fair for a 750 sq ft") ? `${shown} of ${all}: sizes within 5% first, newest first` : `Latest ${shown} of ${all}`);
     expect(html).toContain(`<span class="sm:hidden">${text(8)}</span><span class="hidden sm:inline">${text(result.records.length)}</span>`);
     expect(html).toContain(`Show ${result.records.length - 8} more`);
     if (total > result.records.length) expect(html).toContain("View all matching sales");

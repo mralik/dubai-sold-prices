@@ -12,7 +12,7 @@ import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import { metaFor } from "../web/src/areaMeta";
 import { mapPath, readAreaRoute } from "../web/src/areaRoute";
 import { setLanguage } from "../web/src/language";
-import { bandOf, fitLabels, limitsFor, radiusFor, spread } from "../web/src/mapLayout";
+import { bandOf, fitLabels, limitsFor, radiusFor, salesBehind, spread } from "../web/src/mapLayout";
 
 const POINTS = points.points as Record<string, { lat: number; lon: number; osm: string }>;
 const mapOf = async (language: "en" | "ar" = "en") => (await areaData("map", language) as { map: AreaMap }).map;
@@ -61,6 +61,17 @@ describe("figures on the map", () => {
     }
     const rent = (await ask("Rental yield for 1-bed apartments in JVC")).rent!.rows[0]!;
     expect(jvc).toMatchObject({ rent: rent.new.rent, yield: rent.yield });
+  });
+
+  it("come with the sales they use: a yield counts ready sales only", async () => {
+    const jvc = (await mapOf()).places.find((place) => place.slug === "jvc")!.homes["apartment:1"]!;
+    const ready = (await ask("ready 1-bed apartments in JVC")).summary!;
+    expect(salesBehind(jvc, "yield")).toBe(ready.count);
+    expect(salesBehind(jvc, "yield")).toBeLessThan(jvc.sales);
+    expect(salesBehind(jvc, "offPlanPsf")).toBe(jvc.offPlanSales);
+    const html = renderToStaticMarkup(<AreaContent data={await areaData("map", "en") as AreaData} />);
+    expect(html).toContain("Ready sales: ");
+    expect(html).toContain("A larger circle means more ready sales of this home.");
   });
 
   it("leave out homes with fewer than 10 sales", async () => {

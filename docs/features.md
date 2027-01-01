@@ -84,7 +84,7 @@ Name the place, the price, and the bedrooms or the size. You can also give a pri
 
 These rules came from measuring 5,943 real sales. The typical gap between a home's price and the median of its group was 11.6% with off-plan and ready mixed, 9.6% with them apart, and 7.7% with a similar size as well.
 
-The list under an answer has the latest 25 sales. When a price check has a size, the sales closest to that size come first, in steps of 5% up or down (exactly 5% is in the first), with the newest first in each step (`closestInSize`). It never sorts by closeness to the asking price, because that would pick the sales that agree with it. The client report follows the same order. Phones start with 8. Each sale shows its project, exact price and size, and links to the project's page if it has one. About 6% of sales have no project name, so those show the area instead.
+The list under an answer has the latest 25 sales. When a price check has a size, the sales closest to that size come first, in steps of 5% up or down (exactly 5% is in the first), with the newest first in each step (`closestInSize`). It never sorts by closeness to the asking price, because that would pick the sales that agree with it. The answer and the client report both say how the list is ordered. The client report follows the same order. Phones start with 8. Each sale shows its project, exact price and size, and links to the project's page if it has one. About 6% of sales have no project name, so those show the area instead.
 
 It isn't a valuation. The records don't show the floor, view or condition, and two similar homes can fairly sell for different prices.
 
@@ -219,7 +219,7 @@ The search uses the same figures, rule and order (`matchBuildings` in `server/bu
 
 ## Map
 
-`/areas/map` (`/ar/areas/map` in Arabic) shows one circle for every place with a page. Colour is the ready or off-plan price per sq ft, yearly rent, gross yield or yearly price change of one kind of home, and size is how many of those homes sold.
+`/areas/map` (`/ar/areas/map` in Arabic) shows one circle for every place with a page. Colour is the ready or off-plan price per sq ft, yearly rent, gross yield or yearly price change of one kind of home, and size is how many of those homes sold. For a ready price or a yield, the circles, list and details count ready sales only, and for an off-plan price, off-plan sales only, and they say so.
 
 - **Same home everywhere.** Comparing all homes at once would mostly show where villas are, so you choose the home: studio to 3-bed apartments, or 3- and 4-bed villas. Places with fewer than 10 sales of it get a dashed outline and no figure.
 - **Price change** compares price per sq ft in the latest 12 months with the 12 before. The median of all sales moves whenever different buildings sell, so each project is compared only with itself, ready and off-plan apart, and the figure is the average of those changes, weighted by sales. A project needs 5 sales in each year, with median sizes within 15%, and a place needs 20 in each. Sales with no project name are left out: in one area they alone made 2-bed prices look 58% higher. A figure is also left out when re-drawing its sales at random shows it could be off by more than 5 points (a 90% range). New launches have no earlier price, so they don't count. See `server/priceChange.ts`.

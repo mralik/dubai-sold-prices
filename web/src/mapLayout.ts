@@ -1,7 +1,7 @@
 // Works out how the area map is drawn: colour steps, circle sizes, circles that
 // would hide each other, and which names fit.
 
-import type { MapFigure } from "../../server/areaMap";
+import type { MapFigure, MapFigures } from "../../server/areaMap";
 
 export type MapMetric = MapFigure;
 const STEP: Record<Exclude<MapMetric, "change">, number> = { readyPsf: 50, offPlanPsf: 50, rent: 5_000, yield: 0.5 };
@@ -27,6 +27,10 @@ export function bandOf(value: number, limits: number[]): number {
   const group = limits.filter((limit) => value >= limit).length;
   return limits.length ? 1 + Math.round((group * (BANDS - 1)) / limits.length) : 3;
 }
+
+/** The sales behind a figure: a ready price and a yield use ready sales only. */
+export const salesBehind = (figures: MapFigures | undefined, metric: MapMetric): number =>
+  (metric === "readyPsf" || metric === "yield" ? figures?.readySales : metric === "offPlanPsf" ? figures?.offPlanSales : figures?.sales) ?? 0;
 
 /** Circle area follows the number of sales, down to a size that can still be seen. */
 export const radiusFor = (sales: number, most: number, largest: number): number => Math.max(4.5, largest * Math.sqrt(sales / Math.max(most, 1)));

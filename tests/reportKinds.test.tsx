@@ -68,6 +68,13 @@ describe("reports for rents, yields and yearly figures", () => {
     expect(report(await ask("2-bed apartments in Dubai Marina"))).not.toContain("Similar sales by price");
   });
 
+  it("says how the sales are ordered when a size is given", async () => {
+    const sized = await ask("is 1.2M fair for a 750 sq ft 1 bed in JVC");
+    expect(report(sized)).toContain("Sizes within 5% of 750 sq ft come first, then within 10%, and so on, with the newest first in each group.");
+    setLanguage("ar");
+    expect(report(sized)).toContain("5% من 750 قدم");
+  });
+
   it("leaves out tips on what to ask next", async () => {
     expect(forClient('This compares ready homes only. Add "off-plan" to compare those instead.')).toBe("This compares ready homes only.");
     expect(forClient("Median rents in Dubai. Added value isn't counted.")).toBe("Median rents in Dubai. Added value isn't counted.");
