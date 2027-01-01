@@ -48,7 +48,7 @@ export function OnTheWayCard({ figures, wait, kind, link = (page) => buildingPat
       )}
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-300">
         {figures.rented !== null && `${t("For scale, {count} yearly rent contracts started here in the last 12 months.", { count: num(figures.rented) })} `}
-        {kind ? `${t("These are counted since each project was first sold, so there can be more than in the last 12 months above.")} ${t("Progress is for the whole project, which can have homes in it too.")}` : t("As these homes finish, more may come up for rent and for sale here. Completion dates and the market can change.")}
+        {kind ? `${t("Sales are counted since each project was first sold.")} ${t("Progress is for the whole project, which can have homes in it too.")}` : t("As these homes finish, more may come up for rent and for sale here. Completion dates and the market can change.")}
       </p>
       <div className="mt-5 grid gap-6 md:grid-cols-2 md:gap-10">
         <div>
@@ -82,6 +82,7 @@ export function OnTheWayCard({ figures, wait, kind, link = (page) => buildingPat
               </li>
             ))}
           </ol>
+          {kind && figures.top.some(({ page }) => page) && <p className="mt-2 text-xs leading-relaxed text-ink-400">{t("Totals can include earlier sales. A project's link shows only its sales from the last 12 months.")}</p>}
         </div>
       </div>
       <p className="mt-4 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">{planned ? (

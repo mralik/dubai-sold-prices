@@ -66,7 +66,7 @@ The list of sales shows which areas the matching sales are in, with medians for 
 
 ## Service charges
 
-The rule is the one for homes (`server/serviceCharges.ts`), with the budgets the list calls "Offices" or "Retail" in place of "Residential". A building gets a figure only when its latest budgets are complete, recent and within 20% of each other, and none of them is for a shared area. Parking, one-off meter fees and the building's own income aren't in it. International City's shops have almost none, as few of its buildings are on the list.
+The rule is the one for homes (`server/serviceCharges.ts`), with the budgets the list calls "Offices" or "Retail" in place of "Residential". A building gets a figure only when its latest budgets are complete, recent and within 20% of each other, and none of them is for a shared area. It's kept to two decimals, as the list gives it. Parking, one-off meter fees and the building's own income aren't in it. International City's shops have almost none, as few of its buildings are on the list.
 
 ## Offices and shops on the way
 
@@ -76,7 +76,7 @@ The rule is the one for homes (`server/homesOnTheWay.ts`), with three difference
 - Only projects in the register count. Every project with an off-plan sale in the last 12 months is in it. One that isn't, such as Polaris, first sold in 2009, has probably stopped.
 - An area needs 3 unfinished projects as well as 20 sales.
 
-Sales are counted since each project was first sold, so there can be more than in the page's 12 months. The progress is the whole project's, which can include homes. `data/homesOnTheWay.ts` writes both to `data/processed/commercialExtras.json`, and `data:monthly` stops if the next month's file loses them.
+Sales are counted since each project was first sold, so there can be more than in the page's 12 months, which is all that a project's link opens. The page says so. The progress is the whole project's, which can include homes. `data/homesOnTheWay.ts` writes both to `data/processed/commercialExtras.json`, and `data:monthly` stops if the next month's file loses them.
 
 ## What isn't shown, and why
 

@@ -22,9 +22,9 @@ export const aedAxis = (n: number): string => aed(n).replace("AED ", "").replace
 export const dirhams = (n: number | null | undefined): string =>
   (n === null || n === undefined ? "–" : isArabic() ? arabicMoney(`AED ${num(n)}`) : `AED ${num(n)}`);
 
-/** With one decimal, for small amounts: "AED 17.5". */
+/** With two decimals, for small amounts: "AED 17.50". */
 export const dirhamsExact = (n: number): string => {
-  const text = `AED ${n.toFixed(1).replace(/\.0$/, "")}`;
+  const text = `AED ${n.toFixed(2)}`;
   return isArabic() ? arabicMoney(text) : text;
 };
 

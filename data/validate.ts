@@ -389,7 +389,7 @@ async function main() {
       const rates = known.get(`${projectIds.get(key)}|${own.year}`) ?? known.get(`${key.slice(0, key.lastIndexOf("|"))}|${own.year}`);
       if (!rates) continue;
       chargesChecked++;
-      if (own.rate < Math.min(...rates) - 0.0501 || own.rate > Math.max(...rates) + 0.0501) throw new Error(`The service charge differs for ${key}: ${JSON.stringify(own)}, the list says ${rates.join(", ")}. Run npm run data:rents.`);
+      if (own.rate < Math.min(...rates) - 0.0051 || own.rate > Math.max(...rates) + 0.0051) throw new Error(`The service charge differs for ${key}: ${JSON.stringify(own)}, the list says ${rates.join(", ")}. Run npm run data:rents.`);
     }
     if (chargesChecked < 300) throw new Error(`Only ${chargesChecked} service charges could be checked against the list. Run npm run data:rents.`);
   }

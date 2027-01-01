@@ -269,6 +269,7 @@ describe("offices and shops on the way", () => {
     const area = text(draw(await load(`offices/${page.slug}`, "en")));
     expect(area).toContain("Offices on the way");
     expect(area).toContain("Progress is for the whole project, which can have homes in it too.");
+    expect(area).toContain("Totals can include earlier sales. A project's link shows only its sales from the last 12 months.");
     expect(`${html}${area}`).not.toMatch(/\b(late|delayed|overdue)\b(?! registrations)|% sold|As these homes|A home sold/);
   });
 });

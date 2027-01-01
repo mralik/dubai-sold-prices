@@ -4,7 +4,7 @@ import { newestChargesFile } from "../data/rawFiles";
 import { buildingData } from "../server/buildingData";
 import { getBuildingPages } from "../server/buildingPages";
 import { rentBuyData, type RentBuyPlace } from "../server/rentOrBuy";
-import { matchCharges, oneDecimal, serviceCharge, type Budget } from "../server/serviceCharges";
+import { matchCharges, twoDecimals, serviceCharge, type Budget } from "../server/serviceCharges";
 import { AreaContent, type AreaData } from "../web/src/AreaApp";
 import { ServiceChargeCard } from "../web/src/components/ServiceChargeCard";
 import { setLanguage } from "../web/src/language";
@@ -19,7 +19,7 @@ const charge = (budgets: Budget[], buildings = [tower]) => matchCharges(building
 describe("matching a charge to a building", () => {
   it("goes by project first, then by name", () => {
     expect(charge([budget({ project: 7, names: ["other"], rate: 20 }), budget({ id: "2" })])).toEqual({ rate: 20, year: 2026 });
-    expect(charge([budget()])).toEqual({ rate: 17.5, year: 2026 });
+    expect(charge([budget()])).toEqual({ rate: 17.46, year: 2026 });
     expect(charge([budget({ project: 8 })])).toBeNull();
   });
 
@@ -32,12 +32,12 @@ describe("matching a charge to a building", () => {
   });
 
   it("always rounds a half up, however the sum was reached", () => {
-    expect([22.05, 17.55, 15.45, 0.1 + 0.2 + 17.25, 17.549].map(oneDecimal)).toEqual([22.1, 17.6, 15.5, 17.6, 17.5]);
-    expect(oneDecimal(17.549999999999997)).toBe(oneDecimal(17.550000000000004));
+    expect([21.24, 22.005, 17.545, 0.1 + 0.2 + 17.245, 17.5449].map(twoDecimals)).toEqual([21.24, 22.01, 17.55, 17.55, 17.54]);
+    expect(twoDecimals(17.544999999999998)).toBe(twoDecimals(17.545000000000002));
   });
 
   it("uses the newest year, and nothing old", () => {
-    expect(charge([budget({ year: 2025, rate: 15 }), budget()])?.rate).toBe(17.5);
+    expect(charge([budget({ year: 2025, rate: 15 }), budget()])?.rate).toBe(17.46);
     expect(charge([budget({ year: 2024 })])).toBeNull();
   });
 
@@ -70,7 +70,7 @@ describe("showing it", () => {
 
   it("gives the rate, an example and the source", () => {
     const html = renderToStaticMarkup(<ServiceChargeCard service={service} />);
-    for (const text of ["AED 17.5", "17,500", "2026", "https://data.dubai/en/l/466633"]) expect(html).toContain(text);
+    for (const text of ["AED 17.50", "17,500", "2026", "https://data.dubai/en/l/466633"]) expect(html).toContain(text);
     expect(html).toMatch(/22 Sept? 2026/);
     setLanguage("ar");
     expect(renderToStaticMarkup(<ServiceChargeCard service={service} />).replace(/<[^>]+>/g, " ")).not.toMatch(/[A-Za-z]/);

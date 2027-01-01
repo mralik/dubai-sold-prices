@@ -29,8 +29,8 @@ const SHARED = /\bshared\b|\bcommon area|\bmaster community\b|community - /i;
 /** Budgets for plots without homes in use. */
 const EMPTY = /vacant|undeveloped|under construction|permised/i;
 
-/** A half always rounds up: 17.55 is 17.6. */
-export const oneDecimal = (rate: number): number => Math.round(Math.round(rate * 10_000) / 1000) / 10;
+/** To the fils, as the list gives it. A half always rounds up: 17.545 is 17.55. */
+export const twoDecimals = (rate: number): number => Math.round(Math.round(rate * 10_000) / 100) / 100;
 
 /** The communities the list uses for each official area, learned from budgets with a project id. */
 export function communitiesOf(buildings: ChargedBuilding[], budgets: Budget[]): Map<string, Set<string>> {
@@ -82,7 +82,7 @@ export function matchCharges(buildings: ChargedBuilding[], budgets: Budget[], si
     const rates = (exact.length ? exact : homes).map((budget) => budget.rate).sort((a, b) => a - b);
     if (!rates.length || homes.some((budget) => !budget.full) || rates[0]! <= 0 || rates.at(-1)! > rates[0]! * MAX_SPREAD) continue;
     const middle = rates.length >> 1;
-    result[key] = { rate: oneDecimal(rates.length % 2 ? rates[middle]! : (rates[middle - 1]! + rates[middle]!) / 2), year };
+    result[key] = { rate: twoDecimals(rates.length % 2 ? rates[middle]! : (rates[middle - 1]! + rates[middle]!) / 2), year };
   }
   return result;
 }
