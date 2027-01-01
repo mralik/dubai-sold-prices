@@ -375,7 +375,7 @@ async function main() {
   const { loadServiceCharges } = await import("../server/serviceCharges");
   const charges = loadServiceCharges();
   const chargesFile = newestChargesFile(resolve("data/raw"), rawNames);
-  let chargesChecked = 0;
+  let chargesChecked = 0, earlierChecked = 0;
   if (chargesFile) {
     const budgets = await withDuckDb((db) => rows(db, `SELECT regexp_replace(lower(trim(any_value(property_group_name_en))), '^the ', '') AS name, any_value(project_id)::INT AS project, budget_year::INT AS year, sum(service_cost::DECIMAL(18, 4))::DOUBLE AS rate FROM read_csv(${sqlString(chargesFile.path)}, all_varchar=true, header=true)
         WHERE usage_name_en='Residential' AND trim(service_category_name_en) NOT IN ('Parking', 'Income', 'Meter Installation') GROUP BY property_group_id, budget_year`));
@@ -385,11 +385,13 @@ async function main() {
     const add = (id: string, rate: number) => known.set(id, [...(known.get(id) ?? []), rate]);
     for (const row of budgets) { add(`${row.name}|${row.year}`, Number(row.rate)); add(`${row.project}|${row.year}`, Number(row.rate)); }
     for (const [key, own] of Object.entries(charges?.buildings ?? {})) {
-      // The project's own budgets first: another building can have the same name.
-      const rates = known.get(`${projectIds.get(key)}|${own.year}`) ?? known.get(`${key.slice(0, key.lastIndexOf("|"))}|${own.year}`);
-      if (!rates) continue;
-      chargesChecked++;
-      if (own.rate < Math.min(...rates) - 0.0051 || own.rate > Math.max(...rates) + 0.0051) throw new Error(`The service charge differs for ${key}: ${JSON.stringify(own)}, the list says ${rates.join(", ")}. Run npm run data:rents.`);
+      // The project's own budgets first: another building can have the same name. The years before are checked the same way.
+      for (const { year, rate } of [own, ...(own.earlier ?? [])]) {
+        const rates = known.get(`${projectIds.get(key)}|${year}`) ?? known.get(`${key.slice(0, key.lastIndexOf("|"))}|${year}`);
+        if (!rates) continue;
+        if (year === own.year) chargesChecked++; else earlierChecked++;
+        if (rate < Math.min(...rates) - 0.0051 || rate > Math.max(...rates) + 0.0051) throw new Error(`The service charge of ${year} differs for ${key}: ${JSON.stringify(own)}, the list says ${rates.join(", ")}. Run npm run data:rents.`);
+      }
     }
     if (chargesChecked < 300) throw new Error(`Only ${chargesChecked} service charges could be checked against the list. Run npm run data:rents.`);
   }
@@ -565,7 +567,7 @@ async function main() {
   if (!recounted) throw new Error("Finder validation failed: nothing to count.");
   console.log(`Area finder: ${recounted.toLocaleString("en")} counts in price ranges match SQL, with their medians and middle halves.`);
   console.table(comparisons);
-  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, homes on the way in " + unfinished.length + " areas, upcoming completions by year, construction progress of " + progressChecked + " projects, service charges of " + chargesChecked + " buildings, homes in " + homesChecked + " buildings, " + historyChecked + ", and " + rentsChecked + ".");
+  console.log("DLD validation passed: schema, integrity and 12 direct-query comparisons, including unknown-bedroom villas, trend counts, last 6 months, mixed places and an all-areas median over 20,000 rows. Also checked: 4 price changes, " + handovers.length + " handover years, homes on the way in " + unfinished.length + " areas, upcoming completions by year, construction progress of " + progressChecked + " projects, service charges of " + chargesChecked + " buildings and " + earlierChecked + " earlier budgets, homes in " + homesChecked + " buildings, " + historyChecked + ", and " + rentsChecked + ".");
 }
 
 main().catch((error: unknown) => {

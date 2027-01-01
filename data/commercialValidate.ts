@@ -145,9 +145,11 @@ await withDuckDb(async (db) => {
     const shown = new Map(pages[kind].flatMap((page) => page.charges?.rows ?? []).map((row) => [row.slug, row]));
     for (const row of shown.values()) {
       const own = row.name.split(" (").map(letters);
-      const found = budgets.filter((budget) => Number(budget.year) === row.year && own.some((name) => letters(budget.name).includes(name) || letters(budget.project).includes(name) || (letters(budget.name).length > 5 && name.includes(letters(budget.name))))).map((budget) => Number(budget.rate));
-      if (!found.length) { unnamed.push(row.name); continue; }
-      same(`Service charge of ${row.name}, ${kind}s: ${row.rate} within ${found.join(", ")}`, row.rate >= Math.min(...found) - 0.0051 && row.rate <= Math.max(...found) + 0.0051, true);
+      for (const { year, rate } of [row, ...(row.earlier ?? [])]) {
+        const found = budgets.filter((budget) => Number(budget.year) === year && own.some((name) => letters(budget.name).includes(name) || letters(budget.project).includes(name) || (letters(budget.name).length > 5 && name.includes(letters(budget.name))))).map((budget) => Number(budget.rate));
+        if (!found.length) { if (year === row.year) unnamed.push(row.name); continue; }
+        same(`Service charge of ${row.name}, ${kind}s: ${rate} in ${year} within ${found.join(", ")}`, rate >= Math.min(...found) - 0.0051 && rate <= Math.max(...found) + 0.0051, true);
+      }
     }
   }
 });

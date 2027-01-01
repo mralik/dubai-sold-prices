@@ -16,6 +16,7 @@ import { saleMatchesPlace } from "./placeLabels";
 import { projectSubtitle, salePlaceName } from "./projectLabel";
 import type { SalesFile, SalesPlace } from "./saleRows";
 import { slugFor } from "./slug";
+import { lastYears, MIN_YEARS, type ServiceCharge } from "./serviceCharges";
 import { LOW_SAMPLE_THRESHOLD } from "./thresholds";
 
 /** Buildings on an area's page, areas beside it, and the newest sales. */
@@ -48,7 +49,7 @@ export interface CommercialCharges {
   asOf: string;
   /** Buildings with ready sales, with a charge or not. */
   buildings: number;
-  rows: { slug: string; name: string; arabicName: string; sales: number; rate: number; year: number }[];
+  rows: ({ slug: string; name: string; arabicName: string; sales: number } & ServiceCharge)[];
 }
 /** A project's `page` is its name on the page of sales, when it sold in the 12 months. */
 export type CommercialWaiting = Omit<OnTheWayFigures, "top"> & { top: (OnTheWayFigures["top"][number] & { arabicName: string })[] };
@@ -239,7 +240,7 @@ function chargesOf(sales: CommercialSale[], names: Map<string, Named>, slugs: Ma
     const others = [...new Set(own.flatMap(saleBuildings).map((building) => building.key))].filter((other) => other !== key);
     const charge = charges.buildings[key] ?? (others.length === 1 ? charges.buildings[others[0]!] : undefined);
     const { name, arabicName } = names.get(own[0]!.transaction_id)!;
-    return charge ? [{ slug: slugs.get(key)!, name, arabicName, sales: own.length, ...charge }] : [];
+    return charge ? [{ slug: slugs.get(key)!, name, arabicName, sales: own.length, rate: charge.rate, year: charge.year, ...lastYears(charge, MIN_YEARS) }] : [];
   }).sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name));
   return rows.length ? { asOf: charges.asOf, buildings: groups.size, rows } : null;
 }

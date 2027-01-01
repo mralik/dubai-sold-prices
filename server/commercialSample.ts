@@ -45,7 +45,8 @@ export function sampleCommercial(seed = 11): CommercialFile {
 export function sampleExtras(): CommercialExtras {
   const sales = unpackCommercial(sampleCommercial());
   const projects = (kind: CommercialKind, registration: CommercialSale["registration"]) => [...new Map(sales.filter((sale) => sale.kind === kind && sale.registration === registration).map((sale) => [sale.project_name, sale])).values()].sort((a, b) => a.project_name.localeCompare(b.project_name));
-  const charges = (kind: CommercialKind) => ({ asOf: `${DATA_END}-15`, buildings: Object.fromEntries(projects(kind, "ready").flatMap((sale, i) => (i % 3 === 2 ? [] : [[buildingKey(sale.project_name, sale.area_name_en), { rate: 14 + (i % 7) * 1.5, year: Number(DATA_END.slice(0, 4)) }]]))) });
+  const charges = (kind: CommercialKind) => ({ asOf: `${DATA_END}-15`, buildings: Object.fromEntries(projects(kind, "ready").flatMap((sale, i) => (i % 3 === 2 ? [] : [[buildingKey(sale.project_name, sale.area_name_en), { rate: 14 + (i % 7) * 1.5, year: Number(DATA_END.slice(0, 4)),
+    ...(i % 3 ? {} : { earlier: [1, 2, 3].map((back) => ({ year: Number(DATA_END.slice(0, 4)) - back, rate: 14 + (i % 7) * 1.5 - back / 4 })), changed: [Number(DATA_END.slice(0, 4))] }) }]]))) });
   const waiting = COMMERCIAL_KINDS.flatMap((kind) => projects(kind, "off-plan"));
   const register = { asOf: `${DATA_END}-15`, projects: new Map(waiting.map((sale, i) => [projectInArea(sale), { state: "building" as const, progress: (i * 17) % 90, planned: `${Number(DATA_END.slice(0, 4)) + (i % 4)}-09-30` }])) };
   return buildCommercialExtras(sales, { to: DATA_END, register, charges: { office: charges("office"), shop: charges("shop") } });

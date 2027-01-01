@@ -66,7 +66,7 @@ The list of sales shows which areas the matching sales are in, with medians for 
 
 ## Service charges
 
-The rule is the one for homes (`server/serviceCharges.ts`), with the budgets the list calls "Offices" or "Retail" in place of "Residential". A building gets a figure only when its latest budgets are complete, recent and within 20% of each other, and none of them is for a shared area. It's kept to two decimals, as the list gives it. Parking, one-off meter fees and the building's own income aren't in it. International City's shops have almost none, as few of its buildings are on the list.
+The rule is the one for homes (`server/serviceCharges.ts`), with the budgets the list calls "Offices" or "Retail" in place of "Residential". A building gets a figure only when its latest budgets are complete, recent and within 20% of each other, and none of them is for a shared area. It's kept to two decimals, as the list gives it. Parking, one-off meter fees and the building's own income aren't in it. The two budgets before are shown when all three years are in a row and come from the same budgets, with a mark when the kinds of cost changed. International City's shops have almost none, as few of its buildings are on the list.
 
 ## Offices and shops on the way
 

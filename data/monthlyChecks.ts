@@ -181,6 +181,8 @@ export async function compareWithLive(live: string, next: string, places: string
   }
   const charged = (dir: string) => (existsSync(join(dir, "serviceCharges.json")) ? Object.keys(json<ServiceCharges | null>(dir, "serviceCharges.json")?.buildings ?? {}).length : 0);
   if (charged(live)) add(charged(next) < charged(live) * 0.85 ? "stop" : "info", `${n(charged(next))} buildings with a service charge (live: ${n(charged(live))}).${charged(next) ? "" : " Put the newest oa_service_charges_*.csv in data/raw/."}`);
+  const withHistory = (dir: string) => (existsSync(join(dir, "serviceCharges.json")) ? Object.values(json<ServiceCharges | null>(dir, "serviceCharges.json")?.buildings ?? {}).filter(({ earlier }) => earlier).length : 0);
+  if (withHistory(live)) add(withHistory(next) < withHistory(live) * 0.7 ? "warn" : "info", `${n(withHistory(next))} buildings with earlier service charges (live: ${n(withHistory(live))}).`);
   const chargesDate = exportedOn(next, "serviceCharges.json");
   if (chargesDate) {
     const old = (today.getTime() - Date.parse(chargesDate)) / 86_400_000 > OLD_CHARGES_DAYS;

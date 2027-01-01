@@ -233,6 +233,9 @@ describe("service charges", () => {
       setLanguage(language);
       const html = text(draw(await load("offices/business-bay", language)));
       expect(html).toContain(language === "en" ? `${rows.length} of the ${buildings} with ready sales here` : `${rows.length} من أصل ${buildings}`);
+      const past = rows.find(({ earlier }) => earlier)!;
+      expect(past.earlier).toHaveLength(2);
+      expect(html).toContain(language === "en" ? `cost items changed in ${past.year}` : `تغيّرت بنود التكلفة في ${past.year}`);
       expect(html).toContain(language === "en" ? `Budget for ${rows[0]!.year}` : `ميزانية عام ${rows[0]!.year}`);
     }
   });

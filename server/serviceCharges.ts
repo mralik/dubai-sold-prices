@@ -5,7 +5,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { DATA_MODE } from "./dataMode";
 
-export interface ServiceCharge { rate: number; year: number }
+export interface ServiceCharge {
+  rate: number; year: number;
+  /** The budgets of the years before, newest first, when there are at least MIN_YEARS in a row with this one. */
+  earlier?: { year: number; rate: number }[];
+  /** Years whose budget has other kinds of cost than the year before, so the two aren't like for like. */
+  changed?: number[];
+}
 /** `asOf` is the day the list was exported. Buildings are under their keys, such as "princess tower|Marsa Dubai". */
 export interface ServiceCharges { asOf: string; buildings: Record<string, ServiceCharge> }
 
@@ -18,6 +24,8 @@ export interface Budget {
   community: string; year: number; rate: number;
   /** It has management, maintenance and a reserve fund, as every full budget does, and isn't mostly one line for shared services. */
   full: boolean;
+  /** Dirhams per sq ft for each kind of cost. */
+  items?: Record<string, number>;
 }
 /** A building, with the register's ids of the projects in its sales. */
 export interface ChargedBuilding { key: string; projects: number[] }
@@ -28,6 +36,25 @@ export const MAX_SPREAD = 1.2;
 const SHARED = /\bshared\b|\bcommon area|\bmaster community\b|community - /i;
 /** Budgets for plots without homes in use. */
 const EMPTY = /vacant|undeveloped|under construction|permised/i;
+
+/** Fewer years than this in a row don't make a history. */
+export const MIN_YEARS = 3;
+/** The most years shown, with the newest. */
+const MAX_YEARS = 5;
+/** A budget this many times the next year's, or the other way round, is probably for part of a year or part of the building. */
+const MAX_JUMP = 1.5;
+/** Kinds of cost that come or go count as a change from this share of the year's charge. */
+const ITEMS_CHANGED = 0.05;
+
+/** Whether kinds of cost that only one of the two years has make up a real part of the charge. */
+function itemsChanged(now: Budget[], before: Budget[], rate: number): boolean {
+  const total = (budgets: Budget[], item: string) => budgets.reduce((sum, { items }) => sum + (items?.[item] ?? 0), 0) / budgets.length;
+  const items = new Set([...now, ...before].flatMap((budget) => Object.keys(budget.items ?? {})));
+  return [...items].reduce((sum, item) => {
+    const [a, b] = [total(now, item), total(before, item)];
+    return sum + (a === 0 || b === 0 ? Math.abs(a - b) : 0);
+  }, 0) >= rate * ITEMS_CHANGED;
+}
 
 /** To the fils, as the list gives it. A half always rounds up: 17.545 is 17.55. */
 export const twoDecimals = (rate: number): number => Math.round(Math.round(rate * 10_000) / 100) / 100;
@@ -74,17 +101,35 @@ export function matchCharges(buildings: ChargedBuilding[], budgets: Budget[], si
     const all = own.length ? own : named;
     const year = Math.max(...all.map((budget) => budget.year));
     if (!all.length || year < since) continue;
-    const now = all.filter((budget) => budget.year === year);
-    if (now.some((budget) => SHARED.test(budget.name)) || shared.some((budget) => budget.year === year && budget.name.toLowerCase().includes(name))) continue;
-    const homes = now.filter((budget) => !EMPTY.test(budget.name));
-    // A tower's own budget, when its project has several.
-    const exact = homes.filter((budget) => budget.names[0] === name);
-    const rates = (exact.length ? exact : homes).map((budget) => budget.rate).sort((a, b) => a - b);
-    if (!rates.length || homes.some((budget) => !budget.full) || rates[0]! <= 0 || rates.at(-1)! > rates[0]! * MAX_SPREAD) continue;
-    const middle = rates.length >> 1;
-    result[key] = { rate: twoDecimals(rates.length % 2 ? rates[middle]! : (rates[middle - 1]! + rates[middle]!) / 2), year };
+    const newest = clearCharge(all, shared, name, year);
+    if (!newest) continue;
+    // Back to the first year without a clear figure, with other budgets (a tower added later could pay another rate), or with a jump too big to trust.
+    const ids = (used: Budget[]) => used.map(({ id }) => id).sort().join();
+    const years = [newest];
+    while (years.length < MAX_YEARS) {
+      const before = clearCharge(all, shared, name, year - years.length);
+      const after = years.at(-1)!;
+      if (!before || ids(before.used) !== ids(newest.used) || Math.max(before.rate / after.rate, after.rate / before.rate) > MAX_JUMP) break;
+      years.push(before);
+    }
+    const changed = years.slice(0, -1).flatMap(({ rate, used }, i) => (itemsChanged(used, years[i + 1]!.used, rate) ? [year - i] : []));
+    result[key] = { rate: newest.rate, year, ...(years.length >= MIN_YEARS ? { earlier: years.slice(1).map(({ rate }, i) => ({ year: year - 1 - i, rate })), ...(changed.length ? { changed } : {}) } : {}) };
   }
   return result;
+}
+
+/** The one clear figure of a year, with the budgets it comes from. */
+function clearCharge(all: Budget[], shared: Budget[], name: string, year: number): { rate: number; used: Budget[] } | null {
+  const now = all.filter((budget) => budget.year === year);
+  if (now.some((budget) => SHARED.test(budget.name)) || shared.some((budget) => budget.year === year && budget.name.toLowerCase().includes(name))) return null;
+  const homes = now.filter((budget) => !EMPTY.test(budget.name));
+  // A tower's own budget, when its project has several.
+  const exact = homes.filter((budget) => budget.names[0] === name);
+  const used = exact.length ? exact : homes;
+  const rates = used.map((budget) => budget.rate).sort((a, b) => a - b);
+  if (!rates.length || homes.some((budget) => !budget.full) || rates[0]! <= 0 || rates.at(-1)! > rates[0]! * MAX_SPREAD) return null;
+  const middle = rates.length >> 1;
+  return { rate: twoDecimals(rates.length % 2 ? rates[middle]! : (rates[middle - 1]! + rates[middle]!) / 2), used };
 }
 
 let loaded: ServiceCharges | null | undefined;
@@ -100,11 +145,22 @@ export const LOWEST_FOR_APARTMENTS = 8;
 /** Nearly all of a building's sales must be of one kind of home, because apartments and villas pay different charges. */
 const ONE_KIND = 0.95;
 
+/** The history with at most this many years, the newest included. Empty when too few are left. */
+export function lastYears({ earlier = [], changed = [] }: Pick<ServiceCharge, "earlier" | "changed">, most: number): Pick<ServiceCharge, "earlier" | "changed"> {
+  const kept = earlier.slice(0, most - 1);
+  if (kept.length < MIN_YEARS - 1) return {};
+  const known = changed.filter((year) => year > kept.at(-1)!.year);
+  return { earlier: kept, ...(known.length ? { changed: known } : {}) };
+}
+
 /** A building's charge, and the kind of home it's for. */
 export function serviceCharge(key: string, types: string[], all = loadServiceCharges()): (ServiceCharge & { type: string; asOf: string }) | null {
   const own = all?.buildings[key];
   const type = types[0];
   if (!all || !own || !type) return null;
   const main = [...new Set(types)].find((item) => types.filter((other) => other === item).length >= types.length * ONE_KIND);
-  return main && (main !== "apartment" || own.rate >= LOWEST_FOR_APARTMENTS) ? { ...own, type: main, asOf: all.asOf } : null;
+  if (!main || (main === "apartment" && own.rate < LOWEST_FOR_APARTMENTS)) return null;
+  const { earlier, changed, ...newest } = own;
+  const partial = main === "apartment" ? earlier?.findIndex(({ rate }) => rate < LOWEST_FOR_APARTMENTS) ?? -1 : -1;
+  return { ...newest, ...lastYears({ earlier, changed }, partial < 0 ? MAX_YEARS : partial + 1), type: main, asOf: all.asOf };
 }
