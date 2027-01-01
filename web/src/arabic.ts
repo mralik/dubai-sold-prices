@@ -1168,7 +1168,7 @@ export const ARABIC: Record<string, string> = {
   "All of Dubai: {percent}%": "دبي كلها: {percent}%",
   "A home counts when a mortgage was registered the same day for one of the same size in the same building or project. The other buyers didn't all pay cash: some loans are registered later or in another way.": "يُحسب المسكن إذا سُجل في اليوم نفسه رهن لمسكن بالمساحة نفسها في المبنى أو المشروع نفسه. ولا يعني ذلك أن بقية المشترين دفعوا نقدًا، فبعض القروض يُسجَّل لاحقًا أو بطريقة أخرى.",
   "See the whole market": "شاهد السوق كاملًا",
-  "The Dubai property market, month by month": "سوق العقارات في دبي شهرًا بشهر",
+  "Dubai residential property market": "سوق العقارات السكنية في دبي",
   "Dubai property market: sales, off-plan and mortgages": "سوق العقارات في دبي: الصفقات والبيع على الخارطة والرهن العقاري",
   "Dubai home sales by month and by year, with the share sold off-plan and the share of ready homes bought with a mortgage, from official records.": "صفقات بيع المساكن في دبي حسب الشهر والسنة، مع نسبة البيع على الخارطة ونسبة المساكن الجاهزة المشتراة برهن عقاري، من السجلات الرسمية.",
   "This page needs the full official records, which aren't part of the sample data.": "تحتاج هذه الصفحة إلى السجلات الرسمية الكاملة، وهي ليست ضمن البيانات التجريبية.",

@@ -33,7 +33,7 @@ export function MarketView({ market: figures, completions = null, report = null,
   }, []);
   const market = figures && monthsFor(figures, homes);
   const last = market?.at(-1);
-  const heading = <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("The Dubai property market, month by month")}</h1>;
+  const heading = <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("Dubai residential property market")}</h1>;
   if (!figures || !market || !last) {
     return (
       <AreaShell path={marketPath} meta={meta}>
