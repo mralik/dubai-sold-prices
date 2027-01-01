@@ -13,6 +13,7 @@ import { answerPage } from "./answerPage";
 import { missingPage, type Assets } from "./pages";
 import { addOne, countedAs } from "./searchCounts";
 import { withinLimit, type RateLimiter } from "./rateLimit";
+import { warmUp } from "./warmUp";
 import build from "./generated/build.json";
 import meta from "./generated/meta.json";
 import snapshot from "./generated/snapshot.json";
@@ -46,6 +47,8 @@ interface Context {
 declare const caches: { default: { match(key: Request): Promise<Response | undefined>; put(key: Request, response: Response): Promise<void> } };
 
 const DAY = 86_400;
+
+await warmUp();
 
 // Hono's own ExecutionContext type is wider than the parts used here.
 type HonoContext = Parameters<typeof app.fetch>[2];

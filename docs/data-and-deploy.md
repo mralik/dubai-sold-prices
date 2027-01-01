@@ -65,7 +65,7 @@ The public demo runs as one Cloudflare Worker: the web app as static assets, the
 - **Database reads** (5 million rows a day): the `sales` table is stored sorted by area and date, so a question about one area reads only that area. Dubai-wide questions, and answers over 25,000 sales, get a message asking for a narrower question instead. Answers are cached for a day.
 - **Yearly history:** one small row per place in `price_history`, so it adds one or two row reads to a question. Dubai-wide yearly questions work on the demo too.
 - **Rents:** one row per place in `rent_figures`, so they also add one or two row reads.
-- **Computing** (10 ms a request): `/api/meta` and the home-page snapshot are pre-built at deploy time.
+- **Computing** (10 ms a request): `/api/meta` and the home-page snapshot are pre-built at deploy time. The Worker also reads one example question while it starts (`worker/warmUp.ts`), so a visitor's first question doesn't pay for preparing the word rules. Cloudflare allows 1 second for starting: check "Worker Startup Time" after a deploy.
 - **Database writes** (100,000 rows a day): the data is split into files of at most 90,000 rows, loaded one a day.
 - **Bots:** a [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) check is required before the first question. A passed check is remembered for 12 hours in a signed cookie.
 

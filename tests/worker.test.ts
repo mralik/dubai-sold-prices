@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { countRows, d1Backend, type D1Database } from "../worker/d1";
 import { withinLimit } from "../worker/rateLimit";
 
@@ -27,5 +27,23 @@ describe("the shared question limit", () => {
   it("never blocks a question because of its own fault", async () => {
     expect(await withinLimit(request({}), undefined)).toBe(true);
     expect(await withinLimit(request({}), { limit: async () => { throw new Error("down"); } })).toBe(true);
+  });
+});
+
+describe("the warm-up while the Worker starts", () => {
+  // The clock reads 1970 during startup, so nothing prepared then may depend on today's date.
+  it("reads its example, and changes no later answer", async () => {
+    const read = async (warm: boolean) => {
+      vi.resetModules();
+      if (warm) {
+        vi.useFakeTimers({ now: 0, toFake: ["Date"] });
+        try { expect(await (await import("../worker/warmUp")).warmUp()).toBe(true); } finally { vi.useRealTimers(); }
+      }
+      const { answerPreview } = await import("../server/answerPreview");
+      return Promise.all([answerPreview("2-bed price in Dubai Marina last year", "en", {}, []), answerPreview("سعر شقة غرفتين في دبي مارينا", "ar", {}, [])]);
+    };
+    const cold = await read(false);
+    expect(cold).not.toContain(null);
+    expect(await read(true)).toEqual(cold);
   });
 });
