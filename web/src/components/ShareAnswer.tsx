@@ -14,7 +14,7 @@ export function ShareAnswer({ result, shareHref }: { result: AskResult; shareHre
     }).catch(() => setCopied(false));
   };
   return (
-    <div role="group" aria-label={t("Share this answer")} data-share-answer="" className="flex gap-2 empty:hidden max-sm:*:flex-1 max-sm:*:px-2">
+    <div role="group" aria-label={t("Share this answer")} data-share-answer="" className="print:hidden flex gap-2 empty:hidden max-sm:*:flex-1 max-sm:*:px-2">
       <ShareCardButton result={result} link={shareHref} />
       {shareHref && (
         <button type="button" onClick={copy} className="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line/10 bg-night-850 px-5 py-2.5 text-sm font-semibold text-ink-100 hover:border-gulf-400/40 sm:w-auto">

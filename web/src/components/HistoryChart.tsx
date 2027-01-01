@@ -1,4 +1,4 @@
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Legend, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import { ChevronDown, History as HistoryIcon } from "lucide-react";
 import { useState } from "react";
 import type { AskResult } from "../api";
@@ -7,6 +7,7 @@ import { historyTitle, historyValue } from "../history";
 import { chartText, isArabic, t } from "../language";
 import { LOW_SAMPLE_THRESHOLD } from "../../../server/thresholds";
 import { useTheme } from "../theme";
+import { ChartSize } from "./ChartSize";
 import { LINE_COLORS } from "../lineColors";
 import { PALETTE } from "./TrendChart";
 
@@ -61,7 +62,7 @@ export function HistoryChart({ result, slots, note, id = "history-heading", prin
           <p className="mt-0.5 text-xs text-ink-500">{notes}</p>
         </div>
         <div className="mt-4 h-72 w-full" dir="ltr" role="img" aria-label={t("{title}, {from} to {to}. The figures are in the table below.", { title, from: years[0]!, to: years.at(-1)! })}>
-          <ResponsiveContainer width="100%" height="100%">
+          <ChartSize>
             <LineChart data={data} margin={{ top: 8, right: 18, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 6" vertical={false} stroke={c.grid} />
               <XAxis dataKey="year" tickLine={false} axisLine={false} tick={axis} minTickGap={12} />
@@ -82,7 +83,7 @@ export function HistoryChart({ result, slots, note, id = "history-heading", prin
                 <Line key={line.label} type="linear" name={line.label} dataKey={`v${l}`} stroke={line.color} strokeWidth={2} strokeDasharray={line.dash} dot={{ r: 4, fill: line.color, strokeWidth: 0 }} activeDot={{ r: 6, strokeWidth: 0 }} connectNulls={false} isAnimationActive={false} />
               ))}
             </LineChart>
-          </ResponsiveContainer>
+          </ChartSize>
         </div>
       </div>
       {!printMode && <button

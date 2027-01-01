@@ -1,10 +1,11 @@
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import type { QuarterPrice } from "../../../server/priceTrend";
 import { num, salesCount, signedPercent } from "../format";
 import { chartText, isArabic, t } from "../language";
 import { LINE_COLORS } from "../lineColors";
 import { billions, mortgageShare, offPlanShare, quarterName, type MarketPeriod } from "../market";
 import { useTheme } from "../theme";
+import { ChartSize } from "./ChartSize";
 import { PALETTE } from "./TrendChart";
 
 /** A period that isn't over is drawn lighter: a pale bar or a hollow dot. */
@@ -39,7 +40,7 @@ export function MarketChart({ kind, periods, name, label, partial = null }: { ki
   );
   return (
     <div className="h-72 w-full" dir="ltr" role="img" aria-label={label}>
-      <ResponsiveContainer width="100%" height="100%">
+      <ChartSize>
         {kind === "sales" ? (
           <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             {shared}
@@ -53,7 +54,7 @@ export function MarketChart({ kind, periods, name, label, partial = null }: { ki
             <Line type="linear" dataKey="mortgageShare" name={t("Estimated mortgage share, ready homes")} stroke={gold} strokeWidth={2} strokeDasharray="6 4" dot={dotFor(gold, c.tipBg, partial)} isAnimationActive={false} />
           </LineChart>
         )}
-      </ResponsiveContainer>
+      </ChartSize>
     </div>
   );
 }
@@ -87,7 +88,7 @@ export function TotalChart({ rows, measure, label }: { rows: { name: string; now
   );
   return (
     <div className="h-72 w-full" dir="ltr" role="img" aria-label={label}>
-      <ResponsiveContainer width="100%" height="100%">
+      <ChartSize>
         {lines ? (
           <LineChart data={data} margin={{ top: 8, right: 18, left: 0, bottom: 0 }}>
             {shared}
@@ -100,7 +101,7 @@ export function TotalChart({ rows, measure, label }: { rows: { name: string; now
             <Bar dataKey="now" name={measure.names[0]} fill={color} radius={[5, 5, 0, 0]} maxBarSize={34} isAnimationActive={false}>{data.map((item) => <Cell key={item.name} fillOpacity={item.partial ? PALE : 1} />)}</Bar>
           </BarChart>
         )}
-      </ResponsiveContainer>
+      </ChartSize>
     </div>
   );
 }
@@ -114,7 +115,7 @@ export function PriceTrendChart({ lines, label, partial = null }: { lines: { nam
   const data = lines[0]!.prices.map(({ quarter }) => ({ key: quarter, name: chartText(quarterName(quarter)), ...Object.fromEntries(lines.flatMap((line, i) => { const found = line.prices.find((item) => item.quarter === quarter); return [[`line${i}`, found?.change], [`sales${i}`, found?.sales]]; })) }));
   return (
     <div className="h-72 w-full" dir="ltr" role="img" aria-label={label}>
-      <ResponsiveContainer width="100%" height="100%">
+      <ChartSize>
         <LineChart data={data} margin={{ top: 8, right: 18, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 6" vertical={false} stroke={c.grid} />
           <XAxis dataKey="name" tickLine={false} axisLine={false} tick={axis} minTickGap={24} />
@@ -130,7 +131,7 @@ export function PriceTrendChart({ lines, label, partial = null }: { lines: { nam
           <Legend itemSorter={null} formatter={(value) => <span style={{ color: c.legend }}>{String(value)}</span>} wrapperStyle={{ fontSize: 13 }} />
           {lines.map((line, i) => <Line key={line.name} type="linear" dataKey={`line${i}`} name={line.name} stroke={color(line.villas)} strokeWidth={2} strokeDasharray={line.villas ? "6 4" : undefined} dot={dotFor(color(line.villas), c.tipBg, partial)} isAnimationActive={false} />)}
         </LineChart>
-      </ResponsiveContainer>
+      </ChartSize>
     </div>
   );
 }

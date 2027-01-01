@@ -1,8 +1,9 @@
-import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { aed, aedAxis, yearsCount } from "../format";
 import { chartText, isArabic, t } from "../language";
 import type { YearCosts } from "../rentBuy";
 import { useTheme } from "../theme";
+import { ChartSize } from "./ChartSize";
 import { LINE_COLORS } from "../lineColors";
 import { PALETTE } from "./TrendChart";
 
@@ -15,7 +16,7 @@ export function RentBuyChart({ costs, stay }: { costs: YearCosts[]; stay: number
   const data = costs.map(({ year, buy, rent }) => ({ year, buy: Math.round(buy.total), rent: Math.round(rent.total) }));
   return (
     <div className="mt-4 h-72 w-full" dir="ltr" role="img" aria-label={t("Total cost of renting and buying by years of stay. The figures are in the table below.")}>
-      <ResponsiveContainer width="100%" height="100%">
+      <ChartSize>
         <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 6" vertical={false} stroke={c.grid} />
           <XAxis dataKey="year" type="number" domain={[1, data.length]} ticks={[1, 5, 10, 15, 20, 25]} tickLine={false} axisLine={false} tick={axis} />
@@ -31,7 +32,7 @@ export function RentBuyChart({ costs, stay }: { costs: YearCosts[]; stay: number
           <Line type="linear" name={t("Buying")} dataKey="buy" stroke={gold} strokeWidth={2} dot={false} activeDot={{ r: 6, strokeWidth: 0 }} isAnimationActive={false} />
           <Line type="linear" name={t("Renting")} dataKey="rent" stroke={teal} strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={{ r: 6, strokeWidth: 0 }} isAnimationActive={false} />
         </LineChart>
-      </ResponsiveContainer>
+      </ChartSize>
     </div>
   );
 }

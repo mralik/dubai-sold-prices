@@ -1,5 +1,5 @@
 import { FileText } from "lucide-react";
-import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { countReport, type AskResult } from "../api";
 import { reportKind, type AgentDetails } from "../report";
@@ -9,15 +9,23 @@ const ReportView = lazy(() => import("./ReportView"));
 const STORAGE_KEY = "dubai-sold-prices-agent";
 const EMPTY_AGENT: AgentDetails = { name: "", agency: "", note: "" };
 
+/** Only the name and agency are kept. A note is for one client, so it must never turn up in the next one's report. */
+const saveAgent = ({ name, agency }: AgentDetails): void => {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ name, agency })); } catch { /* storage blocked */ }
+};
+
 function loadAgent(): AgentDetails {
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Partial<AgentDetails> | null;
     if (!parsed) return EMPTY_AGENT;
-    return {
+    const agent = {
       name: typeof parsed.name === "string" ? parsed.name : "",
       agency: typeof parsed.agency === "string" ? parsed.agency : "",
-      note: typeof parsed.note === "string" ? parsed.note : "",
+      note: "",
     };
+    // Older visits also saved the note.
+    if ("note" in parsed) saveAgent(agent);
+    return agent;
   } catch {
     return EMPTY_AGENT;
   }
@@ -27,12 +35,16 @@ export function AgentReport({ result, shareHref = "" }: { result: AskResult; sha
   const [formOpen, setFormOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [agent, setAgent] = useState<AgentDetails>(loadAgent);
+  const preview = useRef<HTMLButtonElement>(null);
   const canReport = reportKind(result) !== null;
 
   useEffect(() => {
     if (!reportOpen) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // The keyboard and screen readers stay in the report, which opens outside the page's root.
+    const page = document.getElementById("root");
+    page?.toggleAttribute("inert", true);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setReportOpen(false);
     };
@@ -40,6 +52,8 @@ export function AgentReport({ result, shareHref = "" }: { result: AskResult; sha
     return () => {
       document.body.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
+      page?.toggleAttribute("inert", false);
+      preview.current?.focus();
     };
   }, [reportOpen]);
 
@@ -50,13 +64,13 @@ export function AgentReport({ result, shareHref = "" }: { result: AskResult; sha
     const clean = { name: agent.name.trim(), agency: agent.agency.trim(), note: agent.note.trim() };
     if (!clean.name) return;
     setAgent(clean);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(clean)); } catch { /* storage blocked */ }
+    saveAgent(clean);
     countReport();
     setReportOpen(true);
   };
 
   return (
-    <section className="card px-5 py-5 sm:px-7" aria-labelledby="report-action-heading">
+    <section className="card px-5 py-5 sm:px-7 print:hidden" aria-labelledby="report-action-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="report-action-heading" className="text-sm font-semibold text-ink-100">{t("Create a report for a client")}</h2>
@@ -108,9 +122,9 @@ export function AgentReport({ result, shareHref = "" }: { result: AskResult; sha
               placeholder={t("Add context or a recommendation for your client.")}
             />
           </label>
-          <p className="text-xs leading-relaxed text-ink-500 sm:col-span-2">{t("Saved only in this browser. No contact details are collected or sent to the server.")}</p>
+          <p className="text-xs leading-relaxed text-ink-500 sm:col-span-2">{t("Your name and agency are saved only in this browser. The note isn't saved. None of it is sent to this site.")}</p>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <button type="submit" className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-xl bg-gulf-400 px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110">
+            <button ref={preview} type="submit" className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-xl bg-gulf-400 px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110">
               {t("Preview report")}
             </button>
             <button type="button" onClick={() => setFormOpen(false)} className="focus-ring min-h-10 rounded-xl border border-line/10 px-4 py-2 text-sm font-medium text-ink-300 hover:bg-line/5">

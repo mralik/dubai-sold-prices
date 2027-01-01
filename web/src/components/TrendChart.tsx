@@ -1,10 +1,11 @@
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import { LineChart as LineIcon } from "lucide-react";
 import type { AskResult } from "../api";
 import { aed, aedAxis, dirhams, monthShort, num } from "../format";
 import { chartText, isArabic, t } from "../language";
 import { LINE_COLORS } from "../lineColors";
 import { useTheme } from "../theme";
+import { ChartSize } from "./ChartSize";
 
 // Chart colours per theme (SVG attributes can't read CSS variables reliably).
 export const PALETTE = {
@@ -13,7 +14,7 @@ export const PALETTE = {
 };
 
 export function TrendChart({ result, compact = false, printMode = false }: { result: AskResult; /** Shorter, when another chart comes first. */ compact?: boolean; /** On paper: light colours, and no animation that a print could catch half-drawn. */ printMode?: boolean }) {
-  const { theme } = useTheme();
+  const { theme, printing } = useTheme();
   const c = PALETTE[printMode ? "light" : theme];
   const GOLD = c.gold;
   // Three or four lines need colours that stay easy to tell apart.
@@ -55,7 +56,7 @@ export function TrendChart({ result, compact = false, printMode = false }: { res
         <p className="mt-0.5 text-xs text-ink-500">{result.comparedSplit?.ready ? `${t("Ready homes only.")} ` : ""}{t("Gaps mean no matching sales that month.")}</p>
       </div>
       <div className={`mt-4 ${compact ? "h-48" : "h-72"} w-full`} dir="ltr" role="img" aria-label={`${title}, ${monthShort(String(series[0]!.month))} – ${monthShort(String(series.at(-1)!.month))}`}>
-        <ResponsiveContainer width="100%" height="100%">
+        <ChartSize>
           {metric === "count" ? (
             <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <defs>
@@ -67,13 +68,13 @@ export function TrendChart({ result, compact = false, printMode = false }: { res
                 ))}
               </defs>
               {axes}
-              {seriesKeys.map((k, i) => <Bar key={k} isAnimationActive={!printMode} dataKey={k} fill={`url(#bar-${i % COLORS.length})`} radius={[6, 6, 0, 0]} maxBarSize={26} />)}
+              {seriesKeys.map((k, i) => <Bar key={k} isAnimationActive={!printMode && !printing} dataKey={k} fill={`url(#bar-${i % COLORS.length})`} radius={[6, 6, 0, 0]} maxBarSize={26} />)}
             </BarChart>
           ) : seriesKeys.length > 1 ? (
             <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               {axes}
               {seriesKeys.map((k, i) => (
-                <Line key={k} isAnimationActive={!printMode} type="monotone" dataKey={k} stroke={COLORS[i % COLORS.length]} strokeWidth={2.5} dot={false} activeDot={{ r: 5, strokeWidth: 0 }} connectNulls={false} />
+                <Line key={k} isAnimationActive={!printMode && !printing} type="monotone" dataKey={k} stroke={COLORS[i % COLORS.length]} strokeWidth={2.5} dot={false} activeDot={{ r: 5, strokeWidth: 0 }} connectNulls={false} />
               ))}
             </LineChart>
           ) : (
@@ -85,10 +86,10 @@ export function TrendChart({ result, compact = false, printMode = false }: { res
                 </linearGradient>
               </defs>
               {axes}
-              <Area isAnimationActive={!printMode} type="monotone" dataKey="value" stroke={GOLD} strokeWidth={2.5} fill="url(#area-gold)" dot={series.length <= 12 ? { r: 3, fill: GOLD, strokeWidth: 0 } : false} activeDot={{ r: 5, strokeWidth: 0 }} connectNulls={false} />
+              <Area isAnimationActive={!printMode && !printing} type="monotone" dataKey="value" stroke={GOLD} strokeWidth={2.5} fill="url(#area-gold)" dot={series.length <= 12 ? { r: 3, fill: GOLD, strokeWidth: 0 } : false} activeDot={{ r: 5, strokeWidth: 0 }} connectNulls={false} />
             </AreaChart>
           )}
-        </ResponsiveContainer>
+        </ChartSize>
       </div>
     </section>
   );

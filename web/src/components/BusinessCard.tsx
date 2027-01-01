@@ -4,7 +4,7 @@ import { t } from "../language";
 /** An invitation to agencies, on the home, market and About the data pages. */
 export function BusinessCard() {
   return (
-    <section className="card flex flex-col gap-5 px-5 py-6 sm:px-7 md:flex-row md:items-center md:justify-between md:gap-10" aria-labelledby="business-heading">
+    <section className="print:hidden card flex flex-col gap-5 px-5 py-6 sm:px-7 md:flex-row md:items-center md:justify-between md:gap-10" aria-labelledby="business-heading">
       <div>
         <h2 id="business-heading" className="section-title">{t("Need property insights for your business?")}</h2>
         <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-300">{t("I build custom dashboards, market reports and data integrations for Dubai real estate agencies and proptech companies.")}</p>

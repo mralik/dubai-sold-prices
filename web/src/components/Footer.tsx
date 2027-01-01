@@ -41,7 +41,7 @@ export function Footer({ meta }: { meta: PageMeta | null }) {
   return (
     <footer className="site-footer relative text-sm text-ink-400">
       <div className="mx-auto max-w-6xl px-4 pt-12 pb-8 sm:px-6 sm:pt-16">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.7fr_1fr_1fr_1fr]">
+        <div className="print:hidden grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.7fr_1fr_1fr_1fr]">
           <div className="col-span-2 md:col-span-1">
             <div className="flex items-start gap-3">
               <Logo />
@@ -71,7 +71,7 @@ export function Footer({ meta }: { meta: PageMeta | null }) {
           <p>{t("For information only, not a valuation, financial advice or investment advice.")}</p>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line/10 pt-6 text-xs">
+        <div className="print:hidden mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line/10 pt-6 text-xs">
           <p>© {new Date().getFullYear()} {t("Sold in Dubai")}</p>
           <p className="flex gap-5"><Go item={[t("Privacy policy"), privacyPath(language)]} className={`${LINK} tap`} /><Go item={[t("Terms of use"), termsPath(language)]} className={`${LINK} tap`} /></p>
           <p>{t("Built in Dubai by")} <Go item={["thealik.com", "https://thealik.com", true]} className={`${LINK} font-semibold text-ink-100`} /></p>

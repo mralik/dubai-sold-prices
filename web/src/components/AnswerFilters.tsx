@@ -23,7 +23,7 @@ export function AnswerFilters({ result, filters, busy, onChange }: { result: Ask
   const shown = result.filters;
   if (!shown) return null;
   return (
-    <section data-filters="" className="card px-4 py-4 sm:order-first sm:px-6" aria-label={t("Change this answer")} aria-busy={busy}>
+    <section data-filters="" className="print:hidden card px-4 py-4 sm:order-first sm:px-6" aria-label={t("Change this answer")} aria-busy={busy}>
       <div className="flex min-h-8 items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-100"><SlidersHorizontal className="size-4 text-ink-500" aria-hidden />{t("Change this answer")}</h2>
         {hasFilters(filters) && (

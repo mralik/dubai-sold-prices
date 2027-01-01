@@ -101,9 +101,9 @@ export function SearchBox({ value, onChange, onSubmit, loading, initialPlaces = 
         if (value.trim().length < 3) inputRef.current?.focus();
         else onSubmit(value);
       }}
-      className="relative flex items-center rounded-2xl border border-line/15 bg-night-850 p-2 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition focus-within:border-gulf-400 focus-within:ring-3 focus-within:ring-gulf-400/20"
+      className="relative flex items-center print:hidden rounded-2xl border border-line/15 bg-night-850 p-2 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition focus-within:border-gulf-400 focus-within:ring-3 focus-within:ring-gulf-400/20"
     >
-      <label htmlFor="question" className="sr-only">{t("Ask about Dubai property sales")}</label>
+      <label htmlFor="question" className="sr-only">{t("Ask about Dubai property prices and rents")}</label>
       <Search className="ms-3 size-5 shrink-0 text-ink-500" aria-hidden />
       <input
         ref={inputRef}

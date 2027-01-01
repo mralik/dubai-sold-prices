@@ -55,7 +55,7 @@ describe("the privacy policy and the terms", () => {
     expect(readAreaRoute(`/ar/${kind}`)).toEqual({ section: kind, language: "ar", slug: null });
     const page = { ...await legalData(kind), meta: await real() } as unknown as AreaData;
     const english = renderToStaticMarkup(<AreaContent data={page} />);
-    for (const text of ["thealik.com/#contact", ...(kind === "privacy" ? ["30 Dec 2026", "Anyone with the link can read it", "Messages you send", "workers-ai/platform/data-usage/"] : ["28 Dec 2026", "not a valuation"])]) expect(english, text).toContain(text);
+    for (const text of ["thealik.com/#contact", ...(kind === "privacy" ? ["1 Jan 2027", "Anyone with the link can read it", "Messages you send", "workers-ai/platform/data-usage/"] : ["28 Dec 2026", "not a valuation"])]) expect(english, text).toContain(text);
     expect(metaFor(page).title).toContain(kind === "privacy" ? "Privacy policy" : "Terms of use");
     setLanguage("ar");
     const html = renderToStaticMarkup(<AreaContent data={page} />);

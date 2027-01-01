@@ -217,7 +217,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
 
   const staleData = result && meta && dataVersionsDiffer(linkData, meta.dataTo) ? linkData : null;
   const shareHref = result && meta ? answerUrl(window.location.origin, result.question, meta.dataTo, language, filters) : "";
-  const searchBadge = meta?.planner === "claude" ? t("AI property search") : t("Property sales search");
+  const searchBadge = meta?.planner === "claude" ? t("AI property search") : t("Property search");
 
   return (
     <div className="backdrop min-h-dvh overflow-x-clip">
@@ -271,9 +271,9 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
             </p>
             <div className="mx-auto mt-3 flex max-w-3xl items-center justify-center gap-3">
               <h1 className="text-2xl leading-[1.05] font-extrabold tracking-tight text-balance text-ink-100 sm:text-3xl">
-                {t("Dubai sales")} <span className="text-gold-300">{t("evidence")}</span>
+                {t("Dubai property")} <span className="text-gold-300">{t("evidence")}</span>
               </h1>
-              <button type="button" onClick={newQuestion} className="focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line/10 bg-night-850/70 px-3 py-2 text-xs font-semibold text-gulf-300 hover:border-gulf-400/35 hover:bg-gulf-400/[0.06]">
+              <button type="button" onClick={newQuestion} className="print:hidden focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line/10 bg-night-850/70 px-3 py-2 text-xs font-semibold text-gulf-300 hover:border-gulf-400/35 hover:bg-gulf-400/[0.06]">
                 <Plus className="size-3.5" aria-hidden /> {t("New question")}
               </button>
             </div>
@@ -312,7 +312,8 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
                 <RentCheckCard result={result} />
                 <BusiestCard result={result} onAsk={(q) => void submit(q)} />
                 <BudgetCard result={result} onAsk={(q) => void submit(q)} />
-                <AgentReport result={result} shareHref={shareHref} />
+                {/* A new question starts with an empty note. */}
+                <AgentReport key={result.question} result={result} shareHref={shareHref} />
                 {result.summary && result.summary.count > 0 && (result.areas.length > 1 ? <SideBySide result={result} /> : !result.priceCheck && <StatTiles result={result} />)}
                 <RentCard result={result} />
                 <AreaPageLink result={result} areas={meta?.areaPages ?? []} />

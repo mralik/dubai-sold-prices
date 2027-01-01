@@ -65,7 +65,7 @@ export function Header({ meta, onLanguage, languageHref, homeHref = "/" }: { met
             <span className="block font-display text-[13px] leading-[1.15] font-bold text-ink-100 min-[400px]:text-[15px] min-[400px]:leading-tight min-[400px]:whitespace-nowrap lg:text-[17px]">{t("Sold in Dubai")}</span>
           </span>
         </a>
-        <div className="flex shrink-0 items-center gap-2 text-xs md:gap-3">
+        <div className="flex shrink-0 items-center gap-2 text-xs md:gap-3 print:hidden">
           <HeaderNav />
           {meta?.sampleData && <span className="rounded-full border border-line/10 bg-line/[0.03] px-3 py-1.5 whitespace-nowrap text-ink-300 max-sm:hidden">{t("Sample data")}</span>}
           {meta?.planner === "claude" && (

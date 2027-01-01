@@ -9,7 +9,7 @@ import { LINK, List, Part } from "./AboutDataView";
 import { AreaShell, Crumbs } from "./AreaView";
 
 /** The day the words of each page last changed. */
-export const LEGAL_DATES = { privacy: "2026-12-30", terms: "2026-12-28" };
+export const LEGAL_DATES = { privacy: "2027-01-01", terms: "2026-12-28" };
 /** Where Cloudflare says what it does with the text sent to its AI models. Read on 30 December 2026. */
 const AI_DATA_URL = "https://developers.cloudflare.com/workers-ai/platform/data-usage/";
 
@@ -67,7 +67,7 @@ export function PrivacyView({ meta }: { meta: PageMeta }) {
       <Part id="browser" icon={Cookie} title={t("Cookies and your browser")}>
         <List items={[
           t("One cookie remembers for 12 hours that you passed the human check. It isn't used to follow you."),
-          t("Your language, your theme and the name you add to a client report stay in your browser. So do the numbers in the rent-or-buy calculator."),
+          t("Your language, your theme and the name and agency you add to a client report stay in your browser. So do the numbers in the rent-or-buy calculator. A note to a client isn't saved."),
           t("Your list of saved areas and buildings stays in your browser too. It isn't sent to this site."),
           t("You can remove all of this at any time by clearing this site's data in your browser."),
         ]} />
