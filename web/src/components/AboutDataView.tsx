@@ -102,6 +102,7 @@ export function AboutDataView({ meta, commercial }: { meta: PageMeta; commercial
           t("These are registered prices, not asking prices, and they're in the past. Nothing here is a forecast."),
           t("About 1 sale in 650 was registered far below similar homes in the same building or project. Some look like a sale of only a share in a home, such as 5% of its size and price. The records don't say why, so these are left out of every figure and listed separately."),
           t("Office and shop pages don't show rents or yields. Most registered office rents are for virtual offices and shared desks. Some shop rent contracts cover several units at once, and rents per sq ft in one area often differ by more than double. Sales of small parts of a unit, or far below others in the same building, are listed but not counted."),
+          t("Not included: sales registered below AED 100 or above AED 20,000 per sq ft, and the few apartments recorded without a number of bedrooms, such as penthouses."),
           t("Some sales have no project name or number of bedrooms, so they count for an area but not for a building or a kind of home."),
           t("For information only, not a valuation, financial advice or investment advice."),
         ]} />

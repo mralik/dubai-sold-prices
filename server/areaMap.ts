@@ -21,7 +21,10 @@ export const MAP_SLUG = "map";
 /** A kind of home needs prices in this many places to be offered. */
 const MIN_PLACES = 5;
 
-export interface MapFigures { /** Sales of this kind of home. */ sales: number; readySales: number; offPlanSales: number; /** Median price per sq ft. Null with fewer than 10 sales. */ readyPsf: number | null; offPlanPsf: number | null; rent: number | null; yield: number | null; /** Percent, on a year earlier. */ change: number | null; /** What the change compares. */ compared: Omit<PriceChange, "change"> | null }
+/** The figures the map can show. */
+export type MapFigure = "readyPsf" | "offPlanPsf" | "rent" | "yield" | "change";
+
+export interface MapFigures { /** Sales of this kind of home. */ sales: number; readySales: number; offPlanSales: number; /** Median price per sq ft. Null with fewer than 10 sales. */ readyPsf: number | null; offPlanPsf: number | null; rent: number | null; yield: number | null; /** Percent, on a year earlier. */ change: number | null; /** What the change compares. */ compared: Omit<PriceChange, "change"> | null; /** By figure: the place that ranks with exactly the same records. */ sameAs?: Partial<Record<MapFigure, string>> }
 
 export interface MapPlace {
   slug: string;
@@ -37,6 +40,33 @@ export interface MapPlace {
   inside: string[];
   /** By kind of home. Missing with fewer than 10 sales. */
   homes: Record<string, MapFigures>;
+}
+
+/** Places in the order that decides which one is ranked when two hold exactly the same sales: communities before official areas, whose names fewer people know, and the smaller of two first. */
+export const byFamiliarity = (a: AreaPage, b: AreaPage): number => Number(a.kind === "area") - Number(b.kind === "area") || a.sales - b.sales;
+
+/** What a figure was worked out from. The same text for two places means the same records. */
+function recordsBehind(page: AreaPage, key: string, { change, compared }: MapFigures): Record<MapFigure, string | null> {
+  const home = page.homes.find((item) => `${item.type}:${item.rooms}` === key)!;
+  const rent = page.rent?.rows.find((row) => `${row.type}:${row.rooms}` === key)?.new;
+  const side = (sales: typeof home.ready) => (sales.psf === null ? null : JSON.stringify(sales));
+  const rented = rent ? JSON.stringify(rent) : null;
+  return { readyPsf: side(home.ready), offPlanPsf: side(home.offPlan), rent: rented, yield: rented && side(home.ready) && rented + side(home.ready), change: compared && JSON.stringify([change, compared]) };
+}
+
+/** Marks a figure that repeats another place's, such as Dubai Harbour's ready homes, which are all in Emaar Beachfront, so the list shows it once. */
+function markRepeats(pages: AreaPage[], places: MapPlace[]): void {
+  const bySlug = new Map(places.map((place) => [place.slug, place]));
+  const seen = new Map<string, string>();
+  for (const page of [...pages].sort(byFamiliarity)) {
+    const place = bySlug.get(page.slug);
+    for (const [key, figures] of Object.entries(place?.homes ?? {})) for (const [figure, records] of Object.entries(recordsBehind(page, key, figures)) as [MapFigure, string | null][]) {
+      if (records === null) continue;
+      const id = `${key}|${figure}|${records}`, first = seen.get(id);
+      if (first) (figures.sameAs ??= {})[figure] = first;
+      else seen.set(id, place!.name);
+    }
+  }
 }
 
 export interface AreaMap {
@@ -67,6 +97,7 @@ export function areaMap(pages: AreaPage[], language: "en" | "ar", changes: Price
       near: point.near ?? false, inside: page.inside.map(nameOf), homes: Object.fromEntries(homes),
     }];
   });
+  markRepeats(pages, places);
   return {
     homes: keys.filter((key) => places.filter((place) => place.homes[key]).length >= MIN_PLACES).map((key) => {
       const label = pages.map((page) => labelOf(page, key)).find(Boolean)!;

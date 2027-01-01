@@ -138,8 +138,12 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
   const valueOf = (figures: MapFigures | undefined) => figures?.[metric] ?? null;
   // Circles and the list count the sales behind the figure shown.
   const salesOf = (home: MapFigures | undefined) => (metric === "readyPsf" ? home?.readySales : metric === "offPlanPsf" ? home?.offPlanSales : home?.sales) ?? 0;
-  const ranked = map.places.flatMap((place) => { const value = valueOf(place.homes[homeKey]); return value === null ? [] : [{ place, value, sales: salesOf(place.homes[homeKey]) }]; }).sort((a, b) => b.value - a.value || b.sales - a.sales);
-  const limits = limitsFor(ranked.map((row) => row.value), metric);
+  const shown = map.places.flatMap((place) => { const value = valueOf(place.homes[homeKey]); return value === null ? [] : [{ place, value, sales: salesOf(place.homes[homeKey]) }]; }).sort((a, b) => b.value - a.value || b.sales - a.sales);
+  const sameAs = (place: MapPlace) => place.homes[homeKey]?.sameAs?.[metric];
+  // Every place keeps its circle, but the same records are ranked once.
+  const ranked = shown.filter(({ place }) => !sameAs(place));
+  const repeats = shown.filter(({ place }) => sameAs(place));
+  const limits = limitsFor(shown.map((row) => row.value), metric);
 
   // Circles and names are laid out in screen pixels, so they keep their size when zoomed.
   const scale = (width / MAP_WIDTH) * view.zoom;
@@ -208,7 +212,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
   const zoomBy = (factor: number) => setView((old) => zoomAt(old, old.zoom * factor, old.x + MAP_WIDTH / old.zoom / 2, old.y + MAP_HEIGHT / old.zoom / 2));
   const tool = "focus-ring tap grid size-9 place-items-center rounded-lg border border-line/10 bg-night-850 text-ink-300 shadow-sm hover:text-gulf-300 disabled:opacity-40";
   const rows = all ? ranked : ranked.slice(0, FIRST_ROWS);
-  const without = map.places.length - ranked.length;
+  const without = map.places.length - shown.length;
   const metricLabel = METRICS.find((item) => item.key === metric)!.label();
 
   return (
@@ -310,6 +314,7 @@ export function AreaMapView({ map, meta }: { map: AreaMap; meta: PageMeta | null
           <p>{t("Each circle marks roughly where a place is, not its boundary. Circles that would cover each other are moved slightly apart.")}</p>
           <p>{t("Medians, from at least 10 sales or contracts.")} {t("Ready and off-plan prices are kept apart, because off-plan homes often cost more per sq ft. Rent is what new contracts cost a year.")} {t("Yield is the gross rental yield of ready homes, before charges, empty months, fees and tax.")}</p>
           {changes && <p>{t("Price change is in price per sq ft, from the 12 months before to the latest 12. Each project is compared only with itself, ready and off-plan apart, so a change in which buildings sold doesn't count. New launches have no earlier price to compare. Figures that could be off by more than 5 points are left out. It describes past sales and isn't a forecast.")} <a href={priceChangesPath(language)} className={OSM_LINK}>{t("See yearly price changes by area")}</a></p>}
+          {repeats.length > 0 && <p>{t("Listed once, as the same records are behind this figure for both places:")} {repeats.map(({ place }, i) => <span key={place.slug}>{i > 0 && " · "}<bdi>{sameAs(place)}</bdi> = <a href={areaPath(place.slug, language)} className={OSM_LINK}><bdi>{place.name}</bdi></a></span>)}</p>}
           {without > 0 && <p>{t("Places with too few to show: {count}.", { count: without })}</p>}
           {map.missing.length > 0 && <p>{t("Not on the map yet:")} {map.missing.map((place, i) => <span key={place.slug}>{i > 0 && " · "}<a href={areaPath(place.slug, language)} className={OSM_LINK}>{place.name}</a></span>)}</p>}
         </div>

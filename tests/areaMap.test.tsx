@@ -78,6 +78,20 @@ describe("figures on the map", () => {
   });
 });
 
+describe("places with the same records", () => {
+  it("are ranked once, under the community's name, and keep their circles", async () => {
+    const pages = await getAreaPages();
+    const jvc = pages.find((page) => page.slug === "jvc")!;
+    const key = `${jvc.homes.find((home) => home.ready.psf !== null)!.type}:${jvc.homes.find((home) => home.ready.psf !== null)!.rooms}`;
+    const copy = { ...jvc, slug: "jvc-copy", name: "Copy of JVC", kind: "area" as const };
+    const map = areaMap([copy, { ...jvc, kind: "community" as const }, ...pages.filter((page) => page !== jvc)], "en");
+    const figures = (slug: string) => map.places.find((place) => place.slug === slug)!.homes[key]!;
+    expect(figures("jvc-copy").sameAs!.readyPsf).toBe(jvc.name);
+    expect(figures("jvc").sameAs).toBeUndefined();
+    for (const place of areaMap(pages, "en").places) for (const home of Object.values(place.homes)) expect(home.sameAs).toBeUndefined();
+  });
+});
+
 describe("how it is drawn", () => {
   it("splits values into round, even groups", () => {
     const values = Array.from({ length: 50 }, (_, i) => 1000 + i * 40);

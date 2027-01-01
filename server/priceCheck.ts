@@ -21,6 +21,8 @@ const BARS = 18;
 export interface PriceGroup extends Position {
   registration: "off-plan" | "ready";
   count: number;
+  /** What was compared for this group. Ready and off-plan can differ: each uses the price per sq ft when it has too few sales of the size asked. */
+  basis: "price" | "psf";
   /** In dirhams, or dirhams per sq ft when `basis` is "psf". */
   median: number;
   p25: number;
@@ -102,7 +104,7 @@ function place(similar: Similar, registration: PriceGroup["registration"]): Pric
   const higher = values.filter((v) => v > value).length;
   const median = percentile(values, 0.5)!;
   return {
-    registration, count: values.length, median,
+    registration, count: values.length, basis: similar.basis, median,
     ...positionOf(lower, higher, values.length),
     p25: percentile(values, 0.25)!, p75: percentile(values, 0.75)!,
     gapPct: Math.round((value / median - 1) * 100),

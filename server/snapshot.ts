@@ -7,8 +7,9 @@ import { AREAS } from "./areas";
 import { COMMUNITIES, communityProjects, communityValues } from "./communities";
 import { query } from "./database";
 import { DATA_INFO } from "./dataMode";
-import { tidyName } from "./buildings";
+import { buildingKey, canonicalBuilding, tidyName } from "./buildings";
 import { displayName } from "./displayName";
+import { demoPlan } from "./demoPlanner";
 import { addMonths, monthLongLabel } from "./plan";
 import { projectSubtitle, dominantProject, isBlankPlaceName, salePlaceName } from "./projectLabel";
 import type { SaleRecord } from "./sampleData";
@@ -616,6 +617,13 @@ export async function buildSnapshot(): Promise<Snapshot> {
   };
 }
 
+/** The project's own name when the reader takes it for that project and nothing else, so the answer has the sales the card counts. Otherwise `area`. */
+export function launchPlace(project: string, officialArea: string, homes: string, area: string): string {
+  const name = tidyName(project);
+  const { status, buildings } = demoPlan(segmentQuestion(name, homes, "launch"));
+  return status === "ok" && buildings?.length === 1 && buildings[0] === canonicalBuilding(buildingKey(project, officialArea)) ? name : area;
+}
+
 function collectLaunches(areas: PlaceSpec[], isRecent: (point: Point) => boolean, isPrior: (point: Point) => boolean): SnapshotLaunch[] {
   const rows: SnapshotLaunch[] = [];
   for (const place of areas) {
@@ -625,8 +633,9 @@ function collectLaunches(areas: PlaceSpec[], isRecent: (point: Point) => boolean
         && saleUnit(point) === launch.unit);
       const project = dominantProject(recent.map((point) => ({ master: point.master, project: point.project })));
       const known = project ? COMMUNITIES.some((community) => community.name === project) : false;
-      const asked = known && project ? project : questionName(place.kind, place.officialName, place.name);
       const homes = segmentHomes(launch.registration, launch.propertyType, launch.rooms, false);
+      const area = questionName(place.kind, place.officialName, place.name);
+      const asked = !project ? area : known ? project : launchPlace(project, place.officialName, homes, area);
       rows.push({
         name: project ? tidyName(project) : place.name,
         detail: `${launch.recentSales.toLocaleString("en-US")} ${homes} sales`,

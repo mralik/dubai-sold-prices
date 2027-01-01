@@ -21,9 +21,12 @@ export function launchRows(launches: OnTheWayFigures["launches"]): { label: stri
 export function endRows({ asOf, ends }: NonNullable<OnTheWayFigures["planned"]>): { label: string; sales: number }[] {
   const current = Number(asOf.slice(0, 4));
   const last = current + 4;
+  // The rest of the register's own year, which may be over by now: "Dec 2026" or "Jul 2026 – Dec 2026".
+  const [from, to] = [monthMedium(asOf.slice(0, 7)), monthMedium(`${current}-12`)];
+  const rest = from === to ? to : `${from} – ${to}`;
   const later = ends.reduce((sum, { year, sales }) => sum + (typeof year === "number" && year >= last ? sales : 0), 0);
   const labels = { past: t("Date has passed"), none: t("No date given") };
-  const rows = ends.filter(({ year }) => typeof year !== "number" || year < last).map(({ year, sales }) => ({ label: typeof year !== "number" ? labels[year] : year === current ? t("Rest of {year}", { year }) : String(year), sales }));
+  const rows = ends.filter(({ year }) => typeof year !== "number" || year < last).map(({ year, sales }) => ({ label: typeof year !== "number" ? labels[year] : year === current ? rest : String(year), sales }));
   if (later) rows.splice(ends.at(-1)!.year === "none" ? -1 : rows.length, 0, { label: t("{year} or later", { year: last }), sales: later });
   return rows;
 }

@@ -3,11 +3,12 @@ import { summarize } from "../server/aggregate";
 import { communityValues } from "../server/communities";
 import { query } from "../server/db";
 import { DATA_INFO } from "../server/dataMode";
+import { tidyName } from "../server/buildings";
 import { demoPlan } from "../server/demoPlanner";
 import { displayName } from "../server/displayName";
 import { addMonths } from "../server/plan";
 import type { SaleRecord } from "../server/sampleData";
-import { choosePlaceRows, classifySegments, getSnapshot, likeForLikeChange, rankPriceChanges, type MixSale, type SnapshotChange, type SnapshotPlace } from "../server/snapshot";
+import { choosePlaceRows, classifySegments, getSnapshot, launchPlace, likeForLikeChange, rankPriceChanges, type MixSale, type SnapshotChange, type SnapshotPlace } from "../server/snapshot";
 
 function asSales(rows: { price_aed: number; price_per_sqft: number; size_sqft: number }[]): SaleRecord[] {
   return rows.map((row, index) => ({
@@ -205,6 +206,16 @@ describe("snapshot", () => {
     const smaller = { ...community, sales: 40 };
     expect(choosePlaceRows([area, smaller, other], partial, inside, 5).map((row) => row.name)).toEqual(["Jabal Ali First", "Business Bay"]);
   });
+
+describe("the link of a sales surge", () => {
+  it("asks about the project the card names, or the area when the reader wouldn't know it", async () => {
+    const [sale] = await query<SaleRecord>("SELECT * FROM sales WHERE property_type = 'apartment' AND project_name LIKE '%Sample Tower%' LIMIT 1");
+    const homes = "off-plan 1-bed apartment";
+    expect(launchPlace(sale!.project_name, sale!.area_name_en, homes, "the area")).toBe(tidyName(sale!.project_name));
+    expect(launchPlace("Zzyzx Heights 9", sale!.area_name_en, homes, "the area")).toBe("the area");
+    expect(launchPlace(sale!.project_name, "Another area", homes, "the area")).toBe("the area");
+  });
+});
 
 describe("like-for-like price change across projects", () => {
   // One area, two projects with flat prices. Sales shift towards the pricier

@@ -88,6 +88,13 @@ describe("checking a price", () => {
     expect(onlyOffPlan.answer.details.join(" ")).toContain("too few ready sales");
   });
 
+  it("says what each side compared when only one has enough homes of the size", () => {
+    const ready = Array.from({ length: 30 }, (_, i) => sale(1_000_000 + i, { size_sqft: 800, price_per_sqft: 1250 }));
+    const offPlan = Array.from({ length: 30 }, (_, i) => sale(900_000 + i, { registration: "off-plan", size_sqft: 500, price_per_sqft: 1800 }));
+    const { check } = checkPrice([...ready, ...offPlan], { ...plan, asking: { price: 1_000_000, perSqft: false, sizeSqft: 800 } }, ["JVC"])!;
+    expect([check.basis, check.main.basis, check.other!.basis, check.other!.median]).toEqual(["price", "price", "psf", 1800]);
+  });
+
   it("needs 10 similar sales", () => {
     expect(checkPrice(hundred.slice(0, 9), plan, ["JVC"])).toBeNull();
     expect(checkPrice(hundred.slice(0, 10), plan, ["JVC"])).not.toBeNull();

@@ -222,6 +222,7 @@ The search uses the same figures, rule and order (`matchBuildings` in `server/bu
 
 - **Same home everywhere.** Comparing all homes at once would mostly show where villas are, so you choose the home: studio to 3-bed apartments, or 3- and 4-bed villas. Places with fewer than 10 sales of it get a dashed outline and no figure.
 - **Price change** compares price per sq ft in the latest 12 months with the 12 before. The median of all sales moves whenever different buildings sell, so each project is compared only with itself, ready and off-plan apart, and the figure is the average of those changes, weighted by sales. A project needs 5 sales in each year, with median sizes within 15%, and a place needs 20 in each. Sales with no project name are left out: in one area they alone made 2-bed prices look 58% higher. A figure is also left out when re-drawing its sales at random shows it could be off by more than 5 points (a 90% range). New launches have no earlier price, so they don't count. See `server/priceChange.ts`.
+- **The same records are ranked once.** Two places can hold exactly the same sales of a kind of home, such as Dubai Harbour and Emaar Beachfront inside it. Both keep their circle, but the list ranks the better-known name and says which other place repeats it (`markRepeats` in `server/areaMap.ts`).
 - **Points, not boundaries.** Each position is one point from OpenStreetMap, kept in `server/areaPoints.json` with its OpenStreetMap ID. Every official area's point was checked to lie within that area's extent. Sobha Sanctuary, LUNAYA and Jaddaf Waterfront aren't in OpenStreetMap, so they sit near the middle of the larger area, and the page says so.
 - **No outside map service.** The coast and main roads are drawn from `server/mapShapes.json`, made by `npx tsx data/mapShapes.ts`. The page loads nothing from other sites.
 - **A new place** without a point is listed under the map, and `npm run cf:pages` names it so its position can be added.
@@ -258,7 +259,7 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 
 ## Sales records
 
-`/sales` (`/ar/sales` in Arabic) lists every registered home sale of the last 12 months, one area at a time, 25 to a page.
+`/sales` (`/ar/sales` in Arabic) lists the registered home sales of the last 12 months, one area at a time, 25 to a page.
 
 - **Filters.** Area, building, type, bedrooms, ready or off-plan, price, size and months, sorted by date, price, size or price per sq ft. The address keeps every choice (`/sales#area=jvc&type=apartment&beds=1&status=ready`), so a link opens the same list.
 - **Homes, offices and shops.** A switch under the heading opens the same list for each. The area, price, size, dates, ready or off-plan and sorting go along. A building, a kind of home and bedrooms don't. An area without such sales says so and shows nothing else. `/sales` opens the area with the most sales, and that area isn't taken along until the visitor chooses it.

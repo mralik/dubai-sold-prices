@@ -111,6 +111,7 @@ export function PriceCheckCard({ result, onSize, onBuilding }: { result: AskResu
           {other && (
             <p className="rounded-xl border border-line/10 bg-line/[0.03] px-4 py-3 text-sm text-ink-300">
               {t(other.registration === "off-plan" ? "Against off-plan homes instead: {percent}% of {sales} were lower." : "Against ready homes instead: {percent}% of {sales} were lower.", { percent: other.lowerPct, sales: salesCount(other.count) })}
+              {other.basis !== check.basis && ` ${other.basis === "psf" ? t("This one compares the price per sq ft, as too few of these sales are close to your size.") : t("This one compares the sale price of homes close to your size, not the price per sq ft.")}`}
             </p>
           )}
         </div>

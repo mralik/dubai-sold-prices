@@ -130,7 +130,7 @@ describe("upcoming completions across Dubai", () => {
 
   const card = (figures: CityCompletions) => renderToStaticMarkup(<CompletionsCard figures={figures} title="Upcoming completions" />);
   it("shows each year with its projects, the source and what isn't counted", () => {
-    for (const text of ["in 4 projects", "planned for 2027: 19 sales in 2 projects", "Rest of 2026", "6 sales · 1 project<", "19 sales · 2 projects", "Date has passed", "https://data.dubai/en/l/467654", "1 Dec 2026"]) expect(card(found.all)).toContain(text);
+    for (const text of ["in 4 projects", "planned for 2027: 19 sales in 2 projects", ">Dec 2026<", "6 sales · 1 project<", "19 sales · 2 projects", "Date has passed", "https://data.dubai/en/l/467654", "1 Dec 2026"]) expect(card(found.all)).toContain(text);
     expect(card(found.all)).not.toMatch(/null|NaN|undefined|\blate\b/);
   });
 

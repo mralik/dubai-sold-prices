@@ -37,6 +37,15 @@ describe("a yield at the asking price", () => {
 });
 
 describe("what a price check compared", () => {
+  it("says so when off-plan homes are compared another way", async () => {
+    const result = await ask(withSize(Q, 780));
+    const group = { ...result.priceCheck!.main, registration: "off-plan" as const };
+    const drawn = (basis: "price" | "psf") => draw({ ...result, priceCheck: { ...result.priceCheck!, basis: "price", other: { ...group, basis } } });
+    expect(drawn("psf")).toContain("This one compares the price per sq ft");
+    expect(drawn("price")).not.toContain("This one compares");
+    setLanguage("ar");
+    expect(drawn("psf")).toContain("هذه المقارنة بسعر القدم المربعة");
+  });
   it("lists what matched and what the question left open", async () => {
     const html = draw(await ask(Q) as never);
     for (const text of ["What was compared", "1-bedroom", "Building not given", "Size not given", "Know the building?"]) expect(html).toContain(text);

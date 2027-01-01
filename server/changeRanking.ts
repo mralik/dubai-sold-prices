@@ -2,7 +2,7 @@
 // The calculation is in priceChange.ts. The page is web/src/components/PriceChangesView.tsx.
 
 import { pageMeta } from "./areaData";
-import { areaMap } from "./areaMap";
+import { areaMap, byFamiliarity } from "./areaMap";
 import { getAreaPages } from "./areaPages";
 import { arabicPlace } from "./arabic/names";
 import { tidyName } from "./buildings";
@@ -37,8 +37,7 @@ export function markDoubles(changes: StatusChanges, order: string[]): Record<str
 
 export async function priceChangesData(language: "en" | "ar") {
   const [meta, pages, ...all] = await Promise.all([pageMeta(), getAreaPages(), ...PERIODS.map(loadStatusChanges)]);
-  // Communities before official areas, whose names fewer people know, and the smaller of two communities first.
-  const order = [...pages].sort((a, b) => Number(a.kind === "area") - Number(b.kind === "area") || a.sales - b.sales).map((page) => `${page.kind}:${page.place}`);
+  const order = [...pages].sort(byFamiliarity).map((page) => `${page.kind}:${page.place}`);
   const arabic = language === "ar";
   const { homes } = areaMap(pages, language);
   const inLanguage = (change: RankedChange): RankedChange => ({ ...change, rows: change.rows.map((row) => ({ ...row, name: arabic ? arabicPlace(tidyName(row.name)) : tidyName(row.name) })) });

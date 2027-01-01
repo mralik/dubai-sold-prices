@@ -239,7 +239,7 @@ export function SalesView({ places, elsewhere = [], meta, start, initialFile = n
       <div className={TITLE_ROW}>
         <div className="min-w-0">
           <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-balance text-ink-100 sm:text-5xl">{t("Sales records")}</h1>
-          <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("Every registered home sale, one by one. Choose an area, then filter by building, home, price, size or date.")}{meta && ` ${t("Sales from {from} to {to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) })}`}</p>
+          <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-300">{t("Registered home sales, one by one. Choose an area, then filter by building, home, price, size or date.")}{meta && ` ${t("Sales from {from} to {to}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo) })}`}</p>
         </div>
         {/* With the area, as another one may have the most sales later. */}
         <CopyLink query={choiceHash({ ...wish, page })} />
@@ -309,7 +309,7 @@ export function SalesView({ places, elsewhere = [], meta, start, initialFile = n
           )}
         </section>
       )}
-      <p className="text-xs leading-relaxed text-ink-500">{t("Homes only. The records don't include the unit number, floor or view. Prices are as registered with the Dubai Land Department.")}</p>
+      <p className="text-xs leading-relaxed text-ink-500">{t("Homes only. The records don't include the unit number, floor or view. Prices are as registered with the Dubai Land Department.")} {t("Not included: sales registered below AED 100 or above AED 20,000 per sq ft, and the few apartments recorded without a number of bedrooms, such as penthouses.")}</p>
     </AreaShell>
   );
 }
