@@ -312,8 +312,8 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
                 <RentCheckCard result={result} />
                 <BusiestCard result={result} onAsk={(q) => void submit(q)} />
                 <BudgetCard result={result} onAsk={(q) => void submit(q)} />
-                {/* A new question starts with an empty note. */}
-                <AgentReport key={result.question} result={result} shareHref={shareHref} />
+                {/* A new question, or another filter, starts with an empty note. */}
+                <AgentReport key={result.question} result={result} shareHref={shareHref} filters={JSON.stringify(filters)} />
                 {result.summary && result.summary.count > 0 && (result.areas.length > 1 ? <SideBySide result={result} /> : !result.priceCheck && <StatTiles result={result} />)}
                 <RentCard result={result} />
                 <AreaPageLink result={result} areas={meta?.areaPages ?? []} />

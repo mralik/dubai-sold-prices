@@ -31,12 +31,15 @@ function loadAgent(): AgentDetails {
   }
 }
 
-export function AgentReport({ result, shareHref = "" }: { result: AskResult; shareHref?: string }) {
+export function AgentReport({ result, shareHref = "", filters = "" }: { result: AskResult; shareHref?: string; /** The chosen filters, as text. Changing one clears the note. */ filters?: string }) {
   const [formOpen, setFormOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [agent, setAgent] = useState<AgentDetails>(loadAgent);
   const preview = useRef<HTMLButtonElement>(null);
   const canReport = reportKind(result) !== null;
+
+  // Another filter can mean another client. The name and agency stay as typed.
+  useEffect(() => setAgent((current) => (current.note ? { ...current, note: "" } : current)), [filters]);
 
   useEffect(() => {
     if (!reportOpen) return;

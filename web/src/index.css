@@ -244,7 +244,7 @@ html.theme-transition, html.theme-transition * {
   header { position: static !important; backdrop-filter: none !important; }
   main { min-height: 0 !important; padding-bottom: 0 !important; }
   :is(h1, h2, h3) { break-after: avoid; }
-  :is(tr, figure, .recharts-responsive-container, #root .card:has(.recharts-wrapper)) { break-inside: avoid; }
+  :is(tr, #root li, figure, .recharts-responsive-container, #root .card:has(.recharts-wrapper)) { break-inside: avoid; }
   /* Paper can't scroll sideways, so a wide table is fitted to it. A cut-off price would be a wrong price. */
   .overflow-x-auto { overflow: visible !important; }
   #root table { width: 100% !important; min-width: 0 !important; }

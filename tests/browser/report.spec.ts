@@ -37,6 +37,23 @@ test("a note to one client is never in the next report", async ({ page }) => {
   await expect(page.getByRole("dialog")).not.toContainText("Note for client A");
 });
 
+test("changing a filter clears the note, and keeps the name", async ({ page }) => {
+  await openForm(page, SALES);
+  await preview(page);
+  await page.keyboard.press("Escape");
+  await page.getByLabel(/Agency/).fill("Sample Agency");
+  await note(page).fill("Note for client A");
+  await page.getByLabel("Bedrooms").selectOption("2");
+  await expect(note(page)).toHaveValue("");
+  await expect(page).toHaveURL(/beds=2/);
+  await expect(page.getByLabel(/Agent name/)).toHaveValue("Sample Agent");
+  await expect(page.getByLabel(/Agency/)).toHaveValue("Sample Agency");
+  // Going back to the first answer doesn't bring it back.
+  await note(page).fill("Note for client B");
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(note(page)).toHaveValue("");
+});
+
 test("a note saved by an older visit is removed", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("dubai-sold-prices-agent", JSON.stringify({ name: "Sam", agency: "", note: "An old note" })));
   await openForm(page, SALES);
@@ -81,6 +98,14 @@ test("a report made on a phone prints full-width charts and a whole heading", as
   expect(await text.evaluate((element) => [getComputedStyle(element).breakInside, getComputedStyle(element).breakAfter])).toEqual(["avoid", "avoid"]);
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await expect(chart).not.toHaveAttribute("width", "680");
+});
+
+test("a printed sale is never split between two pages", async ({ page }) => {
+  await page.goto("/sales", { waitUntil: "networkidle" });
+  await page.emulateMedia({ media: "print" });
+  const sales = page.locator("li:has(> details)");
+  await expect(sales.first()).toBeVisible();
+  expect(await sales.evaluateAll((items) => items.filter((item) => getComputedStyle(item).breakInside !== "avoid").length)).toBe(0);
 });
 
 test("no price is cut off on paper", async ({ page }) => {
