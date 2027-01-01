@@ -64,12 +64,26 @@ The list of sales shows which areas the matching sales are in, with medians for 
 - A sale counts in its official area. Where a community stands for the area, as JLT does for Al Thanyah Fifth, it counts in the community.
 - A row always has the same sales as the list it opens. `npm run data:validate` checks this. A few sales outside the community are listed under the official name, and a sale of the community in another area counts in both. The page says so when that makes the areas add up to more than the total.
 
+## Service charges
+
+The rule is the one for homes (`server/serviceCharges.ts`), with the budgets the list calls "Offices" or "Retail" in place of "Residential". A building gets a figure only when its latest budgets are complete, recent and within 20% of each other, and none of them is for a shared area. Parking, one-off meter fees and the building's own income aren't in it. International City's shops have almost none, as few of its buildings are on the list.
+
+## Offices and shops on the way
+
+The rule is the one for homes (`server/homesOnTheWay.ts`), with three differences:
+
+- Projects are matched by name and official area. Motor City and JVC each have a tower called Capital One.
+- Only projects in the register count. Every project with an off-plan sale in the last 12 months is in it. One that isn't, such as Polaris, first sold in 2009, has probably stopped.
+- An area needs 3 unfinished projects as well as 20 sales.
+
+Sales are counted since each project was first sold, so there can be more than in the page's 12 months. The progress is the whole project's, which can include homes. `data/homesOnTheWay.ts` writes both to `data/processed/commercialExtras.json`, and `data:monthly` stops if the next month's file loses them.
+
 ## What isn't shown, and why
 
 | Left out | Why |
 |---|---|
 | Office rents | About two thirds of office contracts in the rent export are for a "virtual unit", which is a licence address and not a space. Many of the rest are identical contracts for shared desks. A median would describe licences, not offices |
-| Shop rents | About 1 in 5 shop contracts covers several units at once. In more than half of the areas with 30 or more new contracts, the middle half of rents per sq ft still spans more than double. Some areas look steady, such as International City, so this could be looked at again |
+| Shop rents | About 1 in 11 shop contracts covers several units at once, and they're 1 in 5 of the rows. In more than half of the areas with 30 or more new contracts, the middle half of rents per sq ft still spans more than double. Some areas look steady, such as International City, so this could be looked at again |
 | Yields | They need a rent that can be trusted |
 | Land | One area can have plots for a villa and for a tower. The records don't give the floor area that may be built, so a price per sq ft of land can't be compared. Hundreds of plots are also registered on one day at one price |
 | Whole buildings and commercial villas | Each one is different, and few are sold |
@@ -80,7 +94,7 @@ These are classified and counted at each import ([Property classification](prope
 
 ## Known gaps
 
-- The records don't show the floor, the fit-out, the service charge or whether a tenant was in place. A parking field marks nearly every office and most shops, but not how many spaces come with a unit, so it isn't used.
+- The records don't show the floor, the fit-out or whether a tenant was in place. A parking field marks nearly every office and most shops, but not how many spaces come with a unit, so it isn't used.
 - About a third of ready shops have no project name. They use the building's name, which every record has.
 - Yearly medians cover whatever sold that year, so part of a change can come from different buildings.
 - Off-plan prices are mostly set by developers, and a few large launches can lead a place's figures.
@@ -88,6 +102,6 @@ These are classified and counted at each import ([Property classification](prope
 ## Checks
 
 - `npm run data:commercial` rebuilds the files. `data:update` and `data:monthly` include it.
-- `npm run data:validate` also counts the offices and shops again with separate SQL on the raw export, with the rules written a second time, and compares every place: counts, medians, ranges and values (`data/commercialValidate.ts`).
+- `npm run data:validate` also counts the offices and shops again with separate SQL on the raw export, with the rules written a second time, and compares every place: counts, medians, ranges, values, unfinished projects (by project number) and service charges (`data/commercialValidate.ts`).
 - The import stops, and saves nothing, when any month since 2015 has no office sales or no shop sales. The records have some of each in every month, though only 3 shops in April and in May 2020.
 - The monthly report compares the new counts with the live ones, and warns about a new official class or a month with few sales.

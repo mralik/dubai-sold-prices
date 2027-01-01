@@ -4,8 +4,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { pageMeta } from "./areaData";
 import { getAreaPages } from "./areaPages";
 import { COMMERCIAL_KINDS, KIND_SLUGS, kindOf, type CommercialFile, type CommercialKind, type KindSlug } from "./commercial";
+import type { CommercialExtras } from "./commercialExtras";
 import { ALL_AREAS, arabicCommercialArea, arabicCommercialOverview, buildCommercial, type Commercial, type CommercialAreaRow } from "./commercialPages";
-import { sampleCommercial } from "./commercialSample";
+import { sampleCommercial, sampleExtras } from "./commercialSample";
 import { DATA_INFO } from "./dataMode";
 import type { SalesFile } from "./saleRows";
 
@@ -20,10 +21,20 @@ function load(): CommercialFile {
   return data;
 }
 
+/** Without the file there are simply no charges or unfinished projects. One made with other months would be wrong. */
+function loadExtras(): CommercialExtras | null {
+  if (DATA_INFO.sampleData) return sampleExtras();
+  const file = new URL("../data/processed/commercialExtras.json", import.meta.url);
+  if (!existsSync(file)) return null;
+  const data = JSON.parse(readFileSync(file, "utf8")) as CommercialExtras;
+  if (data.to !== DATA_INFO.to) throw new Error(`The service charges and projects of offices and shops were made with sales up to ${data.to}, not ${DATA_INFO.to}. Run npm run data:rents.`);
+  return data;
+}
+
 let built: Promise<Commercial> | null = null;
 /** Built once, then kept. Not for the Cloudflare Worker: it reads a file. */
 export const getCommercial = (): Promise<Commercial> => (built ??= getAreaPages().then((pages) =>
-  buildCommercial(load(), new Map(pages.map(({ kind, place, slug, name, arabicName, fullName }) => [`${kind}:${place}`, { slug, name, arabicName, fullName }])))).catch((err: unknown) => {
+  buildCommercial(load(), new Map(pages.map(({ kind, place, slug, name, arabicName, fullName }) => [`${kind}:${place}`, { slug, name, arabicName, fullName }])), loadExtras())).catch((err: unknown) => {
   built = null;
   throw err;
 }));

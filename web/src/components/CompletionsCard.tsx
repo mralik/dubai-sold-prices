@@ -1,11 +1,12 @@
 import { Construction } from "lucide-react";
+import type { CommercialKind } from "../../../server/commercial";
 import type { CityCompletions } from "../../../server/homesOnTheWay";
 import { PROJECT_SOURCE_URL } from "../dataSource";
 import { dateShort, num, salesCount } from "../format";
 import { t } from "../language";
 import { LINE_COLORS } from "../lineColors";
 import { useTheme } from "../theme";
-import { endRows } from "./OnTheWayCard";
+import { endRows, soldTwice } from "./OnTheWayCard";
 import { SOURCE_LINK } from "./ServiceChargeCard";
 
 /** The single year with the most sales planned to be completed, however the rows are grouped. */
@@ -14,8 +15,8 @@ export function busiestYear({ planned, projectEnds }: CityCompletions): { year: 
   return years.length < 2 ? null : years.reduce((best, item) => (item.sales > best.sales ? item : best));
 }
 
-/** On the market page: off-plan sales in unfinished projects, by planned completion year. */
-export function CompletionsCard({ figures, title }: { figures: CityCompletions; title: string }) {
+/** On the market page, and for all offices or shops: off-plan sales in unfinished projects, by planned completion year. */
+export function CompletionsCard({ figures, title, kind }: { figures: CityCompletions; title: string; kind?: CommercialKind }) {
   const { theme } = useTheme();
   const { planned, projectEnds, sales, projects } = figures;
   const counts = endRows({ ...planned, ends: projectEnds });
@@ -39,7 +40,7 @@ export function CompletionsCard({ figures, title }: { figures: CityCompletions; 
         ))}
       </ul>
       {planned.middle !== null && <p className="mt-4 text-sm leading-relaxed text-ink-300">{planned.middle < 1 ? t("Median construction progress: less than 1%.") : t("Median construction progress: {percent}%.", { percent: planned.middle })} {planned.registered < projects && t("Based on {count} of {projects} projects with official data.", { count: num(planned.registered), projects: num(projects) })}</p>}
-      <p className="mt-4 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">{t("Homes that haven't been sold yet aren't counted, so more homes than this may be finished.")} {t("Status, progress and planned end dates are official, from the Dubai Land Department's")} <a href={PROJECT_SOURCE_URL} target="_blank" rel="noopener" className={SOURCE_LINK}>{t("project register")}</a> {t("of {date}. Planned dates often change, so they don't promise a handover date.", { date: dateShort(planned.asOf) })} {t("A home sold twice counts twice. Projects with no off-plan sale in two years are left out, as they may have stopped.")}</p>
+      <p className="mt-4 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">{kind ? t("Units that haven't been sold yet aren't counted, so more than this may be finished.") : t("Homes that haven't been sold yet aren't counted, so more homes than this may be finished.")} {t("Status, progress and planned end dates are official, from the Dubai Land Department's")} <a href={PROJECT_SOURCE_URL} target="_blank" rel="noopener" className={SOURCE_LINK}>{t("project register")}</a> {t("of {date}. Planned dates often change, so they don't promise a handover date.", { date: dateShort(planned.asOf) })} {soldTwice(kind)}</p>
     </section>
   );
 }

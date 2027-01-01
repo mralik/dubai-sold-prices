@@ -14,6 +14,7 @@ import type { MarketFigures, MarketMonth } from "../server/market";
 import type { AreaMortgages } from "../server/mortgages";
 import { addMonths } from "../server/plan";
 import { COMMERCIAL_KINDS } from "../server/commercial";
+import type { CommercialExtras } from "../server/commercialExtras";
 import type { CommercialReport } from "./commercialImporter";
 import { rows, sqlString, withDuckDb } from "./duckdb";
 import { RENTS_FROM } from "./rentImporter";
@@ -227,6 +228,14 @@ export async function compareWithLive(live: string, next: string, places: string
       if (oldShops) limit(counted / oldShops.recent[kind].counted, [0.6, 0.8, 1.25, 1.6], `${text} (live: ${n(oldShops.recent[kind].counted)} counted).`);
       else add("info", `${text} (new on the site).`);
     }
+  }
+  const extras = (dir: string) => (existsSync(join(dir, "commercialExtras.json")) ? json<CommercialExtras>(dir, "commercialExtras.json") : null);
+  const [oldExtras, newExtras] = [extras(live), extras(next)];
+  if (oldExtras && !newExtras) add("stop", "The live data has service charges and projects for offices and shops, but the new data has none. Run npm run data:rents.");
+  if (newExtras) for (const kind of COMMERCIAL_KINDS) {
+    const count = (own: CommercialExtras | null) => [Object.keys(own?.charges[kind]?.buildings ?? {}).length, own?.completions[kind]?.sales ?? 0] as const;
+    const [[charges, waiting], [oldCharges, oldWaiting]] = [count(newExtras), count(oldExtras)];
+    add(charges < oldCharges * 0.85 || waiting < oldWaiting * 0.6 ? "stop" : "info", `${n(charges)} buildings with ${kind} service charges (live: ${n(oldCharges)}) and ${n(waiting)} off-plan ${kind} sales in unfinished projects (live: ${n(oldWaiting)}).`);
   }
   const arabic = json<{ areas: Record<string, string> }>(next, "arabicNames.json").areas;
   for (const area of after.areas.filter((name) => !before.areas.includes(name))) add(arabic[area] ? "info" : "warn", `New area: ${area}${arabic[area] ? ` (${arabic[area]})` : ", which has no Arabic name in the export"}.`);

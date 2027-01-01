@@ -62,9 +62,9 @@ The figures for homes are before the site's own rules. Records marked "Mortgages
 
 | File | Offices and shops | Good enough? |
 |---|---|---|
-| Rent contracts | About 272,700 office rows in 12 months, 65% of them for a "virtual unit". About 76,000 shop rows, 45,300 of them usable | Not yet. Offices: only a few areas, such as Business Bay and JLT, look plausible. Shops: better, but about 1 in 5 contracts covers several units, and in more than half of the areas with 30 or more new contracts the middle half of rents spans more than double |
-| Project register | Joins by project name, as for homes | Yes, but the progress of a project isn't shown on these pages |
-| Service charges | Per project and usage | Not used, as there are no yields |
+| Rent contracts | About 272,700 office rows in 12 months, 65% of them for a "virtual unit". About 76,000 shop rows, 45,300 of them usable | Not yet. Offices: only a few areas, such as Business Bay and JLT, look plausible. Shops: better, but about 1 in 11 contracts covers several units (1 in 5 rows), and in more than half of the areas with 30 or more new contracts the middle half of rents spans more than double |
+| Project register | Joins by project name, as for homes | Yes. Unfinished projects are shown with their progress and planned end date |
+| Service charges | Per project and usage | Yes, by the rule for homes. Buildings without one clear figure show none |
 | Units, buildings | Register offices and shops too | Not used. The share of units sold isn't shown for commercial property |
 
 ## Decision

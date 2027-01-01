@@ -12,7 +12,10 @@ import { aed, dateShort, dirhams, keepAmounts, monthLong, monthShort, moneyRange
 import { getLanguage, t } from "../language";
 import { billions } from "../market";
 import { NearLink, AreaShell, chip, CopyLink, ProjectPrices, salesSummary, TITLE_ROW, ToolLink, Trail } from "./AreaView";
+import { CommercialChargesCard } from "./CommercialCharges";
 import { CommercialBudget } from "./CommercialBudget";
+import { CompletionsCard } from "./CompletionsCard";
+import { OnTheWayCard } from "./OnTheWayCard";
 import { FIELD } from "./PlacePicker";
 import { Select } from "./SalesView";
 import { SectionNav } from "./SectionNav";
@@ -103,7 +106,7 @@ function Trend({ page }: { page: Figures }) {
 }
 
 const officeRents = () => t("Rents and yields aren't shown. Most registered office rents are for virtual offices and shared desks, so a typical rent would mislead.");
-const SHOP_RENTS = "Many shop rent contracts cover several units at once, and rents per sq ft in one area often differ by more than double.";
+const SHOP_RENTS = "Some shop rent contracts cover several units at once, and rents per sq ft in one area often differ by more than double.";
 const shopRents = () => `${t("Rents and yields aren't shown.")} ${t(SHOP_RENTS)}`;
 
 /** What is counted, what isn't, and what the records can't show. */
@@ -246,7 +249,7 @@ export function CommercialKindView({ overview, meta }: { overview: CommercialOve
         <div className="min-w-0"><h1 className={H1}>{kind === "office" ? t("Dubai office prices by area") : t("Dubai shop prices by area")}</h1><p className={INTRO}>{summaryOf(overview)}</p></div>
         <CopyLink />
       </div>
-      <SectionNav items={[["areas-heading", t("Areas")], ["sizes-heading", t("By size")], overview.trend !== null && ["trends", t("By year")], ["months-heading", t("By month")], ["how-heading", t("How these are counted")]]} />
+      <SectionNav items={[["areas-heading", t("Areas")], ["sizes-heading", t("By size")], overview.trend !== null && ["trends", t("By year")], ["months-heading", t("By month")], overview.completions !== null && ["completions-heading", t("Upcoming completions")], ["how-heading", t("How these are counted")]]} />
       <Tiles page={overview} />
       <Areas overview={overview} />
       <ToolLink icon={ReceiptText} href={commercialSalesPath(language, kind)}>{kind === "office" ? t("See every office sale, with filters") : t("See every shop sale, with filters")}</ToolLink>
@@ -257,6 +260,7 @@ export function CommercialKindView({ overview, meta }: { overview: CommercialOve
           <p className="mt-0.5 text-xs leading-relaxed text-ink-500">{t("Sales counts for recent months may rise as late registrations are added.")}</p></div>
         <div className="mt-4 min-h-72"><Suspense fallback={<div className="h-72" />}><MarketChart kind="sales" periods={months.map(({ month, ready, offPlan }) => ({ key: month, sales: ready + offPlan, offPlan, value: 0, mortgaged: 0 }))} name={monthShort} label={`${chartTitle}. ${months.map(({ month, ready, offPlan }) => `${monthShort(month)}: ${num(ready + offPlan)}`).join(", ")}`} /></Suspense></div>
       </section>
+      {overview.completions && <CompletionsCard figures={overview.completions} title={kind === "office" ? t("Upcoming office completions") : t("Upcoming shop completions")} kind={kind} />}
       <Notes page={overview} />
       <ToolLink icon={ICONS[other]} href={commercialPath(KIND_SLUGS[other], language)}>{other === "office" ? t("See office prices by area") : t("See shop prices by area")}</ToolLink>
     </AreaShell>
@@ -309,7 +313,7 @@ export function CommercialAreaView({ page, meta }: { page: CommercialArea; meta:
         </div>
         <CopyLink />
       </div>
-      <SectionNav items={[["main-heading", t("Overview")], ["buildings-heading", t("Buildings")], ["sizes-heading", t("By size")], page.trend !== null && ["trends", t("By year")], ["latest-heading", t("Latest sales")], ["how-heading", t("How these are counted")]]} />
+      <SectionNav items={[["main-heading", t("Overview")], ["buildings-heading", t("Buildings")], ["sizes-heading", t("By size")], page.charges !== null && ["charges-heading", t("Service charges")], page.onTheWay !== null && ["on-the-way-heading", t("Under construction")], page.trend !== null && ["trends", t("By year")], ["latest-heading", t("Latest sales")], ["how-heading", t("How these are counted")]]} />
       <Tiles page={page} />
       {top && share >= 50 && <p className="card flex items-start gap-2.5 border-gold-400/40 px-5 py-4 text-sm leading-relaxed text-ink-200 sm:px-7"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-gold-300" aria-hidden /><span>{t("{percent}% of these sales are in one project, {project}, so the figures mostly describe it.", { percent: Math.min(99, share), project: top.name })}</span></p>}
       <section className="card px-5 py-5 sm:px-7" aria-labelledby="buildings-heading">
@@ -330,6 +334,8 @@ export function CommercialAreaView({ page, meta }: { page: CommercialArea; meta:
         <p className="mt-3 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">{t("Sales here are in {count} buildings and projects. Choose one to see each sale.", { count: num(page.buildingCount) })}</p>
       </section>
       <Sizes rows={page.sizes} />
+      {page.charges && <CommercialChargesCard charges={page.charges} kind={kind} />}
+      {page.onTheWay && <OnTheWayCard figures={page.onTheWay} wait={null} kind={kind} link={sales} />}
       <Trend page={page} />
       <Latest page={page} />
       <ToolLink icon={ReceiptText} href={sales()}>{t("See every sale here, with filters")}</ToolLink>

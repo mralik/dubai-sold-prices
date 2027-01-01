@@ -9,6 +9,8 @@
 //   data/processed/buildingHomes.json
 // and in each area, now and being built (see server/areaHomes.ts):
 //   data/processed/areaHomes.json
+// and the same charges and unfinished projects for offices and shops (see server/commercialExtras.ts):
+//   data/processed/commercialExtras.json
 //
 //   tsx data/homesOnTheWay.ts     (npm run data:history, data:rents and data:update run this too)
 
@@ -16,6 +18,7 @@ import { existsSync } from "node:fs";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { unpackCommercial, type CommercialFile } from "../server/commercial";
 import { RECENT, type RentPlace } from "../server/rents";
 import { readAreaHomes } from "./areaHomes";
 import { readBuildingHomes } from "./buildingHomes";
@@ -43,7 +46,12 @@ export async function writeHomesOnTheWay(): Promise<void> {
   const lastRents = new Map(rents.map(({ project, starts }) => [project, starts]));
   const found = buildHomesOnTheWay(sales, lastRents, to, rented, read?.register);
   const [charges, homes] = [await readServiceCharges(read?.official ?? null), await readBuildingHomes(read?.official ?? null)];
-  for (const [name, data] of [["homesOnTheWay.json", found], ["officialProjects.json", read?.official ?? null], ["serviceCharges.json", charges], ["buildingHomes.json", homes], ["areaHomes.json", await readAreaHomes(to, rented)], ["completions.json", buildCompletions(sales, lastRents, to, read?.register ?? null)]] as const) {
+  // The same rules for offices and shops, once their sales are there (data/commercial.ts).
+  const { buildCommercialExtras, CHARGE_USAGE } = await import("../server/commercialExtras");
+  const commercial = existsSync(file("commercial.json")) ? JSON.parse(await readFile(file("commercial.json"), "utf8")) as CommercialFile : null;
+  const chargesOf = (kind: "office" | "shop") => readServiceCharges(read?.official ?? null, { usage: CHARGE_USAGE[kind], sales: `property_usage_en='Commercial' AND lower(property_sub_type_en)=${sqlString(kind)}` });
+  const extras = commercial && buildCommercialExtras(unpackCommercial(commercial), { to: commercial.to, register: read?.inAreas ?? null, charges: { office: await chargesOf("office"), shop: await chargesOf("shop") } });
+  for (const [name, data] of [...(extras ? [["commercialExtras.json", extras] as const] : []), ["homesOnTheWay.json", found], ["officialProjects.json", read?.official ?? null], ["serviceCharges.json", charges], ["buildingHomes.json", homes], ["areaHomes.json", await readAreaHomes(to, rented)], ["completions.json", buildCompletions(sales, lastRents, to, read?.register ?? null)]] as const) {
     await writeFile(`${file(name)}.tmp`, JSON.stringify(data), "utf8");
     await rename(`${file(name)}.tmp`, file(name));
   }

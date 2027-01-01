@@ -6,7 +6,7 @@ import { t } from "../language";
 
 export const SOURCE_LINK = "font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 hover:text-gold-400";
 /** A round size, so a reader can scale it to their own home. */
-const EXAMPLE_SIZE = 1000;
+export const EXAMPLE_SIZE = 1000;
 
 /** What owners pay a year to run the building. */
 export function ServiceChargeCard({ service }: { service: NonNullable<BuildingPage["service"]> }) {

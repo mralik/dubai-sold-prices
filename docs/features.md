@@ -286,10 +286,12 @@ What offices and shops sold for, on pages of their own (`/commercial`). They nev
 - **`/commercial/offices` and `/commercial/shops`** list every area with at least 10 sales by its median price per sq ft, ready and off-plan apart, with prices by size, by year and by month. The areas can be searched, and sorted by sales or by price.
 - **An area's page** (`/commercial/offices/business-bay`) adds every building or project, most sales first, and the latest sales. It needs at least 20 sales in 3 projects. Smaller places open their list of sales instead.
 - **When one project makes up half or more of an area's sales,** the page says so first.
+- **Service charges.** An area's page lists the approved yearly charge per sq ft of each building with ready sales, where the Land Department's list has one clear figure for offices or for shops, and says how many buildings have none.
+- **Offices or shops on the way.** An area's page counts off-plan sales in unfinished projects by planned end year, with the official progress of the largest ones. It needs 20 such sales in 3 projects. `/commercial/offices` and `/commercial/shops` have the same for all of Dubai.
 - **`/commercial/sales`** lists every sale, with filters for area, building, price, size and date. It shows which areas the matching sales are in, with a median price, size and price per sq ft for each. The choices stay after the `#`, so they never reach the server.
 - **Links go both ways** between an area's homes, offices and shops, and between `/commercial` and `/market`, which counts homes only.
 - **Questions about offices or shops** are still refused by the search box, which only knows homes. The answer links to these pages.
-- **Rents and yields aren't shown.** Most registered office rents are for virtual offices and shared desks. Shop contracts often cover several units, and their rents vary widely within an area.
+- **Rents and yields aren't shown.** Most registered office rents are for virtual offices and shared desks. Some shop contracts cover several units, and their rents vary widely within an area.
 
 The rules are in [Offices and shops](commercial-methodology.md), the official names in [Property classification](property-classification.md), and what the records hold in the [audit](commercial-data-audit.md).
 

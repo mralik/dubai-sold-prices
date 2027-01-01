@@ -1,7 +1,10 @@
 // Made-up office and shop sales for the sample site and the tests. Nothing here is real.
 
-import { COMMERCIAL_KINDS, packCommercial, type CommercialFile, type CommercialKind, type CommercialSale } from "./commercial";
+import { buildCommercialExtras, type CommercialExtras } from "./commercialExtras";
+import { COMMERCIAL_KINDS, packCommercial, unpackCommercial, type CommercialFile, type CommercialKind, type CommercialSale } from "./commercial";
+import { buildingKey } from "./buildings";
 import { findLeftOut } from "./commercialLeftOut";
+import { projectInArea } from "./homesOnTheWay";
 import { DATA_END, DATA_START, monthsBetween, rng } from "./sampleData";
 
 /** The areas are those of the sample homes. Sales a month of each kind, and the made-up price per sq ft. The last area is too quiet for a page. */
@@ -36,4 +39,14 @@ export function sampleCommercial(seed = 11): CommercialFile {
   sales.push({ ...sales.find((sale) => sale.kind === "office")!, transaction_id: "C-PART", size_sqft: 60, price_aed: 120_000, price_per_sqft: 2000 });
   const leftOut = findLeftOut(sales, DATA_START);
   return packCommercial({ from: DATA_START, to: DATA_END, historyFrom: DATA_START.slice(0, 4), arabic: {}, sales: sales.map((sale) => ({ ...sale, leftOut: leftOut.get(sale.transaction_id) ?? null })) });
+}
+
+/** Made-up charges for two of every three finished buildings, and a made-up register of the others. */
+export function sampleExtras(): CommercialExtras {
+  const sales = unpackCommercial(sampleCommercial());
+  const projects = (kind: CommercialKind, registration: CommercialSale["registration"]) => [...new Map(sales.filter((sale) => sale.kind === kind && sale.registration === registration).map((sale) => [sale.project_name, sale])).values()].sort((a, b) => a.project_name.localeCompare(b.project_name));
+  const charges = (kind: CommercialKind) => ({ asOf: `${DATA_END}-15`, buildings: Object.fromEntries(projects(kind, "ready").flatMap((sale, i) => (i % 3 === 2 ? [] : [[buildingKey(sale.project_name, sale.area_name_en), { rate: 14 + (i % 7) * 1.5, year: Number(DATA_END.slice(0, 4)) }]]))) });
+  const waiting = COMMERCIAL_KINDS.flatMap((kind) => projects(kind, "off-plan"));
+  const register = { asOf: `${DATA_END}-15`, projects: new Map(waiting.map((sale, i) => [projectInArea(sale), { state: "building" as const, progress: (i * 17) % 90, planned: `${Number(DATA_END.slice(0, 4)) + (i % 4)}-09-30` }])) };
+  return buildCommercialExtras(sales, { to: DATA_END, register, charges: { office: charges("office"), shop: charges("shop") } });
 }

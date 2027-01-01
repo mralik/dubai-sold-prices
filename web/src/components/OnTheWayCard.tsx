@@ -1,4 +1,5 @@
 import { Construction } from "lucide-react";
+import type { CommercialKind } from "../../../server/commercial";
 import type { OnTheWayFigures } from "../../../server/homesOnTheWay";
 import { buildingPath } from "../areaRoute";
 import { PROJECT_SOURCE_URL } from "../dataSource";
@@ -27,8 +28,11 @@ export function endRows({ asOf, ends }: NonNullable<OnTheWayFigures["planned"]>)
   return rows;
 }
 
-/** Off-plan sales in projects that aren't finished yet. `wait` is the usual time from first sale to handover, in years. */
-export function OnTheWayCard({ figures, wait }: { figures: OnTheWayFigures; wait: number | null }) {
+/** A sale is one registration, whatever was sold. */
+export const soldTwice = (kind?: CommercialKind) => (kind ? t("A unit sold twice counts twice. Projects with no off-plan sale in two years are left out, as they may have stopped.") : t("A home sold twice counts twice. Projects with no off-plan sale in two years are left out, as they may have stopped."));
+
+/** Off-plan sales in projects that aren't finished yet. `wait` is the usual time from first sale to handover, in years. Offices and shops have a `kind`, and a `link` to their own pages. */
+export function OnTheWayCard({ figures, wait, kind, link = (page) => buildingPath(page, getLanguage()) }: { figures: OnTheWayFigures; wait: number | null; kind?: CommercialKind; link?: (page: string) => string }) {
   const { theme } = useTheme();
   const { planned } = figures;
   const rows = planned ? endRows(planned) : launchRows(figures.launches);
@@ -36,7 +40,7 @@ export function OnTheWayCard({ figures, wait }: { figures: OnTheWayFigures; wait
   const one = figures.projects === 1;
   return (
     <section className="card px-5 py-5 sm:px-7" aria-labelledby="on-the-way-heading">
-      <h2 id="on-the-way-heading" className="flex items-center gap-2 section-title"><Construction className="size-4 text-ink-500" aria-hidden />{t("Homes on the way")}</h2>
+      <h2 id="on-the-way-heading" className="flex items-center gap-2 section-title"><Construction className="size-4 text-ink-500" aria-hidden />{kind === "office" ? t("Offices on the way") : kind === "shop" ? t("Shops on the way") : t("Homes on the way")}</h2>
       <p className="mt-3 key-figure">{num(figures.sales)}</p>
       <p className="mt-1 text-sm leading-relaxed text-ink-300">{one ? t("off-plan sales here, in 1 project that isn't finished yet.") : t("off-plan sales here, in {projects} projects that aren't finished yet.", { projects: num(figures.projects) })}</p>
       {planned !== null && planned.middle !== null && (
@@ -44,7 +48,7 @@ export function OnTheWayCard({ figures, wait }: { figures: OnTheWayFigures; wait
       )}
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-300">
         {figures.rented !== null && `${t("For scale, {count} yearly rent contracts started here in the last 12 months.", { count: num(figures.rented) })} `}
-        {t("As these homes finish, more may come up for rent and for sale here. Completion dates and the market can change.")}
+        {kind ? `${t("These are counted since each project was first sold, so there can be more than in the last 12 months above.")} ${t("Progress is for the whole project, which can have homes in it too.")}` : t("As these homes finish, more may come up for rent and for sale here. Completion dates and the market can change.")}
       </p>
       <div className="mt-5 grid gap-6 md:grid-cols-2 md:gap-10">
         <div>
@@ -66,7 +70,7 @@ export function OnTheWayCard({ figures, wait }: { figures: OnTheWayFigures; wait
             {figures.top.map(({ name, sales, launch, progress, planned: end, page }) => (
               <li key={name} className="py-2 text-sm">
                 <div className="flex items-baseline justify-between gap-4">
-                {page ? <a href={buildingPath(page, getLanguage())} className="focus-ring min-w-0 rounded font-medium text-gulf-300 hover:text-gulf-400"><bdi>{name}</bdi></a> : <span className="min-w-0 font-medium text-ink-100"><bdi>{name}</bdi></span>}
+                {page ? <a href={link(page)} className="focus-ring min-w-0 rounded font-medium text-gulf-300 hover:text-gulf-400"><bdi>{name}</bdi></a> : <span className="min-w-0 font-medium text-ink-100"><bdi>{name}</bdi></span>}
                 <span className="shrink-0 text-xs text-ink-400 tabular-nums">{t("{sales}, since {year}", { sales: salesCount(sales), year: launch })}</span>
                 </div>
                 {(progress !== null || end !== null) && (
@@ -81,7 +85,7 @@ export function OnTheWayCard({ figures, wait }: { figures: OnTheWayFigures; wait
         </div>
       </div>
       <p className="mt-4 border-t border-line/[0.06] pt-3 text-xs leading-relaxed text-ink-500">{planned ? (
-        <>{t("Status, progress and planned end dates are official, from the Dubai Land Department's")} <a href={PROJECT_SOURCE_URL} target="_blank" rel="noopener" className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 hover:text-gold-400">{t("project register")}</a> {t("of {date}. Planned dates often change, so they don't promise a handover date.", { date: dateShort(planned.asOf) })} {planned.registered < figures.projects && `${t("Projects that aren't in the register are judged from their ready sales and rents.")} `}{t("A home sold twice counts twice. Projects with no off-plan sale in two years are left out, as they may have stopped.")}</>
+        <>{t("Status, progress and planned end dates are official, from the Dubai Land Department's")} <a href={PROJECT_SOURCE_URL} target="_blank" rel="noopener" className="font-medium text-ink-300 underline decoration-gold-400/40 underline-offset-2 hover:text-gold-400">{t("project register")}</a> {t("of {date}. Planned dates often change, so they don't promise a handover date.", { date: dateShort(planned.asOf) })} {planned.registered < figures.projects && `${t("Projects that aren't in the register are judged from their ready sales and rents.")} `}{soldTwice(kind)}</>
       ) : t("The records don't give handover dates, so a project counts as finished after 5 ready sales or 5 rent contracts. A home sold twice counts twice. Projects with no off-plan sale in two years are left out, as they may have stopped.")}</p>
     </section>
   );

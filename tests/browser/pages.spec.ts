@@ -242,3 +242,20 @@ if (real) test("the full list of price changes keeps the keyboard's place", asyn
   const { violations } = await new AxeBuilder({ page }).include("ol").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).exclude("span[aria-hidden=true]").analyze();
   expect(violations.map(({ id }) => id)).toEqual([]);
 });
+
+for (const language of ["", "/ar"]) test(`${language}/commercial/offices/business-bay lists service charges and projects on the way`, async ({ page }) => {
+  await page.goto(`${language}/commercial/offices/business-bay`);
+  const charges = page.locator("section[aria-labelledby=charges-heading]"), waiting = page.locator("section[aria-labelledby=on-the-way-heading]");
+  await expect(charges.locator("li").first()).toBeVisible();
+  // With the real records there are more than the list starts with.
+  const more = charges.getByRole("button"), first = await charges.locator("li").count();
+  if (await more.count()) {
+    await more.click();
+    expect(await charges.locator("li").count()).toBeGreaterThan(first);
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+  }
+  // A project opens the list of its own sales.
+  await waiting.locator("ol a").first().click();
+  await expect(page).toHaveURL(new RegExp(`${language}/commercial/sales#area=business-bay&building=`));
+  await expect(page.getByText(/^(Matching sales|الصفقات المطابقة): [1-9]/)).toBeVisible();
+});

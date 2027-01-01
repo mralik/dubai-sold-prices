@@ -59,7 +59,10 @@ export type HomesOnTheWay = Record<string, OnTheWay>;
 
 export type WaitingSale = Pick<SaleRecord, "instance_date" | "area_name_en" | "master_project" | "project_name" | "registration">;
 
-const projectKey = (name: string) => name.trim().toLowerCase();
+type KeyOf = (sale: Pick<WaitingSale, "project_name" | "area_name_en">) => string;
+const projectKey: KeyOf = ({ project_name }) => project_name.trim().toLowerCase();
+/** For offices and shops, where two towers in different areas are both called Capital One. */
+export const projectInArea: KeyOf = (sale) => `${projectKey(sale)}|${sale.area_name_en}`;
 const push = <V>(map: Map<string, V[]>, key: string, value: V) => { const list = map.get(key); if (list) list.push(value); else map.set(key, [value]); };
 
 /** Rounded down, so nothing unfinished reads as 100%. */
@@ -77,9 +80,9 @@ function plannedEnds(list: { sales: number; project: RegisteredProject | undefin
 }
 
 /** The projects that aren't finished yet, with their off-plan sales. */
-function waitingProjects<Sale extends WaitingSale>(all: Sale[], lastRents: Map<string, string[]>, to: string, register: ProjectRegister | null): { key: string; launch: string; sales: Sale[] }[] {
+function waitingProjects<Sale extends WaitingSale>(all: Sale[], lastRents: Map<string, string[]>, to: string, register: ProjectRegister | null, keyOf: KeyOf): { key: string; launch: string; sales: Sale[] }[] {
   const projects = new Map<string, Sale[]>();
-  for (const sale of all) if (!isBlankPlaceName(sale.project_name)) push(projects, projectKey(sale.project_name), sale);
+  for (const sale of all) if (!isBlankPlaceName(sale.project_name)) push(projects, keyOf(sale), sale);
   const active = `${addMonths(to, 1 - QUIET_MONTHS)}-01`;
   return [...projects].flatMap(([key, own]) => {
     const sales = own.filter((sale) => sale.registration === "off-plan");
@@ -94,9 +97,9 @@ function waitingProjects<Sale extends WaitingSale>(all: Sale[], lastRents: Map<s
 }
 
 /** `lastRents` holds the start of each project's 5 latest rents, under its name in lower case. `to` is the last month of the records. */
-export function buildHomesOnTheWay(all: WaitingSale[], lastRents: Map<string, string[]>, to: string, rented: (place: string) => number | null, register: ProjectRegister | null = null): HomesOnTheWay {
+export function buildHomesOnTheWay(all: WaitingSale[], lastRents: Map<string, string[]>, to: string, rented: (place: string) => number | null, register: ProjectRegister | null = null, keyOf: KeyOf = projectKey): HomesOnTheWay {
   const places = new Map<string, Map<string, { launch: string; sales: WaitingSale[] }>>();
-  for (const { key, launch, sales: offPlan } of waitingProjects(all, lastRents, to, register)) {
+  for (const { key, launch, sales: offPlan } of waitingProjects(all, lastRents, to, register, keyOf)) {
     for (const sale of offPlan) {
       const communities = COMMUNITY_DEFINITIONS.filter((community) => community.values.includes(sale.master_project ?? "") || (community.projects ?? []).includes(sale.project_name));
       for (const place of [placeKey({ kind: "area", name: sale.area_name_en }), ...communities.map(({ name }) => placeKey({ kind: "community", name }))]) {
@@ -131,9 +134,9 @@ export interface CityCompletions { sales: number; projects: number; planned: Pla
 export interface Completions { all: CityCompletions; apartments: CityCompletions; villas: CityCompletions }
 
 /** The same projects as on the area pages. Null without a register, which has the dates. */
-export function buildCompletions(all: (WaitingSale & Pick<SaleRecord, "property_type">)[], lastRents: Map<string, string[]>, to: string, register: ProjectRegister | null): Completions | null {
+export function buildCompletions(all: (WaitingSale & Pick<SaleRecord, "property_type">)[], lastRents: Map<string, string[]>, to: string, register: ProjectRegister | null, keyOf: KeyOf = projectKey): Completions | null {
   if (!register) return null;
-  const waiting = waitingProjects(all, lastRents, to, register);
+  const waiting = waitingProjects(all, lastRents, to, register, keyOf);
   const count = (counts: (type: string) => boolean): CityCompletions => {
     const list = waiting.map(({ key, sales }) => ({ project: register.projects.get(key), sales: sales.filter((sale) => counts(sale.property_type)).length })).filter(({ sales }) => sales > 0);
     return { sales: list.reduce((sum, { sales }) => sum + sales, 0), projects: list.length, planned: plannedEnds(list, register.asOf), projectEnds: plannedEnds(list.map(({ project }) => ({ project, sales: 1 })), register.asOf).ends };

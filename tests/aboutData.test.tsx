@@ -27,8 +27,8 @@ describe("the page about the data", () => {
   });
 
   it("gives the dates and counts of the data, and links to both sources", async () => {
-    const html = renderToStaticMarkup(<AboutDataView meta={await real()} />);
-    for (const text of ["December 2025", "November 2026", "since 2015", "142,620 sales", "since 2013", "data.dubai/en/l/470061", "data.dubai/en/l/468586", 'id="privacy"', "Not affiliated"]) expect(html, text).toContain(text);
+    const html = renderToStaticMarkup(<AboutDataView commercial={{ offices: 5000, shops: 1000 }} meta={await real()} />);
+    for (const text of ["December 2025", "November 2026", "since 2015", "142,620 sales of homes", "5,000 office sales and 1,000 shop sales", "since 2013", "data.dubai/en/l/470061", "data.dubai/en/l/468586", 'id="privacy"', "Not affiliated"]) expect(html, text).toContain(text);
   });
 
   it("stays at the same part when the language changes", () => {
@@ -39,7 +39,7 @@ describe("the page about the data", () => {
 
   it("is in Arabic too", async () => {
     setLanguage("ar");
-    const html = renderToStaticMarkup(<AboutDataView meta={await real()} />);
+    const html = renderToStaticMarkup(<AboutDataView commercial={{ offices: 5000, shops: 1000 }} meta={await real()} />);
     expect(words(html.slice(html.indexOf('<main'), html.indexOf("</main>"))).match(/[A-Za-z]{2,}/g)).toBeNull();
   });
 

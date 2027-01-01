@@ -97,6 +97,7 @@ server/
   homesOnTheWay.ts     off-plan sales in unfinished projects, for each area
   officialProjects.ts  official progress and planned end of each building's project
   serviceCharges.ts    which approved service charge belongs to which building
+  commercialExtras.ts  service charges and unfinished projects for offices and shops
   buildingHomes.ts     how many homes a building has, and sales per 100 homes
   areaHomes.ts         how many homes an area has, how many are being built, and how often they sell
   buildingStanding.ts  where a building stands among the others in its area

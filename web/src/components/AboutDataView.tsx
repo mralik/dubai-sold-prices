@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { PageMeta } from "../api";
 import { aboutDataPath, marketPath, privacyPath, termsPath } from "../areaRoute";
 import { BUILDINGS_SOURCE_URL, CHARGES_SOURCE_URL, DLD_SOURCE_URL, NOT_AFFILIATED_LINE, PROJECT_SOURCE_URL, RENT_SOURCE_URL, UNITS_SOURCE_URL } from "../dataSource";
-import { dateShort, monthLong, salesCount } from "../format";
+import { dateShort, monthLong, num, salesCount } from "../format";
 import { getLanguage, t } from "../language";
 import { BusinessCard } from "./BusinessCard";
 import { AreaShell, Crumbs } from "./AreaView";
@@ -56,7 +56,7 @@ function Faq({ items }: { items: [question: string, answer: ReactNode][] }) {
 }
 
 /** Where the figures come from, how they're worked out, what they can't show, and what happens to a visitor's details. */
-export function AboutDataView({ meta }: { meta: PageMeta }) {
+export function AboutDataView({ meta, commercial }: { meta: PageMeta; commercial: { offices: number; shops: number } }) {
   const language = getLanguage();
   return (
     <AreaShell path={aboutDataPath} meta={meta}>
@@ -72,7 +72,7 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
           ? <p className="mt-4 leading-relaxed text-ink-300">{t("All figures are synthetic and for illustration only; the sample runs to {month}.", { month: monthLong(meta.dataTo) })}</p>
           : <List items={[
             <>{t("Sales and rents are official records of the Dubai Land Department, published on data.dubai under its Open Data License.")}{" "}<a href={DLD_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Sales records")}</a> · <a href={RENT_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Rent contracts")}</a> · <a href={PROJECT_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Project register")}</a> · <a href={CHARGES_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Service charges")}</a> · <a href={UNITS_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Registered units")}</a> · <a href={BUILDINGS_SOURCE_URL} target="_blank" rel="noopener" className={LINK}>{t("Registered buildings")}</a></>,
-            <>{t("Coverage {from}–{to}, with yearly figures since {year}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo), year: meta.historyFrom ?? "" })} {t("That's {sales}, the latest on {date}.", { sales: salesCount(meta.totalSales), date: dateShort(meta.latestTransactionDate) })}</>,
+            <>{t("Coverage {from}–{to}, with yearly figures since {year}.", { from: monthLong(meta.dataFrom), to: monthLong(meta.dataTo), year: meta.historyFrom ?? "" })} {t("That's {sales} of homes, the latest on {date}.", { sales: salesCount(meta.totalSales), date: dateShort(meta.latestTransactionDate) })} {t("The office and shop pages count {offices} office sales and {shops} shop sales in the same months.", { offices: num(commercial.offices), shops: num(commercial.shops) })}</>,
             ...(meta.rents ? [t("Rents cover {from}–{to}, with yearly figures since {year}.", { from: monthLong(meta.rents.windowFrom), to: monthLong(meta.rents.windowTo), year: meta.rents.from })] : []),
             t("New records are added about once a month, after they're published. Counts for recent months may still rise as late registrations arrive."),
             t("Homes are apartments, villas and townhouses. Offices and shops have pages of their own and are never mixed with homes. Land, whole buildings and hotels aren't included."),
@@ -101,7 +101,7 @@ export function AboutDataView({ meta }: { meta: PageMeta }) {
           t("The records don't show the floor, view, condition or furniture, and these can change a price a lot."),
           t("These are registered prices, not asking prices, and they're in the past. Nothing here is a forecast."),
           t("About 1 sale in 650 was registered far below similar homes in the same building or project. Some look like a sale of only a share in a home, such as 5% of its size and price. The records don't say why, so these are left out of every figure and listed separately."),
-          t("Office and shop pages show sales only. Most registered office rents are for virtual offices and shared desks, so there are no commercial rents or yields. Sales of small parts of a unit, or far below others in the same building, are listed but not counted."),
+          t("Office and shop pages don't show rents or yields. Most registered office rents are for virtual offices and shared desks. Some shop rent contracts cover several units at once, and rents per sq ft in one area often differ by more than double. Sales of small parts of a unit, or far below others in the same building, are listed but not counted."),
           t("Some sales have no project name or number of bedrooms, so they count for an area but not for a building or a kind of home."),
           t("For information only, not a valuation, financial advice or investment advice."),
         ]} />

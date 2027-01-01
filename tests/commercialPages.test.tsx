@@ -14,6 +14,8 @@ import { commercialPath, readAreaRoute } from "../web/src/areaRoute";
 import { commercialSalesPath, readCommercialChoice, readKind } from "../web/src/commercial";
 import { sortAreas } from "../web/src/components/CommercialViews";
 import { matchSales, NO_CHOICE, salesByArea } from "../web/src/sales";
+import { buildCommercialExtras } from "../server/commercialExtras";
+import type { CommercialSale } from "../server/commercial";
 import { placesFor } from "../server/commercialPages";
 import type { SaleRow, SalesFile } from "../server/saleRows";
 import { commercialSalesData, salesData } from "../server/salesRecords";
@@ -204,7 +206,7 @@ describe("rents that aren't shown", () => {
   it("are explained by the kind of page", async () => {
     const [offices, shops] = [text(draw(await load("offices", "en"))), text(draw(await load("shops", "en")))];
     expect(offices).toContain("virtual offices");
-    expect(shops).toContain("Many shop rent contracts cover several units");
+    expect(shops).toContain("Some shop rent contracts cover several units");
     expect(shops).not.toContain("virtual offices");
   });
 });
@@ -216,5 +218,57 @@ describe("a question about offices", () => {
     expect(html).toContain('href="/commercial/offices"');
     expect(html).not.toContain('href="/commercial/shops"');
     expect(renderToStaticMarkup(<UnsupportedState result={await ask("land in JVC")} onPick={() => undefined} />)).not.toContain("/commercial");
+  });
+});
+
+describe("service charges", () => {
+  it("are listed for buildings with ready sales, with the year, the source and how many have none", async () => {
+    const { pages } = await getCommercial();
+    const page = pages.office.find(({ slug }) => slug === "business-bay")!, { rows, buildings } = page.charges!;
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.length).toBeLessThan(buildings);
+    expect(rows.map(({ sales }) => sales)).toEqual(rows.map(({ sales }) => sales).sort((a, b) => b - a));
+    expect(rows.reduce((sum, { sales }) => sum + sales, 0)).toBeLessThan(page.ready.count);
+    for (const language of ["en", "ar"] as const) {
+      setLanguage(language);
+      const html = text(draw(await load("offices/business-bay", language)));
+      expect(html).toContain(language === "en" ? `${rows.length} of the ${buildings} with ready sales here` : `${rows.length} من أصل ${buildings}`);
+      expect(html).toContain(language === "en" ? `Budget for ${rows[0]!.year}` : `ميزانية عام ${rows[0]!.year}`);
+    }
+  });
+});
+
+describe("offices and shops on the way", () => {
+  const sale = (area: string, project: string, more: Partial<CommercialSale> = {}): CommercialSale => ({ transaction_id: "1", instance_date: "2026-05-01", kind: "office", area_name_en: area, master_project: "", project_name: project, building_name: project, registration: "off-plan", size_sqft: 900, price_aed: 1_800_000, price_per_sqft: 2000, leftOut: null, ...more });
+  const many = (count: number, ...args: Parameters<typeof sale>) => Array.from({ length: count }, () => sale(...args));
+  const register = (projects: Record<string, number>) => ({ asOf: "2026-12-01", projects: new Map(Object.entries(projects).map(([key, progress]) => [key, { state: "building" as const, progress, planned: "2028-01-01" }])) });
+  const build = (sales: CommercialSale[], projects: Record<string, number>) => buildCommercialExtras(sales, { to: "2026-11", register: register(projects), charges: { office: null, shop: null } });
+
+  it("keep two towers of one name in different areas apart", () => {
+    const area = (name: string) => [...many(20, name, "Capital One"), ...many(5, name, "B"), ...many(5, name, "C")];
+    const found = build([...area("Motor"), ...area("Circle")], { "capital one|Motor": 20, "b|Motor": 1, "c|Motor": 1, "capital one|Circle": 6, "b|Circle": 1, "c|Circle": 1 });
+    expect(found.waiting.office["area:Motor"]!.top[0]).toMatchObject({ name: "Capital One", sales: 20, progress: 20 });
+    expect(found.waiting.office["area:Circle"]!.top[0]).toMatchObject({ sales: 20, progress: 6 });
+    expect(found.completions.office).toMatchObject({ sales: 60, projects: 6 });
+  });
+
+  it("leave out projects that aren't in the register, sales that aren't counted, and areas with fewer than three projects", () => {
+    const three = [...many(20, "Bay", "A"), ...many(5, "Bay", "B"), ...many(5, "Bay", "C")];
+    const all = { "a|Bay": 1, "b|Bay": 1, "c|Bay": 1 };
+    expect(build([...three, ...many(60, "Bay", "Polaris", { instance_date: "2025-06-01" }), ...many(3, "Bay", "A", { leftOut: "low" })], all).waiting.office["area:Bay"]).toMatchObject({ sales: 30, projects: 3 });
+    expect(build(three, { "a|Bay": 1, "b|Bay": 1 }).waiting.office).toEqual({});
+    expect(build(three, all).waiting.shop).toEqual({});
+  });
+
+  it("are shown with what they count, and never as late or as a share sold", async () => {
+    const overview = (await getCommercial()).overview.office.completions!;
+    expect(overview.sales).toBeGreaterThan(0);
+    const html = text(draw(await load("offices", "en")));
+    expect(html).toContain("Upcoming office completions");
+    const page = (await getCommercial()).pages.office.find(({ onTheWay }) => onTheWay)!;
+    const area = text(draw(await load(`offices/${page.slug}`, "en")));
+    expect(area).toContain("Offices on the way");
+    expect(area).toContain("Progress is for the whole project, which can have homes in it too.");
+    expect(`${html}${area}`).not.toMatch(/\b(late|delayed|overdue)\b(?! registrations)|% sold|As these homes|A home sold/);
   });
 });

@@ -18,8 +18,11 @@ const COST = "service_cost::DECIMAL(18, 4)";
 /** A placeholder the list files many unrelated buildings under. */
 const NO_PROJECT = /beta verification/i;
 
+/** The budgets to use, as the list calls them, and the sales whose buildings they're matched to. */
+const HOMES = { usage: "Residential", sales: "property_usage_en='Residential'" };
+
 /** Null without a list in data/raw/. */
-export async function readServiceCharges(official: OfficialProjects | null, dir = resolve("data/raw")): Promise<ServiceCharges | null> {
+export async function readServiceCharges(official: OfficialProjects | null, { usage, sales: sold } = HOMES, dir = resolve("data/raw")): Promise<ServiceCharges | null> {
   const names = existsSync(dir) ? await readdir(dir) : [];
   const [file, register] = [newestChargesFile(dir, names), newestProjectsFile(dir, names)];
   if (!file || !register) return null;
@@ -30,10 +33,10 @@ export async function readServiceCharges(official: OfficialProjects | null, dir 
           coalesce(sum(${COST}) FILTER (WHERE trim(service_category_name_en) NOT IN (${NOT_IN_RATE.map(sqlString).join(", ")})), 0)::DOUBLE AS rate,
           count(DISTINCT trim(service_category_name_en)) FILTER (WHERE trim(service_category_name_en) IN ('Management Services', 'Maintenance', 'Reserved Fund')) = 3 AS complete,
           coalesce(sum(${COST}) FILTER (WHERE trim(service_category_name_en) = 'Shared Services'), 0)::DOUBLE AS shared
-        FROM read_csv(${sqlString(file.path)}, all_varchar=true, header=true) WHERE usage_name_en='Residential' GROUP BY property_group_id, budget_year`),
+        FROM read_csv(${sqlString(file.path)}, all_varchar=true, header=true) WHERE usage_name_en=${sqlString(usage)} GROUP BY property_group_id, budget_year`),
     sales: await rows(db, `SELECT DISTINCT coalesce(project_name_en, '') AS project_name, coalesce(building_name_en, '') AS building_name, t.area_name_en, try_cast(p.project_id AS DOUBLE)::INT AS project
         FROM read_csv(${sqlString(newestExportGlob(dir, names))}, all_varchar=true, header=true) t LEFT JOIN read_csv(${sqlString(register.path)}, all_varchar=true, header=true) p ON try_cast(p.project_number AS DOUBLE) = try_cast(t.project_number AS DOUBLE)
-        WHERE trans_group_en='Sales' AND property_usage_en='Residential'`) as unknown as { project_name: string; building_name: string; area_name_en: string; project: number | null }[],
+        WHERE trans_group_en='Sales' AND ${sold}`) as unknown as { project_name: string; building_name: string; area_name_en: string; project: number | null }[],
   }));
   // The same tidying as the buildings' keys, without the area.
   const tidy = (name: unknown) => buildingKey(String(name ?? ""), "").slice(0, -1);
@@ -48,7 +51,7 @@ export async function readServiceCharges(official: OfficialProjects | null, dir 
     if (row.project !== null) own.add(Number(row.project));
     buildings.set(key, own);
   }
-  // Homes under construction don't pay yet.
+  // Buildings under construction don't pay yet.
   const ready = [...buildings].filter(([key]) => official?.projects[key]?.state !== "building").map(([key, projects]) => ({ key, projects: [...projects] }));
   const found = matchCharges(ready, budgets, Number(file.exportedOn.slice(0, 4)) - 1);
   return { asOf: file.exportedOn, buildings: Object.fromEntries(Object.entries(found).sort(([a], [b]) => (a < b ? -1 : 1))) };

@@ -42,12 +42,13 @@ function single(all: NamedProject[], keys: (row: NamedProject) => string[]): Map
 }
 
 /** Null without a register in data/raw/. */
-export async function readProjectRegister(dir = resolve("data/raw")): Promise<{ register: ProjectRegister; official: OfficialProjects } | null> {
+export async function readProjectRegister(dir = resolve("data/raw")): Promise<{ register: ProjectRegister; /** The same by name and area, for offices and shops. */ inAreas: ProjectRegister; official: OfficialProjects } | null> {
   const names = existsSync(dir) ? await readdir(dir) : [];
   const file = newestProjectsFile(dir, names);
   if (!file) return null;
   // Loaded late, like the other building files (see data/homesOnTheWay.ts).
   const { saleBuildings } = await import("../server/buildings");
+  const { projectInArea } = await import("../server/homesOnTheWay");
   const all = await withDuckDb((db) => rows(db, `WITH sales AS (SELECT coalesce(project_name_en, '') AS project_name, coalesce(building_name_en, '') AS building_name, area_name_en, try_cast(project_number AS DOUBLE)::INT AS number, reg_type_en, substr(instance_date, 1, 10) AS sold
         FROM read_csv(${sqlString(newestExportGlob(dir, names))}, all_varchar=true, header=true) WHERE trans_group_en='Sales' AND project_number <> ''),
       ready AS (SELECT number, sold FROM sales WHERE reg_type_en='Existing Properties' QUALIFY row_number() OVER (PARTITION BY number ORDER BY sold) = 5),
@@ -57,6 +58,7 @@ export async function readProjectRegister(dir = resolve("data/raw")): Promise<{ 
         CASE WHEN any_value(ready.sold) IS NULL OR any_value(ready.sold)::DATE >= any_value(finished)::DATE - INTERVAL ${TOO_EARLY} MONTH THEN any_value(finished) END AS finished
       FROM (SELECT DISTINCT project_name, building_name, area_name_en, number FROM sales) LEFT JOIN register USING (number) LEFT JOIN ready USING (number) GROUP BY ALL`)) as unknown as NamedProject[];
   const projects = [...single(all, (row) => (row.project_name.trim() ? [row.project_name.trim().toLowerCase()] : []))];
+  const found = [...single(all, (row) => (row.project_name.trim() ? [projectInArea(row)] : []))].filter(([, row]) => row.status !== null);
   const known = projects.filter(([, row]) => row.status !== null);
   if (known.length < projects.length * 0.8) throw new Error(`Only ${known.length} of ${projects.length} projects in the sales are in the project register. The files may not belong together.`);
   const buildings = [...single(all, (row) => saleBuildings(row).map(({ key }) => key))].flatMap(([key, row]): [string, OfficialProject][] => {
@@ -65,8 +67,9 @@ export async function readProjectRegister(dir = resolve("data/raw")): Promise<{ 
     return [[key, state === "finished" ? { state, finished: row.finished?.slice(0, 7) ?? null }
       : { state, progress: row.progress === null ? null : Math.floor(row.progress), planned: row.planned?.slice(0, 7) ?? null, past: row.planned !== null && row.planned < file.exportedOn }]];
   });
+  const asRegister = (list: typeof known): ProjectRegister => ({ asOf: file.exportedOn, projects: new Map(list.map(([name, row]) => [name, { state: stateOf(row.status!), progress: row.progress, planned: row.planned }])) });
   return {
-    register: { asOf: file.exportedOn, projects: new Map(known.map(([name, row]) => [name, { state: stateOf(row.status!), progress: row.progress, planned: row.planned }])) },
+    register: asRegister(known), inAreas: asRegister(found),
     official: { asOf: file.exportedOn, projects: Object.fromEntries(buildings.sort(([a], [b]) => (a < b ? -1 : 1))) },
   };
 }

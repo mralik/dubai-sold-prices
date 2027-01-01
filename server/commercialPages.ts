@@ -8,6 +8,8 @@ import { hasArabic } from "./arabic/letters";
 import { arabicPlace } from "./arabic/names";
 import { isGenericName, normalizeName, saleBuildings, tidyName } from "./buildings";
 import { COMMERCIAL_KINDS, COMMERCIAL_PAGE, KIND_SLUGS, SIZE_BANDS, unpackCommercial, type CommercialFile, type CommercialKind, type CommercialSale } from "./commercial";
+import type { CommercialExtras } from "./commercialExtras";
+import type { CityCompletions, OnTheWayFigures } from "./homesOnTheWay";
 import { partialYear, yearsBetween, type History } from "./history";
 import { percentile } from "./percentile";
 import { saleMatchesPlace } from "./placeLabels";
@@ -41,6 +43,16 @@ export interface CommercialBuilding {
 
 export interface CommercialLatest { id: string; date: string; name: string | null; arabicName: string | null; offPlan: boolean; size: number; price: number; psf: number }
 
+/** Buildings here with ready sales and an approved service charge, most sales first. */
+export interface CommercialCharges {
+  asOf: string;
+  /** Buildings with ready sales, with a charge or not. */
+  buildings: number;
+  rows: { slug: string; name: string; arabicName: string; sales: number; rate: number; year: number }[];
+}
+/** A project's `page` is its name on the page of sales, when it sold in the 12 months. */
+export type CommercialWaiting = Omit<OnTheWayFigures, "top"> & { top: (OnTheWayFigures["top"][number] & { arabicName: string })[] };
+
 /** The figures an area's page and the page of all Dubai share. */
 interface Figures {
   kind: CommercialKind;
@@ -69,6 +81,10 @@ export interface CommercialArea extends Figures, AreaLink {
   buildingCount: number;
   buildings: CommercialBuilding[];
   latest: CommercialLatest[];
+  /** Null when no building here has one. */
+  charges: CommercialCharges | null;
+  /** Off-plan sales in unfinished projects. Null with too few sales or projects. */
+  onTheWay: CommercialWaiting | null;
   /** The page of homes here. */
   homes: string | null;
   /** The page of the other kind here. */
@@ -97,6 +113,8 @@ export interface CommercialOverview extends Figures {
   /** Areas with too few sales to list, and their sales. */
   otherAreas: number;
   otherSales: number;
+  /** Off-plan sales in unfinished projects in all of Dubai, by planned end year. */
+  completions: CityCompletions | null;
   months: { month: string; ready: number; offPlan: number }[];
 }
 
@@ -209,6 +227,23 @@ function buildingsOf(sales: CommercialSale[], names: Map<string, Named>, slugs: 
   }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
+/** A building's charge is under its own key, or under the name of its only tower. */
+function chargesOf(sales: CommercialSale[], names: Map<string, Named>, slugs: Map<string, string>, charges: CommercialExtras["charges"][CommercialKind]): CommercialCharges | null {
+  if (!charges) return null;
+  const groups = new Map<string, CommercialSale[]>();
+  for (const sale of sales) {
+    const key = sale.registration === "ready" ? names.get(sale.transaction_id)?.key : undefined;
+    if (key) groups.set(key, [...(groups.get(key) ?? []), sale]);
+  }
+  const rows = [...groups].flatMap(([key, own]) => {
+    const others = [...new Set(own.flatMap(saleBuildings).map((building) => building.key))].filter((other) => other !== key);
+    const charge = charges.buildings[key] ?? (others.length === 1 ? charges.buildings[others[0]!] : undefined);
+    const { name, arabicName } = names.get(own[0]!.transaction_id)!;
+    return charge ? [{ slug: slugs.get(key)!, name, arabicName, sales: own.length, ...charge }] : [];
+  }).sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name));
+  return rows.length ? { asOf: charges.asOf, buildings: groups.size, rows } : null;
+}
+
 /** One address for each building. Two of the same name in different areas get the area's name too. */
 function slugsFor(sales: CommercialSale[], names: Map<string, Named>): Map<string, string> {
   const slugs = new Map<string, string>();
@@ -284,7 +319,7 @@ const monthsOf = (sales: CommercialSale[]) => {
 /** The homes' pages, to use the same names and to link to: "area:Business Bay" -> its page. */
 export type HomePages = Map<string, AreaLink & { fullName: string | null }>;
 
-export function buildCommercial(file: CommercialFile, homePages: HomePages = new Map()): Commercial {
+export function buildCommercial(file: CommercialFile, homePages: HomePages = new Map(), extras: CommercialExtras | null = null): Commercial {
   const everything = unpackCommercial(file);
   const names = nameBuildings(everything, file.arabic);
   const result: Commercial = {
@@ -292,6 +327,8 @@ export function buildCommercial(file: CommercialFile, homePages: HomePages = new
   };
   for (const kind of COMMERCIAL_KINDS) {
     const all = everything.filter((sale) => sale.kind === kind);
+    // Unfinished projects go by the project's name alone.
+    const projectNames = new Map(all.flatMap((sale) => { const named = names.get(sale.transaction_id); return named ? [[`${sale.project_name.trim().toLowerCase()}|${sale.area_name_en}`, named] as const] : []; }));
     const isRecent = (sale: CommercialSale) => sale.instance_date >= `${file.from}-01`;
     const recent = all.filter(isRecent), counted = recent.filter((sale) => !sale.leftOut);
     const slugs = slugsFor(all, names);
@@ -321,13 +358,19 @@ export function buildCommercial(file: CommercialFile, homePages: HomePages = new
       ...figuresOf(kind, all, file),
       areas: listed.map(({ link, fullName, subtitle, own, buildings, ready, offPlan, hasPage }) => ({ slug: hasPage ? link.slug : null, salesSlug: link.slug, name: link.name, arabicName: link.arabicName, fullName, subtitle, sales: own.length, buildings: buildings.length, ready: side(ready), offPlan: side(offPlan) })),
       otherAreas: places.filter((item) => item.own.length > 0 && item.own.length < LOW_SAMPLE_THRESHOLD && !samePlace(item)).length, otherSales: counted.filter((sale) => !inList.has(sale.transaction_id)).length,
-      months: monthsOf(counted),
+      completions: extras?.completions[kind] ?? null, months: monthsOf(counted),
     };
 
     result.pages[kind] = withPage.map(({ place, key, home, link, fullName, subtitle, own, buildings }): CommercialArea => {
       const inPlace = all.filter((sale) => saleMatchesPlace(sale, place.resolved));
       const official = [...new Set(own.map((sale) => sale.area_name_en))];
+      const waiting = extras?.waiting[kind][key];
       return {
+        charges: chargesOf(own, names, slugs, extras?.charges[kind] ?? null),
+        onTheWay: waiting ? { ...waiting, top: waiting.top.map(({ name, area, ...project }) => {
+          const named = projectNames.get(`${name.toLowerCase()}|${area}`), slug = named && slugs.get(named.key);
+          return { ...project, name: named?.name ?? tidyOfficeName(name), arabicName: named?.arabicName ?? arabicPlace(name), page: buildings.find((building) => building.slug === slug)?.slug ?? null };
+        }) } : null,
         ...link, key, fullName, subtitle, official: official.filter((area) => area !== link.name),
         ...figuresOf(kind, inPlace, file),
         buildingCount: buildings.length, buildings,
@@ -364,5 +407,6 @@ export const alsoInArabic = <T extends { name: string; fullName: string | null; 
 export const arabicCommercialArea = (page: CommercialArea): CommercialArea => ({
   ...alsoInArabic(inArabic(page)), official: page.official.map(arabicPlace), trend: arabicTrend(page.trend),
   buildings: page.buildings.map(inArabic), latest: page.latest.map((sale) => ({ ...sale, name: sale.arabicName })), near: page.near.map(inArabic),
+  charges: page.charges && { ...page.charges, rows: page.charges.rows.map(inArabic) }, onTheWay: page.onTheWay && { ...page.onTheWay, top: page.onTheWay.top.map(inArabic) },
 });
 export const arabicCommercialOverview = (overview: CommercialOverview): CommercialOverview => ({ ...overview, trend: arabicTrend(overview.trend), areas: overview.areas.map((row) => alsoInArabic(inArabic(row))) });

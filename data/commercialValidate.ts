@@ -10,18 +10,23 @@ import { resolve } from "node:path";
 import "../server/db";
 import { getCommercial } from "../server/commercialData";
 import { KIND_SLUGS } from "../server/commercial";
+import { CHARGE_USAGE, MIN_WAITING_PROJECTS } from "../server/commercialExtras";
+import { MIN_ON_THE_WAY, QUIET_MONTHS } from "../server/homesOnTheWay";
 import { findCommercial, readCommercialWish } from "../web/src/findCommercial";
 import { salesByArea } from "../web/src/sales";
 import { rows, sqlString as s, withDuckDb } from "./duckdb";
-import { newestExportGlob } from "./rawFiles";
+import { newestChargesFile, newestExportGlob, newestProjectsFile } from "./rawFiles";
 
 type Row = { kind: string; place: string; status: string; n: number; psf: number; price: number; size: number; value: number };
 
 const dir = resolve("data/raw");
-const input = newestExportGlob(dir, await readdir(dir));
+const names = await readdir(dir);
+const input = newestExportGlob(dir, names);
+const [registerFile, chargesFile] = [newestProjectsFile(dir, names), newestChargesFile(dir, names)];
 const { overview, pages, files, places, period } = await getCommercial();
 const problems: string[] = [];
 let checks = 0;
+const unnamed: string[] = [];
 const same = (what: string, ours: unknown, raw: unknown) => {
   checks += 1;
   if (JSON.stringify(ours) !== JSON.stringify(raw)) problems.push(`${what}: the site has ${JSON.stringify(ours)}, the raw file ${JSON.stringify(raw)}`);
@@ -29,7 +34,7 @@ const same = (what: string, ours: unknown, raw: unknown) => {
 
 const SQL = `
   WITH typed AS (
-    SELECT transaction_id AS id, instance_date[:7] AS month, instance_date[:4] AS year, lower(property_sub_type_en) AS kind, CASE reg_type_en WHEN 'Existing Properties' THEN 'ready' WHEN 'Off-Plan Properties' THEN 'offPlan' END AS status,
+    SELECT transaction_id AS id, instance_date[:10] AS day, try_cast(project_number AS DOUBLE)::INT AS number, instance_date[:7] AS month, instance_date[:4] AS year, lower(property_sub_type_en) AS kind, CASE reg_type_en WHEN 'Existing Properties' THEN 'ready' WHEN 'Off-Plan Properties' THEN 'offPlan' END AS status,
       area_name_en AS area, trim(coalesce(master_project_en, '')) AS master, lower(trim(coalesce(nullif(trim(building_name_en), ''), project_name_en))) AS building,
       CAST(actual_worth AS DOUBLE) AS price, CAST(procedure_area AS DOUBLE) * 10.7639 AS size
     FROM read_csv(${s(input)}, header = true, all_varchar = true, null_padding = true)
@@ -116,7 +121,37 @@ await withDuckDb(async (db) => {
       }
     }
   }
+
+  // Unfinished projects, by project number, where the pages go by name and area.
+  if (registerFile) for (const kind of ["office", "shop"] as const) {
+    await db.run(`CREATE OR REPLACE TEMP TABLE waiting AS SELECT j.area, j.master, j.number, substr(p.project_end_date, 1, 10) AS ends FROM judged j
+      JOIN read_csv(${s(registerFile.path)}, all_varchar = true, header = true) p ON try_cast(p.project_number AS DOUBLE)::INT = j.number
+      WHERE NOT j.out AND j.kind = ${s(kind)} AND j.status = 'offPlan' AND p.project_status IN ('ACTIVE', 'NOT_STARTED', 'PENDING', 'CONDITIONAL_ACTIVATING')
+      QUALIFY max(j.day) OVER (PARTITION BY j.number, j.area) >= strftime((${s(`${period.to}-01`)}::DATE - INTERVAL ${QUIET_MONTHS - 1} MONTH), '%Y-%m-%d')`);
+    const count = async (where: string) => { const [row] = await rows(db, `SELECT count(*)::DOUBLE AS n, count(DISTINCT (number, area))::DOUBLE AS projects, count(*) FILTER (WHERE ends < ${s(registerFile.exportedOn)})::DOUBLE AS past FROM waiting WHERE ${where}`); return [Number(row!.n), Number(row!.projects), Number(row!.past)]; };
+    const ours = (figures: { sales: number; projects: number; planned: { ends: { year: unknown; sales: number }[] } | null }) => [figures.sales, figures.projects, figures.planned?.ends.find(({ year }) => year === "past")?.sales ?? 0];
+    const city = overview[kind].completions;
+    same(`${kind}s in unfinished projects, all of Dubai`, city && ours(city), await count("true"));
+    for (const page of pages[kind]) if (page.key.startsWith("area:") || page.key === "community:JLT") {
+      const raw = await count(page.key === "community:JLT" ? "master = 'DMCC Master Community'" : `area = ${s(page.key.slice(5))}`);
+      same(`${kind}s in unfinished projects in ${page.name}`, page.onTheWay && ours(page.onTheWay), raw[0]! >= MIN_ON_THE_WAY && raw[1]! >= MIN_WAITING_PROJECTS ? raw : null);
+    }
+  }
+  // Service charges: every figure is within the budgets that the list has for that project, or for a building of that name.
+  if (chargesFile) for (const kind of ["office", "shop"] as const) {
+    const budgets = await rows(db, `SELECT lower(any_value(property_group_name_en)) AS name, lower(any_value(project_name)) AS project, budget_year::INT AS year, sum(service_cost::DECIMAL(18, 4)) FILTER (WHERE trim(service_category_name_en) NOT IN ('Parking', 'Meter Installation', 'Income'))::DOUBLE AS rate
+      FROM read_csv(${s(chargesFile.path)}, all_varchar = true, header = true) WHERE usage_name_en = ${s(CHARGE_USAGE[kind])} GROUP BY property_group_id, budget_year`);
+    const letters = (name: unknown) => String(name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^the/, "");
+    const shown = new Map(pages[kind].flatMap((page) => page.charges?.rows ?? []).map((row) => [row.slug, row]));
+    for (const row of shown.values()) {
+      const own = row.name.split(" (").map(letters);
+      const found = budgets.filter((budget) => Number(budget.year) === row.year && own.some((name) => letters(budget.name).includes(name) || letters(budget.project).includes(name) || (letters(budget.name).length > 5 && name.includes(letters(budget.name))))).map((budget) => Number(budget.rate));
+      if (!found.length) { unnamed.push(row.name); continue; }
+      same(`Service charge of ${row.name}, ${kind}s: ${row.rate} within ${found.join(", ")}`, row.rate >= Math.min(...found) - 0.0501 && row.rate <= Math.max(...found) + 0.0501, true);
+    }
+  }
 });
+if (unnamed.length) console.log(`${unnamed.length} service charges are listed under another name, so they were matched by project number only: ${unnamed.join(", ")}.`);
 
 if (problems.length) {
   console.error(`Office and shop figures: ${problems.length} of ${checks} checks failed.\n${problems.slice(0, 20).join("\n")}`);
