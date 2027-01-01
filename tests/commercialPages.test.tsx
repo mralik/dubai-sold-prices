@@ -267,7 +267,7 @@ describe("offices and shops on the way", () => {
     const overview = (await getCommercial()).overview.office.completions!;
     expect(overview.sales).toBeGreaterThan(0);
     const html = text(draw(await load("offices", "en")));
-    expect(html).toContain("Upcoming office completions");
+    expect(html).toContain("Off-plan office sales in unfinished projects");
     const page = (await getCommercial()).pages.office.find(({ onTheWay }) => onTheWay)!;
     const area = text(draw(await load(`offices/${page.slug}`, "en")));
     expect(area).toContain("Offices on the way");

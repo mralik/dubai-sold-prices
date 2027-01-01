@@ -249,7 +249,7 @@ export function CommercialKindView({ overview, meta }: { overview: CommercialOve
         <div className="min-w-0"><h1 className={H1}>{kind === "office" ? t("Dubai office prices by area") : t("Dubai shop prices by area")}</h1><p className={INTRO}>{summaryOf(overview)}</p></div>
         <CopyLink />
       </div>
-      <SectionNav items={[["areas-heading", t("Areas")], ["sizes-heading", t("By size")], overview.trend !== null && ["trends", t("By year")], ["months-heading", t("By month")], overview.completions !== null && ["completions-heading", t("Upcoming completions")], ["how-heading", t("How these are counted")]]} />
+      <SectionNav items={[["areas-heading", t("Areas")], ["sizes-heading", t("By size")], overview.trend !== null && ["trends", t("By year")], ["months-heading", t("By month")], overview.completions !== null && ["completions-heading", t("Unfinished projects")], ["how-heading", t("How these are counted")]]} />
       <Tiles page={overview} />
       <Areas overview={overview} />
       <ToolLink icon={ReceiptText} href={commercialSalesPath(language, kind)}>{kind === "office" ? t("See every office sale, with filters") : t("See every shop sale, with filters")}</ToolLink>
@@ -260,7 +260,7 @@ export function CommercialKindView({ overview, meta }: { overview: CommercialOve
           <p className="mt-0.5 text-xs leading-relaxed text-ink-500">{t("Sales counts for recent months may rise as late registrations are added.")}</p></div>
         <div className="mt-4 min-h-72"><Suspense fallback={<div className="h-72" />}><MarketChart kind="sales" periods={months.map(({ month, ready, offPlan }) => ({ key: month, sales: ready + offPlan, offPlan, value: 0, mortgaged: 0 }))} name={monthShort} label={`${chartTitle}. ${months.map(({ month, ready, offPlan }) => `${monthShort(month)}: ${num(ready + offPlan)}`).join(", ")}`} /></Suspense></div>
       </section>
-      {overview.completions && <CompletionsCard figures={overview.completions} title={kind === "office" ? t("Upcoming office completions") : t("Upcoming shop completions")} kind={kind} />}
+      {overview.completions && <CompletionsCard figures={overview.completions} title={kind === "office" ? t("Off-plan office sales in unfinished projects") : t("Off-plan shop sales in unfinished projects")} kind={kind} />}
       <Notes page={overview} />
       <ToolLink icon={ICONS[other]} href={commercialPath(KIND_SLUGS[other], language)}>{other === "office" ? t("See office prices by area") : t("See shop prices by area")}</ToolLink>
     </AreaShell>

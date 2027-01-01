@@ -2,6 +2,7 @@
 // new rent, yield and yearly price change. They're the figures on the areas' own pages.
 
 import { arabicHomes } from "./arabic/homes";
+import { byFamiliarity, recordsBehind } from "./areaMap";
 import type { AreaHome, AreaPage } from "./areaPages";
 import type { PriceChanges } from "./priceChange";
 
@@ -54,21 +55,29 @@ function figureOf(page: AreaPage, home: Pick<AreaHome, "type" | "rooms">, measur
 /** One figure beside the same figure elsewhere. Empty with too few others. */
 export function standingFrom(measure: Measure, own: Figure, others: StandingEnd[], minOthers: number): Standing[] {
   if (others.length < minOthers) return [];
-  const sorted = [...others].sort((a, b) => a.value - b.value || a.name.localeCompare(b.name));
+  const sorted = [...others].sort((a, b) => a.value - b.value || a.slug.localeCompare(b.slug));
   return [{ measure, ...own, others: sorted.map((item) => item.value), lowest: sorted[0]!, highest: sorted.at(-1)! }];
 }
 
 /** Places that share sales: one is inside the other. */
 export const related = (page: AreaPage, other: AreaPage): boolean => page.inside.some((item) => item.slug === other.slug) || other.inside.some((item) => item.slug === page.slug);
 
-/** One entry for each kind of home that can be compared, the most sold first. */
+/** One entry for each kind of home that can be compared, the most sold first. Places with exactly the same records, such as Dubai Harbour and Emaar Beachfront inside it, count once. */
 export function areaStanding(page: AreaPage, pages: AreaPage[], changes: PriceChanges, language: "en" | "ar"): HomeStanding[] {
-  const others = pages.filter((other) => other.slug !== page.slug && !related(page, other));
+  const others = pages.filter((other) => other.slug !== page.slug && !related(page, other)).sort(byFamiliarity);
   return [...page.homes].sort((a, b) => b.all.count - a.all.count).flatMap((home): HomeStanding[] => {
+    const key = `${home.type}:${home.rooms}`;
+    const records = (place: AreaPage, measure: Measure) => recordsBehind(place, key, changes[`${place.kind}:${place.place}`]?.[key] ?? null)[measure];
     const standings = MEASURES.flatMap((measure): Standing[] => {
       const own = figureOf(page, home, measure, changes);
       if (!own) return [];
-      const found = others.flatMap((other): StandingEnd[] => { const figure = figureOf(other, home, measure, changes); return figure ? [{ slug: other.slug, name: language === "ar" ? other.arabicName : other.name, value: figure.value }] : []; });
+      const seen = new Set([records(page, measure)]);
+      const found = others.flatMap((other): StandingEnd[] => {
+        const figure = figureOf(other, home, measure, changes);
+        if (!figure || seen.has(records(other, measure))) return [];
+        seen.add(records(other, measure));
+        return [{ slug: other.slug, name: language === "ar" ? other.arabicName : other.name, value: figure.value }];
+      });
       return standingFrom(measure, own, found, MIN_OTHERS);
     });
     return standings.length ? [{ id: `${home.type}-${home.rooms}`, home: language === "ar" ? arabicHomes(home.home, false) ?? home.home : home.home, standings }] : [];

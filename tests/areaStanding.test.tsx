@@ -38,10 +38,26 @@ describe("where an area stands", () => {
     expect(find(areaStanding(own, [own, ...others], {}, "en"), "readyPsf")!.others).toHaveLength(11);
   });
 
+  it("counts places with exactly the same records once, by the better-known name, and never the area itself", () => {
+    const rent = { rent: 70_000, yield: 7 };
+    const own = page("own", 1550, rent);
+    const same = (slug: string, arabicName: string, psf: number, kind: string) => ({ ...page(slug, psf, rent), kind, arabicName, sales: 100 }) as AreaPage;
+    // "harbour" holds the same sales as "beach", a community. "copy" holds the area's own.
+    const all = [own, same("harbour", "أ", 9000, "area"), same("beach", "ب", 9000, "community"), same("copy", "ج", 1550, "area"), ...crowd(12)];
+    for (const language of ["en", "ar"] as const) {
+      const found = find(areaStanding(own, all, {}, language), "readyPsf")!;
+      expect(found.others).toHaveLength(13);
+      expect(found.highest.slug).toBe("beach");
+    }
+    // The same price from different sales is another place.
+    const other = { ...page("other", 9000, { ...rent, sales: 40 }), sales: 40 } as AreaPage;
+    expect(find(areaStanding(own, [...all, other], {}, "en"), "readyPsf")!.others).toHaveLength(14);
+  });
+
   it("needs enough deals here, there, and enough areas", () => {
     const thin = page("own", 1500, { sales: MIN_COMPARED - 1, rent: 50_000, contracts: MIN_COMPARED - 1 });
     expect(areaStanding(thin, [thin, ...crowd(12)], {}, "en")).toEqual([]);
-    const own = page("own", 1500);
+    const own = page("own", 1550);
     expect(find(areaStanding(own, [own, page("thin", 1, { sales: MIN_COMPARED - 1 }), ...crowd(12)], {}, "en"), "readyPsf")!.others).toHaveLength(12);
     expect(areaStanding(own, [own, ...crowd(MIN_OTHERS - 1)], {}, "en")).toEqual([]);
   });

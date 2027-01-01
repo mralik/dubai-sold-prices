@@ -174,7 +174,7 @@ export function MarketView({ market: figures, completions = null, report = null,
       <ToolLink icon={ArrowUpDown} href={priceChangesPath(getLanguage())}>{t("See yearly price changes by area")}</ToolLink>
       {figures.ranges && <PriceRangesCard ranges={figures.ranges} homes={homes} title={named(t("Sales by price"))} from={market.at(-12)!.month} to={last.month} />}
       <MortgageBandsCard bands={figures.bands} homes={homes} title={named(t("Estimated mortgage share by price"))} from={market.at(-12)!.month} to={last.month} />
-      {completions && completions[homes].sales > 0 && <CompletionsCard figures={completions[homes]} title={named(t("Upcoming completions"))} />}
+      {completions && completions[homes].sales > 0 && <CompletionsCard figures={completions[homes]} title={named(t("Off-plan sales in unfinished projects"))} />}
 
 
       <section className="card px-5 py-5 sm:px-7" aria-labelledby="how-heading">

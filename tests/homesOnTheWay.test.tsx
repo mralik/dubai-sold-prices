@@ -108,7 +108,7 @@ describe("the card", () => {
   });
 });
 
-describe("upcoming completions across Dubai", () => {
+describe("off-plan sales in unfinished projects across Dubai", () => {
   const register = { asOf: "2026-12-01", projects: new Map<string, RegisteredProject>([
     ["a", { state: "building", progress: 80, planned: "2026-12-31" }], ["b", { state: "building", progress: 20, planned: "2027-06-30" }], ["c", { state: "building", progress: 10, planned: "2027-09-30" }],
     ["d", { state: "finished", progress: 100, planned: "2027-01-01" }], ["e", { state: "building", progress: 50, planned: "2025-01-01" }],
@@ -128,7 +128,7 @@ describe("upcoming completions across Dubai", () => {
     expect(busiestYear(found.villas)).toBeNull();
   });
 
-  const card = (figures: CityCompletions) => renderToStaticMarkup(<CompletionsCard figures={figures} title="Upcoming completions" />);
+  const card = (figures: CityCompletions) => renderToStaticMarkup(<CompletionsCard figures={figures} title="Off-plan sales in unfinished projects" />);
   it("shows each year with its projects, the source and what isn't counted", () => {
     for (const text of ["in 4 projects", "planned for 2027: 19 sales in 2 projects", ">Dec 2026<", "6 sales · 1 project<", "19 sales · 2 projects", "Date has passed", "https://data.dubai/en/l/467654", "1 Dec 2026"]) expect(card(found.all)).toContain(text);
     expect(card(found.all)).not.toMatch(/null|NaN|undefined|\blate\b/);

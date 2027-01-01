@@ -184,7 +184,7 @@ export function MarketReportView({ report, meta }: { report: Report; meta: PageM
           <li>{t("These are past sales, not a forecast.")}</li>
         </ul>
       </Card>
-      <ToolLink icon={TrendingUp} href={marketPath(language)}>{t("See every month, and upcoming completions")}</ToolLink>
+      <ToolLink icon={TrendingUp} href={marketPath(language)}>{t("See every month, and unfinished projects")}</ToolLink>
       <ToolLink icon={MapIcon} href={mapPath(language)}>{t("See prices, rents and yields by area on the map")}</ToolLink>
       <nav aria-label={t("Reports")} className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
         {turn.map(([link, label]) => link && <a key={link.slug} href={reportsPath(link.slug, language)} className={`${LINK} tap`}>{label}: {monthLong(link.month)}</a>)}

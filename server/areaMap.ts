@@ -46,12 +46,12 @@ export interface MapPlace {
 export const byFamiliarity = (a: AreaPage, b: AreaPage): number => Number(a.kind === "area") - Number(b.kind === "area") || a.sales - b.sales;
 
 /** What a figure was worked out from. The same text for two places means the same records. */
-function recordsBehind(page: AreaPage, key: string, { change, compared }: MapFigures): Record<MapFigure, string | null> {
+export function recordsBehind(page: AreaPage, key: string, change: PriceChange | null): Record<MapFigure, string | null> {
   const home = page.homes.find((item) => `${item.type}:${item.rooms}` === key)!;
   const rent = page.rent?.rows.find((row) => `${row.type}:${row.rooms}` === key)?.new;
   const side = (sales: typeof home.ready) => (sales.psf === null ? null : JSON.stringify(sales));
   const rented = rent ? JSON.stringify(rent) : null;
-  return { readyPsf: side(home.ready), offPlanPsf: side(home.offPlan), rent: rented, yield: rented && side(home.ready) && rented + side(home.ready), change: compared && JSON.stringify([change, compared]) };
+  return { readyPsf: side(home.ready), offPlanPsf: side(home.offPlan), rent: rented, yield: rented && side(home.ready) && rented + side(home.ready), change: change && JSON.stringify(change) };
 }
 
 /** Marks a figure that repeats another place's, such as Dubai Harbour's ready homes, which are all in Emaar Beachfront, so the list shows it once. */
@@ -60,7 +60,7 @@ function markRepeats(pages: AreaPage[], places: MapPlace[]): void {
   const seen = new Map<string, string>();
   for (const page of [...pages].sort(byFamiliarity)) {
     const place = bySlug.get(page.slug);
-    for (const [key, figures] of Object.entries(place?.homes ?? {})) for (const [figure, records] of Object.entries(recordsBehind(page, key, figures)) as [MapFigure, string | null][]) {
+    for (const [key, figures] of Object.entries(place?.homes ?? {})) for (const [figure, records] of Object.entries(recordsBehind(page, key, figures.compared && { change: figures.change!, ...figures.compared })) as [MapFigure, string | null][]) {
       if (records === null) continue;
       const id = `${key}|${figure}|${records}`, first = seen.get(id);
       if (first) (figures.sameAs ??= {})[figure] = first;
