@@ -305,7 +305,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
               <>
                 {staleData && <StaleDataNotice dataVersion={staleData} onLatest={() => meta && setLinkData(meta.dataTo)} />}
                 <AnswerCard result={result} salesTo={meta?.dataTo} />
-                <ShareAnswer result={result} shareHref={shareHref} />
+                <ShareAnswer result={result} shareHref={shareHref} busy={refreshing} />
                 {/* Under the answer on phones, where it would fill the first screen. Above it on larger screens. */}
                 <AnswerFilters result={result} filters={filters} busy={refreshing} onChange={(changes) => void submit(result.question, "filter", changes)} />
                 <PriceCheckCard result={result} onSize={(size) => void submit(withSize(result.question, size), "user", filters)} onBuilding={(name) => void submit(withBuilding(result.question, name), "user", filters)} />
@@ -313,7 +313,7 @@ export default function App({ home = null, typed = "", typing = false }: Props) 
                 <BusiestCard result={result} onAsk={(q) => void submit(q)} />
                 <BudgetCard result={result} onAsk={(q) => void submit(q)} />
                 {/* A new question, or another filter, starts with an empty note. */}
-                <AgentReport key={result.question} result={result} shareHref={shareHref} filters={JSON.stringify(filters)} />
+                <AgentReport key={result.question} result={result} shareHref={shareHref} filters={JSON.stringify(filters)} busy={refreshing} />
                 {result.summary && result.summary.count > 0 && (result.areas.length > 1 ? <SideBySide result={result} /> : !result.priceCheck && <StatTiles result={result} />)}
                 <RentCard result={result} />
                 <AreaPageLink result={result} areas={meta?.areaPages ?? []} />

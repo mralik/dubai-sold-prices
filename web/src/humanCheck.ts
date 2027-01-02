@@ -3,6 +3,7 @@
 // for a while, so the check doesn't repeat on every question.
 
 import { isArabic, t } from "./language";
+import { holdKeyboard } from "./popup";
 
 declare global {
   interface Window {
@@ -41,7 +42,7 @@ function loadScript(): Promise<void> {
 
 function dialog(): { root: HTMLElement; widget: HTMLElement; message: HTMLElement; close: HTMLButtonElement } {
   const root = document.createElement("div");
-  root.className = "fixed inset-0 z-[80] flex items-center justify-center bg-night-950/70 p-4 backdrop-blur-sm";
+  root.className = "fixed inset-0 z-[80] flex items-center justify-center bg-night-950/70 p-4 outline-none backdrop-blur-sm";
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
   root.setAttribute("aria-labelledby", "human-check-title");
@@ -76,6 +77,8 @@ export function passHumanCheck(): Promise<void> {
     await loadScript();
     const ui = dialog();
     let widgetId: string | null = null;
+    // Not on Cancel: the Enter that sent the question could press it.
+    const release = holdKeyboard(ui.root, () => ui.close.click());
     try {
       await new Promise<void>((resolve, reject) => {
         ui.close.addEventListener("click", () => reject(new Error(t("Please complete the quick check to ask a question."))));
@@ -100,6 +103,7 @@ export function passHumanCheck(): Promise<void> {
       });
     } finally {
       if (widgetId) window.turnstile?.remove(widgetId);
+      release();
       ui.root.remove();
     }
   })().finally(() => {

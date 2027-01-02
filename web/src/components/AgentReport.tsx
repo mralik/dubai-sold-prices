@@ -31,7 +31,7 @@ function loadAgent(): AgentDetails {
   }
 }
 
-export function AgentReport({ result, shareHref = "", filters = "" }: { result: AskResult; shareHref?: string; /** The chosen filters, as text. Changing one clears the note. */ filters?: string }) {
+export function AgentReport({ result, shareHref = "", filters = "", busy = false }: { result: AskResult; shareHref?: string; /** The chosen filters, as text. Changing one clears the note. */ filters?: string; /** A new answer is loading, so this one's figures no longer match the filters. */ busy?: boolean }) {
   const [formOpen, setFormOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [agent, setAgent] = useState<AgentDetails>(loadAgent);
@@ -45,17 +45,8 @@ export function AgentReport({ result, shareHref = "", filters = "" }: { result: 
     if (!reportOpen) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    // The keyboard and screen readers stay in the report, which opens outside the page's root.
-    const page = document.getElementById("root");
-    page?.toggleAttribute("inert", true);
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setReportOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = previous;
-      window.removeEventListener("keydown", onKey);
-      page?.toggleAttribute("inert", false);
       preview.current?.focus();
     };
   }, [reportOpen]);
@@ -65,7 +56,7 @@ export function AgentReport({ result, shareHref = "", filters = "" }: { result: 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const clean = { name: agent.name.trim(), agency: agent.agency.trim(), note: agent.note.trim() };
-    if (!clean.name) return;
+    if (!clean.name || busy) return;
     setAgent(clean);
     saveAgent(clean);
     countReport();
@@ -127,7 +118,7 @@ export function AgentReport({ result, shareHref = "", filters = "" }: { result: 
           </label>
           <p className="text-xs leading-relaxed text-ink-500 sm:col-span-2">{t("Your name and agency are saved only in this browser. The note isn't saved. None of it is sent to this site.")}</p>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <button ref={preview} type="submit" className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-xl bg-gulf-400 px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110">
+            <button ref={preview} type="submit" disabled={busy} className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-xl bg-gulf-400 px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110 disabled:cursor-wait">
               {t("Preview report")}
             </button>
             <button type="button" onClick={() => setFormOpen(false)} className="focus-ring min-h-10 rounded-xl border border-line/10 px-4 py-2 text-sm font-medium text-ink-300 hover:bg-line/5">

@@ -6,19 +6,22 @@ import { APP_NAME, canShareCard, CARD_COLORS } from "../shareCard";
 import { useTheme } from "../theme";
 import { PriceCard, type CardVariant } from "./PriceCard";
 import { t } from "../language";
+import { holdKeyboard } from "../popup";
 
 function fileName(question: string, variant: CardVariant): string {
   const slug = question.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60) || "price-card";
   return `${slug}-${variant}.png`;
 }
 
-export function ShareCardButton({ result, link = "", tone = "gold" }: { result: AskResult; /** Opens this answer. It goes under the caption, as an address in the picture can't be tapped. */ link?: string; tone?: "gold" | "quiet" | "compact" }) {
+export function ShareCardButton({ result, link = "", tone = "gold", disabled = false }: { result: AskResult; /** Opens this answer. It goes under the caption, as an address in the picture can't be tapped. */ link?: string; tone?: "gold" | "quiet" | "compact"; disabled?: boolean }) {
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
   const [variant, setVariant] = useState<CardVariant>("square");
   const [scale, setScale] = useState(0.34);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const allowed = canShareCard(result);
@@ -27,13 +30,10 @@ export function ShareCardButton({ result, link = "", tone = "gold" }: { result: 
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
+    const release = holdKeyboard(popupRef.current!, () => setOpen(false), { back: buttonRef.current });
     return () => {
       document.body.style.overflow = previous;
-      window.removeEventListener("keydown", onKey);
+      release();
     };
   }, [open]);
 
@@ -102,11 +102,11 @@ export function ShareCardButton({ result, link = "", tone = "gold" }: { result: 
 
   return (
     <>
-      <button type="button" onClick={() => { setNote(""); setOpen(true); }} className={buttonClass}>
+      <button ref={buttonRef} type="button" disabled={disabled} onClick={() => { setNote(""); setOpen(true); }} className={`${buttonClass} disabled:cursor-wait`}>
         <Share2 className="size-4" aria-hidden /> {t("Share card")}
       </button>
       {open && createPortal(
-        <div className="fixed inset-0 z-[80] overflow-x-hidden overflow-y-auto bg-night-900/80 px-3 py-4 backdrop-blur-sm sm:px-6" role="dialog" aria-modal="true" aria-labelledby="share-card-title">
+        <div ref={popupRef} className="fixed inset-0 z-[80] overflow-x-hidden outline-none overflow-y-auto bg-night-900/80 px-3 py-4 backdrop-blur-sm sm:px-6" role="dialog" aria-modal="true" aria-labelledby="share-card-title">
           <div className="mx-auto flex w-full max-w-xl flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="share-card-title" className="font-display text-lg font-bold text-ink-100">{t("Share card")}</h2>

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AskResult } from "../api";
 import { aed, dateShort, dirhams, keepAmounts, monthLong, num, perSqft, roomsLabel, today, typeLabel } from "../format";
 import { isArabic, t } from "../language";
+import { holdKeyboard } from "../popup";
 import { buildReportTitle, buildWhatsAppSummary, forClient, hasYears, initialSalesLines, reportDetails, reportKind, reportSources, selectComparables, type AgentDetails } from "../report";
 import { withinLabel } from "../budget";
 import { closestFirst, fewSalesNote, yieldLines } from "../priceCheck";
@@ -37,7 +38,8 @@ interface Props {
 export default function ReportView({ result, agent, link, onClose }: Props) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const close = useRef<HTMLButtonElement>(null);
-  useEffect(() => close.current?.focus(), []);
+  const popup = useRef<HTMLDivElement>(null);
+  useEffect(() => holdKeyboard(popup.current!, onClose, { first: close.current! }), []);
   const kind = reportKind(result);
   // Rent, yield and yearly answers have no list of sales behind them.
   const summary = kind === "sales" ? result.summary : null;
@@ -71,7 +73,7 @@ export default function ReportView({ result, agent, link, onClose }: Props) {
   };
 
   return (
-    <div className="report-overlay fixed inset-0 z-50 overflow-y-auto bg-night-900 px-3 pt-3 pb-24 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="client-report-title">
+    <div ref={popup} className="report-overlay fixed inset-0 z-50 overflow-y-auto bg-night-900 px-3 pt-3 pb-24 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="client-report-title">
       <div className="report-toolbar mx-auto mb-3 flex max-w-[210mm] flex-wrap items-center justify-between gap-2">
         <button ref={close} type="button" onClick={onClose} className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-xl border border-line/10 bg-night-850 px-3 text-sm text-ink-300 hover:bg-line/5">
           <X className="size-4" aria-hidden /> {t("Close")}
