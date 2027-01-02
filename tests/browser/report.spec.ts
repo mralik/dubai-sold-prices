@@ -75,8 +75,10 @@ test("the keyboard stays in the report, and returns to where it was", async ({ p
   await expect(page.getByRole("button", { name: "Preview report" })).toBeFocused();
 });
 
-for (const path of [SALES, "/areas/jvc", "/ar/areas/jvc", "/about-the-data"]) test(`prints the page itself: ${path}`, async ({ page }) => {
-  await page.goto(path, { waitUntil: "networkidle" });
+for (const path of [SALES, "/areas/jvc", "/ar/areas/jvc", "/about-data"]) test(`prints the page itself: ${path}`, async ({ page }) => {
+  const response = await page.goto(path, { waitUntil: "networkidle" });
+  // A mistyped address would test the "not found" page.
+  expect(response?.status()).toBe(200);
   await page.emulateMedia({ media: "print" });
   await expect(page.locator("h1").first()).toBeVisible();
   // The source and the disclaimer stay. The footer's links don't.
